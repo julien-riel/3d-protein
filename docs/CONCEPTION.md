@@ -1,0 +1,95 @@
+# Conception — De l'ADN à l'insuline
+
+## 1. Objectif
+
+Une page web interactive, en 3D animée, qui montre comment une cellule β du pancréas fabrique l'insuline humaine : du gène *INS* jusqu'à l'hormone mature prête à être sécrétée.
+
+- **Public** : lycée avancé. Chaque objet offre un niveau « essentiel » (une phrase) et un niveau « aller plus loin » au clic (niveau licence).
+- **Langues** : français et anglais, à parité.
+- **Protéine vedette** : insuline humaine (gène *INS*, préproinsuline de 110 acides aminés).
+- **Vérité scientifique** : `docs/SCIENCE.md` fait foi. Le code ne contient aucun fait biologique qui n'y figure pas.
+- **Direction artistique** : 3D colorée, esprit microscopie, profondeur de champ. La direction précise est choisie parmi les propositions de `art-directions/` puis consignée dans `docs/DIRECTION-ARTISTIQUE.md`.
+
+## 2. Récit : les chapitres
+
+L'insuline est une protéine sécrétée. Son parcours dépasse donc le schéma scolaire « ADN → ARN → protéine » et passe par le réticulum endoplasmique, le Golgi et les granules de sécrétion. C'est ce qui rend l'exemple intéressant.
+
+| N° | Chapitre | Lieu | Ce que l'on voit |
+|---|---|---|---|
+| 0 | La cellule β | Vue d'ensemble | La cellule, son noyau, le signal glucose ; plongée vers le noyau |
+| 1 | Transcription | Noyau | L'ARN polymérase II ouvre l'ADN et copie le brin matrice en pré-ARNm |
+| 2 | Maturation | Noyau | Coiffe 5', épissage des deux introns, queue poly-A |
+| 3 | Export | Pore nucléaire | L'ARNm mature traverse le pore vers le cytoplasme |
+| 4 | Charge des ARNt | Cytoplasme | Une aminoacyl-ARNt synthétase accroche le bon acide aminé à son ARNt |
+| 5 | Initiation | Cytoplasme | La petite sous-unité balaie l'ARNm, trouve AUG, la grande sous-unité s'assemble |
+| 6 | Élongation | Cytoplasme | Sites A, P, E ; les ARNt entrent, la liaison peptidique se forme, le ribosome avance |
+| 7 | Adressage au RE | Membrane du RE | Le peptide signal sort, la SRP le reconnaît, le ribosome s'arrime au translocon |
+| 8 | Terminaison | RE | Codon stop, facteur de terminaison, libération ; le peptide signal est coupé |
+| 9 | Repliement | Lumière du RE | La proinsuline se replie, trois ponts disulfure se forment |
+| 10 | Maturation finale | Golgi, granules | Clivage du peptide C ; insuline mature, hexamère avec zinc, sécrétion |
+
+L'ordre, les acteurs et les chiffres de chaque chapitre sont à aligner sur `docs/SCIENCE.md` dès qu'il est validé.
+
+## 3. Expérience
+
+- **Lecture guidée** : lecture/pause, vitesse (0,5× à 2×), chapitre précédent/suivant, barre de temps que l'on peut faire glisser dans les deux sens.
+- **Caméra** : guidée par défaut ; l'utilisateur peut tourner et zoomer à tout moment, puis « reprendre la visite ».
+- **Survol et clic** : chaque molécule a un nom, un rôle en une phrase et un volet « aller plus loin ».
+- **Bandeau de séquence** : pendant la transcription et la traduction, un bandeau 2D montre la séquence réelle de l'insuline, le codon en cours et l'acide aminé ajouté, synchronisé avec la 3D.
+- **Table du code génétique** : affichable, le codon courant y est mis en évidence.
+- **Mode « ta séquence »** (dernier jalon) : l'utilisateur saisit de l'ADN et le voit transcrit puis traduit.
+- **Simplifications assumées** : un panneau liste ce que l'animation triche (échelles, vitesses, molécules omises).
+- **Langue** : bascule FR/EN visible en permanence, mémorisée, initialisée selon le navigateur, surchargée par `?lang=fr|en`.
+
+## 4. Architecture technique
+
+Vite + Three.js, modules ES, sans framework.
+
+```
+index.html
+src/
+  main.js              point d'entrée : assemble moteur, chapitres, interface
+  core/
+    engine.js          renderer, boucle, redimensionnement, post-traitement
+    timeline.js        horloge maîtresse, chapitres, lecture/pause/vitesse/glissement
+    camera-rig.js      trajectoires guidées + contrôle libre
+    picking.js         survol et clic sur les molécules
+    rng.js             bruit et aléatoire déterministes (graine fixe)
+  style/               matériaux, palette, éclairage, post-traitement de la direction retenue
+  molecules/           constructeurs procéduraux : ADN, ARN, polymérase, ribosome, ARNt, etc.
+  chapters/            un module par chapitre
+  data/
+    insulin.js         séquences et régions, générées depuis docs/SCIENCE.md
+    genetic-code.js    table du code génétique
+  i18n/
+    fr.js  en.js       tous les textes affichés
+    index.js           t(clé), changement de langue
+  ui/                  barre de temps, panneau d'information, bandeau de séquence, bascule de langue
+docs/                  conception, plan, science, direction artistique, revues
+art-directions/        galerie des propositions artistiques (hors site final)
+```
+
+### Principes
+
+1. **Le temps commande tout.** Chaque chapitre expose `enter()`, `update(t)` avec `t` entre 0 et 1, et `exit()`. L'état de la scène est une fonction pure de `t` : pas d'état accumulé image après image. C'est ce qui permet de faire glisser la barre de temps dans les deux sens. L'agitation brownienne vient d'un bruit déterministe fonction du temps.
+2. **La science vient des données.** Les codons, les acides aminés, les régions (peptide signal, chaîne B, peptide C, chaîne A) et les ponts disulfure sont lus dans `src/data/insulin.js`. Aucun codon n'est écrit en dur dans un chapitre.
+3. **Aucun texte en dur.** Tout texte affiché passe par `t('clé')` et existe en français et en anglais.
+4. **Le style est isolé.** Les chapitres demandent des matériaux par rôle (`style.material('mrna')`), ils ne créent pas leurs couleurs. Changer de direction artistique ne touche pas aux chapitres.
+5. **Géométrie procédurale et instanciée.** `InstancedMesh` pour les nucléotides, les acides aminés et le décor. Aucun modèle externe, sauf la structure finale de l'insuline (coordonnées PDB réduites, embarquées).
+
+### Performance et accessibilité
+
+- Cible : 60 images par seconde sur un portable récent ; rapport de pixels plafonné à 2 ; qualité du post-traitement réduite automatiquement si le débit chute.
+- `prefers-reduced-motion` : pas de lecture automatique, dérive de caméra coupée.
+- Toute l'interface est utilisable au clavier (espace, flèches, tabulation) ; contrastes AA ; le contenu de chaque chapitre est lisible en texte sans la 3D.
+
+## 5. Processus de qualité
+
+À chaque jalon :
+
+1. `npm run build` passe ; la page s'ouvre sans erreur dans la console de Chrome.
+2. Captures d'écran prises dans Chrome aux moments clés du jalon.
+3. **Revue esthétique** par des sous-agents Opus 5.5, selon la grille de `docs/DIRECTION-ARTISTIQUE.md`, à partir des captures.
+4. **Revue de rigueur scientifique** par d'autres sous-agents Opus 5.5, selon la grille de `docs/SCIENCE.md`, à partir du code, des textes et des captures.
+5. Les réviseurs reçoivent le matériel et la grille, pas l'avis de l'auteur. Les corrections bloquantes sont appliquées avant le commit du jalon ; les autres sont notées dans `docs/REVUES.md`.
+6. Un commit git par jalon ; le serveur local reste disponible sur http://localhost:5173.
