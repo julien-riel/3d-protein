@@ -71,6 +71,15 @@ function start() {
     box.getBoundingSphere(_sphere);
     return _sphere.applyMatrix4(o.matrixWorld);
   }
+  // sommets échantillonnés (monde) : boîte écran serrée de la forme réelle, pour le cadreur (camera-rig)
+  function subjectPoints(o) {
+    if (o.isInstancedMesh) return null;
+    const pos = o.geometry.attributes.position;
+    if (!pos) return null;
+    const step = Math.max(1, Math.floor(pos.count / 160)), pts = [];
+    for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+    return pts;
+  }
   function subjects() {
     const out = [];
     engine.root.traverseVisible((o) => {
@@ -79,25 +88,37 @@ function start() {
       if ((o.material.uniforms?.uFade?.value ?? 1) < 0.5) return;
       const sp = subjectSphere(o);
       if (!(sp.radius > 0) || sp.radius > 1e3) return;
-      out.push({ center: sp.center.clone(), radius: sp.radius, role: o.userData.role ?? u.role, object: o });
+      out.push({ center: sp.center.clone(), radius: sp.radius, role: o.userData.role ?? u.role, object: o, points: subjectPoints(o) });
     });
     return out;
   }
   rig.setSubjects(subjects);
-  // luminance de la couleur de base de l'acteur au foyer (le plus proche du point net) : les objets flous
-  // restent plus sombres que lui (style.setFocusLuminance)
-  const _c = new THREE.Color();
+  // luminance de la couleur de base de l'acteur au foyer : les objets flous restent plus sombres que lui
+  // (style.setFocusLuminance). Acteur au foyer : écart médian de ses sommets au plan net le plus petit
+  // (même critère que le flou de profondeur), à défaut le centre le plus proche du point net.
+  const _c = new THREE.Color(), _fwd = new THREE.Vector3(), _q = new THREE.Vector3();
   function focusLuminance() {
+    const cam = engine.camera;
+    cam.getWorldDirection(_fwd);
+    const fz = _q.copy(rig.focusPoint).sub(cam.position).dot(_fwd);
     let best = null, bd = Infinity;
+    const sharp = [], range = engine.post.settings.dof.range;
     for (const s of subjects()) {
-      const d = s.center.distanceTo(rig.focusPoint) - s.radius;
+      let d;
+      if (s.points?.length) {
+        const g = s.points.map((p) => Math.abs(_q.copy(p).sub(cam.position).dot(_fwd) - fz)).sort((x, y) => x - y);
+        d = g[g.length >> 1];
+        // acteur qui traverse le plan net (une partie nette) : jamais assombri comme un objet flou
+        if (g[0] <= range) sharp.push(s.object);
+      } else d = s.center.distanceTo(rig.focusPoint);
       if (d < bd) { bd = d; best = s; }
     }
-    if (!best) return 0;
+    if (!best) return { object: null, lum: 0, sharp };
+    if (!sharp.includes(best.object)) sharp.push(best.object);
     const o = best.object, u = o.material.uniforms;
     _c.copy(u.uColor.value);
     if (o.isInstancedMesh && o.instanceColor) { const ic = new THREE.Color(); o.getColorAt(0, ic); _c.multiply(ic); }
-    return 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b;
+    return { object: o, lum: 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b, sharp };
   }
   const picking = new Picking(engine.camera, canvas);
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
@@ -308,7 +329,7 @@ function start() {
     if (nx < CHAPTERS.length && timeline.time > timeline.starts[nx] - 8) CHAPTERS[nx].prepare?.(ctx, 3);
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
-    style.setFocusLuminance(focusLuminance());
+    { const f = focusLuminance(); style.setFocusActor(f.sharp, f.lum); }
     picking.update();
     transport.update();
   }

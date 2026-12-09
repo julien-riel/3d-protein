@@ -23,8 +23,8 @@
  *                      canal central (ancres cytosolicMouth, lumenalMouth), porte latérale (lateralGate)
  *   signalPeptidase    hélices transmembranaires + tête catalytique côté lumière (ancre activeSite)
  *   pdi                U continu à quatre domaines a-b-b′-a′ (ancres activeSiteA, activeSiteA2, cleft)
- *   pc13               domaine catalytique allongé avec sillon + domaine P en tonneau (ancre activeSite)
- *   cpe                deux lobes autour d'une crevasse (ancre activeSite), domaine en éventail, hélice C-terminale
+ *   pc13               allongée : domaine catalytique avec sillon, col, domaine P en tonneau dans l'axe (ancre activeSite)
+ *   cpe                compacte : corps globulaire à crevasse (ancre activeSite), sandwich β dessous, hélice d'ancrage à plat
  *   eef2               eEF2 : cinq domaines, domaine IV en doigt qui entre au site A (ancre aSite = pointe)
  *   erf3               eRF3 : GTPase de la famille d'eEF1A, queue N-terminale souple (ancre erf1Site)
  *   spliceosome        splicéosome en un seul complexe lobé, cavité catalytique (ancre activeSite)
@@ -202,32 +202,33 @@ const SHAPES = {
   pc13: {
     role: 'pc13', pickKey: 'molecules.items.pc13',
     sdf: () => {
-      // domaine catalytique (type subtilisine) en disque épais, sillon du site actif sur la face supérieure ;
-      // domaine P en tonneau β accolé sur le côté (silhouette en « 8 » couché) ; queue C-terminale courte
-      const cat = ellipsoid([-0.25, 0, 0], [0.55, 0.42, 0.5]);
-      const groove = capsule([-0.85, 0.36, 0.2], [0.3, 0.38, 0.25], 0.12);
-      const pDom = capsule([0.55, -0.32, -0.05], [0.72, 0.32, 0.05], 0.3);
-      const tail = capsule([0.75, -0.55, 0], [1.05, -0.8, 0.05], 0.07);
-      return smoothUnion(0.07, subtract(cat, groove, 0.05), pDom, tail);
+      // silhouette allongée en haltère couchée : domaine catalytique (type subtilisine) allongé, sillon du site
+      // actif sur la face supérieure ; col étroit ; domaine P en tonneau β distinct dans l'axe ; queue C-terminale
+      const cat = ellipsoid([-0.5, 0, 0], [0.62, 0.36, 0.4]);
+      const groove = capsule([-1.0, 0.3, 0.18], [0.0, 0.32, 0.2], 0.11);
+      const neck = capsule([0.05, -0.02, 0], [0.35, -0.02, 0], 0.15);
+      const pDom = capsule([0.5, 0, 0], [0.95, 0, 0], 0.28);
+      const tail = capsule([1.2, -0.05, 0], [1.5, -0.3, 0.05], 0.07);
+      return smoothUnion(0.05, subtract(cat, groove, 0.05), neck, pDom, tail);
     },
-    bounds: [[-0.9, -0.95, -0.6], [1.2, 0.75, 0.6]],
-    anchors: { activeSite: v3(-0.25, 0.38, 0.22) },
+    bounds: [[-1.2, -0.5, -0.5], [1.65, 0.5, 0.5]],
+    anchors: { activeSite: v3(-0.5, 0.33, 0.2) },
   },
   cpe: {
     role: 'cpe', pickKey: 'molecules.items.cpe',
-    // domaine carboxypeptidase en deux lobes autour d'une crevasse (site actif à zinc), domaine en
-    // sandwich β (transthyrétine) aplati en éventail, hélice C-terminale amphipathique (ancrage membranaire)
+    // compacte et ancrée : domaine carboxypeptidase globulaire (crevasse du site actif à zinc), domaine en
+    // sandwich β (transthyrétine) aplati dessous, hélice C-terminale amphipathique couchée à plat : le « pied »
+    // qui l'ancre à la membrane du granule
     sdf: () => {
-      const lobe1 = ellipsoid([-0.22, 0.05, 0], [0.34, 0.4, 0.42]);
-      const lobe2 = ellipsoid([0.26, 0.1, 0.05], [0.3, 0.36, 0.38]);
-      const crevice = capsule([0.02, 0.6, 0.35], [0.02, 0.05, 0.05], 0.18, 0.06);
-      const ttr = ellipsoid([0.15, -0.62, -0.2], [0.48, 0.13, 0.3]);
-      const neck = capsule([0.05, -0.25, -0.1], [0.12, -0.52, -0.18], 0.13);
-      const helix = capsule([0.55, -0.68, -0.3], [1.05, -0.9, -0.35], 0.07);
-      return smoothUnion(0.06, subtract(smoothUnion(0.12, lobe1, lobe2), crevice, 0.05), ttr, neck, helix);
+      const body = smoothUnion(0.15, ellipsoid([-0.1, 0.32, 0], [0.34, 0.36, 0.36]), ellipsoid([0.14, 0.34, 0.04], [0.3, 0.32, 0.32]));
+      const crevice = capsule([0.02, 0.85, 0.3], [0.02, 0.38, 0.1], 0.14, 0.06);
+      const stalk = capsule([0.02, 0.0, 0], [0.02, -0.3, 0], 0.13);
+      const ttr = ellipsoid([0.02, -0.36, 0], [0.5, 0.1, 0.3]);
+      const helix = capsule([-1.0, -0.5, 0.05], [1.0, -0.5, -0.05], 0.07);
+      return smoothUnion(0.07, subtract(body, crevice, 0.05), stalk, ttr, helix);
     },
-    bounds: [[-0.7, -1.1, -0.65], [1.2, 0.6, 0.6]],
-    anchors: { activeSite: v3(0.02, 0.28, 0.15) },
+    bounds: [[-1.15, -0.7, -0.55], [1.15, 0.8, 0.55]],
+    anchors: { activeSite: v3(0.02, 0.62, 0.2) },
   },
 
   eef2: {
@@ -327,7 +328,7 @@ export const FACTOR_INFO = Object.freeze(Object.fromEntries(Object.entries(SHAPE
 export function factorGeometry(kind) {
   const s = SHAPES[kind];
   if (!s) throw new Error(`createFactor : type inconnu « ${kind} »`);
-  return sharedGeometry(`factor:${kind}:v2`, () => meshSdf(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }));
+  return sharedGeometry(`factor:${kind}:v3`, () => meshSdf(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }));
 }
 
 export function createFactor(style, kind, { seed = 41, emphasis = 'actor' } = {}) {

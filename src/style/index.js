@@ -95,7 +95,7 @@
  */
 import * as THREE from 'three';
 import { PALETTE, PLACES, UI_COLORS, roleClass } from './palette.js';
-import { CLASS_PARAMS, LIGHT_DIR, SHARED_UNIFORMS, jellyMaterial, setMicroRelief } from './materials.js';
+import { CLASS_PARAMS, LIGHT_DIR, jellyMaterial, setFocusLuminance, setMicroRelief } from './materials.js';
 import { AMBIENT_UNIFORMS, Ambience } from './ambience.js';
 import { blobGeometry, membraneGeometry, ringGeometry, warmShapes } from './shapes.js';
 import { createDecor } from './decor.js';
@@ -128,7 +128,14 @@ const FINISH = Object.freeze({
   matte: { spec: 0, rim: 0.6, micro: 0, semEdge: 0 },
   smooth: { spec: 0.85, micro: 0, specCap: 0.8 }, // reflet net d'une surface polaire, lisible contre le mat
 });
-const ROLE_PARAMS = Object.freeze({ aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth });
+const ROLE_PARAMS = Object.freeze({
+  aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,
+  // ponts disulfure : lueur tenue (plafond bas) pour ne pas brûler les chaînes A et B qu'ils relient ;
+  // les autres lueurs (cœur du granule, zinc) gardent le plafond de la classe (1,3 : halo visible)
+  disulfide: { cap: 0.58 }, disulfideHalo: { cap: 0.58 },
+  // 60S : plus opaque et plus saturée, pour que la pipette lise l'hex malgré la transparence (§8.2)
+  ribosome60S: { opacity: 0.62, chromaK: 1.5 },
+});
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rimAlpha, relief, finish, seeThrough = false } = {}) {
   if (!PALETTE[role]) throw new Error(`style : rôle inconnu « ${role} »`);
@@ -214,7 +221,19 @@ export const style = {
   instanced,
   createDecor: (options) => createDecor(style, options),
   /** Luminance (linéaire) de la couleur de base de l'acteur au foyer ; 0 : pas de limite relative. */
-  setFocusLuminance(lum) { SHARED_UNIFORMS.uFocusLum.value = lum || 0; },
+  setFocusLuminance(lum) { setFocusLuminance(lum); },
+  /**
+   * Acteurs nets (meshes ayant une partie dans le plan net) et luminance de l'hex de l'acteur au foyer :
+   * les acteurs nets échappent au traitement hors foyer ; les autres, flous, restent sous FOCUS_CAP × lum.
+   */
+  setFocusActor(objects, lum) {
+    const next = new Set((Array.isArray(objects) ? objects : [objects]).filter(Boolean));
+    const set = (o, v) => { const u = o?.material?.uniforms?.uSharpSelf; if (u) u.value = v; };
+    for (const o of this._sharp ?? []) if (!next.has(o)) set(o, 0);
+    for (const o of next) set(o, 1);
+    this._sharp = next;
+    setFocusLuminance(lum);
+  },
 
   setHighlight(object, amount = 1) {
     object?.traverse?.((o) => {

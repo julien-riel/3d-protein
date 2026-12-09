@@ -10,7 +10,7 @@
  *     local : avancement 0..1 dans la sous-étape ; place : lieu (ambiance) où elle se passe.
  *
  *   elongationCycle(phase, { reject = false })   phase ∈ [0, total] ; total = 7 (10 avec reject)
- *     [rejet, si reject : wrongArrival → wrongCheck → rejection : un ARNt NON APPARIÉ arrive avec eEF1A,
+ *     [rejet, si reject : wrongArrival → wrongCheck → rejection : un ARNt MAL APPARIÉ (2e position) arrive avec eEF1A,
  *      ne s'apparie pas, repart avec eEF1A ; puis le bon ARNt :]
  *     arrival (complexe ternaire côté A) → codonCheck (état A/T : anticodon sur le codon, CCA tenu par
  *     eEF1A hors du PTC) → gtpHydrolysis (départ d'eEF1A) → accommodation (CCA dans le PTC) →
@@ -28,16 +28,19 @@
  *   boundSplice({ branch, ligate, gone }) → ligature seulement après la 1re transestérification
  *     (branch ≥ 0,5), départ du lasso seulement après la ligature complète.
  *
- *   maturationPhase(phase)  phase ∈ [0, 9] :
+ *   maturationPhase(phase)  phase ∈ [0, 10] :
  *     extended (RE, chaîne étendue avec signal) → signalCleavage (lumière du RE) → folding → disulfides
  *     → transport (Golgi) → pc13BC (granule) → cpeBC → pc13CA → cpeCA → cPeptideRelease.
- *     Sorties : signalCut, fold, bridges, cuts (positions de la préproinsuline après lesquelles la
- *     liaison est rompue : createPolypeptide state.cut), trimBC, trimCA (doublets retirés par la CPE),
- *     cMove (peptide C qui s'éloigne).
- *   boundMaturation({ signalCut, fold, bridges, cut, trim, cMove }) → idem, bornés par l'ordre.
+ *     Sorties : signalCut, fold, bridges (tableau, un par pont dans l'ordre de DISULFIDES, formés l'un
+ *     après l'autre dans l'ordre consensus DISULFIDE_ORDER), cuts (positions de la préproinsuline après
+ *     lesquelles la liaison est rompue : createPolypeptide state.cut), trimBC, trimCA (doublets retirés
+ *     par la CPE), cMove (peptide C qui s'éloigne).
+ *   boundMaturation({ signalCut, fold, bridges, cut, trim, cMove }) → anciens paramètres bornés par l'ordre :
+ *     bridges (nombre ou tableau) échelonnés, cut coupe B/C puis C/A (cutBC, cutCA), trim taille B/C
+ *     puis C/A (trimBC, trimCA), le peptide C ne part qu'après les deux tailles.
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
-import { REGIONS } from '../data/insulin.js';
+import { REGIONS, DISULFIDES } from '../data/insulin.js';
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -60,9 +63,10 @@ export function elongationCycle(phase, { reject = false } = {}) {
   const steps = reject ? [...REJECTION_STEPS, ...ELONGATION_STEPS] : ELONGATION_STEPS;
   const L = locate(steps, phase);
   const at = L.at;
-  // ARNt non apparié : arrive, n'est pas reconnu, repart avec eEF1A
+  // ARNt mal apparié (quasi apparenté) : arrive, n'est pas reconnu, repart avec eEF1A
   const wrong = reject ? { arrive: 0.9 * smooth(at('wrongArrival')) + 0.06 * smooth(at('wrongCheck')), reject: smooth(at('rejection')) } : null;
-  const arrive = at('codonCheck') >= 1 ? 1 : 0.9 * smooth(at('arrival')) + 0.1 * smooth(at('codonCheck'));
+  // arrive = 1 dès la fin de l'arrivée : l'état A/T (codonCheck) montre un anticodon apparié au codon
+  const arrive = smooth(at('arrival'));
   const gtp = at('gtpHydrolysis');
   const accommodate = 0.3 * smooth(gtp) + 0.7 * smooth(at('accommodation'));
   const transfer = smooth(at('peptidylTransfer'));
@@ -124,6 +128,20 @@ const region = (id) => REGIONS.find((r) => r.id === id).prepro;
 /** Liaisons rompues par PC1/3 : juste après chaque doublet basique (numérotation préproinsuline). */
 export const CLEAVAGE_AFTER = Object.freeze({ bc: region('bcJunction').end, ca: region('caJunction').end });
 
+/**
+ * Ordre consensus de formation des ponts (docs/SCIENCE.md §3 étape 7, PMID 30230185 ; §7.1 n° 10) :
+ * B19–A20 d'abord (noyau de repliement), puis B7–A7, puis A6–A11.
+ */
+export const DISULFIDE_ORDER = Object.freeze(['B19-A20', 'B7-A7', 'A6-A11']);
+const ORDER_OF = DISULFIDES.map((b) => DISULFIDE_ORDER.indexOf(b.id));
+
+/** Avancement global u ∈ [0, 1] → un avancement par pont (ordre de DISULFIDES), l'un après l'autre. */
+export function staggeredBridges(u) {
+  const n = DISULFIDE_ORDER.length;
+  return ORDER_OF.map((o) => smooth(clamp01(u) * n - o));
+}
+const asBridges = (b) => (Array.isArray(b) ? DISULFIDES.map((_, i) => clamp01(b[i] ?? 0)) : staggeredBridges(b ?? 0));
+
 export function maturationPhase(phase) {
   const L = locate(MATURATION_STEPS, phase);
   const at = L.at;
@@ -134,7 +152,7 @@ export function maturationPhase(phase) {
     ...strip(L),
     signalCut: smooth(at('signalCleavage')),
     fold: smooth(at('folding')),
-    bridges: smooth(at('disulfides')),
+    bridges: staggeredBridges(at('disulfides')),
     cuts,
     trimBC: smooth(at('cpeBC')),
     trimCA: smooth(at('cpeCA')),
@@ -145,11 +163,15 @@ export function maturationPhase(phase) {
 export function boundMaturation({ signalCut = 0, fold = 0, bridges = 0, cut = 0, trim = 0, cMove = 0 } = {}) {
   const s = clamp01(signalCut);
   const f = s >= 1 ? clamp01(fold) : 0;
-  const b = Math.min(clamp01(bridges), f);
-  const c = f >= 1 && b >= 1 ? clamp01(cut) : 0;
-  const t = c >= 1 ? clamp01(trim) : 0;
-  const m = c >= 1 ? clamp01(cMove) : 0;
-  return { signalCut: s, fold: f, bridges: b, cut: c, trim: t, cMove: m };
+  const b = asBridges(bridges).map((x) => Math.min(x, f));
+  const c = f >= 1 && b.every((x) => x >= 1) ? clamp01(cut) : 0;
+  // coupures dans l'ordre B/C puis C/A ; chaque taille après sa coupure ; peptide C libéré après les deux tailles
+  const cutBC = clamp01(2 * c), cutCA = clamp01(2 * c - 1);
+  const t = c > 0 ? clamp01(trim) : 0;
+  const trimBC = cutBC >= 1 ? clamp01(2 * t) : 0;
+  const trimCA = cutCA >= 1 ? clamp01(2 * t - 1) : 0;
+  const m = trimBC >= 1 && trimCA >= 1 ? clamp01(cMove) : 0;
+  return { signalCut: s, fold: f, bridges: b, cut: c, cutBC, cutCA, trim: t, trimBC, trimCA, cMove: m };
 }
 
 function strip({ phase, total, stepIndex, step, local, place }) {

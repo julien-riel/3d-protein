@@ -25,7 +25,11 @@ const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const P = (id, min, max, step, value, o = {}) => ({ id, min, max, step, value, ...o });
 const cdsCodon = (k) => CODONS[k - 1];
 const RNA_MATURE = M.matureMrnaModel();
-const MRNA_DNA = SEQUENCES.mrna.seq.replace(/U/g, 'T'); // brin codant du transcrit (+1 = 1er nt de l'ARNm)
+// Pol II : le gène est transcrit, pas l'ARNm mature (après +42 vient le donneur GU de l'intron 1, l'AUG est à
+// +239) ; transcrit primaire depuis GENE.segments, intérieur inconnu des introns en N
+const geneCodingDna = (n) => M.nascentTranscript(n).sequence.replace(/U/g, 'T'); // brin codant (+1 = 1er nt)
+const signed = (x) => (x < 0 ? `−${formatNumber(-x)}` : formatNumber(x)); // vrai signe moins (U+2212)
+const STRAND_COLOR = { coding: style.palette.dnaCoding, template: style.palette.dnaTemplate };
 const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
 // Pol II : chemin de l'ADN recadré en amont (le promoteur n'est pas dans les données) et pb sous le site actif
@@ -47,6 +51,9 @@ const POL_CENTER = (() => {
 // Pol II : ADN depuis l'amont du +1 (boîte TATA lue dans GENE.tataBox ; séquence du promoteur hors TATA
 // absente des données : paires N, barreaux neutres), puis le transcrit (brin codant = ARNm).
 const UPSTREAM = 34;
+// vue par défaut de l'entrée ribosome (la 60S y est creusée pour dégager la ligne de vue vers le site P)
+const RIBO_VIEW = [-0.65, 0.35, 0.75];
+const NASCENT_MAX = 60; // longueur maximale du transcrit naissant montré (nt)
 const PROMOTER = Array.from({ length: UPSTREAM }, (_, j) => {
   const pos = j - UPSTREAM; // −34 … −1
   const box = GENE.tataBox;
@@ -74,9 +81,11 @@ const ENTRIES = [
         const a = dna.anchors(st);
         // 5′ et 3′ en bout de brin (dans l'axe), noms des brins au-dessus et au-dessous, décalés vers l'intérieur
         const out = (pnt, k) => pnt.clone().add(v3(k * 0.45, 0, 0));
-        return [[out(a.coding5, -1), '5′'], [out(a.coding3, 1), '3′'], [out(a.template3, -1), '3′'], [out(a.template5, 1), '5′'],
-          [a.coding5.clone().lerp(a.coding3, 0.18).add(v3(0, 0.75, 0)), t('molecules.items.codingStrand.name')],
-          [a.template3.clone().lerp(a.template5, 0.18).add(v3(0, -0.75, 0)), t('molecules.items.templateStrand.name')]];
+        // chaque 5′ / 3′ à la couleur de son brin : l'antiparallélisme se lit
+        const C = STRAND_COLOR.coding, T = STRAND_COLOR.template;
+        return [[out(a.coding5, -1), '5′', '', C], [out(a.coding3, 1), '3′', '', C], [out(a.template3, -1), '3′', '', T], [out(a.template5, 1), '5′', '', T],
+          [a.coding5.clone().lerp(a.coding3, 0.18).add(v3(0, 0.75, 0)), t('molecules.items.codingStrand.name'), '', C],
+          [a.template3.clone().lerp(a.template5, 0.18).add(v3(0, -0.75, 0)), t('molecules.items.templateStrand.name'), '', T]];
       };
       return dna;
     },
@@ -84,7 +93,8 @@ const ENTRIES = [
   },
   {
     // ARNm mature : la caméra suit la zone que le dernier curseur modifie (coiffe, codon, UTR, queue)
-    id: 'mrna', item: 'mrna', size: null, place: 'cytoplasm', cheats: ['rnaStretched', 'nucleotideBeads', 'polyAShortened', 'capBead', 'rnaFolded'],
+    // vue presque frontale : toute la molécule reste dans le plan net (en oblique, l'extrémité 3′ s'assombrissait)
+    id: 'mrna', item: 'mrna', size: null, place: 'cytoplasm', view: [0.05, 0.22, 1], cheats: ['rnaStretched', 'nucleotideBeads', 'polyAShortened', 'capBead', 'rnaFolded'],
     params: [P('codon', 1, CODONS.length, 1, 1), P('polyA', 0, 40, 1, 40), P('cap', 0, 1, 0.01, 1), P('dimUtr', 0, 1, 1, 1)],
     build: (s) => {
       const len = (RNA_MATURE.sequence.length + 40) * M.NT_SPACING;
@@ -117,7 +127,7 @@ const ENTRIES = [
   },
   {
     // Épissage : une seule phase ordonnée (approche → branchement → ligature → départ du lasso)
-    id: 'preMrna', item: 'preMrna', size: null, place: 'nucleus', cheats: ['intronsShortened', 'lariatBranchPoint', 'rnaStretched', 'rnaFolded'],
+    id: 'preMrna', item: 'preMrna', size: null, place: 'nucleus', cheats: ['intronsShortened', 'splicingTogether', 'lariatBranchPoint', 'rnaStretched', 'rnaFolded'],
     params: [P('splicing', 0, M.SPLICING_STEPS.length, 0.01, 1.5, { stepName: (p) => stepText('splicing', M.splicingPhase(p.splicing)) }), P('intron', 1, 2, 1, 1)],
     build: (s) => {
       const m = M.preMrnaModel({ intronScale: 0.12 });
@@ -153,13 +163,14 @@ const ENTRIES = [
   },
   {
     id: 'polII', item: 'rnaPolII', size: 'polII', place: 'nucleus', view: [0.25, 0.45, 1], cheats: ['rnaDnaHybrid', 'bubbleWidth', 'nucleotideBeads', 'capBead'],
-    params: [P('clamp', 0, 1, 0.01, 1), P('transcribed', 0, 60, 1, 12)],
+    params: [P('clamp', 0, 1, 0.01, 1), P('transcribed', 0, NASCENT_MAX, 1, 30)],
     build: (s) => {
       const pol = M.createPolII(s);
       const L = pol.layout;
-      const dna = M.createDna(s, { sequence: PROMOTER + MRNA_DNA.slice(0, 80), path: POL_PATH });
-      // ARN naissant : commence au +1 (début de la 5′UTR) ; coiffe posée vers 20–30 nt
-      const rna = M.createRna(s, { sequence: SEQUENCES.mrna.seq.slice(0, 60), cap: true, segments: [{ id: 'utr5', type: 'utr5', from: MRNA.utr5.start, to: MRNA.utr5.end }, { id: 'cds', type: 'cds', from: MRNA.cds.start, to: 60 }], pickKey: 'molecules.items.preMrna' });
+      const dna = M.createDna(s, { sequence: PROMOTER + geneCodingDna(80), path: POL_PATH });
+      // ARN naissant : préfixe du transcrit primaire (exon 1, puis donneur GU et intérieur de l'intron 1) ;
+      // coiffe posée vers 20–30 nt
+      const rna = M.createRna(s, { ...M.nascentTranscript(NASCENT_MAX), cap: true, pickKey: 'molecules.items.preMrna' });
       const group = new THREE.Group();
       group.add(pol.group, dna.group, rna.group);
       const [c0, c1] = M.CAP_AT_NT.range;
@@ -182,11 +193,17 @@ const ENTRIES = [
         dispose: () => { pol.dispose(); dna.dispose(); rna.dispose(); },
         labels: (st) => {
           const q = parts(st);
-          const d = dna.anchors(q.dnaState);
           const box = GENE.tataBox;
-          const out = [[dna.codingBaseTip(UPSTREAM + Math.round((box.from + box.to) / 2), q.dnaState, new THREE.Vector3()).add(v3(0, 0.5, 0)), t('molecules.sheet.tata', { from: box.from, to: box.to })],
-            [dna.codingBaseTip(UPSTREAM, q.dnaState, new THREE.Vector3()).add(v3(0, 0.5, 0)), '+1'],
-            [d.template5.clone().add(v3(0, -0.4, 0)), t('molecules.items.templateStrand.name')], [d.coding3.clone().add(v3(0, 0.4, 0)), t('molecules.items.codingStrand.name')]];
+          const tip = (strand, i) => dna[`${strand}BaseTip`](Math.max(0, Math.min(dna.length - 1, i)), q.dnaState, new THREE.Vector3());
+          // brins nommés et orientés sur la partie visible (≈ ±25 pb autour du site actif), à la couleur de leur brin
+          const up = q.active - 24, down = dna.length - 2; // aval : bout réel du duplex
+          const out = [[tip('coding', UPSTREAM + Math.round((box.from + box.to) / 2)).add(v3(0, 0.5, 0)), t('molecules.sheet.tata', { from: signed(box.from), to: signed(box.to) })],
+            [tip('coding', UPSTREAM).add(v3(0, 0.5, 0)), '+1'],
+            [tip('coding', up).add(v3(-0.3, 0.35, 0)), '5′', '', STRAND_COLOR.coding], [tip('coding', down).add(v3(0.3, 0.35, 0)), '3′', '', STRAND_COLOR.coding],
+            [tip('template', up).add(v3(-0.3, -0.35, 0)), '3′', '', STRAND_COLOR.template], [tip('template', down).add(v3(0.3, -0.35, 0)), '5′', '', STRAND_COLOR.template],
+            // noms des brins sur le duplex aval, hors de la polymérase, de part et d'autre de la double hélice
+            [tip('coding', down - 9).add(v3(0, 0.85, 0)), t('molecules.items.codingStrand.name'), '', STRAND_COLOR.coding],
+            [tip('template', down - 9).add(v3(0, -0.85, 0)), t('molecules.items.templateStrand.name'), '', STRAND_COLOR.template]];
           if (q.n > 0) {
             const a = rna.anchors(q.rnaState);
             const mid = dna.templateBaseTip(q.active - 4, q.dnaState, new THREE.Vector3());
@@ -210,7 +227,7 @@ const ENTRIES = [
   },
   {
     // Élongation : un curseur de phase ordonné (elongationCycle) ; option de rejet d'un ARNt non apparié avant le bon
-    id: 'ribosome', item: 'ribosome', size: 'ribosome80S', place: 'cytoplasm', view: [-0.65, 0.35, 0.75], rebuild: ['pCodon'],
+    id: 'ribosome', item: 'ribosome', size: 'ribosome80S', place: 'cytoplasm', view: RIBO_VIEW, rebuild: ['pCodon'],
     cheats: ['abcSitesOneCodon', 'ribosomeRatchet', 'hybridStates', 'smallSubunitStylized', 'tunnelShortened', 'aminoAcidBeads', 'trnaEqualArms', 'wobble', 'noPolysome', 'factorsStylized'],
     params: [P('pCodon', 2, PREPRO_LENGTH - 1, 1, 70), P('assembly', 0, 1, 0.01, 1),
       P('reject', 0, 1, 1, 0, { active: (p) => p.assembly >= 0.98 }),
@@ -251,18 +268,27 @@ const ENTRIES = [
   },
   {
     // Maturation : une seule phase ordonnée (maturationPhase) ; le lieu suit la sous-étape
-    id: 'polypeptide', item: 'polypeptide', size: null, place: (p) => (p.maturation > 0 ? M.maturationPhase(p.maturation).place : 'cytoplasm'), reframe: true,
-    cheats: ['aminoAcidBeads', 'proinsulinFold'], credit: true,
+    // taille réelle connue pour la proinsuline repliée seulement (facts.proinsulinSize, d'après l'analogue 2KQP)
+    id: 'polypeptide', item: 'polypeptide', size: (p) => (M.maturationPhase(p.maturation).fold >= 1 && M.maturationPhase(p.maturation).cuts.length < 2 ? 'proinsulin' : null), place: (p) => (p.maturation > 0 ? M.maturationPhase(p.maturation).place : 'cytoplasm'), reframe: true,
+    cheats: ['aminoAcidBeads', 'chainLaidOut', 'proinsulinFold'], credit: true,
     params: [P('visible', 1, 110, 1, 110, { active: (p) => p.maturation === 0 }),
       P('maturation', 0, M.MATURATION_STEPS.length, 0.01, 0, { active: (p) => p.visible === PREPRO_LENGTH, stepName: (p) => stepText('maturation', M.maturationPhase(p.maturation)) }),
       P('lens', 0, 1, 1, 0)],
     build: (s) => {
-      const pp = M.createPolypeptide(s, { folded: M.foldedProinsulin({ firstPrepro: 1 }), path: M.wavyPath({ length: 110 * M.AA_SPACING, amplitude: 1.4, wavelength: 7, seed: 3 }) });
+      // chaîne dépliée en lacets (trois rangées) : cadre compact, perles lisibles dès la vue par défaut
+      const pp = M.createPolypeptide(s, { folded: M.foldedProinsulin({ firstPrepro: 1 }), path: M.serpentinePath({ length: PREPRO_LENGTH * M.AA_SPACING, rows: 3, gap: 7 * M.AA_SPACING, seed: 3 }) });
       pp.labels = (st) => {
         const a = pp.anchors(st);
-        const out = [[a.nTerminus, 'N'], [a.cTerminus, 'C']];
+        const split = (st.cut ?? []).length >= 3; // signal, B–C et C–A coupés : trois chaînes
+        // un N et un C par chaîne après les coupures (B1 / B30, A1 / A21), sinon ceux de la chaîne entière
+        const ends = (id) => {
+          const r = REGIONS.find((x) => x.id === id).prepro;
+          const lab = (pos) => `${CODONS[pos - 1].aa3} ${CODONS[pos - 1].chainLabel}`;
+          return [[pp.residuePosition(r.start - 1, st).add(v3(-0.35, -0.3, 0)), `N · ${lab(r.start)}`], [pp.residuePosition(r.end - 1, st).add(v3(0.35, -0.3, 0)), `C · ${lab(r.end)}`]];
+        };
+        const out = split ? [...ends('bChain'), ...ends('aChain')] : [[a.nTerminus, 'N'], [a.cTerminus, 'C']];
         // après les coupures : nommer les chaînes B et A et le peptide C qui s'en va
-        if ((st.cut ?? []).length >= 3) {
+        if (split) {
           for (const id of ['bChain', 'cPeptide', 'aChain']) {
             const r = REGIONS.find((x) => x.id === id).prepro;
             out.push([pp.residuePosition(Math.round((r.start + r.end) / 2) - 1, st).add(v3(0, 0.12, 0)), t(`molecules.items.region.${id}.name`)]);
@@ -315,9 +341,9 @@ const ENTRIES = [
  * ARNm et ARNt suivent la petite sous-unité ; la chaîne suit le CCA de l'ARNt qui la porte puis le tunnel (60S).
  */
 function buildRibosomeEntry(s, k) {
-  // 60S en coupe au-dessus des sites : plus lisible que les coques seeThrough, qui voilent les ARNt
-  // (contraste de luminance ARNt / arrière-plan, médiane : coupe 2,0 ; seeThrough 1,1)
-  const ribo = M.createRibosome(s, { largeOpacity: 0.16, largeRimAlpha: 0.1, cutaway: true });
+  // 60S en coupe, sans seeThrough (la coque voilait et brûlait) : ligne de vue dégagée vers l'ARNt du site P
+  // depuis la vue par défaut de l'entrée ; la 60S derrière l'ARNt garde son opacité normale
+  const ribo = M.createRibosome(s, { cutaway: { view: RIBO_VIEW } });
   const L = ribo.layout;
   const pCodon = cdsCodon(k), aCodon = cdsCodon(k + 1);
   const mid = pCodon.mrnaStart; // nt du milieu du codon P (index 0-based = mrnaStart)
@@ -507,7 +533,8 @@ function sizeText(sizeKey) {
   if (f.range) v = `${fmt(f.range[0])}–${fmt(f.range[1])}`;
   else if (f.dims) v = f.dims.map(fmt).join(' × ');
   else v = fmt(f.nm);
-  return `≈ ${v} ${unit}${f.verified ? '' : ` (${t('molecules.sheet.unverified')})`}`;
+  const notes = [...(f.verified ? [] : [t('molecules.sheet.unverified')]), ...(f.caveat ? [t(`data.caveat.${f.caveat}`)] : [])];
+  return `≈ ${v} ${unit}${notes.length ? ` (${notes.join(' ; ')})` : ''}`;
 }
 
 function clearScene() {
@@ -642,20 +669,41 @@ function showScale() {
   engine.root.add(lens.group);
   mols.push(lens);
   for (const [o, k] of lens.pickables) picking.register(o, k);
-  // fond : pore nucléaire et granule, à la même échelle
+  // pore nucléaire et granule DANS LE PLAN de la rangée (z = 0), centrés au-dessus d'elle : même échelle pour
+  // toutes (en retrait, la perspective les rapetissait : granule / ribosome 4,8 à l'écran au lieu de ~10)
   const pore = M.createNuclearPore(style);
-  pore.group.position.set(-x / 2 - 6, 9, -40);
+  pore.update({ time: 0 });
   pore.group.rotation.x = Math.PI / 2;
   const granule = M.createGranule(style);
-  granule.group.position.set(x / 2 + 20, 22, -80);
+  granule.update({ time: 0 });
   engine.root.add(pore.group, granule.group);
   mols.push(pore, granule);
-  // cadrage sur la largeur : la rangée occupe ~85 % de la zone libre à droite du panneau
+  const boxOf = (mol) => { mol.group.updateMatrixWorld(true); return visibleBox(mol.group); };
+  const pBox = boxOf(pore), gBox = boxOf(granule);
+  const pSize = pBox.getSize(new THREE.Vector3()), gSize = gBox.getSize(new THREE.Vector3());
+  const GAP = 10;
+  const pairW = pSize.x + GAP + gSize.x;
+  // cadrage : bande d'étiquettes de chaque côté de la rangée (part LBL de la hauteur de vue, pour que les
+  // hauteurs d'étiquettes restent lisibles en pixels), pore et granule au-dessus, tout dans la zone libre
+  const LBL = 0.17;
   const aspect = engine.camera.aspect;
   const panel = Math.min(0.45, (sideRight() + 16) / canvas.clientWidth);
-  const viewW = x / (0.85 * (1 - panel));
-  const dist = viewW / 2 / (Math.tan((engine.camera.fov * Math.PI) / 360) * aspect);
-  const target = v3(-viewW * (panel / 2), 2.6, 0); // centre de la zone libre
+  const tanH = Math.tan((engine.camera.fov * Math.PI) / 360);
+  const rowH = Math.max(...items.map((it) => it.top));
+  const bgH = Math.max(gSize.y, pSize.y);
+  const contentW = Math.max(x, pairW);
+  let viewH = (rowH + bgH) / (1 - 2 * LBL - 0.14);
+  viewH = Math.max(viewH, contentW / (0.9 * (1 - panel)) / aspect);
+  const rowTop = Math.max(rowH + LBL * viewH, lensCenter.y + lensR * 1.3);
+  const bottom = -(LBL + 0.06) * viewH; // sous les étiquettes basses : place de la barre d'aide
+  const place = (mol, b, cx) => mol.group.position.add(v3(cx - (b.min.x + b.max.x) / 2, rowTop - b.min.y, -(b.min.z + b.max.z) / 2));
+  place(pore, pBox, -pairW / 2 + pSize.x / 2);
+  place(granule, gBox, pairW / 2 - gSize.x / 2);
+  const top = rowTop + bgH + 0.06 * viewH; // nom du granule au-dessus
+  viewH = Math.max(viewH, (top - bottom) / 0.98);
+  const viewW = viewH * aspect;
+  const dist = viewH / 2 / tanH;
+  const target = v3(-viewW * (panel / 2), (top + bottom) / 2, 0); // centre de la zone libre
   controls.target.copy(target);
   engine.camera.position.copy(target).addScaledVector(v3(0, 0.12, 1).normalize(), dist);
   engine.camera.near = Math.max(0.02, dist / 300);
@@ -663,7 +711,7 @@ function showScale() {
   controls.update();
   const f = { target, dist };
   setPlace('cytoplasm', dist * 2); // brouillard très allégé : la rangée doit rester lisible de loin
-  current = { entry: null, mols, items, row, lens: { center: lensCenter, r: lensR, hex }, ...f };
+  current = { entry: null, mols, items, row, labelStep: (LBL * viewH) / 7.6, lens: { center: lensCenter, r: lensR, hex }, bg: [[pore, 'nuclearPore'], [granule, 'granule']].map(([m, key]) => { const b = visibleBox(m.group); return [v3((b.min.x + b.max.x) / 2, b.max.y + 1.5, 0), key]; }), ...f };
   if (location.hash.slice(1) !== 'scale') location.hash = 'scale';
   renderPanel();
   $('params').replaceChildren();
@@ -685,7 +733,7 @@ function renderPanel() {
     const e = current.entry;
     $('name').textContent = t(`molecules.entry.${e.id}`);
     $('summary').textContent = t(`molecules.items.${e.item}.summary`);
-    let real = sizeText(e.size);
+    let real = sizeText(typeof e.size === 'function' ? e.size(params[e.id]) : e.size);
     if (real && e.likeTrna) real = `${real} : ${t('molecules.sheet.sizeLikeTrna')}`;
     add(t('molecules.sheet.sizeReal'), real ?? '—');
     if (!real) { note.textContent = t('molecules.sheet.sizeUndocumented'); note.hidden = false; }
@@ -784,7 +832,7 @@ function renderLabels(list) {
   if (sideEl?.isConnected) sideRect = sideEl.getBoundingClientRect();
   while (labelsEl.children.length < list.length) labelsEl.append(document.createElement('span'));
   while (labelsEl.children.length > list.length) labelsEl.lastChild.remove();
-  list.forEach(([pos, text, cls], i) => {
+  list.forEach(([pos, text, cls, color], i) => {
     const el = labelsEl.children[i];
     const s = toScreen(pos);
     // jamais sous le panneau latéral (zone d'exclusion)
@@ -792,6 +840,8 @@ function renderLabels(list) {
     el.style.left = `${s.x}px`;
     el.style.top = `${s.y}px`;
     el.className = cls ?? '';
+    el.style.borderColor = color ?? ''; // étiquette rattachée à un objet par sa couleur (ex. 5′ / 3′ d'un brin)
+    el.style.borderWidth = color ? '2px' : '';
     if (el.textContent !== text) el.textContent = text;
   });
 }
@@ -841,7 +891,7 @@ engine.onFrame((dt) => {
     const st = { ...current.entry.state(params[current.entry.id], time), motion };
     current.mol.update(st);
     if (current.mol.labels) {
-      const list = current.mol.labels(st).map(([p, txt]) => [p.clone().applyMatrix4(current.mol.group.matrixWorld), txt]);
+      const list = current.mol.labels(st).map(([p, txt, cls, color]) => [p.clone().applyMatrix4(current.mol.group.matrixWorld), txt, cls, color]);
       renderLabels(list);
     } else renderLabels([]);
   } else if (current?.mols) {
@@ -866,13 +916,20 @@ engine.onFrame((dt) => {
       const w = (same ? el.offsetWidth : Math.min(9 * 11, text.length * 6.2) + 12) + 6;
       const h = (same ? el.offsetHeight : 14 * Math.ceil(text.length * 6.2 / 99) + 4) + 4;
       const x = it.cx + current.row.position.x;
+      // candidats : chaque hauteur, centrée puis décalée d'un demi-cadre à gauche et à droite ; à défaut
+      // de place libre, le candidat qui recouvre le moins les étiquettes déjà posées
+      const wpp = (2 * current.dist * Math.tan((engine.camera.fov * Math.PI) / 360)) / canvas.clientHeight;
+      const overlap = (b) => placed.reduce((a, q) => a + Math.max(0, Math.min(b.x1, q.x1) - Math.max(b.x0, q.x0)) * Math.max(0, Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0)), 0);
       let best = null;
-      for (const r of rows) {
-        const at = v3(x, r > 0 ? it.top + r : r, 0);
-        const sp = toScreen(at);
-        const b = { x0: sp.x - w / 2, x1: sp.x + w / 2, y0: sp.y - h / 2, y1: sp.y + h / 2 };
-        best = { r, at, b };
-        if (!hit(b)) break;
+      search: for (const r of rows) {
+        for (const dx of [0, -0.6, 0.6]) {
+          const at = v3(x + dx * w * wpp, (r > 0 ? it.top : 0) + r * current.labelStep, 0);
+          const sp = toScreen(at);
+          const b = { x0: sp.x - w / 2, x1: sp.x + w / 2, y0: sp.y - h / 2, y1: sp.y + h / 2 };
+          const o = overlap(b);
+          if (!best || o < best.o) best = { r, at, b, o };
+          if (o === 0) break search;
+        }
       }
       placed.push(best.b);
       labels.push([best.at, text, 'scale']);
@@ -880,6 +937,8 @@ engine.onFrame((dt) => {
     });
     const hx = L.hex.cx + current.row.position.x;
     labels.push([L.center.clone().add(v3(0, L.r * 1.15, 0)), t('molecules.sheet.magnifier', { k: MAGNIFY }), 'scale']);
+    // pore et granule (même plan, au-dessus de la rangée) : nom au-dessus de chacun
+    for (const [pos, key] of current.bg) labels.push([pos, t(`molecules.items.${key}.name`), 'scale']);
     lines.push([v3(hx, L.hex.top, 0), L.center.clone().add(v3(0, -L.r, 0))]);
     renderLabels(labels);
     renderLeaders(lines, [[L.center, L.r]]);

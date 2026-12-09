@@ -434,7 +434,7 @@ test('i18n : toute clé molecules.* citée dans le code existe en fr et en en', 
 
 // ── Phases ordonnées (phases.js) : aucun état interdit atteignable ─────────────────────────────
 import {
-  elongationCycle, boundElongation, splicingPhase, boundSplice, maturationPhase, boundMaturation, maturationState,
+  elongationCycle, boundElongation, splicingPhase, boundSplice, maturationPhase, boundMaturation, maturationState, DISULFIDE_ORDER,
   ELONGATION_STEPS, REJECTION_STEPS, SPLICING_STEPS, MATURATION_STEPS, CLEAVAGE_AFTER, nonCognateCodon, branchIndex, BRANCH_MIN,
 } from '../src/molecules/index.js';
 import { translate, CODONS as CODONS_ALL } from '../src/data/genetic-code.js';
@@ -443,6 +443,7 @@ import { GENE, REGIONS } from '../src/data/insulin.js';
 const grid = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
 const checkElongation = (e, label) => {
   assert.ok(!(e.accommodate > 0) || e.arrive === 1, `${label} : accommodation pendant l'approche`);
+  if (e.step !== 'arrival' && e.step && !e.step.startsWith('wrong') && e.step !== 'rejection') assert.equal(e.arrive, 1, `${label} : état A/T sans anticodon apparié`);
   assert.ok(!(e.transfer > 0) || e.accommodate === 1, `${label} : transfert avant l'accommodation`);
   assert.ok(!(e.translocate > 0) || e.transfer === 1, `${label} : translocation sans transfert`);
   assert.ok(!(e.eExit > 0) || e.translocate === 3, `${label} : sortie du site E avant la translocation`);
@@ -557,8 +558,11 @@ test('maturation : ordre biologique, lieux, coupures après 24, 56 et 89 ; ancie
   let last = -1;
   const check = (r, label) => {
     assert.ok(!(r.fold > 0) || r.signalCut === 1, `${label} : repliement avant la coupure du signal`);
-    assert.ok(r.bridges <= r.fold + 1e-12, `${label} : ponts sur chaîne dépliée`);
-    if (r.cuts.length) assert.ok(r.fold === 1 && r.bridges === 1 && r.place === 'granule', `${label} : coupure hors du granule ou avant le repliement`);
+    assert.ok(r.bridges.every((x) => x <= r.fold + 1e-12), `${label} : ponts sur chaîne dépliée`);
+    // ordre consensus : B19–A20, puis B7–A7, puis A6–A11 (un pont ne commence qu'une fois le précédent formé)
+    const bo = DISULFIDE_ORDER.map((id) => r.bridges[DISULFIDES.findIndex((d) => d.id === id)]);
+    for (let k = 1; k < bo.length; k++) assert.ok(!(bo[k] > 0) || bo[k - 1] >= 1, `${label} : pont ${DISULFIDE_ORDER[k]} avant ${DISULFIDE_ORDER[k - 1]}`);
+    if (r.cuts.length) assert.ok(r.fold === 1 && r.bridges.every((x) => x === 1) && r.place === 'granule', `${label} : coupure hors du granule ou avant le repliement`);
     assert.ok(!(r.trimBC > 0) || r.cuts.includes(56), `${label} : CPE avant PC1/3 (B–C)`);
     assert.ok(!(r.trimCA > 0) || r.cuts.includes(89), `${label} : CPE avant la coupure C–A`);
     assert.ok(!(r.cMove > 0) || (r.cuts.includes(56) && r.cuts.includes(89)), `${label} : peptide C parti encore lié`);
@@ -570,15 +574,20 @@ test('maturation : ordre biologique, lieux, coupures après 24, 56 et 89 ; ancie
     assert.equal(r.place, MATURATION_STEPS[r.stepIndex].place);
   }
   assert.deepEqual(MATURATION_STEPS.map((s) => s.place), ['erLumen', 'erLumen', 'erLumen', 'erLumen', 'golgi', 'granule', 'granule', 'granule', 'granule', 'granule']);
-  const v = [0, 0.4, 1];
+  const v = [0, 0.4, 0.6, 1];
   for (const signalCut of v) for (const fold of v) for (const bridges of v) for (const cut of v) for (const trim of v) for (const cMove of v) {
     const b = boundMaturation({ signalCut, fold, bridges, cut, trim, cMove });
     assert.ok(!(b.fold > 0) || b.signalCut === 1);
-    assert.ok(!(b.cut > 0) || (b.fold === 1 && b.bridges === 1));
-    assert.ok(!(b.trim > 0 || b.cMove > 0) || b.cut === 1);
+    assert.ok(!(b.cut > 0) || (b.fold === 1 && b.bridges.every((x) => x === 1)));
+    assert.ok(!(b.cutCA > 0) || b.cutBC === 1, 'C/A coupée avant B/C');
+    assert.ok(!(b.trimBC > 0) || b.cutBC === 1, 'CPE avant PC1/3 (B/C)');
+    assert.ok(!(b.trimCA > 0) || b.cutCA === 1, 'CPE avant PC1/3 (C/A)');
+    assert.ok(!(b.cMove > 0) || (b.trimBC === 1 && b.trimCA === 1), 'peptide C parti avant la CPE');
     const st = maturationState({ signalCut, fold, bridges, cut, trim, cMove });
     if (st.cut.includes(56)) assert.equal(st.place, 'granule');
     assert.ok(!(st.move[0].amount > 0) || (st.cut.includes(56) && st.cut.includes(89)));
+    assert.ok(!st.cut.includes(89) || st.cut.includes(56), 'ancien paramètre : C/A avant B/C');
+    assert.ok(!(st.move[0].amount > 0) || (st.hide[1].amount === 1 && st.hide[2].amount === 1), 'ancien paramètre : peptide C parti avant la CPE');
   }
 });
 
@@ -607,4 +616,21 @@ test('rôle dibasic : les jonctions B-C et C-A (RR, KR) ont leur propre rôle, r
     for (let p = r.prepro.start; p <= r.prepro.end; p++) assert.equal(residueRole(r.sequence[p - r.prepro.start], p), 'dibasic', `${id} ${p}`);
   }
   assert.ok(style.palette[resolveRole(style, 'dibasic').role], 'repli dibasic résolu');
+});
+
+test('Pol II : le transcrit naissant est un préfixe du transcrit primaire, jamais de l\'ARNm mature', async () => {
+  const { nascentTranscript, preMrnaModel } = await import('../src/molecules/index.js');
+  const { GENE } = await import('../src/data/insulin.js');
+  const pre = preMrnaModel({ intronScale: 1 }).sequence;
+  const mature = SEQUENCES.mrna.seq;
+  const exon1 = GENE.segments[0].length;
+  for (const n of [1, 20, exon1, exon1 + 1, 60, 80]) {
+    const { sequence, segments } = nascentTranscript(n);
+    assert.equal(sequence, pre.slice(0, n), `préfixe du pré-ARNm (${n} nt)`);
+    assert.ok(!/T/.test(sequence), 'pas de T dans un ARN');
+    if (n > exon1) assert.notEqual(sequence, mature.slice(0, n), `${n} nt : pas l'ARNm mature`);
+    assert.ok(!segments.some((g) => g.type === 'cds'), 'aucun segment CDS dans les 80 premiers nt du transcrit');
+  }
+  // après l'exon 1 vient le donneur réel de l'intron 1 (GU…), pas l'exon 2
+  assert.equal(nascentTranscript(exon1 + 6).sequence.slice(exon1), GENE.segments[1].donorRna);
 });

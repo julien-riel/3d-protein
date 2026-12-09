@@ -79,6 +79,18 @@ export function matureMrnaModel() {
  * (6 nt donneur / accepteur, src/data/insulin.js) sont connues ; l'intérieur est marqué N (perle neutre).
  * @returns {{ sequence, segments, mrnaPos: (number|null)[] }}
  */
+/**
+ * Transcrit naissant de la Pol II : les n premiers nt du transcrit primaire (gène INS, introns à leur vraie
+ * longueur, intérieur inconnu en N), jamais l'ARNm mature. → { sequence, segments } (segments rognés à n)
+ */
+export function nascentTranscript(n) {
+  const pre = preMrnaModel({ intronScale: 1 });
+  return {
+    sequence: pre.sequence.slice(0, n),
+    segments: pre.segments.filter((g) => g.from <= n).map((g) => ({ ...g, to: Math.min(g.to, n) })),
+  };
+}
+
 export function preMrnaModel({ intronScale = 0.12 } = {}) {
   const mrna = SEQUENCES.mrna.seq;
   let seq = '';

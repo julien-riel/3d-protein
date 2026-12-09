@@ -33,7 +33,7 @@ function representative(f) {
 
 function size(factId) {
   const f = fact(factId);
-  const s = { factId, nm: representative(f), unit: f.unit, verified: f.verified, key: f.key };
+  const s = { factId, nm: representative(f), unit: f.unit, verified: f.verified, key: f.key, caveat: f.caveat ?? null };
   if (f.unit === 'um') s.nm = representative(f) * 1000;
   if (f.range) s.range = f.range;
   if (f.dims) s.dims = f.dims;
@@ -135,7 +135,8 @@ export const GRANULE_PARTICLES = 220;
 export const GRANULE_PARTICLE_NM = SIZES.proinsulin.nm;
 /**
  * Golgi de la planche (membranes.js, createGolgi) : rayon de la plus grande citerne (unités) et diamètre réel
- * d'une citerne (nm ; docs/SCIENCE.md §5.1, PMC8579194) : le Golgi est dessiné réduit (SCALE_CHEATS golgiScale).
+ * d'une citerne (nm ; ordre de grandeur NON VÉRIFIÉ, docs/SCIENCE.md §5.1) : le Golgi est dessiné réduit
+ * (SCALE_CHEATS golgiScale).
  */
 export const GOLGI_DRAW_RADIUS = 9;
 export const GOLGI_CISTERNA_NM = 700;
@@ -165,6 +166,8 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'trnaEqualArms', params: {} },
   { id: 'factorsStylized', params: {} },
   { id: 'intronsShortened', params: {} },
+  { id: 'splicingTogether', params: {} },
+  { id: 'chainLaidOut', params: {} },
   { id: 'lariatBranchPoint', params: {} },
   { id: 'polyAShortened', params: { real: fact('polyATailLength').value, min: fact('polyATailMedianSteadyState').range[0], max: fact('polyATailMedianSteadyState').range[1] } },
   { id: 'membranesStylized', params: {} },

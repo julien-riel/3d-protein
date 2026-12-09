@@ -72,8 +72,8 @@ export function maturationState(m = {}) {
   let s = m;
   if (!Array.isArray(m.cuts)) {
     const b = boundMaturation(m);
-    const cuts = b.cut >= 0.5 ? [CLEAVAGE_AFTER.bc, CLEAVAGE_AFTER.ca] : [];
-    s = { ...b, cuts, trimBC: b.trim, trimCA: b.trim, place: b.cut > 0 ? 'granule' : b.signalCut > 0 ? 'erLumen' : 'cytoplasm' };
+    const cuts = [...(b.cutBC >= 0.5 ? [CLEAVAGE_AFTER.bc] : []), ...(b.cutCA >= 0.5 ? [CLEAVAGE_AFTER.ca] : [])];
+    s = { ...b, cuts, place: b.cut > 0 ? 'granule' : b.signalCut > 0 ? 'erLumen' : 'cytoplasm' };
   }
   const bc = REGIONS.find((r) => r.id === 'bcJunction').prepro, ca = REGIONS.find((r) => r.id === 'caJunction').prepro;
   const signal = REGIONS.find((r) => r.id === 'signal').prepro;

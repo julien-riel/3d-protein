@@ -23,7 +23,8 @@
  *
  *   createRibosome(style, { seed, emphasis, largeOpacity, smallOpacity, largeRimAlpha, cutaway,
  *                           largeSeeThrough, smallSeeThrough }) → {   (*SeeThrough : contenu visible au travers)
- *     cutaway : 60S ouverte en façade (+z) au-dessus des sites (vue en coupe : ARNt lisibles) ;
+ *     cutaway : true → 60S ouverte en façade (+z) au-dessus des sites (vue en coupe : ARNt lisibles) ;
+ *               { view: [x, y, z] } → en plus, ligne de vue dégagée vers l'ARNt du site P depuis cette direction ;
  *     group, small (40S, Mesh), large (60S, Mesh), layout,
  *     update(state), anchor(name, state?, out) (ex. 'sites.A', 'ptc', 'tunnelExit'), pickables, dispose()
  *   }
@@ -151,7 +152,7 @@ function smallSubunitSdf() {
   return f;
 }
 
-function largeSubunitSdf(L, { cutaway = false } = {}) {
+function largeSubunitSdf(L, { cutaway = false, view = null } = {}) {
   const core = ellipsoid([0, 1.6, -0.2], [2.35, 1.5, 2.0]);
   const cp = ellipsoid([0.15, 2.92, -0.25], [0.72, 0.52, 0.72]);                // protubérance centrale
   const l1 = capsule([-1.85, 1.85, 0.2], [-2.55, 2.4, 0.7], 0.45, 0.3);         // tige L1
@@ -170,8 +171,19 @@ function largeSubunitSdf(L, { cutaway = false } = {}) {
   const t = L.tunnel.map((p) => [p.x, p.y, p.z]);
   const out = L.tunnelExit.clone().addScaledVector(L.tunnelExitNormal, 0.6);
   f = subtract(f, chain([...t, [out.x, out.y, out.z]], 0.13), 0.06);           // tunnel de sortie
-  // vue en coupe : fenêtre ouverte dans la face avant (+z) au-dessus des sites A, P, E, pour voir les ARNt
-  if (cutaway) f = subtract(f, box([-0.1, 1.45, 1.95], [1.95, 1.25, 1.45]), 0.25);
+  // vue en coupe : fenêtre arrondie dans la face avant (+z) au-dessus des sites A, P, E, pour voir les ARNt
+  if (cutaway) f = subtract(f, box([-0.1, 1.45, 1.95], [1.95, 1.25, 1.45], 0.35), 0.4);
+  // ligne de vue dégagée vers l'ARNt du site P (direction `view`, vers la caméra) : rien de la 60S entre
+  // la caméra et l'ARNt ; la 60S reste derrière lui. Capsules étirées depuis l'anticodon, le milieu, le coude, le CCA
+  if (cutaway && view) {
+    const d = new THREE.Vector3(...view).normalize();
+    const a = L.anticodon.P, c = L.cca.P;
+    const mid = a.clone().lerp(c, 0.5), elbow = a.clone().lerp(c, 0.75).addScaledVector(L.elbowDir, 0.6);
+    for (const p of [a, mid, elbow, c]) {
+      const q = p.clone().addScaledVector(d, 7);
+      f = subtract(f, capsule([p.x, p.y, p.z], [q.x, q.y, q.z], 0.62), 0.35);
+    }
+  }
   return f;
 }
 
@@ -184,9 +196,13 @@ export function ribosomeGeometries() {
   };
 }
 
-/** 60S en coupe (fenêtre sur les sites, face +z) : géométrie partagée, option cutaway de createRibosome. */
-export function largeCutawayGeometry() {
-  return sharedGeometry('ribosome:60S:v4:cut', () => meshSdf(largeSubunitSdf(ribosomeLayout(), { cutaway: true }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11 }));
+/**
+ * 60S en coupe (fenêtre sur les sites, face +z ; option view : ligne de vue dégagée vers l'ARNt du site P) :
+ * géométrie partagée, option cutaway de createRibosome (true ou { view: [x, y, z] }).
+ */
+export function largeCutawayGeometry(view = null) {
+  const key = `ribosome:60S:v5:cut${view ? `:${view.map((v) => v.toFixed(3)).join(',')}` : ''}`;
+  return sharedGeometry(key, () => meshSdf(largeSubunitSdf(ribosomeLayout(), { cutaway: true, view }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 92, bumps: BUMPS, seed: 11 }));
 }
 
 /** Pose de chaque sous-unité pour un état (fonction pure). */
@@ -217,7 +233,7 @@ export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpac
   // *SeeThrough : coque qui n'écrit pas la profondeur pendant sa passe de couleur (option seeThrough du style)
   const small = style.mesh(geos.small, 'ribosome40S', { emphasis, ...(smallOpacity != null && { opacity: smallOpacity }), ...(smallSeeThrough && { seeThrough: true }) });
   // largeRimAlpha : liseré de Fresnel réduit pour voir les ARNt au travers de la 60S (option rimAlpha du style)
-  if (cutaway) { releaseGeometry(geos.large); geos.large = largeCutawayGeometry(); }
+  if (cutaway) { releaseGeometry(geos.large); geos.large = largeCutawayGeometry(cutaway.view ?? null); }
   const large = style.mesh(geos.large, 'ribosome60S', { emphasis, ...(largeOpacity != null && { opacity: largeOpacity }), ...(largeRimAlpha != null && { rimAlpha: largeRimAlpha }), ...(largeSeeThrough && { seeThrough: true }) });
   small.name = 'ribosome:40S';
   large.name = 'ribosome:60S';

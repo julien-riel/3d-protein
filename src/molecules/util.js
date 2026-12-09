@@ -88,6 +88,34 @@ export function wavyPath({ length = 20, amplitude = 0.3, wavelength = 6, depth =
 }
 
 /**
+ * Chemin en lacets (aller-retour sur `rows` rangées horizontales reliées par des demi-tours), centré sur
+ * l'origine (déterministe) : une longue chaîne tient dans un cadre compact.
+ * @param {object} o  length, rows, gap (écart entre rangées), depth (ondulation en z), seed
+ */
+export function serpentinePath({ length = 20, rows = 3, gap = 2, depth = 0.4, seed = 1 } = {}) {
+  const r = gap / 2;
+  const row = Math.max(gap, (length - (rows - 1) * Math.PI * r) / rows);
+  const pts = [];
+  const step = gap / 4;
+  const y0 = ((rows - 1) * gap) / 2;
+  for (let k = 0; k < rows; k++) {
+    const dir = k % 2 ? -1 : 1, y = y0 - k * gap;
+    const n = Math.ceil(row / step);
+    for (let i = 0; i <= n; i++) {
+      const x = dir * (-row / 2 + (i / n) * row);
+      pts.push(new THREE.Vector3(x, y + 0.15 * gap * noise1(x / 3 + k * 7.1, seed), depth * noise1(x / 4 + k * 3.3, seed ^ 0x5bd1)));
+    }
+    if (k < rows - 1) { // demi-tour vers la rangée suivante
+      for (let j = 1; j < 6; j++) {
+        const a = (j / 6) * Math.PI;
+        pts.push(new THREE.Vector3(dir * (row / 2 + r * Math.sin(a)), y - r + r * Math.cos(a), 0));
+      }
+    }
+  }
+  return new Path(pts);
+}
+
+/**
  * Repère le long d'un chemin : t tangente, n normale (projection de `up`), b = t × n.
  * Fonction pure de s : pas de transport parallèle accumulé.
  */

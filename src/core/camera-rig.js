@@ -149,21 +149,43 @@ export class CameraRig {
   /** Acteurs à garder hors de l'interface : fn() -> [{ center: Vector3, radius, role? }] (null : aucun). */
   setSubjects(fn) { this._subjects = fn ?? null; }
 
-  /** Boîte écran (NDC) d'une sphère vue par `cam` : { x0, y0, x1, y1, ry, d } ou null derrière la caméra. */
-  _box(cam, center, radius) {
+  /**
+   * Boîte écran (NDC) d'un acteur vu par `cam` : { x0, y0, x1, y1, ry, d } ou null derrière la caméra.
+   * Avec `points` (sommets échantillonnés, monde) : boîte serrée de la forme réelle ; sinon boîte de la sphère.
+   */
+  _box(cam, center, radius, points = null) {
     const fwd = cam.getWorldDirection(this._pb);
     const rel = this._pa.copy(center).sub(cam.position);
     const d = rel.dot(fwd);
     if (d <= 0.5) return null;
+    if (points?.length) {
+      cam.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ok = true;
+      for (const q of points) {
+        if (this._pa.copy(q).sub(cam.position).dot(fwd) <= 0.1) { ok = false; break; }
+        const n = this._ndc.copy(q).project(cam);
+        x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y);
+      }
+      if (ok) return { x0, x1, y0, y1, ry: (y1 - y0) / 2, d };
+    }
     const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
     const n = this._ndc.copy(center).project(cam);
     const ry = radius / (d * tv), rx = ry / cam.aspect;
     return { x0: n.x - rx, x1: n.x + rx, y0: n.y - ry, y1: n.y + ry, ry, d };
   }
 
+  /**
+   * Boîte (NDC) d'une masse ou d'un brin qui traverse l'image : plus de 70 % de la largeur ou 85 % de la
+   * hauteur, ou forme allongée (rapport > 3) sur plus de 40 % de l'image. Ni le cadreur ni uiScan ne la composent.
+   */
+  static spansFrame(b) {
+    const w = b.x1 - b.x0, h = b.y1 - b.y0;
+    return w > 1.4 || h > 1.7 || (w > 0.8 && w > 3 * h) || (h > 0.8 && h > 3 * w);
+  }
+
   /** Part de la boîte écran d'un acteur couverte par les zones d'interface (0..1). */
   uiOverlap(subject, cam = this.camera) {
-    const b = this._box(cam, subject.center, subject.radius);
+    const b = this._box(cam, subject.center, subject.radius, subject.points);
     if (!b) return 0;
     const area = Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
     let cover = 0;
@@ -178,7 +200,8 @@ export class CameraRig {
   /**
    * Visite guidée : décale la caméra (`out`, orientation de `v`) pour sortir les acteurs des zones
    * d'interface ; recule (au plus ×1,8) si le décalage seul ne suffit pas sans couper l'autre bord.
-   * Les acteurs très grands à l'écran (> 60 % de la hauteur, masses de fond) ne sont pas composés.
+   * Les masses qui traversent l'image (> 70 % de la largeur ou > 85 % de la hauteur) ne sont pas composées ;
+   * boîte serrée des sommets de chaque acteur (subject.points) quand le fournisseur la donne.
    */
   _avoidUi(v, out, target) {
     const list = this._subjects?.();
@@ -202,8 +225,9 @@ export class CameraRig {
       const need = { px: 0, nx: 0, py: 0, ny: 0 };
       let roomPx = 1e3, roomNx = 1e3, roomPy = 1e3, roomNy = 1e3;
       for (const s of list) {
-        const b = this._box(p, s.center, s.radius);
-        if (!b || b.ry > 0.6) continue;
+        const b = this._box(p, s.center, s.radius, s.points);
+        // masses et brins qui traversent l'image : impossibles à sortir du panneau, ils ne commandent pas le cadrage
+        if (!b || CameraRig.spansFrame(b)) continue;
         // poids de présence : part de la boîte dans l'image (un acteur à peine entré compte peu ; un acteur
         // hors champ ne compte pas : on ne « chasse » pas ce qui sort)
         const fin = (Math.max(0, Math.min(1, b.x1) - Math.max(-1, b.x0)) * Math.max(0, Math.min(1, b.y1) - Math.max(-1, b.y0)))

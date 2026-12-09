@@ -8,6 +8,62 @@ const lab = (hex) => linearToOklab(srgbToLinear(hexToSrgb(hex)));
 export function installDebug(a) {
   const THREE_V = a.engine.camera.position.constructor;
   const H = {};
+  // pixels d'un rôle : image avec et sans les objets de ce rôle (bloom coupé), écart > 2/255 ; indépendant
+  // de la passe de masque (qui ne dessine pas les InstancedMesh). Tableau à la résolution de l'écran.
+  const roleMask = (role) => {
+    const e = a.engine, post = e.post, k = post.bloom.strength;
+    const objs = [];
+    e.root.traverse((o) => { if (o.isMesh && o.visible && o.userData.role === role) objs.push(o); });
+    if (!objs.length) return null;
+    post.bloom.strength = 0;
+    e.render(); const A = readScreen();
+    objs.forEach((o) => { o.visible = false; });
+    e.render(); const B = readScreen();
+    objs.forEach((o) => { o.visible = true; });
+    post.bloom.strength = k; e.render();
+    const m = new Uint8Array(A.W * A.H);
+    for (let i = 0; i < m.length; i++) {
+      const j = i * 4;
+      m[i] = Math.max(Math.abs(A.px[j] - B.px[j]), Math.abs(A.px[j + 1] - B.px[j + 1]), Math.abs(A.px[j + 2] - B.px[j + 2])) > 2 ? 1 : 0;
+    }
+    return { m, W: A.W, H: A.H };
+  };
+  const readScreen = () => {
+    const gl = a.engine.renderer.getContext(), W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight;
+    const px = new Uint8Array(W * Hh * 4);
+    gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return { px, W, H: Hh };
+  };
+  /**
+   * Apport réel du bloom : image rendue avec et sans bloom (même pose), écart par pixel (0..255, max des
+   * canaux). Renvoie la part de l'image à plus de `thr`/255, l'écart max ; avec `role` : part des pixels
+   * de l'objet touchés (`onObject`) et halo autour de lui (pixels touchés hors de l'objet, rapportés à la
+   * surface de l'objet : `halo`).
+   */
+  H.bloomDiff = (role = null, thr = 10) => {
+    const e = a.engine, post = e.post, k = post.bloom.strength;
+    post.bloom.strength = 0; e.render();
+    const A = readScreen();
+    post.bloom.strength = k; e.render();
+    const B = readScreen();
+    const mk = role ? roleMask(role) : null;
+    if (role && !mk) return 'no mesh';
+    let n = 0, mx = 0, objN = 0, objHit = 0, halo = 0;
+    for (let y = 0; y < A.H; y++) for (let x = 0; x < A.W; x++) {
+      const i = (y * A.W + x) * 4;
+      const d = Math.max(B.px[i] - A.px[i], B.px[i + 1] - A.px[i + 1], B.px[i + 2] - A.px[i + 2]);
+      if (d > mx) mx = d;
+      const hit = d > thr;
+      if (hit) n++;
+      if (mk) {
+        const inObj = mk.m[Math.floor(y * mk.H / A.H) * mk.W + Math.floor(x * mk.W / A.W)];
+        if (inObj) { objN++; if (hit) objHit++; } else if (hit) halo++;
+      }
+    }
+    const out = { image: +(n / (A.W * A.H)).toFixed(4), max: mx };
+    if (mk) Object.assign(out, { role, pixels: objN, onObject: +(objHit / Math.max(1, objN)).toFixed(4), halo: +(halo / Math.max(1, objN)).toFixed(4) });
+    return out;
+  };
   H.crowd = () => {
     const cam = a.engine.camera;
     cam.updateMatrixWorld();
@@ -50,33 +106,21 @@ export function installDebug(a) {
     post.bloom.strength = 0;
     e.render();
     post.bloom.strength = strength;
-    let mesh = null;
-    e.root.traverse((o) => { if (!mesh && o.isMesh && !o.isInstancedMesh && o.userData.role === role) mesh = o; });
-    if (!mesh) return 'no mesh';
-    mesh.geometry.computeBoundingBox();
-    const bb = mesh.geometry.boundingBox, cam = e.camera;
-    let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
-    for (let i = 0; i < 8; i++) {
-      const v = new THREE_V(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(mesh.matrixWorld).project(cam);
-      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
-    }
     const W = post.size.x, Hh = post.size.y;
-    const X0 = Math.max(0, Math.floor((x0 + 1) / 2 * W)), X1 = Math.min(W, Math.ceil((x1 + 1) / 2 * W));
-    const Y0 = Math.max(0, Math.floor((y0 + 1) / 2 * Hh)), Y1 = Math.min(Hh, Math.ceil((y1 + 1) / 2 * Hh));
-    const w = X1 - X0, h = Y1 - Y0;
-    if (w <= 0 || h <= 0) return 'off screen';
-    const col = new Uint16Array(w * h * 4), mask = new Uint8Array(w * h * 4);
-    r.readRenderTargetPixels(post.fullA, X0, Y0, w, h, col);
-    r.readRenderTargetPixels(post.maskRT, X0, Y0, w, h, mask);
+    const col = new Uint16Array(W * Hh * 4);
+    r.readRenderTargetPixels(post.fullA, 0, 0, W, Hh, col);
+    const mk = roleMask(role);
+    e.render();
+    if (!mk) return 'no mesh';
     const f = (b) => { const s = b >> 15, ex = (b >> 10) & 31, m = b & 1023; return (s ? -1 : 1) * (ex === 0 ? m / 1024 * 2 ** -14 : (1 + m / 1024) * 2 ** (ex - 15)); };
     let n = 0, over = 0;
-    for (let i = 0; i < w * h; i++) {
-      if (mask[i * 4] < 128) continue;
+    for (let i = 0; i < W * Hh; i++) {
+      if (!mk.m[Math.floor(Math.floor(i / W) * mk.H / Hh) * mk.W + Math.floor((i % W) * mk.W / W)]) continue;
       n++;
       const L = 0.2126729 * f(col[i * 4]) + 0.7151522 * f(col[i * 4 + 1]) + 0.072175 * f(col[i * 4 + 2]);
       if (L > post.bloom.threshold) over++;
     }
-    return { role, pixels: n, over: +(over / Math.max(1, n)).toFixed(3), box: [X0, Y0, w, h] };
+    return { role, pixels: n, over: +(over / Math.max(1, n)).toFixed(3) };
   };
   H.center = (role) => {
     let mesh = null;
@@ -190,13 +234,43 @@ export function installDebug(a) {
    * Pipette au « centre éclairé » : dans un carré de ±span px autour du centre projeté (pas de 4 px),
    * le point au 80e centile de clarté (la zone éclairée, sans le cœur des reflets), moyenné sur 7 × 7 px.
    */
-  H.swatchLit = (role, span = 40) => {
-    const c = H.center(role);
-    if (!c) return null;
-    const pts = [];
-    for (let dy = -span; dy <= span; dy += 4) for (let dx = -span; dx <= span; dx += 4) pts.push([c[0] + dx, c[1] + dy]);
-    const Ls = H.pick(pts).map((h, i) => [lab(h)[0], pts[i]]).sort((x, y) => x[0] - y[0]);
-    return H.swatch(role, 3, Ls[Math.floor(Ls.length * 0.8)][1]);
+  /**
+   * Pipette au « centre éclairé » (§8.2) : parmi les points de l'acteur seul sur le rayon (hors recouvrement),
+   * ceux dont la normale est la plus proche de normalize(V + 0,8 L) ; moyenne OKLab des 5 meilleurs.
+   */
+  H.swatchLit = (role) => {
+    const e = a.engine, cam = e.camera;
+    e.render();
+    const subs = a.rig._subjects?.() ?? [];
+    const objs = subs.map((x) => x.object);
+    const s = subs.find((x) => x.role === role);
+    if (!s) return null;
+    const b = a.rig._box(cam, s.center, s.radius, s.points);
+    if (!b) return null;
+    // la lumière est donnée en espace caméra (materials.js) : passage au monde
+    const L = new THREE_V(...a.style.lightDir).normalize().transformDirection(cam.matrixWorld);
+    const rc = new a.picking.raycaster.constructor();
+    const cand = [];
+    for (let i = 1; i < 30; i++) for (let j = 1; j < 30; j++) {
+      const x = b.x0 + (b.x1 - b.x0) * i / 30, y = b.y0 + (b.y1 - b.y0) * j / 30;
+      if (Math.abs(x) > 0.97 || Math.abs(y) > 0.97) continue;
+      rc.setFromCamera({ x, y }, cam);
+      const hits = rc.intersectObjects(objs, false);
+      if (!hits.length || hits[0].object !== s.object || hits.some((h) => h.object !== s.object) || !hits[0].face) continue;
+      const n = hits[0].face.normal.clone().transformDirection(s.object.matrixWorld);
+      const V = cam.position.clone().sub(hits[0].point).normalize();
+      if (n.dot(V) < 0) n.negate(); // face vue de l'avant
+      const want = V.clone().addScaledVector(L, 0.8).normalize();
+      cand.push([n.dot(want), [(x + 1) / 2 * innerWidth, (1 - y) / 2 * innerHeight]]);
+    }
+    if (cand.length < 5) return null;
+    cand.sort((p, q) => q[0] - p[0]);
+    const best = cand.slice(0, 5).map((c) => c[1]);
+    const labs = H.pick(best).map(lab);
+    const m = [0, 1, 2].map((k) => labs.reduce((p, q) => p + q[k], 0) / labs.length);
+    const ref = lab(a.style.palette[role]);
+    const C = Math.hypot(m[1], m[2]), refC = Math.hypot(ref[1], ref[2]);
+    return { role, at: best[0], dE: +Math.hypot(m[0] - ref[0], m[1] - ref[1], m[2] - ref[2]).toFixed(3), L: +m[0].toFixed(3), C: +C.toFixed(3), refL: +ref[0].toFixed(3), refC: +refC.toFixed(3), dC: +(C - refC).toFixed(3), n: cand.length };
   };
   /** Rôle de l'acteur mis au point à l'instant courant (le plus proche du point focal). */
   H.focused = () => {
@@ -247,8 +321,8 @@ export function installDebug(a) {
       a.seek(t);
       if (a.engine.veil > 0.3) continue;
       for (const s of a.rig._subjects?.() ?? []) {
-        const b = a.rig._box(a.engine.camera, s.center, s.radius);
-        if (!b || b.ry > 0.6) continue;
+        const b = a.rig._box(a.engine.camera, s.center, s.radius, s.points);
+        if (!b || a.rig.constructor.spansFrame(b)) continue; // masses et brins qui traversent l'image (comme le rig)
         const fin = (Math.max(0, Math.min(1, b.x1) - Math.max(-1, b.x0)) * Math.max(0, Math.min(1, b.y1) - Math.max(-1, b.y0))) / Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
         if (fin < 0.5) continue; // sorti à plus de moitié par le bord de l'image
         const f = a.rig.uiOverlap(s);
@@ -286,47 +360,58 @@ export function installDebug(a) {
     return { role, pixels: n, over: +(over / Math.max(1, n)).toFixed(4) };
   };
   /**
-   * Objets flous contre acteur net : luminance moyenne à l'écran des pixels de chaque acteur (grille 9 × 9
-   * sur sa boîte, points où le rayon touche cet objet en premier), rapportée à celle de l'acteur au foyer.
-   * Renvoie l'acteur net et le pire rapport parmi les acteurs hors du plan net.
+   * Objets flous contre acteur net. Pour chaque acteur : points de sa boîte écran où le rayon le touche en
+   * premier (grille 12 × 12) ; cercle de flou de chaque point par la formule du flou de profondeur
+   * (post.js, cocAt) ; luminance lue à l'écran (pipette). Net : l'acteur au plus petit flou médian ;
+   * flous : médiane du cercle > 1,6 pixel réduit. Renvoie le pire rapport flou / net et la liste.
    */
   H.blurLum = () => {
-    const e = a.engine, cam = e.camera;
+    const e = a.engine, cam = e.camera, post = e.post, sh = post.shared;
     e.render();
-    const rc = new (a.picking.raycaster?.constructor ?? Object)();
-    if (!rc.setFromCamera) return 'raycaster absent';
+    const rc = new a.picking.raycaster.constructor();
     const fwd = cam.getWorldDirection(new THREE_V());
     const all = a.rig._subjects?.() ?? [];
     const objs = all.map((s) => s.object);
-    const focus = e.focusDepth();
+    const focus = sh.uFocus.value, range = sh.uRange.value;
+    const cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
     const list = [];
     for (const s of all) {
-      const b = a.rig._box(cam, s.center, s.radius);
+      const b = a.rig._box(cam, s.center, s.radius, s.points);
       if (!b || b.x1 < -1 || b.x0 > 1 || b.y1 < -1 || b.y0 > 1) continue;
-      const pts = [];
-      for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) {
-        const x = b.x0 + (b.x1 - b.x0) * i / 10, y = b.y0 + (b.y1 - b.y0) * j / 10;
+      const pts = [], cocs = [];
+      for (let i = 1; i < 13; i++) for (let j = 1; j < 13; j++) {
+        const x = b.x0 + (b.x1 - b.x0) * i / 13, y = b.y0 + (b.y1 - b.y0) * j / 13;
         if (Math.abs(x) > 0.98 || Math.abs(y) > 0.98) continue;
         rc.setFromCamera({ x, y }, cam);
-        const hit = rc.intersectObjects(objs, false)[0];
-        if (hit?.object === s.object) pts.push([(x + 1) / 2 * innerWidth, (1 - y) / 2 * innerHeight]);
+        const hits = rc.intersectObjects(objs, false), hit = hits[0];
+        // seulement les points où l'acteur est seul sur le rayon (une coque translucide devant un autre
+        // acteur montrerait la luminance de celui-ci)
+        if (hit?.object !== s.object || hits.some((h) => h.object !== s.object)) continue;
+        const z = hit.point.clone().sub(cam.position).dot(fwd);
+        cocs.push(cocK * Math.max(0, Math.abs(z - focus) - range) / z);
+        pts.push([(x + 1) / 2 * innerWidth, (1 - y) / 2 * innerHeight]);
       }
       if (pts.length < 4) continue;
       const Y = H.pick(pts).map((h) => lab(h)[0] ** 3);
-      const d = s.center.clone().sub(cam.position).dot(fwd);
-      list.push({ role: s.role, d, y: Y.reduce((p, q) => p + q, 0) / Y.length, gap: Math.max(0, Math.abs(d - focus) - s.radius) });
+      const Yb = Y.filter((_, k) => cocs[k] > 4); // parties franchement floues (cercle > 4 pixels, comme le shader)
+      cocs.sort((p, q) => p - q);
+      // acteur qui traverse le plan net (sommets à moins de range du plan) : net en partie, pas « flou »
+      const crosses = (s.points ?? []).some((q) => Math.abs(q.clone().sub(cam.position).dot(fwd) - focus) <= range);
+      list.push({ role: s.role, crosses, coc: +cocs[cocs.length >> 1].toFixed(2), y: +(Y.reduce((p, q) => p + q, 0) / Y.length).toFixed(4), n: pts.length,
+        yb: Yb.length >= 4 ? +(Yb.reduce((p, q) => p + q, 0) / Yb.length).toFixed(4) : null });
     }
     if (!list.length) return null;
-    list.sort((p, q) => p.gap - q.gap);
+    list.sort((p, q) => p.coc - q.coc);
     const sharp = list[0];
-    const range = e.post.settings.dof.range;
     let worst = null;
     for (const s of list.slice(1)) {
-      if (s.gap < range + 2.5) continue;
-      const r = s.y / Math.max(1e-4, sharp.y);
+      // flou entier (cercle médian > 1,6 px, ne traverse pas le plan net) ; sinon ses seules parties > 3 px
+      const y = s.coc > 1.6 && !s.crosses ? s.y : s.yb;
+      if (y == null) continue;
+      const r = y / Math.max(1e-4, sharp.y);
       if (!worst || r > worst.ratio) worst = { role: s.role, ratio: +r.toFixed(2) };
     }
-    return { sharp: sharp.role, worst };
+    return { sharp: sharp.role, worst, list };
   };
   /**
    * Repère de survol / sélection : met `role` en surbrillance (v = 0,5 survol, 1 sélection), lit les pixels

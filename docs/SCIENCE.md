@@ -313,7 +313,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
 
 - **Coiffe 5'**
   - **Acteurs** : enzyme de coiffage (triphosphatase et guanylyltransférase) et méthyltransférase.
-  - **Ce qui se passe** : une 7-méthylguanosine est ajoutée à l'extrémité 5' par une liaison **5'-5' triphosphate** (m⁷GpppN). Elle est posée tôt, dès que l'ARN naissant émerge de la polymérase (≈ 20–30 nt : **non vérifié**, valeur de manuel).
+  - **Ce qui se passe** : une 7-méthylguanosine est ajoutée à l'extrémité 5' par une liaison **5'-5' triphosphate** (m⁷GpppN). Elle est posée tôt, dès que l'ARN naissant émerge de la polymérase : l'essentiel de la coiffe se forme quand le transcrit passe de 20 à 30 nt [Rasmussen & Lis 1993, *PNAS*, PMID 8367444, résumé consulté]. **Réserve** : mesuré sur trois gènes de choc thermique de drosophile (hsp70, hsp27, hsp26), pas sur un gène humain.
   - **Rôles** : protection contre la dégradation, export, reconnaissance par eIF4E pour la traduction.
 - **Épissage**
   - **Acteurs** : le splicéosome, formé des snRNP U1, U2, U4/U6 et U5 et de nombreuses protéines.
@@ -371,12 +371,12 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   3. La **liaison peptidique** se forme : la chaîne naissante passe de l'ARNt du site P à l'acide aminé de l'ARNt du site A. La réaction est catalysée par l'**ARN ribosomique** : le ribosome est un ribozyme [PDB-101 « Ribosome », motm 121].
   4. **eEF2·GTP** fait avancer l'ARNm d'**un codon (3 nt)**. Les ARNt passent de A à P et de P à E, puis l'ARNt déchargé quitte le site E.
   - La chaîne s'allonge de l'**extrémité N vers l'extrémité C** et sort par le **tunnel de sortie** de la grande sous-unité.
-- **Ordres de grandeur** : ≈ **5,6 acides aminés/s** dans les cellules de mammifère [Ingolia et al. 2011, PMID 22056041, texte intégral]. Le décodage chez l'humain est environ **10 fois plus lent** et plus fidèle que chez les bactéries [Holm et al. 2023, PMID 37020024]. La traduction de la préproinsuline prend **moins de 20 s** [PMID 30230185]. Tunnel de sortie ≈ 30–40 acides aminés en conformation étendue : **non vérifié** (valeur de manuel). Taux d'erreur de traduction ≈ 1/10⁴ par codon : **non vérifié**.
+- **Ordres de grandeur** : ≈ **5,6 acides aminés/s** dans les cellules de mammifère [Ingolia et al. 2011, PMID 22056041, texte intégral]. Le décodage chez l'humain est environ **10 fois plus lent** et plus fidèle que chez les bactéries [Holm et al. 2023, PMID 37020024]. La traduction de la préproinsuline prend **moins de 20 s** [PMID 30230185]. Tunnel de sortie ≈ 30–40 acides aminés en conformation étendue : la **borne haute** est sourcée (le segment de chaîne naissante protégé par la grande sous-unité mesure environ 39 acides aminés [Blobel & Sabatini 1970, *J Cell Biol*, PMID 5458992, résumé consulté ; ribosomes de foie de rat, protéolyse ménagée]) ; la **borne basse** (30 aa) reste **non vérifiée** (valeur de manuel). Taux d'erreur de traduction ≈ 1/10⁴ par codon : **non vérifié**.
 - **Polysomes** : plusieurs ribosomes traduisent le même ARNm en même temps. Pour l'insuline, ce sont des **polysomes liés à la membrane** du RE [Itoh & Okamoto 1980, PMID 6985712].
 - **Appariement bancal (wobble)** : la 3e base du codon peut s'apparier de façon non Watson-Crick avec la 1re base de l'anticodon ; un même ARNt lit alors plusieurs codons. Exemple : le codon GCC (Ala) peut être lu par l'ARNt-Ala d'anticodon IGC (inosine en 34). Règle de Crick (1966), **non re-vérifiée en source primaire** ; la planche dessine un appariement strictement complémentaire (tricherie déclarée « wobble »).
 
 #### 5c. Terminaison
-- **Acteurs** : **eRF1** (UniProt P62495), qui imite un ARNt et reconnaît les 3 codons stop ; **eRF3** (GSPT1, P15170, une GTPase) ; ABCE1 pour le recyclage (**non vérifié** ici).
+- **Acteurs** : **eRF1** (UniProt P62495), qui imite un ARNt (forme et dimensions d'ensemble proches d'un ARNt ; domaines 1, 2 et 3 ↔ boucle de l'anticodon, tige acceptrice et tige T [Song et al. 2000, *Cell*, PMID 10676813, résumé consulté]) et reconnaît les 3 codons stop ; **eRF3** (GSPT1, P15170, une GTPase) ; ABCE1 pour le recyclage (**non vérifié** ici).
 - **Ce qui se passe** : le codon **UAG** (position 390–392) arrive dans le site A. eRF1·eRF3·GTP s'y fixe, la chaîne est hydrolysée et libérée, puis les sous-unités sont recyclées. **Aucun ARNt ne reconnaît le codon stop.**
 - **Lieu (5a–5c)** : cytosol au début, puis **surface du RE rugueux** pour l'insuline (étape 6).
 - **À retenir (lycée)** : le ribosome lit l'ARNm par **codons de 3 nucléotides**, de 5' vers 3'. Chaque codon est reconnu par l'anticodon d'un ARNt chargé. La protéine se construit de l'extrémité N vers l'extrémité C, du premier AUG jusqu'au codon stop.
@@ -533,7 +533,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Vésicules du Golgi (COPI, COPII) | ≈ 50–100 nm ; COPII ≈ 60–70 nm (plantes et algues, tomographie) | **non vérifié** pour les cellules de mammifère (résultat de recherche seulement) |
 | Espace périnucléaire (entre les deux membranes de l'enveloppe) | ≈ 30–50 nm | **non vérifié** (valeur de manuel) |
 | Lumière du RE (épaisseur d'une citerne) | ≈ 30–60 nm | **non vérifié** (valeur de manuel) |
-| Tunnel de sortie du ribosome | ≈ 8–10 nm de long, 1–2 nm de large ; 30–40 aa | longueur : **non vérifié** (valeur de manuel) ; capacité : facts exitTunnelCapacity |
+| Tunnel de sortie du ribosome | ≈ 8–10 nm de long, 1–2 nm de large ; 30–40 aa | longueur : **non vérifié** (valeur de manuel ; Voss et al. 2006, PMID 16784753, consulté : le résumé ne donne aucune longueur) ; capacité : borne haute ≈ 39 aa [PMID 5458992], borne basse non vérifiée (facts exitTunnelCapacity) |
 | Pore nucléaire : limite de diffusion passive | ≈ 40–60 kDa (barrière douce, pas un seuil net) | **non vérifié** (valeur de manuel) |
 
 **Rapports utiles pour l'animation** (dérivés des tailles ci-dessus) :
@@ -803,6 +803,10 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 - Yang et al. 2010, *J Biol Chem*, structure de la proinsuline : PMID 20106974
 - Khatter et al. 2015, *Nature* : PMID 25901680 ; Anger et al. 2013, *Nature* : PMID 23636399 ; Natchiar et al. 2017 : PMID 29143818
 - Mécanisme d'épissage (deux transestérifications, lasso) : PMC6934263, PMC6450755, PMC5156311
+- Rasmussen & Lis 1993, *PNAS*, pause de la Pol II et formation de la coiffe (20–30 nt) sur trois gènes de choc thermique de drosophile : PMID 8367444 (résumé consulté)
+- Blobel & Sabatini 1970, *J Cell Biol*, segment de chaîne naissante protégé par la grande sous-unité (≈ 39 aa) : PMID 5458992 (résumé consulté)
+- Song et al. 2000, *Cell*, structure cristalline d'eRF1 humain, forme et dimensions proches d'un ARNt : PMID 10676813 (résumé consulté)
+- Voss, Gerstein, Steitz & Moore 2006, *J Mol Biol*, géométrie du tunnel de sortie (Haloarcula marismortui) : PMID 16784753 (résumé consulté, sans valeur de longueur)
 - Gao, Masuda, Matsuura & Ohno 2008, *Nucleic Acids Res*, point de branchement humain yUnAy, 21–34 nt avant l'extrémité 3′ (83 %) : PMID 18285363 (PMC2367711, résumé consulté) ; Hallegger, Sobala & Smith 2010, *RNA*, points de branchement distants : PMC2844630 (texte intégral consulté)
 - Pennauer et al. 2021, *J Cell Biol*, knockouts des Arf au Golgi : PMC8579194 (consulté : aucune taille absolue de citerne ni de vésicule)
 - Sources secondaires : BioNumbers, *Cell Biology by the Numbers* (https://book.bionumbers.org/what-is-faster-transcription-or-translation/) ; Wikipédia « Polyadenylation » et « Transfer RNA » (pour des valeurs de manuel, signalées comme telles)

@@ -20,9 +20,9 @@ export {
   NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA,
 } from './scale.js';
 export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE, AA_FINISH, aminoAcidOptions } from './roles.js';
-export { Path, straightPath, wavyPath, releaseGeometry, TubeStrip } from './util.js';
+export { Path, straightPath, wavyPath, serpentinePath, releaseGeometry, TubeStrip } from './util.js';
 export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
-export { createRna, preMrnaModel, matureMrnaModel, rnaBonds, branchIndex, BRANCH_MIN } from './rna.js';
+export { createRna, preMrnaModel, nascentTranscript, matureMrnaModel, rnaBonds, branchIndex, BRANCH_MIN } from './rna.js';
 export { createPolII, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
 export {
   createRibosome, ribosomeLayout, ribosomeGeometries, subunitPose, ANTICODON_LIFT,
@@ -33,7 +33,7 @@ export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole, matu
 export {
   elongationCycle, boundElongation, ELONGATION_STEPS, REJECTION_STEPS,
   splicingPhase, boundSplice, SPLICING_STEPS,
-  maturationPhase, boundMaturation, MATURATION_STEPS, CLEAVAGE_AFTER,
+  maturationPhase, boundMaturation, MATURATION_STEPS, CLEAVAGE_AFTER, DISULFIDE_ORDER, staggeredBridges,
 } from './phases.js';
 export {
   createFactor, FACTOR_KINDS, FACTOR_INFO, factorGeometry,

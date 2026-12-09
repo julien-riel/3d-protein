@@ -60,7 +60,7 @@ const RAW = [
   ['rnaDnaHybridLength', { range: [8, 9] }, 'bp', 'approx', '§3 étape 1', 'PMID 11313499', true, null],
 
   // Maturation du pré-ARNm (§3 étape 2)
-  ['capAddedAtLength', { range: [20, 30] }, 'nt', 'approx', '§3 étape 2', null, false, null],
+  ['capAddedAtLength', { range: [20, 30] }, 'nt', 'approx', '§3 étape 2', 'PMID 8367444 (drosophile, gènes hsp)', true, 'abstractOnly'],
   ['ejcUpstreamOfJunction', { range: [20, 24] }, 'nt', 'approx', '§3 étape 2', null, false, null],
   ['cleavageAfterPolyASignal', { range: [10, 30] }, 'nt', 'approx', '§3 étapes 1 et 2', 'Wikipédia « Polyadenylation » (Liu 2006)', true, 'secondarySource'],
   // Longueur à l'ajout dans le noyau ; à l'équilibre, la queue est bien plus courte (fait suivant).
@@ -94,7 +94,7 @@ const RAW = [
   ['humanDecodingSlowerThanBacteria', 10, 'fold', 'approx', '§3 étape 5b', 'PMID 37020024', true, null],
   ['preproinsulinTranslationTime', 20, 's', 'lt', '§3 étape 5b ; §5.3', 'PMID 30230185', true, null],
   ['elongationCycles', 109, null, 'exact', '§3 étape 5b', 'NM_000207.3 (calcul)', true, null],
-  ['exitTunnelCapacity', { range: [30, 40] }, 'aa', 'approx', '§3 étapes 5b et 6', null, false, null],
+  ['exitTunnelCapacity', { range: [30, 40] }, 'aa', 'approx', '§3 étapes 5b et 6', 'PMID 5458992 (borne haute ≈ 39 aa ; borne basse non vérifiée)', false, null],
   ['translationErrorRate', 1e-4, null, 'approx', '§3 étape 5b', null, false, null],
 
   // Adressage au RE (§3 étape 6)

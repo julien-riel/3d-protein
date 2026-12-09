@@ -2,7 +2,7 @@
 // Lumière enveloppée + lumière transmise (« éclairé de l'intérieur ») + liseré de Fresnel + reflet,
 // micro-relief façon MEB et bords éclairés en option. Gère InstancedMesh (instanceColor) et le brouillard.
 import * as THREE from 'three';
-import { ACES_IN_INV, ACES_OUT_INV } from './color.js';
+import { ACES_IN_INV, ACES_OUT_INV, acesInverse } from './color.js';
 
 const EXPOSURE = 1.25; // POST_09.exposure (post.js importe ce module : pas d'import circulaire)
 
@@ -10,8 +10,12 @@ const EXPOSURE = 1.25; // POST_09.exposure (post.js importe ce module : pas d'im
 export const SHARED_UNIFORMS = {
   uFocusDist: { value: 10 },
   uFocusRange: { value: 1.0 },
-  // luminance (linéaire, couleur de base) de l'acteur au foyer : un objet flou reste plus sombre que lui
-  uFocusLum: { value: 0 },
+  // plafond de luminance (avant rendu des tons, alpha compris) des acteurs flous : FOCUS_CAP × la luminance de
+  // l'hex de l'acteur au foyer, ramenée avant le rendu des tons (style.setFocusLuminance) ; 0 : sans plafond
+  uFocusCap: { value: 0 },
+  // diamètre du cercle de flou (pixels de la passe réduite) par unité d'écart au plan net, divisé par la
+  // profondeur : même formule que le flou de profondeur (post.js, cocAt), réglé à chaque image
+  uCocK: { value: 0 },
 };
 
 // Matrices de l'inverse d'ACES (lignes), injectées dans le GLSL.
@@ -61,7 +65,6 @@ varying vec3 vV;
 varying vec3 vBase;
 varying vec3 vRimBase;
 varying float vW;
-varying float vLum;
 varying float vDepth;
 #ifdef USE_EDGE_FADE
 attribute float edgeFade;
@@ -93,7 +96,6 @@ void main() {
   // toutes les couleurs (sombres comprises : Pol II, ARNt) : le centre éclairé s'affiche à l'hex
   float w = uComp;
   vW = w;
-  vLum = lum;
   vBase = base;
   // liseré et lumière transmise : intensité modérée pour les couleurs claires (le contour ne brûle pas)
   vRimBase = base * mix(1.0, min(1.0, pow(0.3 / max(lum, 1e-3), 0.85)), w);
@@ -131,14 +133,14 @@ const FRAG = /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
 uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain, uFade;
-uniform float uComp, uCap, uFogComp, uDesat, uBilayer, uFocusDist, uFocusRange, uFocusLum;
+uniform float uPeak, uSharpSelf;
+uniform float uComp, uCap, uFogComp, uDesat, uBilayer, uFocusDist, uFocusRange, uFocusCap, uCocK;
 uniform vec3 uLightDir;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vBase;
 varying vec3 vRimBase;
 varying float vW;
-varying float vLum;
 varying float vDepth;
 #ifdef USE_EDGE_FADE
 varying float vEdge;
@@ -215,19 +217,30 @@ void main() {
     float l = lumB(c), cap = uCap / max(alpha, 0.35), k0 = 0.7 * cap;
     if (l > k0) c *= (k0 + (cap - k0) * (1.0 - exp(-(l - k0) / (cap - k0)))) / l;
   }
-  // acteurs hors du plan net : désaturés, et assombris de 30 % dès que le flou se voit (un objet flou
-  // n'est jamais plus lumineux que l'acteur net)
-  float oof = smoothstep(uFocusRange, uFocusRange + 5.0, abs(vDepth - uFocusDist));
+  // hors du plan net : même seuil que le flou de profondeur (cercle de flou de 0,5 à 1,6 pixel réduit)
+  float dzf = max(abs(vDepth - uFocusDist) - uFocusRange, 0.0);
+  // un acteur qui traverse le plan net (uSharpSelf) n'est traité que là où il est franchement flou (cercle
+  // de 2 à 4 pixels) : pas de « trou » sombre dans une grande coque dont seul le bord est net
+  float coc = uCocK * dzf / max(vDepth, 0.1);
+  float oof = uCocK > 0.0 ? smoothstep(mix(0.5, 2.0, uSharpSelf), mix(1.6, 4.0, uSharpSelf), coc)
+                          : smoothstep(uFocusRange, uFocusRange + 5.0, abs(vDepth - uFocusDist));
+  float oofW = step(0.001, uDesat) * oof;
+  // acteurs flous : désaturés et assombris de 30 %
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDesat * oof);
-  // et jamais plus de 0,75 × la luminance de l'acteur au foyer (couleurs de base comparées)
-  float dimK = 0.7;
-  if (uFocusLum > 0.0) dimK = min(dimK, 0.75 * uFocusLum / max(vLum, 1e-3));
-  c *= mix(1.0, dimK, step(0.001, uDesat) * smoothstep(0.15, 0.6, oof));
-  c += vec3(sp) * (1.0 - 0.6 * step(0.001, uDesat) * oof);
+  c *= 1.0 - 0.3 * oofW;
+  c += vec3(sp) * (1.0 - 0.6 * oofW);
   float aT = clamp(alpha + sp, 0.0, 1.0);
+  // et jamais plus lumineux à l'écran que FOCUS_CAP × l'hex de l'acteur au foyer (liseré et reflets compris,
+  // objet clair au premier plan compris) : le net reste l'objet le plus lumineux
+  // (toutes les classes compensées, lueurs comprises : un cœur de granule flou ne passe pas devant le net)
+  float capW = step(0.5, uComp) * oof;
+  if (uFocusCap > 0.0 && capW > 0.0) {
+    float lc = lumB(c) * max(aT, 0.35);
+    if (lc > uFocusCap) c *= mix(1.0, uFocusCap / lc, capW);
+  }
   if (uComp > 0.5) {
     // reflet compris : seul le cœur des reflets approche le seuil du bloom (§3.6), pas leur étendue
-    float k0 = uCap / max(aT, 0.35), cap = 1.2 * k0, l = lumB(c);
+    float k0 = uCap / max(aT, 0.35), cap = uPeak * k0, l = lumB(c);
     if (l > k0) c *= (k0 + (cap - k0) * (1.0 - exp(-(l - k0) / (cap - k0)))) / l;
   }
   #ifdef USE_EDGE_FADE
@@ -262,9 +275,9 @@ export const LIGHT_DIR = Object.freeze([0.4, 0.75, 0.55]);
  */
 export const CLASS_PARAMS = Object.freeze({
   actor: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.64, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 0, mask: 1, comp: 1, cap: 0.62, desat: 0.7, lOffset: 0.02 },
-  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.6, desat: 0.7, lOffset: 0.02, chromaK: 1.15 },
+  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.6, peak: 1.0, desat: 0.7, lOffset: 0.02, chromaK: 1.15 },
   // lueurs : le centre s'affiche à l'hex et passe le seuil (halo voulu), sans déborder sur les voisins
-  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0.6, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 0.58, desat: 0 },
+  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0.6, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 1.6, desat: 0 },
   // foule : corps plein, liseré discret (un liseré fort sur un corps transparent se lit comme un anneau creux)
   decor: { core: 0.7, rim: 0.7, rimPow: 2.4, rimAlpha: 0.3, opacity: 0.4, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   // neige marine : points doux, plus lumineux au centre qu'au bord (sinon le flou en fait des anneaux)
@@ -277,6 +290,17 @@ const microMaterials = new Set();
 let microEnabled = true;
 
 /** Coupe ou rétablit le micro-relief sur tous les matériaux vivants (qualité adaptative). */
+// Part de la luminance de l'hex de l'acteur net laissée aux acteurs flous (par couche). Mesuré : un objet
+// flou s'empile (deux brins, deux faces) et l'acteur net, ombré, affiche en moyenne ~0,75 × son hex ;
+// 0,25 tient le flou à ≤ 0,8 × la luminance moyenne mesurée du net (debug.blurLum).
+const FOCUS_CAP = 0.25;
+/** Plafond des acteurs flous d'après la luminance (linéaire, écran) de l'hex de l'acteur au foyer. */
+export function setFocusLuminance(lum) {
+  const k = FOCUS_CAP * (lum || 0);
+  const pre = k > 0 ? acesInverse([k, k, k], EXPOSURE) : [0, 0, 0];
+  SHARED_UNIFORMS.uFocusCap.value = 0.2126729 * pre[0] + 0.7151522 * pre[1] + 0.072175 * pre[2];
+}
+
 export function setMicroRelief(enabled) {
   if (enabled === microEnabled) return;
   microEnabled = enabled;
@@ -312,11 +336,12 @@ export function jellyMaterial(p) {
     uHighlight: { value: 0 }, uGain: { value: 1 }, uFade: { value: 1 },
     uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 }, uCenterK: { value: centerK(p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
     uFogComp: { value: p.comp ? 0.9 : 0 }, uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
-    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 },
+    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uSharpSelf: { value: 0 },
   }]);
   uniforms.uFocusDist = SHARED_UNIFORMS.uFocusDist;
   uniforms.uFocusRange = SHARED_UNIFORMS.uFocusRange;
-  uniforms.uFocusLum = SHARED_UNIFORMS.uFocusLum;
+  uniforms.uFocusCap = SHARED_UNIFORMS.uFocusCap;
+  uniforms.uCocK = SHARED_UNIFORMS.uCocK;
   const defines = {};
   const wantsMicro = (p.micro ?? 0) > 0;
   if (wantsMicro && microEnabled) defines.USE_MICRO = '';

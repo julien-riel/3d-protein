@@ -282,6 +282,7 @@ export class PostPipeline {
     SHARED_UNIFORMS.uFocusDist.value = focus;
     SHARED_UNIFORMS.uFocusRange.value = this.settings.dof.range;
     s.uMaxR.value = Math.min(18 / (this.dofScale / 2), Math.max(2, this.settings.dof.maxBlur * s.uHalfH.value));
+    SHARED_UNIFORMS.uCocK.value = s.uAperture.value * s.uHalfH.value * s.uCocScale.value;
 
     // 1. scène -> cible MSAA avec texture de profondeur
     r.setRenderTarget(this.sceneRT);
