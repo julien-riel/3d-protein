@@ -18,7 +18,7 @@ PALETTE = {
     'A': '#F2CF3B', 'U': '#6FD3FF', 'G': '#F2713A', 'C': '#B57BFF', 'T': '#2BD9A6',
     'ADN matrice': '#8FA8F0', 'ADN codant': '#6A80AA', 'ARNm squelette': '#EADCC2',
     # machines
-    'ARN pol II': '#6A5AE0', 'ribosome 60S': '#46E0C8', 'ribosome 40S': '#2F9EE8',
+    'ARN pol II': '#6A5AE0', 'ribosome 60S': '#77DDCA', 'ribosome 40S': '#2F9EE8',
     'ARNt': '#B7317E', 'SRP': '#D7D7F6', 'translocon': '#5866F0',
     # insulin
     'peptide signal': '#9AA0A8', 'chaine B': '#F59E2A', 'peptide C': '#D0B0FF',

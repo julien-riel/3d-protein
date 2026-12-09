@@ -72,16 +72,18 @@
  *   relief: 0..1            facteur du micro-relief de la classe (0 : surface lisse, sans hachurage ;
  *                           conseillé pour les perles de nucléotides et d'acides aminés)
  *   rim: nombre             intensité (lumière) du liseré de Fresnel (défaut de la classe : acteur 1,6, lueur 0,9,
- *                           membrane 1,0 ; dense 0,9) ; avec rimAlpha ~0,1, rim ~0,3 détache un objet vu dans
- *                           une coque sans halo clair (ARNt dans la coupe du ribosome)
+ *                           membrane 1,0 ; dense 0,9) ; rim 0 avec rimAlpha 0,1 : objet sombre vu dans une coque
+ *                           claire, sans halo clair qui le rapproche d'elle (ARNt dans la coupe du ribosome)
  *   rimAlpha: nombre        opacité ajoutée par le liseré de Fresnel (défaut de la classe : 0,55, membranes
  *                           0,24) ; ~0,1 pour une grande masse qu'on doit voir au travers (60S à l'interface)
- *   seeThrough: true        coque translucide qui laisse voir son contenu (mesh() seulement) : la passe de
+ *   seeThrough: true        coque translucide qui laisse voir son contenu (mesh() et instanced()) : la passe de
  *                           couleur n'écrit pas la profondeur ; une passe de profondeur seule (enfant
  *                           « :depth », renderOrder + 0,5) l'écrit juste après. Le contenu dessiné AVANT la
  *                           coque (acteurs, lueurs : ordre 0) se voit au travers ; le décor et les membranes
  *                           (ordres 2, 3) restent cachés derrière elle ; le flou de profondeur suit la coque.
  *                           Les plis d'une même coque se mélangent sans tri (forme convexe conseillée).
+ *                           Les membranes (classe membrane, hors dense) le reçoivent toujours : une vésicule
+ *                           dessinée avant une citerne ne la masque plus (billes sombres du Golgi).
  *   bilayer: true           membranes : second liseré fin en retrait du contour (bicouche, §2.6) ;
  *                           l'épaisseur vient de membraneGeometry({ offset }) (deux voiles parallèles)
  *
@@ -139,8 +141,9 @@ const FINISH = Object.freeze({
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,
-  // 60S : plus opaque et plus saturée, pour que la pipette lise l'hex malgré la transparence (§8.2)
-  ribosome60S: { opacity: 0.62, chromaK: 1.5 },
+  // 60S : plus opaque, pour que la pipette lise l'hex malgré la transparence (§8.2) ; chroma de classe (un
+  // relèvement ne sert à rien : l'hex est choisi dans le gamut que le rendu des tons sait afficher, §3.7)
+  ribosome60S: { opacity: 0.62 },
 });
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {
@@ -168,17 +171,19 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   if (dense) m.depthWrite = true;
   // seeThrough : la coque n'écrit pas la profondeur pendant sa passe de couleur (son contenu, dessiné avant
   // elle, reste visible à travers) ; mesh() lui ajoute une passe de profondeur seule, juste après.
-  if (seeThrough) m.depthWrite = false;
+  // membranes : même schéma, sinon la première dessinée (vésicules instanciées) masque les suivantes
+  const depthPass = !!seeThrough || (cls === 'membrane' && !dense);
+  if (depthPass) m.depthWrite = false;
   // voile de lumière (lueur plus transparente que sa classe, posée autour d'un cœur) : n'écrit pas la
   // profondeur ; sinon, trié avant le cœur (centres presque confondus), il le cache entièrement
   if (cls === 'glow' && opacity !== undefined && opacity < p.opacity) m.depthWrite = false;
   m.name = `style:${role}`;
-  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthWrite: m.depthWrite };
+  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthPass, depthWrite: m.depthWrite };
   return m;
 }
 
 /**
- * Passe de profondeur seule d'une coque « seeThrough », dessinée juste après elle (renderOrder + 0,5) :
+ * Passe de profondeur seule d'une coque « seeThrough » ou d'une membrane, dessinée juste après elle (renderOrder + 0,5) :
  * le flou de profondeur lit la distance de la coque et les objets dessinés plus tard (décor, membranes)
  * restent cachés derrière elle. Invisible au masque (liseré, plan net), au pointage et aux sujets du rig.
  */
@@ -187,7 +192,17 @@ function depthProxy(m) {
   // dessiné avant tous les transparents et cacherait le contenu de la coque)
   const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: m.material.side });
   mat.userData = { styleClass: 'depthProxy', mask: -1 };
-  const proxy = new THREE.Mesh(m.geometry, mat);
+  let proxy;
+  if (m.isInstancedMesh) {
+    // mêmes instances que l'objet : matrices, nombre et sphère englobante (tri) partagés
+    proxy = new THREE.InstancedMesh(m.geometry, mat, m.instanceMatrix.count);
+    proxy.instanceMatrix = m.instanceMatrix;
+    Object.defineProperty(proxy, 'count', { configurable: true, get: () => m.count, set() {} });
+    Object.defineProperty(proxy, 'boundingSphere', { configurable: true, get: () => m.boundingSphere, set() {} });
+    proxy.frustumCulled = false;
+  } else {
+    proxy = new THREE.Mesh(m.geometry, mat);
+  }
   proxy.name = `${m.material.name}:depth`;
   proxy.renderOrder = m.renderOrder + 0.5;
   proxy.raycast = () => {};
@@ -201,7 +216,7 @@ function mesh(geometry, role, options) {
   if (geometry.getAttribute?.('edgeFade')) { m.material.defines.USE_EDGE_FADE = ''; m.material.needsUpdate = true; }
   m.renderOrder = m.material.userData.order;
   m.userData.role = role;
-  if (m.material.userData.seeThrough) depthProxy(m);
+  if (m.material.userData.depthPass) depthProxy(m);
   return m;
 }
 
@@ -246,6 +261,7 @@ function instanced(geometry, role, count, options = {}) {
   m.frustumCulled = false; // les instances bougent : pas de sphère englobante fixe
   m.renderOrder = m.material.userData.order;
   m.userData.role = role;
+  if (m.material.userData.depthPass) depthProxy(m);
   return m;
 }
 

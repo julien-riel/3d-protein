@@ -16,7 +16,7 @@ export const PALETTE = Object.freeze({
   // Machines moléculaires (§2.3)
   rnaPolII: '#6A5AE0',
   ribosome40S: '#2F9EE8',
-  ribosome60S: '#46E0C8',
+  ribosome60S: '#77DDCA',
   trna: '#B7317E',
   srp: '#D7D7F6',
   sec61: '#5866F0',

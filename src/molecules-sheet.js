@@ -52,7 +52,9 @@ const POL_CENTER = (() => {
 // absente des données : paires N, barreaux neutres), puis le transcrit (brin codant = ARNm).
 const UPSTREAM = 34;
 // ARNt dans la coupe du ribosome : corps opaque, liseré clair réduit (fini mat) : sombre et net devant la 60S
-const TRNA_IN_RIBO = { dense: true, finish: 'matte' };
+// sans liseré clair (rim 0, rimAlpha 0,1) : contraste local ≥ 3:1 entre l'ARNt du site P et ce qui l'entoure
+// (médiane de luminance, anneau de 12 px CSS, vue par défaut ; 2,8:1 avec le liseré de la finition mate)
+const TRNA_IN_RIBO = { dense: true, finish: 'matte', rim: 0, rimAlpha: 0.1 };
 // vue par défaut de l'entrée ribosome (la 60S y est creusée pour dégager la ligne de vue vers le site P)
 const RIBO_VIEW = [-0.65, 0.35, 0.75];
 const NASCENT_MAX = 60; // longueur maximale du transcrit naissant montré (nt)

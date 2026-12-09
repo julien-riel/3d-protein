@@ -76,8 +76,8 @@ ci-dessus prime.
 |---|---|---|
 | ARN polymérase II | `#6A5AE0` | Grande masse indigo, vue surtout en coupe autour de la bulle de transcription |
 | Ribosome, petite sous-unité (40S) | `#2F9EE8` | Reprise du prototype 04 |
-| Ribosome, grande sous-unité (60S) | `#46E0C8` | Reprise du prototype 04 |
-| ARNt | `#B7317E` | Framboise sombre. **Remplace le rose `#FF7AC8` du prototype**, qui se confondait avec l'aqua du ribosome en deutéranopie. Révision 3 : assombri depuis `#D04A94` (L 0,61 → 0,54, même teinte et même chroma) pour un contraste de luminance de 3,4:1 avec la 60S (2,6:1 avant) : l'ARNt se lit dans le ribosome sans s'appuyer sur la seule teinte |
+| Ribosome, grande sous-unité (60S) | `#77DDCA` | Aqua du prototype 04 (`#46E0C8`), ramené dans le gamut que le rendu des tons sait afficher : même teinte (180°), clarté 0,82 → 0,83, chroma 0,131 → 0,100 (voir §3.7, limite de gamut). Contraste de luminance avec l'ARNt : 3,46:1 |
+| ARNt | `#B7317E` | Framboise sombre. **Remplace le rose `#FF7AC8` du prototype**, qui se confondait avec l'aqua du ribosome en deutéranopie. Révision 3 : assombri depuis `#D04A94` (L 0,61 → 0,54, même teinte et même chroma) pour un contraste de luminance de 3,4:1 avec la 60S (2,6:1 avant ; 3,46:1 avec la 60S `#77DDCA`) : l'ARNt se lit dans le ribosome sans s'appuyer sur la seule teinte |
 | SRP (particule de reconnaissance du signal) | `#D7D7F6` | Blanc lavande ; forme allongée en bâtonnet coudé, très différente des autres |
 | Translocon (Sec61) | `#5866F0` | Anneau dans la membrane du RE ; identifié par sa forme et sa position (dans la membrane) |
 | Pore nucléaire | `#B8C4D6` | Grand anneau argenté à symétrie d'ordre 8, toujours vu en partie |
@@ -211,8 +211,8 @@ Paires affaiblies par les hex de la révision 3 (`palette_check.py`, 45 paires s
 | Chaîne B / chaîne A | D = 0,078 | Position (B et A ne se touchent qu'aux ponts S-S) ; étiquettes ; le peptide C lavande les sépare dans la proinsuline |
 | Chaîne A / adénine | D = 0,044 | Perle d'acide aminé ×1,5 sur la chaîne qui sort du tunnel, base sur l'ARNm à l'horizontale |
 | Chaîne A / eRF3 ; adénine / eRF3 ; ARNm / eRF3 | D = 0,027 ; 0,069 ; 0,071 | eRF3 est une masse globulaire collée à eRF1 au site A ; étiquette à la terminaison. **À surveiller** : si eRF3 et la chaîne A sont au foyer ensemble, revoir la teinte d'eRF3 |
-| SRP / U ; ARNm / SRP ; 60S / SRP | P = 0,042 ; 0,078 ; 0,063 | Forme en bâtonnet coudé du SRP, étiquette à son arrivée |
-| ARNm / 60S ; T / ARNm | P = 0,032 ; 0,058 | Fil simple brin contre grande masse ; T n'est jamais sur l'ARNm |
+| SRP / U ; ARNm / SRP ; 60S / SRP | P = 0,042 ; 0,078 ; 0,060 | Forme en bâtonnet coudé du SRP, étiquette à son arrivée |
+| ARNm / 60S ; T / ARNm | P = 0,035 ; 0,058 | Fil simple brin contre grande masse ; T n'est jamais sur l'ARNm |
 | Paire dibasique / PC1/3 | P = 0,090 | Perles jointives sur la chaîne contre enzyme globulaire ; la convertase vient s'y poser |
 
 ---
@@ -300,11 +300,17 @@ Un genou doux ramène toute surface sous `cap` (ou sous `peak × cap` en comptan
 **Réglages par rôle** (`ROLE_PARAMS`, `FINISH`) :
 - `aaHydrophobic` : mat (spec 0, liseré 0,6) ;
 - `aaPolar` : lisse (spec 0,85, specCap 0,8) ;
-- `ribosome60S` : opacity 0,62 et chromaK 1,5, pour que la pipette lise l'hex malgré la transparence.
+- `ribosome60S` : opacity 0,62, pour que la pipette lise l'hex malgré la transparence ; chroma de classe (`chromaK` 1,15).
 
-L'option `finish: 'matte' | 'smooth'` applique le même fini à n'importe quel rôle. Les options `rim` et `rimAlpha` règlent, objet par objet, l'intensité et l'opacité du liseré de Fresnel (par exemple `rim` 0,3 et `rimAlpha` 0,1 pour l'ARNt vu dans la coupe du ribosome).
+L'option `finish: 'matte' | 'smooth'` applique le même fini à n'importe quel rôle. Les options `rim` et `rimAlpha` règlent, objet par objet, l'intensité et l'opacité du liseré de Fresnel (par exemple `rim` 0 et `rimAlpha` 0,1 pour l'ARNt vu dans la coupe du ribosome : sans le liseré clair, son contraste local avec ce qui l'entoure passe de 2,8:1 à 3,1:1, en médiane de luminance dans un anneau de 12 px CSS autour de l'ARNt du site P).
 
-**Limite de gamut des couleurs très saturées.** Le rendu des tons ACES désature. Pour afficher un cyan clair et saturé comme la 60S (`#46E0C8`, L 0,82, C 0,131), il faudrait une composante rouge négative avant le rendu des tons. L'inverse d'ACES la ramène à 0, et la chroma affichée plafonne vers 0,09 à 0,10. Relever `chromaK` ne change rien, car la cible part encore plus hors gamut et elle est bornée dès la conversion OKLab → linéaire. Même pour une surface opaque parfaitement calibrée, la couleur la plus proche que l'on peut atteindre avec une lumière positive reste à ΔE 0,032 de l'hex.
+**Membranes : couleur, puis profondeur.** Une membrane (classe membrane) se dessine sans écrire la profondeur. Une passe de profondeur seule la suit, comme pour une coque `seeThrough`, y compris pour les membranes instanciées. Avant, la première dessinée (les vésicules du Golgi, en une seule instance groupée) masquait les citernes situées derrière elle, ce qui donnait des billes sombres. Le flou de profondeur lit toujours la distance de la membrane, et les vésicules isolées restent nettes.
+
+**Limite de gamut des couleurs claires et saturées (règle pour tout rôle).** Le rendu des tons ACES désature. Une couleur claire et très saturée n'est affichable que par une lumière négative avant le rendu des tons. La chaîne ne l'admet pas : l'inverse d'ACES et la conversion OKLab → linéaire bornent à 0.
+
+L'ancien aqua de la 60S en est l'exemple. Pour `#46E0C8` (L 0,82, C 0,131), la chroma affichée plafonnait vers 0,09. Au mieux, une surface opaque parfaitement calibrée restait à ΔE 0,032 de l'hex. Relever `chromaK` n'y changeait rien, car la cible, encore plus hors gamut, était bornée.
+
+Règle : un rôle clair et saturé reçoit un hex dont l'aller-retour inverse d'ACES → ACES reste à ΔE ≤ 0,01. On le vérifie avec `acesInverse` puis `acesForward` de `src/style/color.js`. Sinon, on baisse la chroma, à teinte et clarté constantes, jusqu'à ce seuil. La 60S est ainsi passée à `#77DDCA` (aller-retour : ΔE 0,010). Au centre éclairé, elle est rendue à ΔE 0,022 / 0,014 / 0,019 de son hex aux temps 162 / 172 / 190. Sa clarté (0,83 au lieu de 0,82) garde un contraste local de 3:1 avec l'ARNt dans la coupe du ribosome.
 
 **Lueurs** (classe glow : `granuleCore`, `zinc`, `rrna`, `disulfide`, `disulfideHalo`). Le rôle seul fixe le halo, sans dépendre de la taille à l'écran, de la lumière ni de la scène :
 - le corps s'affiche à l'hex du rôle, sous le seuil (`cap` 0,62) ;
