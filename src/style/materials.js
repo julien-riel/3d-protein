@@ -54,6 +54,11 @@ varying vec3 vV;
 varying vec3 vBase;
 varying vec3 vRimBase;
 varying float vW;
+#ifdef USE_GLOW
+uniform float uPeak;
+varying vec3 vC;     // espace vue : du centre de l'objet (ou de l'instance) au sommet
+varying float vGlow; // gain du noyau : porte le centre de la lueur à uPeak × uCap
+#endif
 #ifdef USE_EDGE_FADE
 attribute float edgeFade;
 varying float vEdge;
@@ -84,6 +89,9 @@ void main() {
   // toutes les couleurs (sombres comprises : Pol II, ARNt) : le centre éclairé s'affiche à l'hex
   float w = uComp;
   vW = w;
+  #ifdef USE_GLOW
+    vGlow = 1.0;
+  #endif
   vBase = base;
   // liseré et lumière transmise : intensité modérée pour les couleurs claires (le contour ne brûle pas)
   vRimBase = base * mix(1.0, min(1.0, pow(0.3 / max(lum, 1e-3), 0.85)), w);
@@ -105,6 +113,9 @@ void main() {
       pre = acesInv(fromOklab(vec3(lo, lab.yz)));
     }
     vBase = mix(base, pre / uCenterK, w);
+    #ifdef USE_GLOW
+      vGlow = uPeak * capC / max(lumB(pre), 1e-4);
+    #endif
   }
   #ifdef USE_EDGE_FADE
     vEdge = edgeFade;
@@ -112,6 +123,13 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vV = -mvPosition.xyz;
   vN = normalize(normalMatrix * n);
+  #ifdef USE_GLOW
+    vec4 c0 = vec4(0.0, 0.0, 0.0, 1.0);
+    #ifdef USE_INSTANCING
+      c0 = instanceMatrix * c0;
+    #endif
+    vC = mvPosition.xyz - (modelViewMatrix * c0).xyz;
+  #endif
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -122,13 +140,17 @@ const FRAG = /* glsl */`
 uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain, uFade;
 uniform float uPeak;
 uniform vec2 uOof;
-uniform float uComp, uCap, uFogComp, uDesat, uBilayer;
+uniform float uComp, uCap, uDesat, uBilayer;
 uniform vec3 uLightDir;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vBase;
 varying vec3 vRimBase;
 varying float vW;
+#ifdef USE_GLOW
+varying vec3 vC;
+varying float vGlow;
+#endif
 #ifdef USE_EDGE_FADE
 varying float vEdge;
 #endif
@@ -218,15 +240,23 @@ void main() {
     float k0 = uCap / max(aT, 0.35), cap = uPeak * k0, l = lumB(c);
     if (l > k0) c *= (k0 + (cap - k0) * (1.0 - exp(-(l - k0) / (cap - k0)))) / l;
   }
+  #ifdef USE_GLOW
+    // lueur interne (classe glow) : le corps reste sous le seuil du bloom (uCap) ; seul le noyau, face à la
+    // caméra, le passe (gain vGlow) et donne le halo. Étendue fixée par la forme (direction depuis le centre de
+    // l'objet, pas la normale bosselée) : même part de surface quelle que soit la taille à l'écran, la lumière
+    // ou la scène ; un voile (membrane) devant ne l'éteint pas (pic ≈ 1,6 × le seuil).
+    float gk = smoothstep(GLOW_EDGE, 1.0, dot(normalize(vC), V));
+    c *= mix(1.0, vGlow, gk * gk);
+  #endif
   #ifdef USE_EDGE_FADE
     aT *= vEdge;
   #endif
   gl_FragColor = vec4(c, aT * uFade);
   #ifdef USE_FOG
-    // acteurs nets : le brouillard est compensé (au plus uFogComp), pour que le centre garde l'hex du rôle
+    // acteurs nets : le brouillard est compensé (au plus 90 %), pour que le centre garde l'hex du rôle
     // (teinte et chroma) ; les acteurs flous restent dans le brouillard
     float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-    float fc = min(ff, uFogComp) * vW * (1.0 - oof);
+    float fc = min(ff, 0.9) * vW * (1.0 - oof);
     if (fc > 0.0 && ff < 0.98) {
       vec3 want = mix(gl_FragColor.rgb, fogColor, ff - fc);
       gl_FragColor.rgb = max((want - ff * fogColor) / (1.0 - ff), 0.0);
@@ -250,15 +280,22 @@ export const LIGHT_DIR = Object.freeze([0.4, 0.75, 0.55]);
  */
 export const CLASS_PARAMS = Object.freeze({
   actor: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.64, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 0, mask: 1, comp: 1, cap: 0.62, desat: 0.4, lOffset: 0.02 },
-  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.6, peak: 1.0, desat: 0.4, lOffset: 0.02, chromaK: 1.15 },
-  // lueurs : le centre s'affiche à l'hex et passe le seuil (halo voulu), sans déborder sur les voisins
-  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0.6, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 1.6, desat: 0 },
+  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.57, peak: 1.0, desat: 0.4, lOffset: 0.02, chromaK: 1.15 },
+  // enveloppes : cap 0,57 pour que plusieurs couches empilées (60S) restent sous le seuil du bloom.
+  // lueurs : corps à l'hex du rôle (clarté abaissée s'il le faut), sous le seuil du bloom (cap 0,62 < 0,75) ;
+  // noyau face à la caméra porté à peak × cap ≈ 1,2 (≈ 1,6 × le seuil) : seul lui fait le halo. Pas de reflet
+  // (sa taille dépendrait de la taille à l'écran). glow : active le noyau (USE_GLOW).
+  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 0.62, peak: 1.9, glow: 1, lOffset: 0, desat: 0 },
   // foule : corps plein, liseré discret (un liseré fort sur un corps transparent se lit comme un anneau creux)
   decor: { core: 0.7, rim: 0.7, rimPow: 2.4, rimAlpha: 0.3, opacity: 0.4, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   // neige marine : points doux, plus lumineux au centre qu'au bord (sinon le flou en fait des anneaux)
   particle: { core: 0.8, rim: 0.5, rimPow: 2.4, rimAlpha: 0, opacity: 0.45, spec: 0.15, back: 0.6, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   membrane: { core: 0.5, rim: 1.0, rimPow: 2.2, rimAlpha: 0.24, opacity: 0.13, spec: 0.2, back: 0.5, wrap: 0.6, micro: 0, semEdge: 0, order: 3, mask: -1, side: THREE.DoubleSide },
 });
+
+// Noyau des lueurs : début du fondu, en cosinus entre la direction centre -> surface et la direction de vue.
+// 0,93 : le noyau passe le seuil du bloom sur ≈ 1,5 à 3 % de la surface vue de l'objet.
+const GLOW_EDGE = 0.93;
 
 // Matériaux vivants avec micro-relief : la qualité adaptative peut le couper (palier 6).
 const microMaterials = new Set();
@@ -294,7 +331,7 @@ function centerK(p) {
 /**
  * Crée un matériau gelée.
  * @param {object} p  core, rim, rimPow, opacity, spec, back, wrap, micro, microFreq, semEdge, side, color,
- *                   comp, cap, desat, bilayer
+ *                   comp, cap, peak, glow, desat, bilayer
  */
 export function jellyMaterial(p) {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -303,14 +340,18 @@ export function jellyMaterial(p) {
     uOpacity: { value: p.opacity }, uRimAlpha: { value: p.rimAlpha ?? 0.55 }, uSpec: { value: p.spec }, uBack: { value: p.back }, uWrap: { value: p.wrap },
     uLightDir: { value: new THREE.Vector3(...LIGHT_DIR) },
     uHighlight: { value: 0 }, uGain: { value: 1 }, uFade: { value: 1 },
-    uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 }, uCenterK: { value: centerK(p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
-    uFogComp: { value: p.comp ? 0.9 : 0 }, uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
+    // lueur plus transparente que sa classe (voile de lumière autour d'un cœur) : compensée comme le cœur, donc
+    // n'ajoute que sa part (opacité / 0,8) au lieu d'afficher l'hex à elle seule (un second cœur qui brûle)
+    uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 },
+    uCenterK: { value: centerK(p.glow ? { ...p, opacity: Math.max(p.opacity, CLASS_PARAMS.glow.opacity) } : p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
+    uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
     uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) },
   }]);
   const defines = {};
   const wantsMicro = (p.micro ?? 0) > 0;
   if (wantsMicro && microEnabled) defines.USE_MICRO = '';
   if ((p.semEdge ?? 0) > 0) defines.USE_SEM_EDGE = '';
+  if (p.glow) { defines.USE_GLOW = ''; defines.GLOW_EDGE = GLOW_EDGE.toFixed(3); }
   const m = new THREE.ShaderMaterial({
     uniforms, defines, vertexShader: VERT, fragmentShader: FRAG, fog: true,
     transparent: true, depthWrite: true, side: p.side ?? THREE.FrontSide,

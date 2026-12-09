@@ -87,7 +87,6 @@ export class Picking {
     const objects = [];
     for (const obj of this.entries.keys()) {
       if (!obj.visible) continue;
-      if (obj.isInstancedMesh) obj.boundingSphere = null; // les instances bougent
       objects.push(obj);
     }
     const hits = this.raycaster.intersectObjects(objects, false);

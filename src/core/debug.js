@@ -446,32 +446,41 @@ export function installDebug(a) {
     return { role, v, n, dE: +Math.hypot(mm[0] - ref[0], mm[1] - ref[1], mm[2] - ref[2]).toFixed(3), width: widths[widths.length >> 1], dpr: r.getPixelRatio() };
   };
   /**
-   * « Le temps commande tout » : pour `n` instants répartis, image après UN seul seek(t) en pause depuis
-   * deux départs différents, comparée à l'image atteinte en lecture (25 images de 40 ms jusqu'à t).
-   * Renvoie la liste des instants en écart (vide = conforme).
+   * « Le temps commande tout » : pour chaque instant (par défaut ±0,5 s de chaque frontière de chapitre et
+   * `n` instants répartis), image atteinte en lecture (depuis t − `lead` s, images de 1/30 s) comparée à
+   * l'image après UN seul seek(t) en pause depuis le début, depuis la fin et depuis un autre instant.
+   * Empreinte FNV-1a de tous les octets. Qualité adaptative coupée pendant la mesure (elle changerait
+   * l'image). Renvoie la liste des instants en écart (vide = conforme).
    */
-  H.seekCheck = (n = 12) => {
-    const e = a.engine, D = a.timeline.duration, out = [];
+  H.seekCheck = (n = 6, { times = null, lead = 8 } = {}) => {
+    const e = a.engine, tl = a.timeline, D = tl.duration, out = [];
+    const adaptive = e.adaptive;
+    e.adaptive = false;
     const shot = () => {
       e.render();
       const gl = e.renderer.getContext(), px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
       gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
       let x = 0x811c9dc5;
-      for (let i = 0; i < px.length; i += 7) { x ^= px[i]; x = Math.imul(x, 0x01000193); }
+      for (let i = 0; i < px.length; i++) { x ^= px[i]; x = Math.imul(x, 0x01000193); }
       return (x >>> 0).toString(16);
     };
-    for (let k = 0; k < n; k++) {
-      const t0 = 2 + (D - 4) * (k + 0.5) / n;
-      // lecture jusqu'à t
-      a.seek(Math.max(0, t0 - 1));
-      a.timeline.play();
-      for (let i = 0; i < 25; i++) a.advance(0.04);
-      a.timeline.pause();
-      const t = a.timeline.time, hPlay = shot();
-      a.seek(0); a.seek(t); const hA = shot();
-      a.seek(D - 1); a.seek(t); const hB = shot();
-      if (hA !== hPlay || hB !== hPlay) out.push({ t: +t.toFixed(3), play: hPlay, fromStart: hA, fromEnd: hB });
+    const list = times ?? [
+      ...tl.starts.slice(1).flatMap((s) => [s - 0.5, s + 0.5]),
+      ...Array.from({ length: n }, (_, k) => 2 + (D - 4) * (k + 0.5) / n),
+    ].sort((p, q) => p - q);
+    for (const t0 of list) {
+      // lecture jusqu'à t0 (dernier pas raccourci pour y tomber)
+      a.seek(Math.max(0, t0 - lead));
+      tl.play();
+      while (tl.time < t0 - 1e-9) a.advance(Math.min(1 / 30, t0 - tl.time));
+      tl.pause();
+      const t = tl.time, hPlay = shot();
+      a.seek(0); a.seek(t); const h0 = shot();
+      a.seek(D); a.seek(t); const hD = shot();
+      a.seek((t * 7919) % D); a.seek(t); const hO = shot();
+      if (h0 !== hPlay || hD !== hPlay || hO !== hPlay) out.push({ t: +t.toFixed(3), play: hPlay, fromStart: h0, fromEnd: hD, fromElsewhere: hO });
     }
+    e.adaptive = adaptive;
     return out;
   };
   a.debug = H;

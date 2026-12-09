@@ -23,6 +23,12 @@
  *                                      ~0,5 survol, 1 sélection (appelé par l'application, pas par les chapitres)
  *   style.setPresence(objet, k)        fondu d'apparition (0..1) d'un objet et de ses enfants (application)
  *
+ * Socle (déterminisme, lueurs) :
+ *   - InstancedMesh : sphère englobante recalculée des instances (clé du tri des transparents), jamais figée.
+ *   - Lueurs (classe glow) : corps sous le seuil du bloom (cap 0,62), seul un noyau face à la caméra le
+ *     passe (peak 1,9, GLOW_EDGE) ; pas de reflet. Voile de lueur (opacity < classe) : sans écriture de profondeur.
+ *   - Enveloppes : plafond 0,57 (couches empilées sous le seuil).
+ *
  * Ajouts rétrocompatibles (revue 3) :
  *   - Bloom : seuil 0,75 (genou 0,1), intensité 0,8 ; plafond des acteurs 0,62 ; reflet doux plafonné.
  *   - Option relief ; rôle dibasic ; réglages propres à aaHydrophobic (mat) et aaPolar (lisse).
@@ -130,9 +136,6 @@ const FINISH = Object.freeze({
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,
-  // ponts disulfure : lueur tenue (plafond bas) pour ne pas brûler les chaînes A et B qu'ils relient ;
-  // les autres lueurs (cœur du granule, zinc) gardent le plafond de la classe (1,3 : halo visible)
-  disulfide: { cap: 0.58 }, disulfideHalo: { cap: 0.58 },
   // 60S : plus opaque et plus saturée, pour que la pipette lise l'hex malgré la transparence (§8.2)
   ribosome60S: { opacity: 0.62, chromaK: 1.5 },
 });
@@ -163,8 +166,11 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   // seeThrough : la coque n'écrit pas la profondeur pendant sa passe de couleur (son contenu, dessiné avant
   // elle, reste visible à travers) ; mesh() lui ajoute une passe de profondeur seule, juste après.
   if (seeThrough) m.depthWrite = false;
+  // voile de lumière (lueur plus transparente que sa classe, posée autour d'un cœur) : n'écrit pas la
+  // profondeur ; sinon, trié avant le cœur (centres presque confondus), il le cache entièrement
+  if (cls === 'glow' && opacity !== undefined && opacity < p.opacity) m.depthWrite = false;
   m.name = `style:${role}`;
-  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough };
+  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthWrite: m.depthWrite };
   return m;
 }
 
@@ -196,8 +202,40 @@ function mesh(geometry, role, options) {
   return m;
 }
 
+const _im = new THREE.Matrix4();
+const _is = new THREE.Sphere();
+/**
+ * Sphère englobante d'un InstancedMesh toujours à jour : fonction des instances courantes (recalculée
+ * quand instanceMatrix ou count change). three la calcule une seule fois, au premier rendu, puis s'en sert
+ * pour trier les objets transparents (profondeur de son centre) : l'ordre de dessin, donc l'image,
+ * dépendait de l'instant où l'objet avait été rendu pour la première fois.
+ */
+function liveBoundingSphere(m) {
+  const sphere = new THREE.Sphere();
+  let version = -1, count = -1;
+  Object.defineProperty(m, 'boundingSphere', {
+    configurable: true,
+    get() {
+      if (version !== m.instanceMatrix.version || count !== m.count) {
+        const g = m.geometry;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        sphere.makeEmpty();
+        for (let i = 0; i < m.count; i++) {
+          m.getMatrixAt(i, _im);
+          sphere.union(_is.copy(g.boundingSphere).applyMatrix4(_im));
+        }
+        version = m.instanceMatrix.version;
+        count = m.count;
+      }
+      return sphere;
+    },
+    set() {}, // calculée, jamais affectée (three et picking y écrivent null)
+  });
+}
+
 function instanced(geometry, role, count, options = {}) {
   const m = new THREE.InstancedMesh(geometry, material(role, options), count);
+  liveBoundingSphere(m);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   if (options.instanceColors) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
@@ -262,7 +300,7 @@ export const style = {
       const u = o.material?.uniforms?.uFade;
       if (u) {
         u.value = k;
-        o.material.depthWrite = k >= 0.5 && !o.material.userData?.seeThrough;
+        o.material.depthWrite = k >= 0.5 && (o.material.userData?.depthWrite ?? true);
       }
       if (o.isMesh) o.visible = o.userData.depthProxy ? k >= 0.5 : k > 0.002;
     });

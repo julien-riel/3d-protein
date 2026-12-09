@@ -282,6 +282,47 @@ la foule devient lisible et vole l'attention.
 
 **[CHOIX 4/9/10]** pour tout le tableau.
 
+### 3.7 Ce que fait le code (style 09)
+
+État du socle (`src/style/materials.js`, `src/style/index.js`, `src/style/post.js`, `src/main.js`), à tenir à jour.
+
+**Classes de matériau** (`CLASS_PARAMS`). `cap` est le plafond de luminance du centre éclairé, avant le rendu des tons. Il se compare au seuil du bloom, 0,75.
+
+| Classe | opacity | spec | cap | peak | Remarque |
+|---|---|---|---|---|---|
+| actor | 0,64 | 0,5 | 0,62 | 1,2 (défaut) | couleur claire affichée à son hex au centre éclairé (`comp`) |
+| shell | 0,46 | 0,5 | 0,57 | 1,0 | 0,57 : même empilées (60S), les couches restent sous le seuil |
+| glow | 0,8 | 0 | 0,62 | 1,9 | voir « Lueurs » |
+| decor, particle, membrane | 0,4 / 0,45 / 0,13 | ≤ 0,45 | — | — | pas de compensation |
+
+Un genou doux ramène toute surface sous `cap` (ou sous `peak × cap` en comptant le reflet). Le reflet est plafonné à `specCap` (0,25 par défaut) × la luminance de la couleur de base : il n'y a jamais de plaque blanche.
+
+**Réglages par rôle** (`ROLE_PARAMS`, `FINISH`) :
+- `aaHydrophobic` : mat (spec 0, liseré 0,6) ;
+- `aaPolar` : lisse (spec 0,85, specCap 0,8) ;
+- `ribosome60S` : opacity 0,62 et chromaK 1,5, pour que la pipette lise l'hex malgré la transparence.
+
+L'option `finish: 'matte' | 'smooth'` applique le même fini à n'importe quel rôle.
+
+**Lueurs** (classe glow : `granuleCore`, `zinc`, `rrna`, `disulfide`, `disulfideHalo`). Le rôle seul fixe le halo, sans dépendre de la taille à l'écran, de la lumière ni de la scène :
+- le corps s'affiche à l'hex du rôle, sous le seuil (`cap` 0,62) ;
+- seul un noyau face à la caméra passe le seuil. Il est défini par le cosinus entre la direction centre → surface et la vue, en fondu de `GLOW_EDGE` (0,93) à 1, avec un gain jusqu'à `peak × cap` ≈ 1,2, soit environ 1,6 × le seuil. Il couvre environ 1,5 à 3 % de la surface vue ;
+- les lueurs n'ont pas de reflet : sa taille dépendrait de la taille à l'écran ;
+- un voile de lueur (rôle glow avec `opacity` inférieure à celle de la classe, par exemple le halo du cœur de granule) est compensé à l'opacité de la classe et n'écrit pas la profondeur. Il ne cache donc jamais le cœur et ne double pas sa luminance.
+
+**Hors foyer, par acteur** (`style.setFocus`, appelé par `main.js` à chaque image) :
+- pour chaque acteur, l'application prend le 1er quartile du cercle de flou de ses sommets visibles ;
+- elle en tire `uOof.x` = smoothstep(0,5 px ; 1,6 px), le flou de 0 à 1 ;
+- `uOof.y` est une échelle de luminance uniforme qui garde l'acteur flou sous `FOCUS_CAP` (0,7) × la luminance de l'hex de l'acteur net. Le dégradé de l'acteur est conservé ;
+- les classes actor et shell sont en plus désaturées de `desat` 0,4 × flou ;
+- le brouillard, compensé au centre éclairé, couvre au plus 90 % de la couleur, et rien hors foyer.
+
+**Bloom et rendu des tons** (`POST_09`) :
+- bloom `UnrealBloomPass` sur la scène HDR : intensité 0,8, rayon 0,7, seuil 0,75, genou (`smoothWidth`) 0,1, 3 niveaux ;
+- rendu des tons ACES, exposition 1,25.
+
+**Ordre de dessin des transparents.** Three trie par `renderOrder`, puis par profondeur du centre de la sphère englobante. Pour un `InstancedMesh`, three calcule cette sphère une seule fois, au premier rendu, et ne la met plus à jour. `style.instanced` la remplace par une sphère recalculée des instances à chaque changement de `instanceMatrix` ou de `count`. Sans cela, l'image à l'instant t dépendait de l'instant d'entrée dans le chapitre, ce qui contredisait « le temps commande tout ».
+
 ---
 
 ## 4. Ambiance par lieu
