@@ -95,7 +95,7 @@
  */
 import * as THREE from 'three';
 import { PALETTE, PLACES, UI_COLORS, roleClass } from './palette.js';
-import { CLASS_PARAMS, LIGHT_DIR, jellyMaterial, setFocusLuminance, setMicroRelief } from './materials.js';
+import { CLASS_PARAMS, FOCUS_CAP, LIGHT_DIR, jellyMaterial, setMicroRelief } from './materials.js';
 import { AMBIENT_UNIFORMS, Ambience } from './ambience.js';
 import { blobGeometry, membraneGeometry, ringGeometry, warmShapes } from './shapes.js';
 import { createDecor } from './decor.js';
@@ -221,18 +221,29 @@ export const style = {
   instanced,
   createDecor: (options) => createDecor(style, options),
   /** Luminance (linéaire) de la couleur de base de l'acteur au foyer ; 0 : pas de limite relative. */
-  setFocusLuminance(lum) { setFocusLuminance(lum); },
   /**
-   * Acteurs nets (meshes ayant une partie dans le plan net) et luminance de l'hex de l'acteur au foyer :
-   * les acteurs nets échappent au traitement hors foyer ; les autres, flous, restent sous FOCUS_CAP × lum.
+   * Hors foyer, par acteur : entries = [{ object, oof }] (flou 0..1, calculé par l'application sur la
+   * profondeur médiane de l'acteur), sharp = l'acteur net. Un acteur flou est désaturé (classe) et ramené
+   * sous FOCUS_CAP × la luminance de l'hex de l'acteur net, par une échelle uniforme (le dégradé reste).
+   * Les acteurs absents de la liste reviennent à l'état net.
    */
-  setFocusActor(objects, lum) {
-    const next = new Set((Array.isArray(objects) ? objects : [objects]).filter(Boolean));
-    const set = (o, v) => { const u = o?.material?.uniforms?.uSharpSelf; if (u) u.value = v; };
-    for (const o of this._sharp ?? []) if (!next.has(o)) set(o, 0);
-    for (const o of next) set(o, 1);
-    this._sharp = next;
-    setFocusLuminance(lum);
+  setFocus(entries, sharp) {
+    const hexLum = (o) => {
+      const c = o.material.uniforms.uColor.value.clone();
+      if (o.isInstancedMesh && o.instanceColor) { const ic = new THREE.Color(); o.getColorAt(0, ic); c.multiply(ic); }
+      return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    };
+    const lf = sharp?.material?.uniforms?.uColor ? hexLum(sharp) : 0;
+    const next = new Set();
+    for (const { object: o, oof } of entries) {
+      const u = o.material?.uniforms?.uOof;
+      if (!u) continue;
+      const k = lf > 0 ? Math.min(1, FOCUS_CAP * lf / Math.max(1e-4, hexLum(o))) : 1;
+      u.value.set(oof, 1 + (k - 1) * oof);
+      next.add(o);
+    }
+    for (const o of this._oofSet ?? []) if (!next.has(o)) o.material?.uniforms?.uOof?.value.set(0, 1);
+    this._oofSet = next;
   },
 
   setHighlight(object, amount = 1) {

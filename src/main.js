@@ -93,32 +93,33 @@ function start() {
     return out;
   }
   rig.setSubjects(subjects);
-  // luminance de la couleur de base de l'acteur au foyer : les objets flous restent plus sombres que lui
-  // (style.setFocusLuminance). Acteur au foyer : écart médian de ses sommets au plan net le plus petit
-  // (même critère que le flou de profondeur), à défaut le centre le plus proche du point net.
-  const _c = new THREE.Color(), _fwd = new THREE.Vector3(), _q = new THREE.Vector3();
-  function focusLuminance() {
-    const cam = engine.camera;
+  // Hors foyer, par acteur : écart médian de ses sommets au plan net -> cercle de flou (formule du flou de
+  // profondeur, post.js) -> flou 0..1. L'acteur net est celui au plus petit écart ; style.setFocus règle
+  // la désaturation et la luminance des acteurs flous d'après lui. Fonction pure de l'état courant.
+  const _fwd = new THREE.Vector3(), _q = new THREE.Vector3();
+  function focusState() {
+    const cam = engine.camera, sh = engine.post.shared;
+    cam.updateMatrixWorld(); // pose posée par rig.update à l'instant même
     cam.getWorldDirection(_fwd);
     const fz = _q.copy(rig.focusPoint).sub(cam.position).dot(_fwd);
-    let best = null, bd = Infinity;
-    const sharp = [], range = engine.post.settings.dof.range;
+    const range = engine.post.settings.dof.range, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
+    const entries = [];
+    let sharp = null;
     for (const s of subjects()) {
-      let d;
-      if (s.points?.length) {
-        const g = s.points.map((p) => Math.abs(_q.copy(p).sub(cam.position).dot(_fwd) - fz)).sort((x, y) => x - y);
-        d = g[g.length >> 1];
-        // acteur qui traverse le plan net (une partie nette) : jamais assombri comme un objet flou
-        if (g[0] <= range) sharp.push(s.object);
-      } else d = s.center.distanceTo(rig.focusPoint);
-      if (d < bd) { bd = d; best = s; }
+      // sommets dans le champ seulement : c'est la partie visible qui est nette ou floue. Flou de l'acteur :
+      // 1er quartile du cercle de flou de ses sommets (un acteur dont un quart est net reste net)
+      const vis = (s.points ?? []).filter((p) => { _q.copy(p).project(cam); return Math.abs(_q.x) <= 1 && Math.abs(_q.y) <= 1 && _q.z < 1; });
+      const cocs = (vis.length >= 4 ? vis : [s.center]).map((p) => {
+        const z = Math.max(0.1, _q.copy(p).sub(cam.position).dot(_fwd));
+        return cocK * Math.max(0, Math.abs(z - fz) - range) / z;
+      }).sort((x, y) => x - y);
+      const c25 = cocs[Math.floor(cocs.length / 4)], c50 = cocs[cocs.length >> 1];
+      const e = { object: s.object, gap: c25 + c50 * 1e-3, oof: THREE.MathUtils.smoothstep(c25, 0.5, 1.6) };
+      entries.push(e);
+      if (!sharp || e.gap < sharp.gap) sharp = e;
     }
-    if (!best) return { object: null, lum: 0, sharp };
-    if (!sharp.includes(best.object)) sharp.push(best.object);
-    const o = best.object, u = o.material.uniforms;
-    _c.copy(u.uColor.value);
-    if (o.isInstancedMesh && o.instanceColor) { const ic = new THREE.Color(); o.getColorAt(0, ic); _c.multiply(ic); }
-    return { object: o, lum: 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b, sharp };
+    if (sharp) sharp.oof = 0; // l'acteur net n'est jamais traité comme flou
+    return { entries, sharp: sharp?.object ?? null };
   }
   const picking = new Picking(engine.camera, canvas);
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
@@ -327,9 +328,10 @@ function start() {
     // le chapitre suivant construit ses géométries à l'avance, par tranches de 3 ms (pas d'à-coup à l'entrée)
     const nx = timeline.index + 1;
     if (nx < CHAPTERS.length && timeline.time > timeline.starts[nx] - 8) CHAPTERS[nx].prepare?.(ctx, 3);
+    engine.scene.updateMatrixWorld(); // sujets à jour avant le cadrage : une seule passe après un saut
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
-    { const f = focusLuminance(); style.setFocusActor(f.sharp, f.lum); }
+    { const f = focusState(); style.setFocus(f.entries, f.sharp); }
     picking.update();
     transport.update();
   }
@@ -355,6 +357,8 @@ function start() {
     window.__app = {
       timeline, engine, rig, picking, style,
       seek: (time) => { timeline.pause(); timeline.seek(time); step(0); engine.render(); },
+      /** Une image de lecture : avance de dt secondes (horloge de la ligne de temps) puis rend. */
+      advance: (dt) => { step(dt); engine.render(); },
       /** Empreinte FNV-1a des pixels de l'image rendue maintenant. */
       hash() {
         step(0);

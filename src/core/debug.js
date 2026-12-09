@@ -392,23 +392,21 @@ export function installDebug(a) {
         pts.push([(x + 1) / 2 * innerWidth, (1 - y) / 2 * innerHeight]);
       }
       if (pts.length < 4) continue;
-      const Y = H.pick(pts).map((h) => lab(h)[0] ** 3);
-      const Yb = Y.filter((_, k) => cocs[k] > 4); // parties franchement floues (cercle > 4 pixels, comme le shader)
+      const LB = H.pick(pts).map(lab), Y = LB.map((l) => l[0] ** 3);
+      const Ls = LB.map((l) => l[0]).sort((p, q) => p - q);
+      const spread = +(Ls[Math.floor(Ls.length * 0.9)] - Ls[Math.floor(Ls.length * 0.1)]).toFixed(3);
+      const chroma = +(LB.reduce((p, l) => p + Math.hypot(l[1], l[2]), 0) / LB.length).toFixed(3);
+      const hexC = (() => { const r = lab(a.style.palette[s.role] ?? '#808080'); return Math.hypot(r[1], r[2]); })();
       cocs.sort((p, q) => p - q);
-      // acteur qui traverse le plan net (sommets à moins de range du plan) : net en partie, pas « flou »
-      const crosses = (s.points ?? []).some((q) => Math.abs(q.clone().sub(cam.position).dot(fwd) - focus) <= range);
-      list.push({ role: s.role, crosses, coc: +cocs[cocs.length >> 1].toFixed(2), y: +(Y.reduce((p, q) => p + q, 0) / Y.length).toFixed(4), n: pts.length,
-        yb: Yb.length >= 4 ? +(Yb.reduce((p, q) => p + q, 0) / Yb.length).toFixed(4) : null });
+      list.push({ role: s.role, oof: s.object.material.uniforms.uOof?.value.x ?? 0, spread, cRel: +(chroma / Math.max(1e-3, hexC)).toFixed(2), coc: +cocs[cocs.length >> 1].toFixed(2), y: +(Y.reduce((p, q) => p + q, 0) / Y.length).toFixed(4), n: pts.length});
     }
     if (!list.length) return null;
-    list.sort((p, q) => p.coc - q.coc);
+    list.sort((p, q) => p.oof - q.oof || p.coc - q.coc);
     const sharp = list[0];
     let worst = null;
     for (const s of list.slice(1)) {
-      // flou entier (cercle médian > 1,6 px, ne traverse pas le plan net) ; sinon ses seules parties > 3 px
-      const y = s.coc > 1.6 && !s.crosses ? s.y : s.yb;
-      if (y == null) continue;
-      const r = y / Math.max(1e-4, sharp.y);
+      if (!(s.oof > 0.5)) continue; // flou décidé par acteur par l'application (uOof)
+      const r = s.y / Math.max(1e-4, sharp.y);
       if (!worst || r > worst.ratio) worst = { role: s.role, ratio: +r.toFixed(2) };
     }
     return { sharp: sharp.role, worst, list };
@@ -446,6 +444,35 @@ export function installDebug(a) {
     const mm = acc.map((c) => c / n);
     widths.sort((p, q) => p - q);
     return { role, v, n, dE: +Math.hypot(mm[0] - ref[0], mm[1] - ref[1], mm[2] - ref[2]).toFixed(3), width: widths[widths.length >> 1], dpr: r.getPixelRatio() };
+  };
+  /**
+   * « Le temps commande tout » : pour `n` instants répartis, image après UN seul seek(t) en pause depuis
+   * deux départs différents, comparée à l'image atteinte en lecture (25 images de 40 ms jusqu'à t).
+   * Renvoie la liste des instants en écart (vide = conforme).
+   */
+  H.seekCheck = (n = 12) => {
+    const e = a.engine, D = a.timeline.duration, out = [];
+    const shot = () => {
+      e.render();
+      const gl = e.renderer.getContext(), px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let x = 0x811c9dc5;
+      for (let i = 0; i < px.length; i += 7) { x ^= px[i]; x = Math.imul(x, 0x01000193); }
+      return (x >>> 0).toString(16);
+    };
+    for (let k = 0; k < n; k++) {
+      const t0 = 2 + (D - 4) * (k + 0.5) / n;
+      // lecture jusqu'à t
+      a.seek(Math.max(0, t0 - 1));
+      a.timeline.play();
+      for (let i = 0; i < 25; i++) a.advance(0.04);
+      a.timeline.pause();
+      const t = a.timeline.time, hPlay = shot();
+      a.seek(0); a.seek(t); const hA = shot();
+      a.seek(D - 1); a.seek(t); const hB = shot();
+      if (hA !== hPlay || hB !== hPlay) out.push({ t: +t.toFixed(3), play: hPlay, fromStart: hA, fromEnd: hB });
+    }
+    return out;
   };
   a.debug = H;
   return H;

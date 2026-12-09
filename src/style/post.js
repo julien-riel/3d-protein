@@ -8,7 +8,6 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { acesInverse, hexToSrgb, srgbToLinear } from './color.js';
-import { SHARED_UNIFORMS } from './materials.js';
 
 /** Réglages 09 (§3.5, §3.6). */
 export const POST_09 = Object.freeze({
@@ -279,10 +278,7 @@ export class PostPipeline {
     s.uNear.value = camera.near;
     s.uFar.value = camera.far;
     s.uFocus.value = focus;
-    SHARED_UNIFORMS.uFocusDist.value = focus;
-    SHARED_UNIFORMS.uFocusRange.value = this.settings.dof.range;
     s.uMaxR.value = Math.min(18 / (this.dofScale / 2), Math.max(2, this.settings.dof.maxBlur * s.uHalfH.value));
-    SHARED_UNIFORMS.uCocK.value = s.uAperture.value * s.uHalfH.value * s.uCocScale.value;
 
     // 1. scène -> cible MSAA avec texture de profondeur
     r.setRenderTarget(this.sceneRT);
