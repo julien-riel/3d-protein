@@ -2,19 +2,110 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>De l'ADN à l'insuline — From DNA to insulin</title>
-  <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #070b14; color: #dfe7f5; font: 18px/1.6 system-ui, sans-serif; }
-    main { max-width: 40rem; padding: 2rem; }
-    a { color: #7fd4ff; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#020d1a">
+  <title>De l’ADN à l’insuline — From DNA to insulin</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2346e0c8' fill-opacity='.7'/%3E%3C/svg%3E">
 </head>
 <body>
-  <main>
-    <h1>De l'ADN à l'insuline</h1>
-    <p>Projet en cours de conception. / Project in design phase.</p>
-    <p><a href="/art-directions/">→ Propositions de direction artistique / Art direction proposals</a></p>
+  <canvas id="stage" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <p class="brand"><span data-i18n="ui.site.title"></span><small data-i18n="ui.site.tagline"></small></p>
+    <div class="top-actions">
+      <button type="button" class="icon-btn keys-btn" id="keys-btn" aria-expanded="false" aria-controls="keys-dialog" data-i18n-aria-label="ui.keys.button" data-i18n-title="ui.keys.button">?</button>
+      <div class="lang panel" role="group" data-i18n-aria-label="ui.lang.label">
+        <button type="button" data-lang="fr" data-i18n="ui.lang.fr" data-i18n-aria-label="ui.lang.frName" lang="fr"></button>
+        <button type="button" data-lang="en" data-i18n="ui.lang.en" data-i18n-aria-label="ui.lang.enName" lang="en"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app">
+    <div class="column" id="column">
+      <section class="chapter panel" id="chapter" aria-labelledby="chapter-title">
+        <h1 id="chapter-title" aria-live="polite"></h1>
+        <p class="where" id="chapter-where"></p>
+        <p class="essential" id="chapter-essential"></p>
+        <details class="more" id="chapter-more">
+          <summary data-i18n="ui.chapter.more"></summary>
+          <p id="chapter-more-text"></p>
+        </details>
+        <div class="scene-items" id="scene-items" hidden>
+          <h2 data-i18n="ui.chapter.inScene"></h2>
+          <ul id="scene-list"></ul>
+        </div>
+        <p class="note" id="chapter-provisional" data-i18n="ui.chapter.provisional" hidden></p>
+      </section>
+
+      <aside class="info panel" id="info" aria-labelledby="info-title" hidden>
+        <div class="swatch-line"><span class="sw" id="info-swatch"></span><h2 id="info-title"></h2></div>
+        <p id="info-summary"></p>
+        <details class="more" id="info-more">
+          <summary data-i18n="ui.info.more"></summary>
+          <p id="info-more-text"></p>
+        </details>
+        <p class="note" id="info-provisional" data-i18n="ui.info.provisional"></p>
+        <button type="button" class="close" id="info-close" data-i18n-aria-label="ui.info.close" data-i18n-title="ui.info.close">
+          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>
+        </button>
+      </aside>
+    </div>
+
+    <div class="tooltip panel" id="tooltip" role="tooltip" hidden></div>
+
+    <div class="resume panel" id="resume" hidden>
+      <span data-i18n="ui.camera.free"></span>
+      <button type="button" id="resume-btn" data-i18n="ui.camera.resume"></button>
+    </div>
+    <p class="notice panel" id="motion-note" data-i18n="ui.motion.reduced" hidden></p>
   </main>
+
+  <div class="transport panel" id="transport" role="group" data-i18n-aria-label="ui.transport.label">
+    <button type="button" class="tbtn" id="prev" data-i18n-aria-label="ui.transport.prev" data-i18n-title="ui.transport.prev">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5.5v13L9.5 12z"/></svg>
+    </button>
+    <button type="button" class="tbtn play" id="play">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i-play"><path d="M8 5.2v13.6L19 12z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i-pause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+    </button>
+    <button type="button" class="tbtn" id="next" data-i18n-aria-label="ui.transport.next" data-i18n-title="ui.transport.next">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5.5l9.5 6.5L5 18.5z"/></svg>
+    </button>
+    <div class="track" id="track">
+      <div class="segments" id="segments" aria-hidden="true"></div>
+      <input class="scrub" id="scrub" type="range" min="0" max="1" step="0.01" value="0" data-i18n-aria-label="ui.transport.timeline">
+      <div class="track-tip panel" id="track-tip" hidden></div>
+    </div>
+    <span class="time" id="time" aria-hidden="true">0:00 / 0:00</span>
+    <label class="speed"><span class="label" data-i18n="ui.transport.speed"></span><select id="speed"></select></label>
+  </div>
+
+  <a class="art-link" href="/art-directions/" data-i18n="ui.artDirections"></a>
+
+  <section class="keys-dialog panel" id="keys-dialog" aria-labelledby="keys-title" hidden>
+    <h2 id="keys-title" data-i18n="ui.keys.title"></h2>
+    <dl>
+      <dt><kbd data-i18n="ui.keys.keySpace"></kbd></dt><dd data-i18n="ui.keys.space"></dd>
+      <dt><kbd data-i18n="ui.keys.keyArrows"></kbd></dt><dd data-i18n="ui.keys.arrows"></dd>
+      <dt><kbd data-i18n="ui.keys.keyShiftArrows"></kbd></dt><dd data-i18n="ui.keys.shiftArrows"></dd>
+      <dt><kbd data-i18n="ui.keys.keySpeed"></kbd></dt><dd data-i18n="ui.keys.speed"></dd>
+      <dt><kbd data-i18n="ui.keys.keyEscape"></kbd></dt><dd data-i18n="ui.keys.escape"></dd>
+      <dt><kbd data-i18n="ui.keys.keyFps"></kbd></dt><dd data-i18n="ui.keys.fps"></dd>
+    </dl>
+  </section>
+
+  <div class="fps panel" id="fps" hidden></div>
+
+  <section class="fallback" id="fallback" hidden></section>
+
+  <noscript>
+    <p style="padding:96px 24px;max-width:40rem;margin:auto;color:#eaf6fa">
+      Cette page a besoin de JavaScript pour afficher le récit. / This page needs JavaScript to show the story.
+    </p>
+  </noscript>
+
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

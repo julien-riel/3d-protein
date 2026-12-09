@@ -1,0 +1,168 @@
+// Moteur : un seul renderer WebGL, la scène, la caméra, l'ambiance, le post-traitement 09,
+// la boucle d'animation, le redimensionnement et la qualité adaptative (§6).
+//
+//   const engine = new Engine(canvas);
+//   engine.onFrame((dt) => { … });     // appelé à chaque image avant le rendu (dt réel en s)
+//   engine.root                         // THREE.Group où les chapitres ajoutent leurs objets
+//   engine.focusPoint                   // point focal (monde) : la mise au point suit sa profondeur
+//   engine.veil, engine.grainTime       // voile de transition (0..1), temps du grain
+//   engine.invalidate()                 // demande une image (le rendu se fait à la demande)
+//   engine.start() / engine.stop()
+import * as THREE from 'three';
+import { PostPipeline, POST_09, style } from '../style/index.js';
+
+const DPR_STEPS = [1.75, 1.5, 1.25, 1];
+
+export class Engine {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {object} [o]  maxDpr (≤ 2), mobile (démarre au ratio 1,5), adaptive (qualité adaptative)
+   */
+  constructor(canvas, { maxDpr = 2, mobile = false, adaptive = true } = {}) {
+    this.canvas = canvas;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    renderer.toneMapping = POST_09.toneMapping;
+    renderer.toneMappingExposure = POST_09.exposure;
+    renderer.setClearColor('#020d1a', 1);
+    this.renderer = renderer;
+
+    this.scene = new THREE.Scene();
+    this.root = new THREE.Group();
+    this.root.name = 'chapter-root';
+    this.scene.add(this.root);
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 140);
+    this.camera.position.set(0, 0, 14);
+    this.ambience = style._createAmbience(this.scene);
+    this.post = new PostPipeline(renderer);
+
+    this.focusPoint = new THREE.Vector3();
+    this.veil = 0;
+    this.grainTime = 0;
+
+    this.maxDpr = Math.min(2, maxDpr);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr, mobile ? 1.5 : 2);
+    this.adaptive = adaptive;
+    this.tier = 0;
+    this.cssSize = new THREE.Vector2(1, 1);
+    this.fps = 0;
+    this.frameMs = 0;
+
+    this._frameFns = new Set();
+    this._dirty = true;
+    this.running = false;
+    this._tick = this._tick.bind(this);
+    this._renderTimes = [];
+    this._slowSince = -1;
+    this._lastAdapt = 0;
+    this._fwd = new THREE.Vector3();
+    this._tmp = new THREE.Vector3();
+    this._qualityFns = new Set();
+  }
+
+  /** Callback appelé à chaque image : fn(dt secondes réelles, now ms). Renvoie le désabonnement. */
+  onFrame(fn) { this._frameFns.add(fn); return () => this._frameFns.delete(fn); }
+
+  /** Callback appelé à chaque changement de palier de qualité : fn(tier, description). */
+  onQualityChange(fn) { this._qualityFns.add(fn); return () => this._qualityFns.delete(fn); }
+
+  invalidate() { this._dirty = true; }
+
+  setSize(w, h) {
+    this.cssSize.set(Math.max(1, w), Math.max(1, h));
+    this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setSize(this.cssSize.x, this.cssSize.y, false);
+    this.camera.aspect = this.cssSize.x / this.cssSize.y;
+    this.camera.updateProjectionMatrix();
+    this.post.setSize(this.cssSize.x * this.dpr, this.cssSize.y * this.dpr);
+    this._dirty = true;
+  }
+
+  /** Profondeur en espace vue du point focal. */
+  focusDepth() {
+    const c = this.camera;
+    c.getWorldDirection(this._fwd);
+    return Math.max(0.5, this._fwd.dot(this._tmp.subVectors(this.focusPoint, c.position)));
+  }
+
+  /** Rend une image immédiatement. */
+  render() {
+    const t0 = performance.now();
+    this.camera.updateMatrixWorld();
+    this.post.render(this.scene, this.camera, {
+      focus: this.focusDepth(), time: this.grainTime, veil: this.veil, veilColor: this.ambience.fogColor,
+    });
+    this._dirty = false;
+    this.frameMs = performance.now() - t0;
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this._last = performance.now();
+    requestAnimationFrame(this._tick);
+  }
+
+  stop() { this.running = false; }
+
+  _tick(now) {
+    if (!this.running) return;
+    requestAnimationFrame(this._tick);
+    const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000));
+    this._last = now;
+    for (const fn of this._frameFns) fn(dt, now);
+    if (!this._dirty) { this._renderTimes.length = 0; this._slowSince = -1; return; }
+    this.render();
+    this._measure(now, dt);
+  }
+
+  // Cadence et dégradation adaptative : sous 45 i/s pendant 2 s, palier suivant ; jamais de remontée.
+  _measure(now, dt) {
+    const times = this._renderTimes;
+    if (dt > 0.25) times.length = 0; // onglet en arrière-plan, chargement : on repart à zéro
+    times.push(now);
+    while (times.length && now - times[0] > 1000) times.shift();
+    this.fps = times.length;
+    if (!this.adaptive || times.length < 10 || now - this._lastAdapt < 1500) return;
+    if (this.fps < 45) {
+      if (this._slowSince < 0) this._slowSince = now;
+      if (now - this._slowSince > 2000) {
+        this._degrade();
+        this._lastAdapt = now;
+        this._slowSince = -1;
+        times.length = 0;
+      }
+    } else this._slowSince = -1;
+  }
+
+  _degrade() {
+    const steps = [
+      ...DPR_STEPS.map((d) => () => {
+        if (this.dpr <= d + 1e-6) return null;
+        this.dpr = d;
+        this.setSize(this.cssSize.x, this.cssSize.y);
+        return `dpr ${d}`;
+      }),
+      () => { if (this.post.bloom.nMips <= 3) return null; this.post.reduceBloom(); return 'bloom 3'; },
+      () => { if (this.post.dofScale >= 4) return null; this.post.quarterDof(); return 'dof 1/4'; },
+      () => { if (style.quality.decorScale <= 0.5) return null; style._setQuality({ decorScale: 0.5 }); return 'decor 1/2'; },
+      () => { if (!this.post.outlineOn) return null; this.post.outlineOn = false; return 'outline off'; },
+      () => { if (this._microOff) return null; this._microOff = true; style._setQuality({ microRelief: false }); return 'micro off'; },
+    ];
+    for (const step of steps) {
+      const what = step();
+      if (what) {
+        this.tier += 1;
+        for (const fn of this._qualityFns) fn(this.tier, what);
+        this._dirty = true;
+        return;
+      }
+    }
+  }
+
+  dispose() {
+    this.stop();
+    this.post.dispose();
+    this.ambience.dispose();
+    this.renderer.dispose();
+  }
+}

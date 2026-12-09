@@ -1,0 +1,85 @@
+// Cœur de l'internationalisation : fusion des dictionnaires, recherche de clé, interpolation.
+// Module pur (sans DOM) : utilisé par src/i18n/index.js et par les tests sous Node.
+
+export const LANGS = ['fr', 'en'];
+export const DEFAULT_LANG = 'fr';
+
+/** Aplatit { a: { b: 'x' } } en { 'a.b': 'x' }. Les feuilles doivent être des chaînes. */
+export function flatten(obj, prefix = '', out = {}) {
+  for (const [k, v] of Object.entries(obj ?? {})) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, key, out);
+    else out[key] = v;
+  }
+  return out;
+}
+
+/**
+ * Fusionne plusieurs dictionnaires d'une même langue.
+ * @param {Array<{name: string, dict: object}>} sources
+ * @returns {{ map: Map<string, string>, collisions: string[] }}
+ */
+export function mergeDictionaries(sources) {
+  const map = new Map();
+  const origin = new Map();
+  const collisions = [];
+  for (const { name, dict } of sources) {
+    for (const [k, v] of Object.entries(flatten(dict))) {
+      if (map.has(k)) collisions.push(`${k} (${origin.get(k)} / ${name})`);
+      map.set(k, v);
+      origin.set(k, name);
+    }
+  }
+  return { map, collisions };
+}
+
+/** Remplace {nom} par params.nom. */
+export function interpolate(str, params) {
+  if (!params || typeof str !== 'string') return str;
+  return str.replace(/\{(\w+)\}/g, (m, k) => (params[k] ?? m));
+}
+
+/** Contenu d'un module de dictionnaire : export par défaut, sinon réunion des exports nommés. */
+export function moduleDict(mod) {
+  if (mod?.default && typeof mod.default === 'object') return mod.default;
+  const out = {};
+  for (const [k, v] of Object.entries(mod ?? {})) if (k !== 'default' && v && typeof v === 'object') Object.assign(out, v);
+  return out;
+}
+
+/**
+ * Langue initiale : ?lang= l'emporte, puis la langue mémorisée, puis celle du navigateur.
+ */
+export function detectLang({ search = '', stored = null, languages = [] } = {}) {
+  const q = new URLSearchParams(search).get('lang');
+  if (LANGS.includes(q)) return q;
+  if (LANGS.includes(stored)) return stored;
+  for (const l of languages) {
+    const base = String(l).toLowerCase().slice(0, 2);
+    if (LANGS.includes(base)) return base;
+  }
+  return DEFAULT_LANG;
+}
+
+/**
+ * Crée une instance i18n.
+ * @param {Record<string, Map<string,string>>} maps  une table par langue
+ */
+export function createI18n(maps, lang = DEFAULT_LANG) {
+  let current = LANGS.includes(lang) ? lang : DEFAULT_LANG;
+  const listeners = new Set();
+  return {
+    t(key, params) {
+      const v = maps[current]?.get(key) ?? maps[DEFAULT_LANG]?.get(key);
+      return v === undefined ? key : interpolate(v, params);
+    },
+    has(key) { return maps[current]?.has(key) ?? false; },
+    getLang: () => current,
+    setLang(l) {
+      if (!LANGS.includes(l) || l === current) return;
+      current = l;
+      for (const fn of listeners) fn(current);
+    },
+    onLangChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  };
+}

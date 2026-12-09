@@ -1,0 +1,80 @@
+// Textes de l'interface, en français. Mêmes clés que en/ui.js (vérifié par tests/i18n.test.js).
+export default {
+  ui: {
+    site: {
+      title: 'De l’ADN à l’insuline',
+      tagline: 'Comment une cellule β fabrique l’insuline humaine',
+    },
+    page: {
+      title: 'De l’ADN à l’insuline — la synthèse de l’insuline humaine en 3D',
+    },
+    transport: {
+      label: 'Commandes de lecture',
+      play: 'Lecture',
+      pause: 'Pause',
+      prev: 'Chapitre précédent',
+      next: 'Chapitre suivant',
+      speed: 'Vitesse',
+      speedValue: '{v}×',
+      timeline: 'Barre de temps',
+      valueText: '{time} sur {total}, chapitre {n} : {title}',
+      time: '{time} / {total}',
+    },
+    chapter: {
+      position: 'Chapitre {n} sur {total}',
+      more: 'Aller plus loin',
+      inScene: 'Dans la scène',
+      provisional: 'Scène provisoire : la version détaillée de ce chapitre est en préparation.',
+    },
+    info: {
+      close: 'Fermer',
+      more: 'Aller plus loin',
+      hint: 'Cliquez pour en savoir plus',
+      provisional: 'Forme provisoire : la molécule détaillée arrivera avec le chapitre définitif.',
+    },
+    camera: {
+      resume: 'Reprendre la visite',
+      free: 'Caméra libre : faites glisser pour tourner, molette ou pincement pour zoomer.',
+    },
+    lang: {
+      label: 'Langue',
+      fr: 'FR',
+      en: 'EN',
+      frName: 'Français',
+      enName: 'English',
+    },
+    motion: {
+      reduced: 'Mouvement réduit : la lecture ne démarre pas d’elle-même. Appuyez sur Lecture ou sur Espace.',
+    },
+    keys: {
+      button: 'Raccourcis clavier',
+      title: 'Raccourcis clavier',
+      space: 'Lecture ou pause',
+      arrows: 'Chapitre précédent ou suivant',
+      shiftArrows: 'Reculer ou avancer de 5 secondes',
+      speed: 'Ralentir ou accélérer',
+      escape: 'Fermer le panneau, reprendre la visite',
+      fps: 'Afficher les images par seconde',
+      keySpace: 'Espace',
+      keyArrows: '← →',
+      keyShiftArrows: 'Maj + ← →',
+      keySpeed: '− +',
+      keyEscape: 'Échap',
+      keyFps: 'F',
+    },
+    fallback: {
+      title: 'La 3D ne peut pas s’afficher',
+      body: 'Votre navigateur ou votre appareil ne prend pas en charge WebGL 2. Voici le récit en texte.',
+    },
+    places: {
+      nucleus: 'Noyau',
+      pore: 'Pore nucléaire',
+      cytoplasm: 'Cytoplasme',
+      erLumen: 'Lumière du RE',
+      golgi: 'Appareil de Golgi',
+      granule: 'Granule de sécrétion',
+    },
+    artDirections: 'Directions artistiques',
+    fps: '{fps} i/s · palier {tier} · ratio {dpr}',
+  },
+};

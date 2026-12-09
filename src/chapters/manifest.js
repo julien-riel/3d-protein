@@ -1,0 +1,23 @@
+// Liste ordonnée des chapitres du récit (docs/CONCEPTION.md §2) : identifiant, durée par défaut, lieu.
+// Module pur, importable sous Node (tests). Un fichier de chapitre peut surcharger durée et lieu.
+// Lieux : nucleus, pore, cytoplasm, erLumen, golgi, granule (voir src/style/palette.js, PLACES).
+export const CHAPTER_MANIFEST = [
+  { id: 'betaCell', duration: 24, place: 'cytoplasm' },
+  { id: 'transcription', duration: 30, place: 'nucleus' },
+  { id: 'processing', duration: 26, place: 'nucleus' },
+  { id: 'export', duration: 22, place: 'pore' },
+  { id: 'trnaCharging', duration: 22, place: 'cytoplasm' },
+  { id: 'initiation', duration: 22, place: 'cytoplasm' },
+  { id: 'elongation', duration: 32, place: 'cytoplasm' },
+  { id: 'erTargeting', duration: 26, place: 'cytoplasm' },
+  { id: 'termination', duration: 22, place: 'erLumen' },
+  { id: 'folding', duration: 26, place: 'erLumen' },
+  { id: 'finalMaturation', duration: 34, place: [[0, 'golgi'], [0.5, 'granule']] },
+];
+
+/** Entrée du manifeste pour un identifiant (copie). */
+export function manifestEntry(id) {
+  const e = CHAPTER_MANIFEST.find((c) => c.id === id);
+  if (!e) throw new Error(`Chapitre inconnu : ${id}`);
+  return { ...e };
+}

@@ -1,0 +1,100 @@
+// Survol et clic sur les objets 3D. Un objet déclare une clé d'information ; l'interface affiche
+// t(`${clé}.name`), t(`${clé}.summary`) et, s'il existe, t(`${clé}.more`).
+//
+//   ctx.picking.register(mesh, 'chapters.actors.trna');
+//   ctx.picking.register(instanced, (instanceId) => keys[instanceId]);  // une clé par instance
+//   ctx.picking.unregister(mesh);
+// Les inscriptions d'un chapitre sont effacées automatiquement à sa sortie.
+import * as THREE from 'three';
+
+export class Picking {
+  /**
+   * @param {THREE.Camera} camera
+   * @param {HTMLElement} dom   élément qui reçoit le pointeur (le canevas)
+   */
+  constructor(camera, dom) {
+    this.camera = camera;
+    this.dom = dom;
+    this.entries = new Map(); // objet -> clé ou fonction(instanceId)
+    this.raycaster = new THREE.Raycaster();
+    this.ndc = new THREE.Vector2();
+    this.hoverKey = null;
+    this._listeners = { hover: new Set(), select: new Set() };
+    this._pending = null;
+    this._down = null;
+    this.enabled = true;
+
+    dom.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      this._pending = { x: e.clientX, y: e.clientY };
+    });
+    dom.addEventListener('pointerleave', () => { this._pending = null; this._setHover(null, null); });
+    dom.addEventListener('pointerdown', (e) => { this._down = [e.clientX, e.clientY]; });
+    dom.addEventListener('pointerup', (e) => {
+      if (!this._down) return;
+      const moved = Math.hypot(e.clientX - this._down[0], e.clientY - this._down[1]);
+      this._down = null;
+      if (moved > 5) return; // c'était un glisser (orbite), pas un clic
+      const hit = this.pick(e.clientX, e.clientY);
+      this._emit('select', hit ? { key: hit.key, x: e.clientX, y: e.clientY } : null);
+    });
+  }
+
+  on(type, fn) { this._listeners[type].add(fn); return () => this._listeners[type].delete(fn); }
+  _emit(type, p) { for (const fn of this._listeners[type]) fn(p); }
+
+  register(object, key) { this.entries.set(object, key); }
+  unregister(object) { this.entries.delete(object); }
+  clear() { this.entries.clear(); this._setHover(null, null); }
+
+  /** Clés d'information distinctes inscrites, avec le rôle de l'objet (liste accessible au clavier). */
+  items() {
+    const out = new Map();
+    const add = (key, obj) => { if (key && !out.has(key)) out.set(key, { key, role: obj.userData.role ?? null }); };
+    for (const [obj, k] of this.entries) {
+      if (typeof k === 'string') add(k, obj);
+      else if (obj.isInstancedMesh) for (let i = 0; i < obj.count; i++) add(k(i), obj);
+    }
+    return [...out.values()];
+  }
+
+  /** Rôle de l'objet qui porte une clé (pour la pastille de couleur), ou null. */
+  roleOf(key) { return this.items().find((it) => it.key === key)?.role ?? null; }
+
+  /** Objet inscrit sous le point écran (coordonnées client), ou null. */
+  pick(clientX, clientY) {
+    if (!this.enabled || !this.entries.size) return null;
+    const rect = this.dom.getBoundingClientRect();
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const objects = [];
+    for (const obj of this.entries.keys()) {
+      if (!obj.visible) continue;
+      if (obj.isInstancedMesh) obj.boundingSphere = null; // les instances bougent
+      objects.push(obj);
+    }
+    const hits = this.raycaster.intersectObjects(objects, false);
+    for (const h of hits) {
+      const k = this.entries.get(h.object);
+      const key = typeof k === 'function' ? k(h.instanceId) : k;
+      if (key) return { key, object: h.object, instanceId: h.instanceId, point: h.point };
+    }
+    return null;
+  }
+
+  /** À appeler une fois par image : traite le dernier survol en attente. */
+  update() {
+    if (!this._pending) return;
+    const { x, y } = this._pending;
+    this._pending = null;
+    const hit = this.pick(x, y);
+    this._setHover(hit?.key ?? null, { x, y });
+  }
+
+  _setHover(key, pos) {
+    const same = key === this.hoverKey;
+    this.hoverKey = key;
+    this.dom.style.cursor = key ? 'pointer' : '';
+    if (!same || key) this._emit('hover', key ? { key, ...pos } : null);
+  }
+}

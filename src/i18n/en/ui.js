@@ -1,0 +1,80 @@
+// Interface texts, in English. Same keys as fr/ui.js (checked by tests/i18n.test.js).
+export default {
+  ui: {
+    site: {
+      title: 'From DNA to insulin',
+      tagline: 'How a beta cell makes human insulin',
+    },
+    page: {
+      title: 'From DNA to insulin — human insulin synthesis in 3D',
+    },
+    transport: {
+      label: 'Playback controls',
+      play: 'Play',
+      pause: 'Pause',
+      prev: 'Previous chapter',
+      next: 'Next chapter',
+      speed: 'Speed',
+      speedValue: '{v}×',
+      timeline: 'Timeline',
+      valueText: '{time} of {total}, chapter {n}: {title}',
+      time: '{time} / {total}',
+    },
+    chapter: {
+      position: 'Chapter {n} of {total}',
+      more: 'Go further',
+      inScene: 'In this scene',
+      provisional: 'Provisional scene: the detailed version of this chapter is in preparation.',
+    },
+    info: {
+      close: 'Close',
+      more: 'Go further',
+      hint: 'Click to learn more',
+      provisional: 'Provisional shape: the detailed molecule will come with the final chapter.',
+    },
+    camera: {
+      resume: 'Resume the tour',
+      free: 'Free camera: drag to orbit, scroll or pinch to zoom.',
+    },
+    lang: {
+      label: 'Language',
+      fr: 'FR',
+      en: 'EN',
+      frName: 'Français',
+      enName: 'English',
+    },
+    motion: {
+      reduced: 'Reduced motion: playback does not start on its own. Press Play or Space.',
+    },
+    keys: {
+      button: 'Keyboard shortcuts',
+      title: 'Keyboard shortcuts',
+      space: 'Play or pause',
+      arrows: 'Previous or next chapter',
+      shiftArrows: 'Back or forward 5 seconds',
+      speed: 'Slower or faster',
+      escape: 'Close the panel, resume the tour',
+      fps: 'Show frames per second',
+      keySpace: 'Space',
+      keyArrows: '← →',
+      keyShiftArrows: 'Shift + ← →',
+      keySpeed: '− +',
+      keyEscape: 'Esc',
+      keyFps: 'F',
+    },
+    fallback: {
+      title: 'The 3D view cannot be displayed',
+      body: 'Your browser or device does not support WebGL 2. Here is the story as text.',
+    },
+    places: {
+      nucleus: 'Nucleus',
+      pore: 'Nuclear pore',
+      cytoplasm: 'Cytoplasm',
+      erLumen: 'ER lumen',
+      golgi: 'Golgi apparatus',
+      granule: 'Secretory granule',
+    },
+    artDirections: 'Art directions',
+    fps: '{fps} fps · tier {tier} · ratio {dpr}',
+  },
+};
