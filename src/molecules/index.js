@@ -19,7 +19,7 @@ export {
   SCENE_UNITS_PER_NM, nm, toNm, SIZES, MOLECULE_SIZE_FACT, SCALE_CHEATS,
   NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA,
 } from './scale.js';
-export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE } from './roles.js';
+export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE, AA_FINISH, aminoAcidOptions } from './roles.js';
 export { Path, straightPath, wavyPath, releaseGeometry, TubeStrip } from './util.js';
 export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
 export { createRna, preMrnaModel, matureMrnaModel, rnaBonds, branchIndex, BRANCH_MIN } from './rna.js';

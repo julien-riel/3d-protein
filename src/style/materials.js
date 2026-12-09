@@ -165,8 +165,8 @@ vec3 perturbNormal(vec3 pos, vec3 n, float h) {
 #endif
 #ifdef USE_SEM_EDGE
 uniform float uSemEdge;
-uniform float uSpecCap;
 #endif
+uniform float uSpecCap;
 void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(vV);

@@ -21,7 +21,8 @@
  *   aSiteDelivery({ arrive, accommodate, reject }) → { anticodon, cca, elbowHint, eef1a, visible } (pure) ;
  *   peptidylAttach(transfer, L, { accommodate = 1 }) → { point, onA } : attache de l'extrémité C (P avant, A après le transfert).
  *
- *   createRibosome(style, { seed, emphasis, largeOpacity, smallOpacity, largeRimAlpha, cutaway }) → {
+ *   createRibosome(style, { seed, emphasis, largeOpacity, smallOpacity, largeRimAlpha, cutaway,
+ *                           largeSeeThrough, smallSeeThrough }) → {   (*SeeThrough : contenu visible au travers)
  *     cutaway : 60S ouverte en façade (+z) au-dessus des sites (vue en coupe : ARNt lisibles) ;
  *     group, small (40S, Mesh), large (60S, Mesh), layout,
  *     update(state), anchor(name, state?, out) (ex. 'sites.A', 'ptc', 'tunnelExit'), pickables, dispose()
@@ -205,7 +206,7 @@ export function subunitPose(state = {}, out = {}) {
 // Ancres liées à chaque sous-unité
 const LARGE_ANCHORS = new Set(['ptc', 'tunnelExit', 'cca.A', 'cca.P', 'cca.E', 'gtpaseCenter', 'ccaAT']);
 
-export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpacity, smallOpacity, largeRimAlpha, cutaway = false } = {}) {
+export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpacity, smallOpacity, largeRimAlpha, cutaway = false, largeSeeThrough = false, smallSeeThrough = false } = {}) {
   const L = ribosomeLayout();
   const geos = ribosomeGeometries();
   const group = new THREE.Group();
@@ -213,10 +214,11 @@ export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpac
   const body = new THREE.Group();
   group.add(body);
   // opacités facultatives : 60S plus transparente pour voir les ARNt à l'interface (planche, gros plans)
-  const small = style.mesh(geos.small, 'ribosome40S', { emphasis, ...(smallOpacity != null && { opacity: smallOpacity }) });
+  // *SeeThrough : coque qui n'écrit pas la profondeur pendant sa passe de couleur (option seeThrough du style)
+  const small = style.mesh(geos.small, 'ribosome40S', { emphasis, ...(smallOpacity != null && { opacity: smallOpacity }), ...(smallSeeThrough && { seeThrough: true }) });
   // largeRimAlpha : liseré de Fresnel réduit pour voir les ARNt au travers de la 60S (option rimAlpha du style)
   if (cutaway) { releaseGeometry(geos.large); geos.large = largeCutawayGeometry(); }
-  const large = style.mesh(geos.large, 'ribosome60S', { emphasis, ...(largeOpacity != null && { opacity: largeOpacity }), ...(largeRimAlpha != null && { rimAlpha: largeRimAlpha }) });
+  const large = style.mesh(geos.large, 'ribosome60S', { emphasis, ...(largeOpacity != null && { opacity: largeOpacity }), ...(largeRimAlpha != null && { rimAlpha: largeRimAlpha }), ...(largeSeeThrough && { seeThrough: true }) });
   small.name = 'ribosome:40S';
   large.name = 'ribosome:60S';
   body.add(small, large);

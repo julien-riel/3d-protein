@@ -51,7 +51,7 @@ import * as THREE from 'three';
 import { SEQUENCES, DISULFIDES, regionOf, PREPRO_LENGTH, REGIONS } from '../data/insulin.js';
 import { aminoAcidClass } from '../data/amino-acids.js';
 import { AA_SPACING, AA_RADIUS, nm } from './scale.js';
-import { AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, instanceColor, DENSE } from './roles.js';
+import { AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, instanceColor, DENSE, aminoAcidOptions } from './roles.js';
 import { Path, straightPath, frameAt, newFrame, setInstance, hideInstance, disposeObject, bodyDrift, clamp01, smooth01, aminoAcidGeometry, sharedGeometry } from './util.js';
 import { insulinTrace } from './insulin-mature.js';
 import { noise1 } from '../core/rng.js';
@@ -100,7 +100,7 @@ export function createAminoAcid(style, { code = 'G', role } = {}) {
   const cls = aminoAcidClass(code);
   if (!cls) throw new Error(`createAminoAcid : acide aminé inconnu « ${code} »`);
   const group = new THREE.Group();
-  const mesh = style.mesh(aminoAcidGeometry(AA_SHAPE[cls]), role ?? AA_CLASS_ROLE[cls]);
+  const mesh = style.mesh(aminoAcidGeometry(AA_SHAPE[cls]), role ?? AA_CLASS_ROLE[cls], aminoAcidOptions(AA_SHAPE[cls]));
   mesh.scale.setScalar(AA_RADIUS);
   group.add(mesh);
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -181,7 +181,7 @@ export function createPolypeptide(style, {
   for (const sh of SHAPES) {
     const count = shapeOf.filter((s) => s === sh).length;
     if (!count) continue;
-    meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true, ...DENSE });
+    meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true, ...aminoAcidOptions(sh) });
     meshes[sh].name = `polypeptide:${sh}`;
     meshes[sh].userData.residues = [];
     body.add(meshes[sh]);

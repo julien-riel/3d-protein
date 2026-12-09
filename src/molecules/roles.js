@@ -10,8 +10,10 @@
  *   resolveRole(style, logical)        → { role, options }  options à passer à style.material/mesh/instanced
  *   roleMesh(style, geo, logical, o)   → THREE.Mesh
  *   roleInstanced(style, geo, logical, n, o) → THREE.InstancedMesh
- *   MISSING_ROLES                      table des emprunts (listée dans le rapport du jalon B5)
+ *   MISSING_ROLES                      table des emprunts (depuis la revue 3, tous ces rôles sont dans la
+ *                                      palette : la table ne sert plus que de filet si un rôle disparaissait)
  *   AA_CLASS_ROLE, REGION_ROLE, BASE_ROLE  correspondances données → rôles de la palette
+ *   DENSE, AA_FINISH, aminoAcidOptions(forme)  options des perles : lisses (relief 0), fini mat / lisse
  */
 
 /** Rôle logique manquant → rôle emprunté et classe imposée. */
@@ -39,7 +41,7 @@ export const MISSING_ROLES = Object.freeze({
   // sans rôle annoncé : emprunts durables
   erf3: { fallback: 'eef1a', class: 'actor' },              // GTPase homologue d'eEF1A, jamais présente en même temps
   srpReceptor: { fallback: 'nuclearPore', class: 'actor' }, // récepteur de la SRP (sur la membrane du RE)
-  dibasic: { fallback: 'aaBasic', class: 'actor' },        // sites dibasiques RR / KR coupés par PC1/3 et PC2 (rôle demandé à src/style/)
+  dibasic: { fallback: 'aaBasic', class: 'actor' },        // sites dibasiques RR / KR (désormais dans la palette)
 });
 
 /** Classe physico-chimique (src/data/amino-acids.js) → rôle de la lentille « chimie ». */
@@ -100,5 +102,11 @@ export function instanceColor(style, role, { emphasis = 'actor' } = {}, out) {
   return out ? out.copy(c) : c;
 }
 
-/** Options communes des assemblages de perles serrées (variante « dense » annoncée par src/style/). */
-export const DENSE = Object.freeze({ dense: true });
+/** Options communes des assemblages de perles serrées : variante « dense », sans micro-relief (perles lisses). */
+export const DENSE = Object.freeze({ dense: true, relief: 0 });
+
+/** Fini de surface par forme de perle (troisième indice après couleur et forme, §2.5) : hydrophobe mat, polaire lisse. */
+export const AA_FINISH = Object.freeze({ knobbly: 'matte', smooth: 'smooth' });
+
+/** Options d'une perle d'acide aminé de forme `shape` (DENSE + fini). */
+export const aminoAcidOptions = (shape) => (AA_FINISH[shape] ? { ...DENSE, finish: AA_FINISH[shape] } : DENSE);

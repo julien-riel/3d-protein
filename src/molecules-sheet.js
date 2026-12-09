@@ -312,18 +312,20 @@ const ENTRIES = [
  * ARNm et ARNt suivent la petite sous-unité ; la chaîne suit le CCA de l'ARNt qui la porte puis le tunnel (60S).
  */
 function buildRibosomeEntry(s, k) {
-  const ribo = M.createRibosome(s, { largeOpacity: 0.16, largeRimAlpha: 0.1, cutaway: true }); // 60S en coupe au-dessus des sites
+  // 60S en coupe au-dessus des sites : plus lisible que les coques seeThrough, qui voilent les ARNt
+  // (contraste de luminance ARNt / arrière-plan, médiane : coupe 2,0 ; seeThrough 1,1)
+  const ribo = M.createRibosome(s, { largeOpacity: 0.16, largeRimAlpha: 0.1, cutaway: true });
   const L = ribo.layout;
   const pCodon = cdsCodon(k), aCodon = cdsCodon(k + 1);
   const mid = pCodon.mrnaStart; // nt du milieu du codon P (index 0-based = mrnaStart)
   const window = 60;
   const from = mid - window / 2;
   const rna = M.createRna(s, { sequence: SEQUENCES.mrna.seq.slice(from, from + window), path: M.straightPath([-(mid - from) * M.NT_SPACING, 0, 0], [1, 0, 0], window * M.NT_SPACING) });
-  const tP = M.createTrna(s, { codon: pCodon.rnaCodon, seed: 3 });
-  const tA = M.createTrna(s, { codon: aCodon.rnaCodon, withEef1a: true, seed: 4 });
+  const tP = M.createTrna(s, { codon: pCodon.rnaCodon, seed: 3, dense: true });
+  const tA = M.createTrna(s, { codon: aCodon.rnaCodon, withEef1a: true, seed: 4, dense: true });
   // ARNt rejeté : anticodon non apparié à la base 2 du codon du site A, autre acide aminé
   const wrongCodon = M.nonCognateCodon(aCodon.rnaCodon);
-  const tW = M.createTrna(s, { codon: wrongCodon, withEef1a: true, seed: 6 });
+  const tW = M.createTrna(s, { codon: wrongCodon, withEef1a: true, seed: 6, dense: true });
   const ef2 = M.createEef2(s);
   const chain = M.createPolypeptide(s, { sequence: SEQUENCES.preproinsulin.seq.slice(0, k + 1), path: [L.ptc, ...L.tunnel] });
   const small = new THREE.Group(); // repère de la 40S (suit l'assemblage et la rotation)
@@ -464,12 +466,10 @@ let time = 0;
 
 const placeOf = (entry, p) => (typeof entry.place === 'function' ? entry.place(p) : entry.place);
 
-// Lieux absents de la palette (milieu extracellulaire : sang, liquide interstitiel) : mélange neutre en attendant
-// que src/style/ ajoute le lieu « extracellular » (la forme circulante ne doit pas baigner dans le cytoplasme).
-const PLACE_FALLBACK = { blood: { extracellular: 1 } };
+// lieux de src/style/ (dont « blood » pour l'insuline circulante) ; un lieu inconnu est une erreur
 function setPlace(place, dist) {
-  const w = PLACE_FALLBACK[place] ?? { [place]: 1 };
-  engine.ambience.apply(engine.ambience.places[Object.keys(w)[0]] ? w : { pore: 0.5, cytoplasm: 0.5 });
+  if (!engine.ambience.places[place]) throw new Error(`planche : lieu inconnu « ${place} »`);
+  engine.ambience.apply({ [place]: 1 });
   // Même aspect de brouillard quelle que soit la taille de l'objet : densité ∝ 1 / distance de vue
   engine.ambience.fog.density *= Math.min(1, 14 / dist);
 }
@@ -844,19 +844,37 @@ engine.onFrame((dt) => {
   } else if (current?.mols) {
     for (const m of current.mols) m.update({ time, motion });
     // étiquettes en quinconce (au-dessus / au-dessous, deux hauteurs), reliées à leur molécule par un trait
-    // six hauteurs (trois au-dessus, trois au-dessous) : les étiquettes voisines ne se chevauchent plus
-    const rows = [-1.0, 1.2, -2.3, 2.6, -3.6, 4.0];
-    const labels = [], lines = [];
-    current.items.forEach((it, k) => {
-      const r = rows[k % rows.length];
-      const above = r > 0;
-      const x = it.cx + current.row.position.x;
-      const anchor = v3(x, above ? it.top : 0, 0);
-      const at = v3(x, above ? it.top + r : r, 0);
-      labels.push([at, t(`molecules.items.${SCALE_ITEM[it.id] ?? it.id}.name`), 'scale']);
-      lines.push([anchor, at]);
-    });
+    // placement glouton en espace écran : chaque étiquette prend la première hauteur (alternant dessous /
+    // dessus, de plus en plus loin) dont le cadre ne recoupe ni une étiquette déjà posée ni la loupe
+    const rows = [-1.0, 1.2, -2.2, 2.4, -3.4, 3.6, -4.6, 4.8, -5.8, 6.0, -7.0, 7.2];
+    const labels = [], lines = [], placed = [];
     const L = current.lens;
+    {
+      const lc = toScreen(L.center), le = toScreen(L.center.clone().add(v3(L.r * 1.25, 0, 0)));
+      const lr = Math.abs(le.x - lc.x);
+      placed.push({ x0: lc.x - lr, x1: lc.x + lr, y0: lc.y - lr, y1: lc.y + lr });
+    }
+    const hit = (b) => placed.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
+    current.items.forEach((it, k) => {
+      const text = t(`molecules.items.${SCALE_ITEM[it.id] ?? it.id}.name`);
+      const el = labelsEl.children[k];
+      // taille du cadre : celle de l'élément déjà affiché (même texte), sinon une estimation
+      const same = el && el.textContent === text && el.offsetWidth;
+      const w = (same ? el.offsetWidth : Math.min(9 * 11, text.length * 6.2) + 12) + 6;
+      const h = (same ? el.offsetHeight : 14 * Math.ceil(text.length * 6.2 / 99) + 4) + 4;
+      const x = it.cx + current.row.position.x;
+      let best = null;
+      for (const r of rows) {
+        const at = v3(x, r > 0 ? it.top + r : r, 0);
+        const sp = toScreen(at);
+        const b = { x0: sp.x - w / 2, x1: sp.x + w / 2, y0: sp.y - h / 2, y1: sp.y + h / 2 };
+        best = { r, at, b };
+        if (!hit(b)) break;
+      }
+      placed.push(best.b);
+      labels.push([best.at, text, 'scale']);
+      lines.push([v3(x, best.r > 0 ? it.top : 0, 0), best.at]);
+    });
     const hx = L.hex.cx + current.row.position.x;
     labels.push([L.center.clone().add(v3(0, L.r * 1.15, 0)), t('molecules.sheet.magnifier', { k: MAGNIFY }), 'scale']);
     lines.push([v3(hx, L.hex.top, 0), L.center.clone().add(v3(0, -L.r, 0))]);
