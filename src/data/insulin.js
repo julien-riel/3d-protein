@@ -1,6 +1,6 @@
 // FICHIER GÉNÉRÉ — NE PAS ÉDITER À LA MAIN.
 // Généré par tools/gen-insulin-data.mjs à partir de docs/SCIENCE.md
-// (sha256 32eddd1c413302a0e536b983f6734d5cb44041f21f5e13c36e271cc1f536ee02).
+// (sha256 b9b7a079c1add396be7d5abc2ec7837c39706b2bf69a7b55457b6b277e4caa3d).
 // Source : NM_000207.3 (CDS 60..392), NP_000198.1, UniProt P01308 (sequence v1).
 // Régénérer : node tools/gen-insulin-data.mjs
 
@@ -16,7 +16,7 @@ function deepFreeze(o) {
 // Provenance des données.
 export const SOURCE = deepFreeze({
   document: "docs/SCIENCE.md",
-  documentSha256: "32eddd1c413302a0e536b983f6734d5cb44041f21f5e13c36e271cc1f536ee02",
+  documentSha256: "b9b7a079c1add396be7d5abc2ec7837c39706b2bf69a7b55457b6b277e4caa3d",
   mrna: "NM_000207.3",
   cds: "60..392",
   protein: "NP_000198.1",
@@ -274,10 +274,12 @@ export const GENE = deepFreeze({
       donor: "GTCTGT",
       acceptor: "TCCCAG",
       inUtr5: true,
+      head: "GTCTGTTCCAAGGGCCTTTGCGTCAGGTGGGCTCAGGA",
       key: "data.gene.intron1",
       donorRna: "GUCUGU",
       acceptorRna: "UCCCAG",
       split: null,
+      headRna: "GUCUGUUCCAAGGGCCUUUGCGUCAGGUGGGCUCAGGA",
     },
     {
       type: "exon",
@@ -312,6 +314,7 @@ export const GENE = deepFreeze({
   ],
   intron2Split: { intron: 2, codonIndex: 63, phase: 1, afterMrnaPos: 246, codonRna: "GUG", rnaBefore: "G", rnaAfter: "UG" },
   tataBox: { motif: "TATAAA", from: -30, to: -25, relativeTo: "mrnaPos1", key: "data.gene.tataBox" },
+  promoter: { from: -34, to: -1, seq: "AGACTATAAAGCCAGCGGGGGCCCAGCAGCCCTC", relativeTo: "mrnaPos1" },
   intronSequencesAvailable: false,
 });
 

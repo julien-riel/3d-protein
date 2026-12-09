@@ -81,16 +81,20 @@ function start() {
     for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
     return pts;
   }
+  // userData.noFraming (posé par un chapitre sur un groupe) : ce sous-arbre ne commande pas le cadrage
+  // (plongée d'échelle : des acteurs d'échelles très différentes entrent et sortent du champ à chaque image)
   function subjects() {
     const out = [];
-    engine.root.traverseVisible((o) => {
+    const visit = (o) => {
+      if (!o.visible || o.userData.noFraming) return;
       const u = o.material?.userData;
-      if (!o.isMesh || !u || !(u.mask >= 1)) return;
-      if ((o.material.uniforms?.uFade?.value ?? 1) < 0.5) return;
-      const sp = subjectSphere(o);
-      if (!(sp.radius > 0) || sp.radius > 1e3) return;
-      out.push({ center: sp.center.clone(), radius: sp.radius, role: o.userData.role ?? u.role, object: o, points: subjectPoints(o) });
-    });
+      if (o.isMesh && u && u.mask >= 1 && (o.material.uniforms?.uFade?.value ?? 1) >= 0.5) {
+        const sp = subjectSphere(o);
+        if (sp.radius > 0 && sp.radius <= 1e3) out.push({ center: sp.center.clone(), radius: sp.radius, role: o.userData.role ?? u.role, object: o, points: subjectPoints(o) });
+      }
+      for (const c of o.children) visit(c);
+    };
+    visit(engine.root);
     return out;
   }
   rig.setSubjects(subjects);
@@ -242,12 +246,22 @@ function start() {
   // Chaque objet posé dans la scène par un chapitre porte sa portée (rang du chapitre) : pendant un raccord
   // sans voile, deux chapitres sont en scène et chacun ne retire que ce qui lui appartient.
   let rootBefore = null;
+  // objets de la liste « Dans la scène » : ceux du chapitre courant seulement (pas ceux du sortant d'un raccord)
+  const itemsOf = (i) => {
+    const keys = new Set();
+    for (const [o, k] of picking.entries) {
+      if (picking.scopeOf(o) !== i) continue;
+      if (typeof k === 'string') keys.add(k);
+      else if (o.isInstancedMesh) for (let j = 0; j < o.count; j++) keys.add(k(j));
+    }
+    return picking.items().filter((it) => keys.has(it.key));
+  };
   timeline.on('beforeenter', (i) => { rootBefore = new Set(engine.root.children); picking.scope = i; });
   timeline.on('enter', (i) => {
     for (const o of engine.root.children) if (!rootBefore?.has(o)) o.userData.chapterScope = i;
     rootBefore = null;
     picking.scope = null;
-    chapterPanel.setItems(picking.items());
+    chapterPanel.setItems(itemsOf(i));
     refreshColumn();
   });
   timeline.on('exit', (i) => {
@@ -260,7 +274,7 @@ function start() {
     for (const child of [...engine.root.children]) {
       if (!timeline.live.length || child.userData.chapterScope === i) engine.root.remove(child);
     }
-    chapterPanel.setItems(picking.items());
+    chapterPanel.setItems(itemsOf(timeline.index));
   });
   timeline.on('play', (p) => { if (p) motionNote.hidden = true; });
 

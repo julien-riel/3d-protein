@@ -242,6 +242,12 @@ export function parseScience(text) {
         const ph = c.match(/codon (\d+) \(intron de phase (\d)/);
         if (ph) seg.split = { codon: Number(ph[1]), phase: Number(ph[2]) };
         seg.inUtr5 = /Dans la 5'UTR/.test(c);
+        // début lu de l'intron (brin codant, 5'→3'), s'il figure au dossier
+        const h = c.match(/ses (\d+) premiers nt \(\+(\d+) à \+(\d+)\) : ([ACGT ]+) \(/);
+        if (h) {
+          seg.head = h[4].replace(/ /g, '');
+          check(seg.head.length === Number(h[1]) && seg.head.startsWith(seg.donor), `§1.2 : début de l'intron ${seg.number} incohérent`);
+        }
       }
       return seg;
     });
@@ -304,6 +310,11 @@ export function parseScience(text) {
   const tata = section(text, '### 1.4').match(/\*\*([ACGT]+) en −(\d+) à −(\d+)\*\*/);
   check(tata, '§1.4 : boîte TATA illisible');
   out.tataBox = { motif: tata[1], from: -Number(tata[2]), to: -Number(tata[3]) };
+  // §1.4 : séquence du promoteur proximal (brin codant, 5'→3'), boîte TATA comprise
+  const prom = section(text, '### 1.4').match(/\*\*Séquence de −(\d+) à −1\*\*[^`]*`([ACGT]+)`/);
+  check(prom && prom[2].length === Number(prom[1]), '§1.4 : séquence du promoteur illisible');
+  out.promoter = { from: -Number(prom[1]), to: -1, seq: prom[2] };
+  check(prom[2].slice(out.tataBox.from + Number(prom[1]), out.tataBox.to + Number(prom[1]) + 1) === out.tataBox.motif, '§1.4 : boîte TATA absente de la séquence du promoteur');
 
   // §9, critère A4 : coupures (numérotation de la préproinsuline)
   const a4 = stripMd(text.split('\n').find((l) => l.startsWith('| A4 |')) ?? fail('§9 : critère A4 absent'));
@@ -555,7 +566,8 @@ function build(d, sourceHash) {
       ...s,
       key: `data.gene.${s.type}${s.number}`,
       ...(s.type === 'intron'
-        ? { donorRna: codingDnaToRna(s.donor), acceptorRna: codingDnaToRna(s.acceptor), split: s.split ?? null }
+        ? { donorRna: codingDnaToRna(s.donor), acceptorRna: codingDnaToRna(s.acceptor), split: s.split ?? null,
+          ...(s.head ? { headRna: codingDnaToRna(s.head) } : {}) }
         : {}),
     })),
     // l'intron 2 coupe le codon 63 : phase = nt du codon dans l'exon 2
@@ -569,7 +581,9 @@ function build(d, sourceHash) {
       rnaAfter: codons[intron2.split.codon - 1].rnaCodon.slice(intron2.split.phase),
     },
     tataBox: { ...d.tataBox, relativeTo: 'mrnaPos1', key: 'data.gene.tataBox' },
-    // séquence des introns : absente du dossier (seules leurs extrémités y figurent)
+    // promoteur proximal (brin codant 5'→3', positions relatives au nt 1 de l'ARNm), §1.4
+    promoter: { ...d.promoter, relativeTo: 'mrnaPos1' },
+    // séquence des introns : absente du dossier (extrémités, et début de l'intron 1 : headRna)
     intronSequencesAvailable: false,
   };
 

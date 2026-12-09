@@ -6,8 +6,10 @@
  *   polIILayout() → ancres locales, pures :
  *     dnaAxis (+x : sens d'avancée, vers l'aval), activeSite, dnaPath[] (aval +x → amont, avec coude),
  *     rnaChannel[] (du site actif vers la sortie), rnaExit, rnaExitDir, clamp (pince mobile)
- *   createPolII(style, { seed, emphasis, seeThrough }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
+ *   createPolII(style, { seed, emphasis, seeThrough, cutaway }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
  *   seeThrough : coque translucide (option du style, liseré atténué) qui laisse voir l'ADN et l'ARN dans le sillon
+ *   cutaway : { view: [x, y, z] } → coque ouverte en façade : rien de la Pol II entre une caméra placée dans la
+ *     direction `view` (repère local) et la bulle (brins écartés, hybride, début du canal de sortie)
  *   state = { time, motion, clamp = 1 (0 pince ouverte de 20° : relevée vers l'arrière, le sillon apparaît ; 1 fermée) }
  *
  *   HYBRID_BP { range: [8, 9], value: 9 } (facts rnaDnaHybridLength ; 9 pb dans PDB 1I6H) ;
@@ -22,11 +24,12 @@
  */
 import * as THREE from 'three';
 import { SIZES, nm } from './scale.js';
-import { meshSdf, ellipsoid, capsule, chain, smoothUnion, subtract, box } from './sdf.js';
-import { sharedGeometry, disposeObject, bodyDrift, smooth01 } from './util.js';
+import { meshSdf, meshSdfSteps, ellipsoid, capsule, chain, smoothUnion, subtract, box } from './sdf.js';
+import { sharedGeometry, prepareSharedGeometry, disposeObject, bodyDrift, smooth01 } from './util.js';
 import { fact } from '../data/facts.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const _pv = new THREE.Vector3();
 
 export const HYBRID_BP = Object.freeze({ range: fact('rnaDnaHybridLength').range, value: fact('rnaDnaHybridLength').range[1] });
 export const CAP_AT_NT = Object.freeze({ range: fact('capAddedAtLength').range });
@@ -67,6 +70,19 @@ export function polIILayout() {
 
 const BUMPS = [{ freq: 1.8, amp: 0.06 }, { freq: 4.5, amp: 0.035 }, { freq: 9.5, amp: 0.02, billow: true }];
 
+// Vue en coupe : tranchée le long de la bulle et de l'hybride, ouverte vers la caméra (direction `view`)
+function cutSdf(f, L, view) {
+  const d = new THREE.Vector3(...view).normalize();
+  const pts = [];
+  for (let x = -0.75; x <= 0.76; x += 0.25) pts.push(v3(x, 0.02, 0));            // bulle et hybride (axe de l'ADN)
+  pts.push(L.rnaChannel[0].clone(), L.rnaChannel[1].clone());                      // entrée du canal de sortie
+  for (const p of pts) {
+    const q = p.clone().addScaledVector(d, 6);
+    f = subtract(f, capsule([p.x, p.y, p.z], [q.x, q.y, q.z], 0.55), 0.3);
+  }
+  return f;
+}
+
 // Corps et mâchoire (fixes)
 function coreSdf(L) {
   const core = ellipsoid([0.05, -0.62, 0.05], [1.35, 0.78, 1.2]);
@@ -95,10 +111,38 @@ function clampSdf(L) {
   return f;
 }
 
-export function createPolII(style, { seed = 61, emphasis = 'actor', seeThrough = false } = {}) {
+// corps et pince : clé du cache, fonction distance et options de maillage (vue en coupe : voir cutSdf)
+function polIIParts(view) {
   const L = polIILayout();
-  const coreGeo = sharedGeometry('polII:core', () => meshSdf(coreSdf(L), { bounds: [[-1.8, -1.75, -1.6], [1.6, 0.95, 1.45]], res: 64, bumps: BUMPS, seed: 61 }));
-  const clampGeo = sharedGeometry('polII:clamp', () => meshSdf(clampSdf(L), { bounds: [[-1.6, -0.3, -1.3], [1.0, 1.15, 0.05]], res: 56, bumps: BUMPS, seed: 62 }));
+  const tag = view ? `:cut:${view.map((v) => v.toFixed(3)).join(',')}` : '';
+  const cut = (f) => (view ? cutSdf(f, L, view) : f);
+  return {
+    core: [`polII:core${tag}`, () => cut(coreSdf(L)), { bounds: [[-1.8, -1.75, -1.6], [1.6, 0.95, 1.45]], res: 64, bumps: BUMPS, seed: 61 }],
+    clamp: [`polII:clamp${tag}`, () => cut(clampSdf(L)), { bounds: [[-1.6, -0.3, -1.3], [1.0, 1.15, 0.05]], res: 56, bumps: BUMPS, seed: 62 }],
+  };
+}
+
+/** Géométries (partagées) du corps et de la pince ; `view` : vue en coupe (voir cutSdf). */
+export function polIIGeometries(view = null) {
+  const P = polIIParts(view);
+  const get = ([key, f, o]) => sharedGeometry(key, () => meshSdf(f(), o));
+  return { core: get(P.core), clamp: get(P.clamp) };
+}
+
+/** Construit à l'avance les géométries de polIIGeometries(view), par tranches de `budgetMs` ms ; vrai si prêtes. */
+export function preparePolIIGeometries(view = null, budgetMs = 3) {
+  const P = polIIParts(view);
+  const t0 = performance.now();
+  for (const [key, f, o] of [P.core, P.clamp]) {
+    const left = budgetMs - (performance.now() - t0);
+    if (left <= 0 || !prepareSharedGeometry(key, () => meshSdfSteps(f(), o), left)) return false;
+  }
+  return true;
+}
+
+export function createPolII(style, { seed = 61, emphasis = 'actor', seeThrough = false, cutaway = null } = {}) {
+  const L = polIILayout();
+  const { core: coreGeo, clamp: clampGeo } = polIIGeometries(cutaway?.view ?? null);
   const group = new THREE.Group();
   group.name = 'polII';
   const body = new THREE.Group();
@@ -121,7 +165,7 @@ export function createPolII(style, { seed = 61, emphasis = 'actor', seeThrough =
     // pince : rotation autour d'un axe parallèle à l'ADN (ouverte = relevée de 20°)
     const open = 1 - smooth01(state.clamp ?? 1);
     clamp.quaternion.setFromAxisAngle(L.dnaAxis, -THREE.MathUtils.degToRad(20) * open);
-    clamp.position.copy(pivot).sub(pivot.clone().applyQuaternion(clamp.quaternion));
+    clamp.position.copy(pivot).sub(_pv.copy(pivot).applyQuaternion(clamp.quaternion));
   }
   update({});
 

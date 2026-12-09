@@ -143,7 +143,7 @@ const ENTRIES = [
     },
   },
   {
-    id: 'polII', item: 'rnaPolII', size: 'polII', place: 'nucleus', view: [0.25, 0.45, 1], cheats: ['rnaDnaHybrid', 'bubbleWidth', 'nucleotideBeads', 'capBead'],
+    id: 'polII', item: 'rnaPolII', size: 'polII', place: 'nucleus', view: [0.25, 0.45, 1], cheats: ['polIIStylized', 'rnaDnaHybrid', 'bubbleWidth', 'nucleotideBeads', 'capBead'],
     params: [P('clamp', 0, 1, 0.01, 1), P('transcribed', 0, NASCENT_MAX, 1, 30)],
     build: (s) => {
       // complexe de transcription de la bibliothèque (src/molecules/transcription.js) : ADN depuis l'amont du +1,

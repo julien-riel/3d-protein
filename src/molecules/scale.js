@@ -202,4 +202,6 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'transcriptionFactorsHidden', params: {} },
   { id: 'capLater', params: { min: fact('capAddedAtLength').range[0], max: fact('capAddedAtLength').range[1] } },
   { id: 'transcriptShort', params: { nt: TRANSCRIPT_SHOWN_NT, gene: GENE.primaryTranscriptLength } },
+  { id: 'polIIStylized', params: {} },
+  { id: 'nucleoplasmSparse', params: {} },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

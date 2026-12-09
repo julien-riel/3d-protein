@@ -15,6 +15,7 @@ const IDS = [
   'monomer', 'hexamer', 'exocytosis', 'betaCell', 'islet', 'glycemia', 'glut', 'glucokinase',
   'katpChannel', 'chromatin', 'nucleosome', 'chromosome', 'ntp', 'basePairing', 'transcriptionBubble',
   'rnaDnaHybrid',
+  'nascentRna',
 ];
 
 /** Entrées du glossaire : { id, termKey, definitionKey }. */

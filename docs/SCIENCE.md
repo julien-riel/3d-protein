@@ -9,7 +9,7 @@
 
 ## 0. Ce qu'il faut savoir avant de concevoir (synthèse)
 
-1. **Le glucose n'enclenche pas d'abord la transcription.** À court terme (≤ 1-2 h), le glucose augmente surtout la **traduction** des ARNm d'insuline déjà présents : environ ×6 en 1 h, sans changement du taux d'ARNm. La quantité d'ARNm n'augmente qu'à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712 ; PMID 8522057]. *Ces chiffres viennent d'îlots de rat et de la lignée murine MIN6 ; ils n'ont pas été mesurés ainsi chez l'humain.* **L'insuline sécrétée après un repas provient surtout de granules déjà fabriqués avant le repas** : chez des volontaires humains, environ 80 % du peptide C libéré pendant les 3,5 h d'une hyperglycémie provoquée par voie orale vient de stocks « anciens », fabriqués avant un marquage isotopique fait 45 min avant le test [PMID 30230185]. **Nuance** : parmi les granules stockés, les plus récents sont libérés de préférence aux plus anciens (îlots de rat) [Rhodes & Halban 1987, PMID 3301864 ; PMID 34436456]. Le message reste : on sécrète des granules déjà fabriqués, puis on reconstitue le stock. Le récit « repas → gène → insuline » doit être présenté comme un **cycle de fabrication et de réapprovisionnement des stocks**, pas comme une réponse immédiate.
+1. **La réponse rapide au glucose n'est pas une hausse de l'ARNm mature.** À court terme (≤ 1-2 h), le glucose augmente surtout la **traduction** des ARNm d'insuline déjà présents : environ ×6 en 1 h, sans changement du taux d'ARNm (îlots de rat) [PMID 12928442 ; PMID 6985712 ; PMID 8522057]. **La transcription du gène est, elle aussi, accélérée dès la première heure** : dans des îlots humains, les pré-ARNm d'INS augmentent en moins de 60 min et le recrutement de l'ARN polymérase II au promoteur double, alors que l'ARNm mature n'augmente qu'au bout de 48 h (il est abondant et a une longue demi-vie) [Evans-Molina et al. 2007, PMID 17327454, résumé]. Il ne faut donc pas dire « traduction d'abord, transcription ensuite » : les deux sont accélérées dans la première heure ; seuls les nouveaux ARNm mettent un à deux jours à compter. *Les chiffres de traduction viennent d'îlots de rat et de la lignée murine MIN6.* **L'insuline sécrétée après un repas provient surtout de granules déjà fabriqués avant le repas** : chez des volontaires humains, environ 80 % du peptide C libéré pendant les 3,5 h d'une hyperglycémie provoquée par voie orale vient de stocks « anciens », fabriqués avant un marquage isotopique fait 45 min avant le test [PMID 30230185]. **Nuance** : parmi les granules stockés, les plus récents sont libérés de préférence aux plus anciens (îlots de rat) [Rhodes & Halban 1987, PMID 3301864 ; PMID 34436456]. Le message reste : on sécrète des granules déjà fabriqués, puis on reconstitue le stock. Le récit « repas → gène → insuline » doit être présenté comme un **cycle de fabrication et de réapprovisionnement des stocks**, pas comme une réponse immédiate.
 2. **Le gène INS est sur le brin moins (−) du chromosome 11.** Si l'animation montre le chromosome dans l'orientation de l'assemblage de référence, l'ARN polymérase avance vers les coordonnées décroissantes, et le brin matrice est le brin « + » de la référence [NC_000011.10].
 3. **Le gène compte 3 exons et 2 introns, et le premier intron est dans la 5'UTR.** Il ne coupe donc aucune partie codante. Le second intron coupe le **peptide C**, à l'intérieur du codon 63 (GUG, Val) [NM_000207.3, NG_007114.1, calcul].
 4. **Le stop est UAG.** La CDS fait **333 nt avec le stop**, soit 110 codons sens + 1 stop [NM_000207.3].
@@ -41,7 +41,7 @@ Coordonnées vérifiées par alignement exact des exons de NM_000207.3 sur la s�
 | Segment | Taille | Positions dans l'ARNm (NM_000207.3) | Coordonnées chr11 (GRCh38, brin −, de 5' à 3' du gène) | Contenu / ce qu'il code |
 |---|---|---|---|---|
 | **Exon 1** | **42 pb** | 1–42 | 2 161 209 → 2 161 168 | Uniquement de la **5'UTR** (non codant) |
-| **Intron 1** | **179 pb** | — | 2 161 167 → 2 160 989 | Dans la 5'UTR. Commence par **GT**CTGT…, finit par …TCCC**AG** |
+| **Intron 1** | **179 pb** | — | 2 161 167 → 2 160 989 | Dans la 5'UTR. Commence par **GT**CTGT…, finit par …TCCC**AG** ; ses 38 premiers nt (+43 à +80) : GTCTGT TCCAAGGGCCTTTGCGTCAGGTGGGCTCAGGA (lecture de NC_000011.10, brin −, 2 161 167 → 2 161 130, le 9 déc. 2026) |
 | **Exon 2** | **204 pb** | 43–246 | 2 160 988 → 2 160 785 | Fin de la 5'UTR (17 nt, positions 43–59), puis les codons 1 à 62 et le 1er nucléotide du codon 63 : **peptide signal (24 aa), chaîne B (30 aa), Arg-Arg (jonction B/C), 6 premiers acides aminés du peptide C** et 1 nt du 7e |
 | **Intron 2** | **787 pb** | — | 2 160 784 → 2 159 998 | **Coupe le peptide C** à l'intérieur du codon 63 (intron de phase 1 : G \| UG). Commence par **GT**GAGC…, finit par …TGGC**AG** |
 | **Exon 3** | **219 pb** | 247–465 | 2 159 997 → 2 159 779 | 2 derniers nt du codon 63, puis les codons 64 à 110 et le stop : **reste du peptide C, Lys-Arg (jonction C/A), chaîne A (21 aa), codon stop UAG**, puis la **3'UTR (73 nt)** avec le signal **AAUAAA** (positions 446–451) et le site de poly(A) majeur (position 465) |
@@ -62,6 +62,7 @@ Bilan : ARNm mature de 465 nt hors poly(A), soit 5'UTR 59 nt + CDS 333 nt + 3'UT
 
 - **Le promoteur proximal.** Les séquences qui règlent l'expression du gène tiennent dans **environ 400 pb autour du site d'initiation de la transcription** [Hay & Docherty 2006, PMID 17130462, résumé].
 - **La boîte TATA.** On trouve **TATAAA en −30 à −25** par rapport au premier nucléotide de NM_000207.3. Contexte : 5'-…GAGAC**TATAAA**GCCAGCGG…-3' (vérifié par lecture de NC_000011.10). C'est là que se fixe la TBP (sous-unité de TFIID).
+- **Séquence de −34 à −1** (brin codant, 5'→3', lue sur NC_000011.10 brin −, 2 161 243 → 2 161 210, le 9 déc. 2026) : `AGACTATAAAGCCAGCGGGGGCCCAGCAGCCCTC`. La boîte TATA y occupe −30 à −25. Le +1 qui suit est le A de `AGCCCUCCAGG…` (NM_000207.3).
 - **Les éléments spécifiques de la cellule β** (conservés au cours de l'évolution) [PMID 17130462, résumé] :
   - **boîtes A**, fixées par **PDX1** : ce sont les sites les plus conservés ;
   - **E1** (boîte E, CANNTG), fixée par **NEUROD1 (BETA2)/E47** ;
@@ -287,7 +288,7 @@ Récapitulatif pour le code : 24 codons pour le signal, 30 pour la chaîne B, 2 
 
 - **Acteurs** : cellule β des îlots de Langerhans (pancréas endocrine) ; glucose ; transporteurs GLUT ; glucokinase ; mitochondries (production d'ATP) ; canaux K_ATP ; canaux Ca²⁺ dépendants du voltage ; granules de sécrétion.
 - **Ce qui se passe (couplage stimulus-sécrétion)** : le glucose entre et est métabolisé, ce qui augmente le rapport ATP/ADP. Les canaux K_ATP se ferment, la membrane se dépolarise, des canaux Ca²⁺ dépendants du voltage s'ouvrent, le Ca²⁺ entre, et ce Ca²⁺ déclenche l'exocytose des granules d'insuline [Rorsman & Ashcroft 2018, PMID 29212789].
-- **Côté biosynthèse** : le glucose stimule la **traduction** des ARNm de préproinsuline en moins de 2 h (environ ×6 en 1 h, sans changement des ARNm), puis le taux d'ARNm à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712]. *Données d'îlots de rat.*
+- **Côté biosynthèse** : le glucose stimule la **traduction** des ARNm de préproinsuline en moins de 2 h (environ ×6 en 1 h, sans changement des ARNm), puis le taux d'ARNm à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712]. *Données d'îlots de rat.* Dans des îlots **humains**, la **transcription** du gène INS augmente elle aussi dès la première heure : pré-ARNm accrus en moins de 60 min, recrutement de la Pol II au promoteur doublé (précédé d'une acétylation de l'histone H4 multipliée par 6) ; l'ARNm mature n'augmente qu'à 48 h [PMID 17327454, résumé].
 - **Lieu** : îlot de Langerhans ; cytoplasme et membrane plasmique de la cellule β.
 - **Ordres de grandeur** : une cellule β peut synthétiser **environ 6 000 molécules de préproinsuline par seconde** [PMID 30230185, citant sa réf. 8]. Environ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks anciens [PMID 30230185], même si les granules récents sont libérés de préférence aux plus anciens [PMID 3301864, îlots de rat]. Taille d'une cellule β ≈ 10–15 µm : **non vérifié**.
 - **À retenir (lycée)** : la cellule β détecte une glycémie élevée. Elle libère l'insuline déjà stockée et relance la fabrication pour reconstituer ses stocks.
@@ -296,7 +297,7 @@ Récapitulatif pour le code : 24 codons pour le signal, 30 pour la chaîne B, 2 
 
 ### Étape 1. Transcription par l'ARN polymérase II
 
-- **Acteurs** : ARN polymérase II (12 sous-unités ; RPB1 humaine = POLR2A, UniProt P24928, dont le **CTD compte 52 répétitions heptapeptidiques**) ; facteurs généraux TFIID (TBP sur la boîte TATA), TFIIA, TFIIB, TFIIE, TFIIF et TFIIH ; Médiateur ; facteurs spécifiques (PDX1, MAFA, NEUROD1) ; ribonucléosides triphosphates (ATP, GTP, CTP, UTP).
+- **Acteurs** : ARN polymérase II (12 sous-unités, nombre non sourcé ici : **non vérifié** ; RPB1 humaine = POLR2A, UniProt P24928, dont le **CTD compte 52 répétitions heptapeptidiques**) ; facteurs généraux TFIID (TBP sur la boîte TATA), TFIIA, TFIIB, TFIIE, TFIIF et TFIIH ; Médiateur ; facteurs spécifiques (PDX1, MAFA, NEUROD1) ; ribonucléosides triphosphates (ATP, GTP, CTP, UTP).
 - **Ce qui se passe** :
   - **Initiation** : les facteurs spécifiques se fixent sur le promoteur ; la TBP se fixe sur la boîte TATA ; le complexe de pré-initiation s'assemble ; TFIIH ouvre l'ADN (bulle de transcription) et phosphoryle le CTD (Ser5), ce qui libère la polymérase du promoteur. La **pause proximale** juste en aval du promoteur, suivie de la sortie de pause, est une étape générale du cycle [PMID 24843027]. Structures de référence : complexe de pré-initiation avec Médiateur (facteurs humains, Pol II porcine), 7NVR [PMID 33902107].
   - **Élongation** : la polymérase lit le **brin matrice de 3' vers 5'** et synthétise l'ARN de **5' vers 3'**, complémentaire et antiparallèle au brin matrice. L'ARN a donc la séquence du **brin codant, avec U à la place de T**. L'ADN se rouvre devant la polymérase et se referme derrière elle. Seul un court hybride ARN-ADN subsiste dans le site actif : environ 8–9 pb, 9 pb dans la structure du complexe d'élongation (PDB 1I6H, Gnatt et al. 2001) [PMID 11313499]. Deux ions métalliques (Mg²⁺) sont présents au site actif [PMID 11313498].
@@ -559,13 +560,13 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 
 | Processus | Vitesse ou durée réelle | Source | Suggestion pour l'animation |
 |---|---|---|---|
-| Transcription (Pol II) | ≈ 0,5–2,4 kb/min (≈ 8–40 nt/s) ; gène INS en ≈ 40 s – 3 min (cf. étape 1) | PMID 24843027 | Montrer quelques dizaines de nt au ralenti, puis accélérer (affichage « ×N ») |
+| Transcription (Pol II) | ≈ 0,5–2,4 kb/min (≈ 8–40 nt/s), **mesuré dans des cellules souches embryonnaires de souris** (GRO-seq) ; gène INS en ≈ 40 s – 3 min (cf. étape 1) | PMID 24843027 (le résumé confirme le modèle cellulaire ; la plage chiffrée vient du texte intégral, non relu le 9 déc. 2026) | Montrer quelques dizaines de nt au ralenti, puis accélérer (affichage « ×N ») |
 | Épissage | minutes | BioNumbers (**non vérifié** en primaire) | Ellipse temporelle signalée |
 | Export à travers un pore | ≈ 180 ms | PMID 20844488 | Ralenti ×10–×20 |
 | Balayage 5'UTR | ≈ 100 nt/s (levure) | PMID 36334590 | 1–2 s à l'écran |
 | Élongation de la traduction | ≈ 5,6 aa/s ; préproinsuline < 20 s | PMID 22056041 ; PMID 30230185 | Ralenti ≈ 1 codon/s pour les 5–10 premiers codons, puis accéléré |
 | Essais d'ARNt au site A | des ARNt incorrects entrent et sortent avant le bon | PMID 37020024 | Montrer **au moins 1–2 rejets** avant chaque acceptation dans la séquence au ralenti |
-| Synthèse globale | ≈ 6 000 préproinsulines/s par cellule β | PMID 30230185 | Plan large avec de nombreux ribosomes sur le RE |
+| Synthèse globale | ≈ 6 000 préproinsulines/s par cellule β (valeur citée par une revue, source primaire non relue) | PMID 30230185 | Plan large avec de nombreux ribosomes sur le RE |
 | Acidification / maturation des granules | ≈ 30 min / ≈ 3 h | PMID 33146746 | Ellipse temporelle signalée (« quelques heures plus tard ») |
 | Stockage | jours (demi-vie ≈ 3 j) | PMID 33146746 | Écriteau |
 | Sécrétion | 1re phase en minutes | PMID 12879249 | Temps réel possible |
@@ -592,7 +593,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | 12 | L'insuline est fabriquée directement sous sa forme finale à deux chaînes | Elle est synthétisée en **une seule chaîne** (préproinsuline), puis coupée | Montrer la chaîne unique, puis les coupures |
 | 13 | Le peptide C est un déchet inutile, ou il reste attaché | Il est excisé et co-sécrété en quantité équimolaire ; c'est un marqueur clinique | Le montrer sortir avec l'insuline |
 | 14 | Les ponts disulfure se forment dans le cytosol ou sur le ribosome | Ils se forment dans la lumière **oxydante** du RE, aidés par la famille PDI | Ponts formés seulement après la translocation |
-| 15 | Le glucose active le gène et l'insuline produite est aussitôt sécrétée | Réponse aiguë : exocytose de granules **déjà stockés** et augmentation de la **traduction** ; la transcription augmente plus tard | Montrer les stocks en premier, puis la reconstitution |
+| 15 | Le glucose active le gène et l'insuline produite est aussitôt sécrétée | Réponse aiguë : exocytose de granules **déjà stockés** et augmentation de la **traduction** ; la transcription du gène augmente aussi dès la première heure (pré-ARNm, îlots humains), mais l'ARNm mature n'augmente qu'après un à deux jours [PMID 17327454] | Montrer les stocks en premier, puis la reconstitution |
 | 16 | La protéine sort de la cellule par un « trou » de la membrane | Elle sort par **exocytose** (fusion du granule) | Fusion membranaire explicite |
 | 17 | L'insuline circule sous forme d'hexamère | Stockée en hexamère/cristal ; circule en **monomère** | Montrer la dissociation après la sécrétion |
 | 18 | Les introns sont « inutiles » ou coupés au hasard | Ils sont excisés précisément aux sites GU…AG, sous forme de lasso | Lasso, sites marqués |
@@ -626,11 +627,12 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 16. Les molécules d'eau, les ions (sauf Zn²⁺ et Ca²⁺ quand c'est pertinent) et la chromatine compacte sont omis ; autour du gène, la chromatine est stylisée (point 18).
 17. La plongée de la cellule au gène est continue : l'échelle change sans rupture d'environ 4 ordres de grandeur, et la barre d'échelle suit. Les détails de la cellule (pores, ribosomes) restent grossis comme à l'échelle propre de la cellule.
 18. La chromatine est stylisée : fibres floues pour le noyau, puis ADN « en collier de perles » (nucléosomes de ≈ 11 nm, 147 pb chacun [1KX5]) de part et d'autre du gène. La disposition des fibres, leur épaisseur, l'espacement des nucléosomes et la position du gène dans le noyau ne sont pas réels. Le gène lui-même est montré nu, sans nucléosome, pour la lisibilité.
-19. La sécrétion est montrée pour quelques granules seulement (voir point 14). La reconstitution des stocks (traduction accrue en moins de 2 h, puis plus d'ARNm sur 24 h, étape 0) est résumée par l'apparition de granules neufs près du Golgi, avec une ellipse de temps affichée.
+19. La sécrétion est montrée pour quelques granules seulement (voir point 14) ; le cœur cristallin se dissout dès l'ouverture du pore de fusion (pH neutre du milieu extracellulaire). La reconstitution des stocks (traduction accrue des ARNm présents en moins d'une heure ; transcription du gène accrue elle aussi dès la première heure, mais l'ARNm mature n'augmente qu'après un à deux jours [PMID 12928442 ; PMID 17327454]) est résumée par l'apparition de granules neufs près du Golgi, avec une ellipse de temps affichée. Les granules neufs apparaissent déjà mûrs : en réalité, un granule neuf est immature (il contient de la proinsuline) et mûrit en environ 3 h [PMID 33146746].
 20. Les ribonucléosides triphosphates (ATP, GTP, CTP, UTP) sont des perles de la couleur de leur base, sans leurs trois phosphates ; le pyrophosphate libéré à chaque ajout et les ions Mg²⁺ du site actif ne sont pas montrés.
 21. Les facteurs généraux de transcription (TFIID avec la TBP sur la boîte TATA, TFIIB, TFIIH…), le Médiateur et les facteurs spécifiques de la cellule β ne sont pas dessinés au chapitre 1 : la Pol II paraît se poser seule sur le promoteur, puis ouvrir l'ADN (en réalité, TFIIH ouvre l'ADN).
 22. La coiffe 5′ est posée pendant la transcription, quand l'ARN atteint 20 à 30 nt ; elle n'est montrée qu'au chapitre suivant.
 23. La transcription n'est montrée que sur les 48 premiers nucléotides (exon 1, 42 nt, puis le début de l'intron 1) ; le reste du gène (1 431 pb au total) est une ellipse.
+24. La forme de l'ARN polymérase II est stylisée (taille réelle, 15–16 nm) ; elle est ouverte en façade pour laisser voir la bulle de transcription, et le trajet de sortie de l'ARN est relevé pour rester lisible.
 
 ### 7.2 Simplifications inacceptables (erreurs factuelles, bloquantes)
 
@@ -691,7 +693,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Codon initiateur | Start codon | AUG où commence la traduction ; il code la méthionine. | AUG where translation begins; encodes methionine. |
 | Codon stop | Stop codon | UAA, UAG ou UGA ; il met fin à la traduction (UAG pour INS). | UAA, UAG or UGA; ends translation (UAG for INS). |
 | Facteur d’élongation | Elongation factor | Protéine (eEF1A, eEF2) qui aide à apporter les ARNt ou à déplacer le ribosome. | Protein (eEF1A, eEF2) that delivers tRNAs or moves the ribosome. |
-| Facteur de terminaison | Release factor | Protéine qui reconnaît le codon stop (eRF1, aidé de la GTPase eRF3) et libère la chaîne. | Protein that recognizes the stop codon (eRF1, helped by the GTPase eRF3) and releases the chain. |
+| Facteur de terminaison | Release factor | Protéine qui reconnaît le codon stop (eRF1, aidé de la GTPase eRF3) et libère la chaîne. | Protein that recognises the stop codon (eRF1, helped by the GTPase eRF3) and releases the chain. |
 | Peptidyl-transférase | Peptidyl transferase | Activité du ribosome qui forme la liaison peptidique, portée par l’ARNr. | Ribosomal activity forming the peptide bond, carried by rRNA. |
 | Ribozyme | Ribozyme | ARN doté d’une activité catalytique. | RNA with catalytic activity. |
 | Traduction | Translation | Synthèse d’une protéine à partir d’un ARNm. | Synthesis of a protein from an mRNA. |
@@ -714,16 +716,16 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Granule de sécrétion | Secretory granule | Vésicule (≈ 300 nm) où l’insuline est maturée et stockée. | Vesicle (~300 nm) where insulin is matured and stored. |
 | Prohormone convertase (PC1/3, PC2) | Prohormone convertase (PC1/3, PC2) | Protéases qui coupent après des paires d’acides aminés basiques. | Proteases that cleave after pairs of basic residues. |
 | Carboxypeptidase E | Carboxypeptidase E | Enzyme qui retire les acides aminés basiques C-terminaux après les coupures. | Enzyme that trims C-terminal basic residues after cleavage. |
-| Granule immature / granule mature | Immature / mature granule | Granule tout juste formé au TGN, recouvert de clathrine, où la proinsuline est coupée ; puis granule acidifié qui stocke l’insuline cristallisée. | Newly formed, clathrin-coated granule where proinsulin is cleaved; then acidified granule storing crystallized insulin. |
+| Granule immature / granule mature | Immature / mature granule | Granule tout juste formé au TGN, recouvert de clathrine, où la proinsuline est coupée ; puis granule acidifié qui stocke l’insuline cristallisée. | Newly formed, clathrin-coated granule where proinsulin is cleaved; then acidified granule storing crystallised insulin. |
 | Intermédiaire des-31,32 | Des-31,32 proinsulin | Proinsuline coupée à la jonction B/C et débarrassée d’Arg31-Arg32 ; principal intermédiaire chez l’humain. | Proinsulin cleaved at the B/C junction with Arg31-Arg32 removed; main intermediate in humans. |
 | Monomère | Monomer | Une molécule d’insuline (chaînes A + B) ; forme qui circule dans le sang. | One insulin molecule (A + B chains); the circulating form. |
 | Hexamère | Hexamer | Assemblage de 6 molécules d’insuline (12 chaînes) autour de 2 ions zinc. | Assembly of six insulin molecules (12 chains) around two zinc ions. |
 | Exocytose | Exocytosis | Fusion d’une vésicule avec la membrane plasmique qui libère son contenu. | Fusion of a vesicle with the plasma membrane releasing its content. |
-| Cellule β | Beta cell | Cellule des îlots pancréatiques qui produit l’insuline. | Pancreatic islet cell that produces insulin. |
+| Cellule β | β cell | Cellule des îlots pancréatiques qui produit l’insuline. | Pancreatic islet cell that produces insulin. |
 | Îlot de Langerhans | Islet of Langerhans | Amas de cellules endocrines du pancréas. | Cluster of endocrine cells in the pancreas. |
 | Glycémie | Blood glucose (glycemia) | Concentration du glucose dans le sang. | Glucose concentration in the blood. |
-| Transporteur de glucose (GLUT) | Glucose transporter (GLUT) | Protéine membranaire qui fait entrer le glucose dans la cellule (surtout GLUT1 et GLUT3 dans la cellule β humaine). | Membrane protein that carries glucose into the cell (mainly GLUT1 and GLUT3 in human beta cells). |
-| Glucokinase | Glucokinase | Enzyme qui phosphoryle le glucose dans la cellule β ; elle règle la vitesse du métabolisme du glucose. | Enzyme that phosphorylates glucose in the beta cell, setting the rate of glucose metabolism. |
+| Transporteur de glucose (GLUT) | Glucose transporter (GLUT) | Protéine membranaire qui fait entrer le glucose dans la cellule (surtout GLUT1 et GLUT3 dans la cellule β humaine). | Membrane protein that carries glucose into the cell (mainly GLUT1 and GLUT3 in human β cells). |
+| Glucokinase | Glucokinase | Enzyme qui phosphoryle le glucose dans la cellule β ; elle règle la vitesse du métabolisme du glucose. | Enzyme that phosphorylates glucose in the β cell, setting the rate of glucose metabolism. |
 | Canal K_ATP | K_ATP channel | Canal potassique fermé par l’ATP, qui couple le métabolisme à l’activité électrique. | ATP-inhibited potassium channel linking metabolism to electrical activity. |
 | Chromatine | Chromatin | ADN du noyau associé à des protéines, dont les histones des nucléosomes. | Nuclear DNA packaged with proteins, including the histones of nucleosomes. |
 | Nucléosome | Nucleosome | Unité de base de la chromatine : 147 pb d’ADN enroulées autour d’un cœur d’histones (≈ 11 nm). | Basic unit of chromatin: 147 bp of DNA wrapped around a histone core (about 11 nm). |
@@ -732,6 +734,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Appariement des bases | Base pairing | Association de bases complémentaires : A avec T (ou U dans l’ARN), G avec C. | Association of complementary bases: A with T (or U in RNA), G with C. |
 | Bulle de transcription | Transcription bubble | Région où l’ADN est ouvert dans l’ARN polymérase ; elle avance avec elle. | Region where DNA is held open inside RNA polymerase; it moves with the enzyme. |
 | Hybride ARN-ADN | RNA–DNA hybrid | Court appariement (≈ 8–9 pb) entre l’ARN naissant et le brin matrice, dans le site actif. | Short pairing (about 8–9 bp) between the nascent RNA and the template strand, in the active site. |
+| ARN naissant | Nascent RNA | ARN en cours de synthèse, encore relié à l’ARN polymérase ; c’est le début du pré-ARNm. | RNA still being made and still attached to RNA polymerase; it is the start of the pre-mRNA. |
 
 ---
 
@@ -798,6 +801,8 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 - Autin et al. 2022, *QRB Discovery*, modèle 3D du granule : PMID 37529283 (PMC10392685)
 - Rao et al. 2020, *J Struct Biol*, temps de maturation : PMID 32736074
 - Wicksteed et al. 2003, *J Biol Chem* : PMID 12928442 ; Itoh & Okamoto 1980, *Nature* : PMID 6985712 ; Skelly et al. 1996, *Diabetes* : PMID 8522057
+- Evans-Molina et al. 2007, *Diabetes* 56:827-835 : PMID 17327454 (îlots humains : pré-ARNm d'INS accrus en < 60 min, recrutement de la Pol II au promoteur ×2, ARNm mature accru à 48 h ; résumé lu le 9 déc. 2026).
+- Luger et al. 1997, *Nature* 389:251 : PMID 9305837 (particule cœur du nucléosome ; le résumé donne 146 pb et ne donne pas de diamètre : les ≈ 11 nm restent une valeur de manuel).
 - McCulloch et al. 2011, *Mol Genet Metab*, GLUT1/3 vs GLUT2 : PMID 21920790
 - Rorsman & Ashcroft 2018, *Physiol Rev* : PMID 29212789 ; Rorsman & Renström 2003, *Diabetologia* : PMID 12879249
 - Jonkers, Kwak & Lis 2014, *eLife*, vitesse de la Pol II : PMID 24843027 (PMC4001325, texte intégral)

@@ -108,7 +108,11 @@ export function preMrnaModel({ intronScale = 0.12 } = {}) {
       const inner = shown - s.donorRna.length - s.acceptorRna.length;
       const body = 'N'.repeat(inner).split('');
       // le A de branchement (position stylisée) remplace un N, jamais un nucléotide réel
-      body[branchIndex(0, shown - 1) - s.donorRna.length] = 'A';
+      const br = branchIndex(0, shown - 1) - s.donorRna.length;
+      body[br] = 'A';
+      // début lu de l'intron (headRna, après le site donneur) : bases réelles, avant le point de branchement
+      const head = s.headRna ?? '';
+      for (let k = 0; k < br && s.donorRna.length + k < head.length; k++) body[k] = head[s.donorRna.length + k];
       seq += s.donorRna + body.join('') + s.acceptorRna;
       for (let k = 0; k < shown; k++) mrnaPos.push(null);
       segments.push({ id: `intron${s.number}`, type: 'intron', from, to: seq.length, realLength: s.length });

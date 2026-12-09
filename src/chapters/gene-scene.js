@@ -3,6 +3,7 @@
 // exactement cet ADN (sans polymérase) ; le chapitre 1 y fait arriver la Pol II : raccord sans voile.
 import * as THREE from 'three';
 import { createDna, createChromatin, transcriptionDnaSequence, dnaStateFor, TRANSCRIPTION_PATH } from '../molecules/index.js';
+import { drift3, hash32 } from '../core/rng.js';
 
 /** pb montrés en amont du +1 (boîte TATA comprise) et nt du transcrit primaire portés par l'ADN. */
 export const GENE_UPSTREAM = 34;
@@ -11,8 +12,20 @@ export const GENE_DOWNSTREAM = 80;
 /** État de l'ADN avant la transcription : fermé, +1 juste après le site actif de la future Pol II. */
 export const GENE_DNA_STATE = Object.freeze(dnaStateFor({ upstream: GENE_UPSTREAM, transcribed: 0, bubbleOpen: 0 }));
 
-/** Plan de raccord : fin du chapitre 0, début du chapitre 1 (cible, direction depuis la cible, distance). */
-export const GENE_SHOT = Object.freeze({ target: [0.4, 0.25, 0], dir: new THREE.Vector3(0.12, 0.3, 1).normalize().toArray(), dist: 15 });
+const SHOT_DIR = new THREE.Vector3(0.12, 0.3, 1).normalize();
+/**
+ * Repère du gène dans la scène : tourné de 32° autour de l'axe du plan de raccord, pour que l'ADN (axe x du repère
+ * de la Pol II) traverse l'image en diagonale (la caméra garde la verticale du monde).
+ */
+export const GENE_FRAME = Object.freeze(new THREE.Quaternion().setFromAxisAngle(SHOT_DIR, THREE.MathUtils.degToRad(32)));
+/** Point ou direction du repère du gène → repère de la scène (GENE_FRAME). */
+export const toGeneFrame = (a) => new THREE.Vector3(...a).applyQuaternion(GENE_FRAME).toArray();
+
+/**
+ * Plan de raccord : fin du chapitre 0, début du chapitre 1 (cible et direction dans le repère de la scène,
+ * distance). L'axe de rotation de GENE_FRAME est la direction de vue : l'image tourne, le plan reste le même.
+ */
+export const GENE_SHOT = Object.freeze({ target: toGeneFrame([1.2, 0.25, 0]), dir: SHOT_DIR.toArray(), dist: 11 });
 
 /** Cône laissé libre autour de la direction de vue (bras de chromatine, décor). */
 export const GENE_CLEAR = Object.freeze({ dir: [0.15, 0.45, 1], angle: 0.55 });
@@ -38,6 +51,21 @@ export function createGeneArms(style, dna, { seed = 141 } = {}) {
       { point: p0.toArray(), dir: p0.clone().sub(p0b).normalize().toArray() },
       { point: p1.toArray(), dir: p1.clone().sub(p1b).normalize().toArray() },
     ],
-    armLength: 150, fibers: 0, clear: { ...GENE_CLEAR, radius: 10 }, seed,
+    armLength: 150, fibers: 0, clear: { ...GENE_CLEAR, radius: 10 }, seed, shareKey: `geneArms:${seed}`,
+    look: { role: 'dnaCoding', emphasis: 'known' }, // ADN en acteur (perles et lien lisibles sur le fond du noyau)
   });
+}
+
+/**
+ * Pose du support du gène (ADN, bras, Pol II) : repère GENE_FRAME et agitation légère d'ensemble, fonction du
+ * temps du film (identique dans les deux chapitres pendant le raccord). Écrit position et rotation de `holder`.
+ */
+const _gd = [0, 0, 0], _gr = [0, 0, 0], _ge = new THREE.Euler();
+export function geneDrift(holder, time, motion) {
+  const d = drift3(time, 1451, 0.05 * motion, 0.16, _gd);
+  const r = drift3(time, hash32(1451, 3), 0.012 * motion, 0.11, _gr); // ≈ 0,7° au plus
+  holder.position.set(d[0], d[1], d[2]);
+  holder.quaternion.setFromEuler(_ge.set(r[0], r[1], r[2])).premultiply(GENE_FRAME);
+  holder.updateMatrixWorld();
+  return holder;
 }

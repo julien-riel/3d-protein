@@ -152,14 +152,17 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .beat-text { margin: 6px 0 0; font-size: 16px; line-height: 1.5; max-width: 62ch; }
 /* Bandeau de séquence compact (§7.4) : brins alignés colonne à colonne, cadre sur la position en cours */
 .seq {
-  --cols: 15; position: relative; margin: 14px 0 0; padding: 8px 10px; background: #07141c; border: 1px solid var(--border); border-radius: 4px;
-  display: grid; grid-template-columns: max-content 1.4em repeat(var(--cols), 1.15em) 1.6em; grid-auto-rows: 1.35em;
-  align-items: center; column-gap: 1px; font: 600 15px/1 var(--mono); overflow-x: auto;
+  --cols: 15; position: relative; margin: 0; padding: 8px 10px; background: #07141c; border: 1px solid var(--border); border-radius: 4px;
+  display: grid; grid-template-columns: max-content 1.4em repeat(var(--cols), 1.1em) 1.6em; grid-auto-rows: 1.3em;
+  align-items: center; column-gap: 1px; font: 600 16px/1 var(--mono); overflow-x: auto; flex: 0 0 auto;
+  justify-content: start;
 }
-.seq-label { grid-column: 1; font: 400 12px/1.1 var(--sans); color: var(--text-2); padding: 0 8px 0 6px; border-left: 3px solid; white-space: nowrap; }
-.seq-end { grid-column: 2; font: 600 12px/1 var(--mono); color: var(--text-2); text-align: center; }
+/* hors du panneau qui défile : toujours visible, même sur mobile */
+.seq[hidden] { display: none; }
+.seq-label { grid-column: 1; font: 400 13px/1.1 var(--sans); color: var(--text-2); padding: 0 8px 0 6px; border-left: 3px solid; white-space: nowrap; }
+.seq-end { grid-column: 2; font: 600 13px/1 var(--mono); color: var(--text-2); text-align: center; }
 .seq-base { text-align: center; }
-.seq-mark { grid-row: 1; font: 11px/1 var(--mono); color: var(--text-2); text-align: left; white-space: nowrap; }
+.seq-mark { grid-row: 1; font: 13px/1 var(--mono); color: var(--text-2); text-align: left; white-space: nowrap; }
 .seq-cursor { border: 1.5px solid var(--text); border-radius: 3px; align-self: stretch; margin: -1px -1px; pointer-events: none; }
 details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; max-width: 62ch; }
 details.cheats li + li { margin-top: 4px; }
@@ -302,9 +305,9 @@ details.cheats li + li { margin-top: 4px; }
 
 .art-link {
   position: fixed; right: var(--gap); bottom: 4px; z-index: 3;
-  font-size: 12px; line-height: 20px; color: var(--text-3); text-decoration: none;
+  font-size: 12px; line-height: 20px; color: var(--text-2); text-decoration: none; /* ≥ 4,5:1 sur le fond */
 }
-.art-link:hover { color: var(--text-2); text-decoration: underline; }
+.art-link:hover { color: var(--text); text-decoration: underline; }
 
 .fps {
   position: fixed; right: var(--gap); top: calc(var(--top) + 4px); z-index: 3;
@@ -381,8 +384,8 @@ details.cheats li + li { margin-top: 4px; }
   .scalebar { bottom: auto; top: calc(var(--top) + 4px); font-size: 12px; padding: 4px 8px; gap: 8px; }
   .beat { margin-top: 10px; }
   .beat-text { font-size: 15px; }
-  .seq { font-size: 13px; grid-template-columns: max-content 1.3em repeat(var(--cols), 1.05em) 1.5em; padding: 6px 8px; }
-  .seq-label { font-size: 11px; }
+  .seq { font-size: 16px; grid-template-columns: max-content 1.2em repeat(var(--cols), 1em) 1.3em; padding: 5px 6px; grid-auto-rows: 1.2em; }
+  .seq-label { padding: 0 6px 0 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

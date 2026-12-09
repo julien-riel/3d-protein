@@ -12,6 +12,7 @@
  *     glissement (la polymérase avance vers l'aval, donc vers le 5′ du brin matrice) et bulle.
  *   createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed, rnaTail, seeThrough })
  *     seeThrough : Pol II en coque translucide (createPolII), pour lire l'appariement dans le sillon
+ *     cutaway : { view } Pol II ouverte en façade (createPolII) : la bulle se voit sans coque devant elle
  *     rnaTail : points ([x,y,z], repère de la Pol II) ajoutés au chemin de sortie de l'ARN (transcrit long lisible)
  *     → { group, pol, dna, rna, upstream, transcriptLength, update(state), parts(state), anchors(q?),
  *         baseTip(strand, bp, out, q?), rnaBase(i, out, q?), axis(bp, out, q?), pickables, dispose() }
@@ -61,10 +62,11 @@ export const TRANSCRIPTION_CENTER = (() => {
 
 /** Brin codant du début du gène : promoteur (TATA réelle, reste N) puis transcrit primaire (U → T). */
 export function transcriptionDnaSequence({ upstream = 34, downstream = 80 } = {}) {
-  const box = GENE.tataBox;
+  // promoteur lu (GENE.promoter, §1.4) ; au-delà, N (séquence non montrée)
+  const pr = GENE.promoter;
   const promoter = Array.from({ length: upstream }, (_, j) => {
     const pos = j - upstream; // −upstream … −1 (pas de position 0)
-    return pos >= box.from && pos <= box.to ? box.motif[pos - box.from] : 'N';
+    return pos >= pr.from ? pr.seq[pos - pr.from] : 'N';
   }).join('');
   return promoter + nascentTranscript(downstream).sequence.replace(/U/g, 'T');
 }
@@ -76,12 +78,12 @@ export function dnaStateFor({ upstream = 34, transcribed = 0, translocation = 1,
   return { time, motion: 0, shift: TRANSCRIPTION_CENTER - at, bubble: { center: at - 2, width: bubbleWidth, open: bubbleOpen } };
 }
 
-export function createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed = 71, rnaTail = null, seeThrough = false } = {}) {
+export function createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed = 71, rnaTail = null, seeThrough = false, cutaway = null } = {}) {
   const group = new THREE.Group();
   group.name = 'transcription';
   const body = new THREE.Group();
   group.add(body);
-  const pol = createPolII(style, { seeThrough });
+  const pol = createPolII(style, { seeThrough, cutaway });
   const dna = createDna(style, { sequence: transcriptionDnaSequence({ upstream, downstream }), path: TRANSCRIPTION_PATH });
   const model = nascentTranscript(maxTranscript);
   const rna = createRna(style, { ...model, cap, pickKey: 'molecules.items.preMrna' });

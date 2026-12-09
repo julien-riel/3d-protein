@@ -59,9 +59,19 @@ la lumière interne et le liseré les éclaircissent à l'écran.
 | ARNm, squelette | `#EADCC2` | Ruban simple brin, ivoire ; coiffe 5′ marquée par une perle plus grosse, queue poly-A en chapelet régulier |
 | Adénine **A** | `#F2CF3B` | Purine : perle grande |
 | Guanine **G** | `#F2713A` | Purine : perle grande |
-| Uracile **U** (ARN) | `#6FD3FF` | Pyrimidine : perle petite (≈ 0,7 × une purine) |
+| Uracile **U** (ARN) | `#87CFF1` | Pyrimidine : perle petite (≈ 0,7 × une purine) |
 | Cytosine **C** | `#B57BFF` | Pyrimidine : perle petite |
-| Thymine **T** (ADN) | `#2BD9A6` | Pyrimidine : perle petite ; n'existe que dans l'ADN |
+| Thymine **T** (ADN) | `#5CD4AA` | Pyrimidine : perle petite ; n'existe que dans l'ADN |
+
+U et T respectent la règle de gamut du §3.7 (aller-retour inverse d'ACES → ACES : ΔE 0,000 pour U, 0,009 pour T).
+Les anciens U `#6FD3FF` et T `#2BD9A6` étaient hors de ce que la chaîne affiche (aller-retour 0,044 et 0,041). La
+proposition U `#83D1F5` rendait la paire U / SRP un peu plus faible en protanopie (0,041) que la plus faible paire
+d'avant (0,042, même paire) ; U a été ajusté à teinte constante (chroma 0,092 → 0,086, clarté 0,823 → 0,819).
+Distances OKLab (normal / protan / deutan, `palette_check.py`) : U/T 0,118 / 0,101 / 0,093 ; U/C 0,221 / 0,206 /
+0,156 ; T/A 0,184 / 0,127 / 0,162 ; U/SRP 0,100 / 0,045 / 0,080 ; T/60S 0,054 / 0,048 / 0,047 (U et SRP, T et 60S
+ne partagent pas l'écran). Paires déjà signalées faibles : U/60S passe de 0,089 / 0,082 / 0,086 à 0,080 / 0,071 /
+0,065 (indice secondaire : la base est une perle sur l'ARNm, la 60S une masse) ; U/peptide C s'améliore en deutéranopie
+(0,007 → 0,023) ; U/ADN matrice sort de la liste des paires faibles.
 
 La taille purine/pyrimidine est un vrai fait structural. Elle sert de second canal pour distinguer
 A/G de U/C/T. La lettre est toujours lisible dans le bandeau de séquence (section 7.4).

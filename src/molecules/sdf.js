@@ -108,7 +108,16 @@ export const intersect = (a, b) => (x, y, z) => Math.max(a(x, y, z), b(x, y, z))
  * @param {Array<{freq:number, amp:number, billow?:boolean}>} [o.bumps]  relief : amp en unités de scène
  * @param {number} [o.seed=1]
  */
-export function meshSdf(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}) {
+export function meshSdf(f, o = {}) {
+  const it = meshSdfSteps(f, o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/**
+ * Même maillage que meshSdf, en étapes (générateur : une tranche de la grille par étape, puis le maillage) :
+ * pour le construire à l'avance par tranches de quelques ms (prepare des chapitres). Renvoie la géométrie.
+ */
+export function* meshSdfSteps(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}) {
   const [lo, hi] = bounds;
   const ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
   const h = cell ?? Math.max(...ext) / res;
@@ -123,6 +132,7 @@ export function meshSdf(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}
       const y = min[1] + j * h;
       for (let i = 0; i < nx; i++) val[i + j * nx + k * sxy] = f(min[0] + i * h, y, z);
     }
+    yield;
   }
 
   // Sommets : un par cellule traversée par la surface, à la moyenne des points de passage sur ses arêtes.
@@ -158,8 +168,10 @@ export function meshSdf(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}
         pos.push(min[0] + (i + sx / cnt) * h, min[1] + (j + sy / cnt) * h, min[2] + (k + sz / cnt) * h);
       }
     }
+    if (k % 8 === 7) yield;
   }
 
+  yield;
   // Faces : un quadrilatère autour de chaque arête de grille qui change de signe.
   const index = [];
   const cell3 = (i, j, k) => vid[i + j * cx + k * cx * cy];
@@ -192,10 +204,11 @@ export function meshSdf(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}
     }
   }
 
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(index);
-  sdfRelief(g, f, h, bumps, seed);
+  yield* sdfReliefSteps(g, f, h, bumps, seed);
   g.computeBoundingSphere();
   g.computeBoundingBox();
   return g;
@@ -222,6 +235,11 @@ function reliefField(bumps, seed) {
  * d'arête vive ni de hachures sur les maillages de surface nets.
  */
 function sdfRelief(g, f, h, bumps, seed) {
+  const it = sdfReliefSteps(g, f, h, bumps, seed);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+function* sdfReliefSteps(g, f, h, bumps, seed) {
   const relief = reliefField(bumps, seed);
   const F = (x, y, z) => f(x, y, z) - relief(x, y, z);
   const p = g.attributes.position;
@@ -245,6 +263,7 @@ function sdfRelief(g, f, h, bumps, seed) {
       const d = relief(x, y, z);
       p.setXYZ(i, x + n0[0] * d, y + n0[1] * d, z + n0[2] * d);
     }
+    if (i % 400 === 399) yield;
   }
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   return g;

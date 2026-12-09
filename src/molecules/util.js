@@ -141,6 +141,7 @@ const shared = new WeakMap(); // geo → clé
 /** Géométrie construite une fois et partagée (les constructions sont déterministes). */
 export function sharedGeometry(key, build) {
   let e = cache.get(key);
+  pending.delete(key); // construction anticipée inachevée : on construit d'un coup
   if (!e) {
     e = { geo: build(), refs: 0 };
     cache.set(key, e);
@@ -148,6 +149,30 @@ export function sharedGeometry(key, build) {
   }
   e.refs++;
   return e.geo;
+}
+
+/**
+ * Construit à l'avance, par tranches, une géométrie partagée : `makeSteps()` renvoie un générateur dont la valeur
+ * finale est la géométrie (ex. meshSdfSteps). Avance d'au plus `budgetMs` ms ; vrai quand la géométrie est en
+ * cache (sharedGeometry(key, …) la reprendra telle quelle). Aucun effet visible.
+ */
+const pending = new Map(); // clé → générateur en cours
+export function prepareSharedGeometry(key, makeSteps, budgetMs = 3) {
+  if (cache.has(key)) return true;
+  let it = pending.get(key);
+  if (!it) { it = makeSteps(); pending.set(key, it); }
+  const t0 = performance.now();
+  for (;;) {
+    const r = it.next();
+    if (r.done) {
+      pending.delete(key);
+      // refs 0 : libérée au premier releaseGeometry qui suit un usage, comme toute géométrie partagée
+      cache.set(key, { geo: r.value, refs: 0 });
+      shared.set(r.value, key);
+      return true;
+    }
+    if (performance.now() - t0 > budgetMs) return false;
+  }
 }
 
 /** Relâche une géométrie partagée (libérée quand plus personne ne l'utilise) ; libère sinon. */

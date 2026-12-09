@@ -49,13 +49,13 @@ const RAW = [
   ['nucleusDiameter', { range: [5, 10] }, 'um', 'approx', '§5.1', null, false, null],
 
   // Transcription (§3 étape 1, §5.3)
-  ['polIISubunits', 12, null, 'exact', '§3 étape 1 ; §8', null, true, null],
+  ['polIISubunits', 12, null, 'exact', '§3 étape 1 ; §8', null, false, null], // source non relue : démarqué (revue C1)
   ['polIICtdRepeats', 52, null, 'exact', '§3 étape 1', 'UniProt P24928', true, null],
-  ['polIIElongationRateMean', 2, 'kbPerMin', 'approx', '§3 étape 1', 'PMID 24843027', true, null],
-  ['polIIElongationRateMeanNtPerS', 33, 'ntPerS', 'approx', '§3 étape 1', 'PMID 24843027', true, null],
+  ['polIIElongationRateMean', 2, 'kbPerMin', 'approx', '§3 étape 1', 'PMID 24843027', true, 'mouseData'],
+  ['polIIElongationRateMeanNtPerS', 33, 'ntPerS', 'approx', '§3 étape 1', 'PMID 24843027', true, 'mouseData'],
   ['polIIElongationRateRange', { range: [0.5, 2.4] }, 'kbPerMin', 'approx', '§3 étape 1 ; §5.3', 'PMID 24843027', true, null],
-  ['polIIElongationRateRangeNtPerS', { range: [8, 40] }, 'ntPerS', 'approx', '§5.3', 'PMID 24843027', true, null],
-  ['polIISingleGeneRates', { range: [1, 4] }, 'kbPerMin', 'approx', '§3 étape 1', 'PMID 24843027', true, null],
+  ['polIIElongationRateRangeNtPerS', { range: [8, 40] }, 'ntPerS', 'approx', '§5.3', 'PMID 24843027', true, 'mouseData'], // cellules souches embryonnaires de souris
+  ['polIISingleGeneRates', { range: [1, 4] }, 'kbPerMin', 'approx', '§3 étape 1', 'PMID 24843027', true, 'mouseData'],
   ['insTranscriptionTime', { range: [40, 180] }, 's', 'approx', '§3 étape 1 ; §5.3', 'PMID 24843027 (calcul)', true, null],
   ['polIISize', { range: [15, 16] }, 'nm', 'approx', '§3 étape 1 ; §5.1', 'PDB 1I50 ; 5FLM (mesure)', true, null],
   ['rnaDnaHybridLength', { range: [8, 9] }, 'bp', 'approx', '§3 étape 1', 'PMID 11313499', true, null],

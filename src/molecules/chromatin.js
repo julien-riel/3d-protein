@@ -13,6 +13,10 @@
  *     fiberRadius = 4,       // rayon d'une fibre de territoire (unités) — stylisé, grossi pour rester visible
  *     clear: { dir: [x,y,z], angle = 0.6, radius = 60, center = [0,0,0] },  // cône (demi-angle, rad) et sphère
  *                            // laissés libres autour du gène (center) : la caméra y plonge sans traverser de fibre
+ *     look: { role = 'crowd', emphasis, fiberRole, fiberEmphasis } : rôle et emphase des bras (lien + perles) et des
+ *                            // fibres de territoire ; par défaut décor (crowd). Plongée du chapitre 0 : ADN en acteur
+ *                            // (rôle dnaCoding), pour que perles et fibres se détachent du fond du noyau
+ *     shareKey,              // facultatif : géométries des bras partagées sous cette clé (mêmes bouts, même graine)
  *     seed,
  *   }) → { group, arms: [{ group, linker, beads }], territory, update(state), pickables, pickKey, dispose(),
  *          nearestFiberPoint(p, out), beadPoint(arm, i, out) }   (points d'ancrage d'étiquettes)
@@ -29,7 +33,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng, noise1 } from '../core/rng.js';
 import { DNA, SIZES, nm } from './scale.js';
-import { setInstance, disposeObject } from './util.js';
+import { setInstance, disposeObject, sharedGeometry } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -67,7 +71,7 @@ function bumpyTube(pts, radius, { segments, radial = 7, seed = 1, bump = 0.18 })
 }
 
 export function createChromatin(style, {
-  ends = [], armLength = 160, beadSpacing = 3.6, fibers = 14, territoryRadius = 600, fiberRadius = 4,
+  ends = [], armLength = 160, beadSpacing = 3.6, fibers = 14, territoryRadius = 600, fiberRadius = 4, look = {}, shareKey = null,
   clear = {}, seed = 141,
 } = {}) {
   const R = createRng(seed);
@@ -82,7 +86,10 @@ export function createChromatin(style, {
 
   // ── Bras « en collier de perles » partant des bouts du gène (un groupe par bras : il suit son bout d'ADN) ──
   const beadR = nm(SIZES.nucleosome.nm) / 2;
-  const beadGeo = ends.length ? blobGeometry({ detail: 5, seed: seed + 9, radii: [beadR, beadR * 0.6, beadR], bumps: [{ freq: 2.2, amp: 0.08 }, { freq: 5, amp: 0.03 }] }) : null;
+  const armOpts = look.emphasis ? { emphasis: look.emphasis } : {};
+  // shareKey : géométries des bras partagées (deux chapitres en scène avec les mêmes bras : rien à reconstruire)
+  const shared = (k, build) => (shareKey ? sharedGeometry(`${shareKey}:${k}`, build) : build());
+  const beadGeo = ends.length ? shared('bead', () => blobGeometry({ detail: 5, seed: seed + 9, radii: [beadR, beadR * 0.6, beadR], bumps: [{ freq: 2.2, amp: 0.08 }, { freq: 5, amp: 0.03 }] })) : null;
   const arms = ends.map((e, a) => {
     const p0 = v3(...e.point), d0 = v3(...e.dir).normalize();
     // les bras s'écartent du cône de la caméra (ils ne passent pas devant le gène)
@@ -93,7 +100,7 @@ export function createChromatin(style, {
     const pts = walk(R, p0, d0, Math.ceil(armLength / step), step, { turn: 0.28, keep });
     const arm = new THREE.Group();
     arm.name = `chromatin:arm${a}`;
-    const linker = style.mesh(bumpyTube(pts, DNA.radius * 0.95, { segments: pts.length * 3, radial: 7, seed: seed + a, bump: 0.12 }), 'crowd');
+    const linker = style.mesh(shared(`linker${a}`, () => bumpyTube(pts, DNA.radius * 0.95, { segments: pts.length * 3, radial: 7, seed: seed + a, bump: 0.12 })), look.role ?? 'crowd', armOpts);
     linker.name = 'chromatin:linker';
     // nucléosomes : un tous les beadSpacing environ, après un premier tronçon d'ADN de liaison nu
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
@@ -102,7 +109,7 @@ export function createChromatin(style, {
     for (let s = beadSpacing * 1.4; s < L - beadR; s += beadSpacing * R.range(0.85, 1.2)) {
       list.push({ p: curve.getPointAt(s / L), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(R.range(0, 6.3), R.range(0, 6.3), R.range(0, 6.3))) });
     }
-    const beads = style.instanced(beadGeo, 'crowd', Math.max(1, list.length));
+    const beads = style.instanced(beadGeo, look.role ?? 'crowd', Math.max(1, list.length), armOpts);
     beads.name = 'chromatin:nucleosomes';
     list.forEach((b, i) => setInstance(beads, i, b.p, b.q, 1));
     beads.count = list.length;
@@ -151,7 +158,7 @@ export function createChromatin(style, {
   // visibilité portée par un groupe : l'application règle celle des maillages (fondus de raccord)
   const territoryHolder = new THREE.Group();
   if (tGeos.length) {
-    territory = style.mesh(mergeGeometries(tGeos), 'crowd');
+    territory = style.mesh(mergeGeometries(tGeos), look.fiberRole ?? 'crowd', look.fiberEmphasis ? { emphasis: look.fiberEmphasis } : {});
     territory.name = 'chromatin:territory';
     tGeos.forEach((g) => g.dispose());
     territoryHolder.add(territory);

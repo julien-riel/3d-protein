@@ -23,7 +23,7 @@ export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolve
 export { Path, straightPath, wavyPath, serpentinePath, releaseGeometry, TubeStrip } from './util.js';
 export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
 export { createRna, preMrnaModel, nascentTranscript, matureMrnaModel, rnaBonds, branchIndex, BRANCH_MIN } from './rna.js';
-export { createPolII, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
+export { createPolII, polIIGeometries, preparePolIIGeometries, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
 export {
   createTranscriptionComplex, transcriptionDnaSequence, dnaStateFor, TRANSCRIPTION_PATH, TRANSCRIPTION_CENTER,
 } from './transcription.js';

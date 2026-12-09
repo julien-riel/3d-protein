@@ -472,4 +472,6 @@ export default {
   'data.glossary.transcriptionBubble.definition': 'Région où l’ADN est ouvert dans l’ARN polymérase ; elle avance avec elle.',
   'data.glossary.rnaDnaHybrid.term': 'Hybride ARN-ADN',
   'data.glossary.rnaDnaHybrid.definition': 'Court appariement (≈ 8–9 pb) entre l’ARN naissant et le brin matrice, dans le site actif.',
+  'data.glossary.nascentRna.term': 'ARN naissant',
+  'data.glossary.nascentRna.definition': 'ARN en cours de synthèse, encore relié à l’ARN polymérase ; c’est le début du pré-ARNm.',
 };

@@ -15,7 +15,7 @@ THRESHOLD = 0.09  # OKLab distance; ~0.02 is barely perceptible, >0.1 reads as a
 
 PALETTE = {
     # nucleic acids
-    'A': '#F2CF3B', 'U': '#6FD3FF', 'G': '#F2713A', 'C': '#B57BFF', 'T': '#2BD9A6',
+    'A': '#F2CF3B', 'U': '#87CFF1', 'G': '#F2713A', 'C': '#B57BFF', 'T': '#5CD4AA',
     'ADN matrice': '#8FA8F0', 'ADN codant': '#6A80AA', 'ARNm squelette': '#EADCC2',
     # machines
     'ARN pol II': '#6A5AE0', 'ribosome 60S': '#77DDCA', 'ribosome 40S': '#2F9EE8',

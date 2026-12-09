@@ -10,9 +10,9 @@ export const PALETTE = Object.freeze({
   mrna: '#EADCC2',        // squelette de l'ARNm (ivoire)
   baseA: '#F2CF3B',       // purine : perle grande
   baseG: '#F2713A',       // purine : perle grande
-  baseU: '#6FD3FF',       // pyrimidine : perle petite (≈ 0,7 × purine)
+  baseU: '#87CFF1',       // pyrimidine : perle petite (≈ 0,7 × purine)
   baseC: '#B57BFF',       // pyrimidine : perle petite
-  baseT: '#2BD9A6',       // pyrimidine : ADN seulement
+  baseT: '#5CD4AA',       // pyrimidine : ADN seulement
   // Machines moléculaires (§2.3)
   rnaPolII: '#6A5AE0',
   ribosome40S: '#2F9EE8',
