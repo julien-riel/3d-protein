@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Direction artistique — vue plein écran</title>
+  <link rel="stylesheet" href="./css/ui.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .cartouche {
+      position: fixed; top: 20px; left: 20px; max-width: min(420px, calc(100vw - 40px));
+      padding: 14px 18px 13px; border-radius: 3px;
+      background: rgba(12, 12, 14, 0.62); color: #f1ede4;
+      backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .cartouche .num { font: 500 12px/1 var(--mono); letter-spacing: 0.14em; color: #b9b2a4; }
+    .cartouche h1 { margin: 6px 0 2px; font: 400 26px/1.1 var(--serif); letter-spacing: -0.01em; }
+    .cartouche .en { font: italic 14px/1.2 var(--serif); color: #b9b2a4; }
+    .cartouche .keys { margin-top: 10px; font: 12px/1.5 var(--mono); color: #8f897d; }
+    .cartouche kbd { font: inherit; color: #d8d2c4; border: 1px solid rgba(255,255,255,0.22); border-radius: 3px; padding: 0 4px; }
+    .cartouche a { color: #d8d2c4; }
+
+    .nav { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 72px; border: 0; cursor: pointer;
+      background: rgba(12, 12, 14, 0.35); color: #f1ede4; font: 22px/1 var(--mono); border-radius: 3px; opacity: 0.45; transition: opacity .2s; }
+    .nav:hover, .nav:focus-visible { opacity: 1; }
+    .nav.prev { left: 12px; } .nav.next { right: 12px; }
+
+    .fps { position: fixed; top: 20px; right: 20px; font: 12px/1 var(--mono); color: #d8d2c4; background: rgba(0,0,0,.55); padding: 6px 8px; border-radius: 3px; display: none; }
+    .fps.on { display: block; }
+    .paused-note { position: fixed; top: 20px; right: 20px; font: 12px/1.4 var(--mono); color: #f1ede4; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 3px; display: none; max-width: 260px; }
+    .paused-note.on { display: block; }
+
+    /* Style-specific instrument overlays */
+    .hud { position: fixed; pointer-events: none; display: none; }
+    .hud.on { display: block; }
+    .hud-confocal { right: 24px; bottom: 24px; font: 12px/1.7 var(--mono); color: #cfd3da; background: rgba(0,0,0,.45); padding: 10px 12px; border-left: 2px solid #444; }
+    .hud-confocal i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 0; box-shadow: 0 0 8px currentColor; }
+    .hud-sem { left: 0; right: 0; bottom: 0; display: none; grid-template-columns: repeat(5, auto) 1fr; gap: 0; background: #0b0b0b; color: #e6e6e6;
+      font: 12px/1 var(--mono); border-top: 1px solid #3a3a3a; }
+    .hud-sem.on { display: grid; }
+    .hud-sem span { padding: 9px 16px; border-right: 1px solid #2c2c2c; white-space: nowrap; }
+    .hud-sem .bar { display: flex; align-items: center; gap: 10px; justify-content: flex-end; border-right: 0; }
+    .hud-sem .bar b { display: inline-block; width: 110px; height: 6px; background: #e6e6e6; border: 1px solid #0b0b0b; outline: 1px solid #e6e6e6; }
+    .hud-histology { right: 26px; bottom: 22px; font: 12px/1.6 var(--mono); color: #9a8f86; text-align: right; }
+    @media (max-width: 640px) { .hud-sem span:nth-child(n+3):not(.bar) { display: none; } .hud-sem { grid-template-columns: auto auto 1fr; } }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Scène 3D animée : un ribosome traduit l'ARNm de l'insuline"></canvas>
+
+  <div class="cartouche" role="status" aria-live="polite">
+    <div class="num" id="num">01 / 08</div>
+    <h1 id="name">—</h1>
+    <div class="en" id="nameEn">—</div>
+    <div class="keys"><kbd>←</kbd> <kbd>→</kbd> changer · <kbd>Espace</kbd> pause · <kbd>F</kbd> i/s · <a href="./">galerie</a></div>
+  </div>
+
+  <button class="nav prev" id="prev" aria-label="Proposition précédente">‹</button>
+  <button class="nav next" id="next" aria-label="Proposition suivante">›</button>
+  <div class="fps" id="fps"></div>
+  <div class="paused-note" id="pausedNote">Mouvement réduit activé : animation en pause. <kbd>Espace</kbd> pour lire.</div>
+
+  <div class="hud hud-confocal" id="hud-confocal">
+    <div><i style="color:#ff2fb4;background:#ff2fb4"></i>Ch1 · ARNr 60S — Cy5</div>
+    <div><i style="color:#9a3dff;background:#9a3dff"></i>Ch2 · ARNr 40S — Alexa 405</div>
+    <div><i style="color:#3dff6a;background:#3dff6a"></i>Ch3 · ARNm INS — smFISH</div>
+    <div><i style="color:#2ff0ff;background:#2ff0ff"></i>Ch4 · ARNt — Cy3</div>
+    <div style="margin-top:6px;color:#8a8f98">Plan focal : site P · sectionnement optique</div>
+  </div>
+  <div class="hud hud-sem" id="hud-sem">
+    <span>HV 3,00 kV</span><span>WD 4,2 mm</span><span>Mag 850 000×</span><span>Det SE</span><span>Colorisation : ribosome · ARNt · ARNm · peptide</span>
+    <span class="bar"><b></b>20 nm</span>
+  </div>
+  <div class="hud hud-histology" id="hud-histology">Objectif 100× / 1,40 huile<br>Coloration H&amp;E — hématoxyline : ARN · éosine : protéines</div>
+
+  <script type="module" src="./js/view.js"></script>
+</body>
+</html>
