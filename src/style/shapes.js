@@ -77,8 +77,9 @@ export function membraneGeometry({ radius = 30, width = 1.2, height = 0.8, offse
 
 /**
  * Anneau bosselé (pore, translocon) : tore déformé par du bruit, à symétrie d'ordre n suggérée.
+ * relief (0 par défaut, 1 recommandé) ajoute des amas à l'échelle du tube : évite l'aspect « bonbon ».
  */
-export function ringGeometry({ radius = 3, tube = 0.9, order = 8, seed = 5, radialSegments = 24, tubularSegments = 128 } = {}) {
+export function ringGeometry({ radius = 3, tube = 0.9, order = 8, seed = 5, radialSegments = 24, tubularSegments = 128, relief = 0 } = {}) {
   let g = new THREE.TorusGeometry(radius, tube, radialSegments, tubularSegments);
   g.deleteAttribute('uv');
   g.deleteAttribute('normal');
@@ -92,7 +93,13 @@ export function ringGeometry({ radius = 3, tube = 0.9, order = 8, seed = 5, radi
     c.set(Math.cos(ang) * radius, Math.sin(ang) * radius, 0);
     const dir = v.clone().sub(c);
     const lobe = 1 + 0.22 * Math.cos(ang * order);
-    const n = 1 + 0.12 * noise.noise3d(v.x * 0.9, v.y * 0.9, v.z * 0.9) + 0.06 * Math.abs(noise.noise3d(v.x * 2.4, v.y * 2.4, v.z * 2.4));
+    let n = 1 + 0.12 * noise.noise3d(v.x * 0.9, v.y * 0.9, v.z * 0.9) + 0.06 * Math.abs(noise.noise3d(v.x * 2.4, v.y * 2.4, v.z * 2.4));
+    // relief (option) : amas « billow » à plus haute fréquence, à l'échelle du tube
+    if (relief > 0) {
+      const f = 3.2 / tube;
+      n += relief * (0.09 * (Math.abs(noise.noise3d(v.x * f + 9, v.y * f, v.z * f)) * 2 - 0.6)
+        + 0.05 * noise.noise3d(v.x * f * 2.1, v.y * f * 2.1 + 3, v.z * f * 2.1));
+    }
     dir.multiplyScalar(lobe * n);
     p.setXYZ(i, c.x + dir.x, c.y + dir.y, c.z + dir.z);
   }

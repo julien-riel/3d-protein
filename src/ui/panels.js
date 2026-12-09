@@ -41,7 +41,7 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
   };
 }
 
-export function createInfoPanel({ chapters, timeline }) {
+export function createInfoPanel({ chapters, timeline, onClose }) {
   const panel = $('info'), titleEl = $('info-title'), summary = $('info-summary'), sw = $('info-swatch');
   const more = $('info-more'), moreText = $('info-more-text'), prov = $('info-provisional');
   const tooltip = $('tooltip');
@@ -70,8 +70,10 @@ export function createInfoPanel({ chapters, timeline }) {
   }
 
   function close() {
+    const was = currentKey !== null || !panel.hidden;
     currentKey = null;
     panel.hidden = true;
+    if (was) onClose?.();
   }
 
   function hover(h) {

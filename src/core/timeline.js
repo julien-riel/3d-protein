@@ -171,7 +171,8 @@ export class Timeline {
         if (!place) continue;
         const time = this.starts[i] + clamp(t, 0, 1) * c.duration;
         if (steps.length && steps[steps.length - 1].place === place) continue;
-        steps.push({ time, place });
+        // à une frontière de chapitre, le fondu d'ambiance commence sous le voile de sortie (§4)
+        steps.push({ time, place, boundary: i > 0 && clamp(t, 0, 1) === 0 });
       }
     });
     return steps;
@@ -187,16 +188,19 @@ export class Timeline {
   /**
    * Poids des ambiances à un temps donné : { nucleus: 0.3, pore: 0.7 }.
    * Chaque changement de lieu fond l'ambiance en placeBlend secondes, depuis l'état exact
-   * où se trouvait le fondu précédent : la fonction est continue et pure.
+   * où se trouvait le fondu précédent : la fonction est continue et pure. À une frontière de
+   * chapitre, le fondu commence veilOut secondes avant la coupe, sous le voile.
    */
   placeWeights(time, blend = this.options.placeBlend) {
     const S = this.placeSteps;
+    const lead = this.options.veilOut;
+    const at = (j) => S[j].time - (S[j].boundary ? lead : 0);
     let J = 0;
-    while (J + 1 < S.length && S[J + 1].time <= time) J++;
+    while (J + 1 < S.length && at(J + 1) <= time) J++;
     let w = { [S[0].place]: 1 };
     for (let j = 1; j <= J; j++) {
-      const end = j < J ? S[j + 1].time : time;
-      const k = blend > 0 ? smoothstep(0, blend, end - S[j].time) : 1;
+      const end = j < J ? at(j + 1) : time;
+      const k = blend > 0 ? smoothstep(0, blend, end - at(j)) : 1;
       const nw = {};
       for (const [p, v] of Object.entries(w)) nw[p] = v * (1 - k);
       nw[S[j].place] = (nw[S[j].place] ?? 0) + k;

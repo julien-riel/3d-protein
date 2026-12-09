@@ -264,3 +264,15 @@ test('le code des chapitres et de la ligne de temps n\'utilise pas Math.random',
     assert.ok(!/Math\.random\s*\(/.test(src), `${f} appelle Math.random()`);
   }
 });
+
+test('le fondu d\'ambiance commence sous le voile de sortie, pas après la coupe', () => {
+  const { tl } = make();
+  // frontière b -> c (noyau -> pore) à 30 s ; voile de sortie de 0,5 s
+  assert.deepEqual(tl.placeWeights(29.4), { nucleus: 1 }, 'avant le voile : lieu précédent intact');
+  const w = tl.placeWeights(29.9);
+  assert.ok(w.pore > 0 && w.pore < 0.2, 'le fondu a déjà commencé sous le voile');
+  assert.ok(tl.veilAt(29.9) > 0.5, 'et le voile couvre ce début');
+  // un changement de lieu à l'intérieur d'un chapitre (d, t = 0,5) n'est pas avancé
+  assert.deepEqual(tl.placeWeights(42.4), { cytoplasm: 1 });
+  assert.ok(tl.placeWeights(42.6).erLumen > 0);
+});

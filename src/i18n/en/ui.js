@@ -61,6 +61,10 @@ export default {
       keySpeed: '− +',
       keyEscape: 'Esc',
       keyFps: 'F',
+      keyDrag: 'Drag',
+      drag: 'Orbit around the scene (free camera)',
+      keyWheel: 'Wheel',
+      wheel: 'Zoom the camera in or out',
     },
     fallback: {
       title: 'The 3D view cannot be displayed',

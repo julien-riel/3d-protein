@@ -37,7 +37,8 @@ const FRAG = /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
 uniform vec3 uColor;
-uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha;
+uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain;
+uniform vec3 uHlColor;
 uniform vec3 uLightDir;
 varying vec3 vN;
 varying vec3 vV;
@@ -81,13 +82,20 @@ void main() {
   float back = pow(clamp(dot(V, -L + N * 0.45), 0.0, 1.0), 2.5) * uBack;
   vec3 H = normalize(L + V);
   float sp = pow(max(dot(N, H), 0.0), 90.0) * uSpec;
-  vec3 c = base * (0.18 + 0.82 * wrap) * uCore + base * back + base * fr * uRim + vec3(sp);
+  // uGain : intensité lumineuse de la couleur (< 1 pour les couleurs très claires, voir style.material)
+  vec3 c = (base * (0.18 + 0.82 * wrap) * uCore + base * back + base * fr * uRim) * uGain + vec3(sp);
   #ifdef USE_SEM_EDGE
-    c += mix(base, vec3(1.0), 0.6) * pow(1.0 - ndv, 3.0) * uSemEdge;
+    c += mix(base, vec3(1.0), 0.6) * pow(1.0 - ndv, 3.0) * uSemEdge * uGain;
   #endif
-  gl_FragColor = vec4(c, clamp(uOpacity + fr * uRimAlpha + sp, 0.0, 1.0));
+  // repère de survol / sélection (§7.2, #FFD166) : liseré renforcé, teinté
+  float hl = pow(1.0 - ndv, 2.2) * uHighlight;
+  c = mix(c, uHlColor * 1.6, clamp(hl * 1.3, 0.0, 0.85));
+  gl_FragColor = vec4(c, clamp(uOpacity + fr * uRimAlpha + sp + hl * 0.6, 0.0, 1.0));
   #include <fog_fragment>
 }`;
+
+/** Couleur du repère de mise en avant (§7.2). */
+export const HIGHLIGHT_COLOR = '#FFD166';
 
 /** Direction de la lumière unique, en espace vue : toujours d'en haut à droite de l'écran (§3.3). */
 export const LIGHT_DIR = Object.freeze([0.4, 0.75, 0.55]);
@@ -102,7 +110,8 @@ export const CLASS_PARAMS = Object.freeze({
   shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.85, back: 0.9, wrap: 0.6, micro: 0.011, microFreq: 11, semEdge: 0.25, order: 1, mask: 1 },
   glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0.6, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1 },
   decor: { core: 0.7, rim: 1.3, rimPow: 2.4, opacity: 0.33, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
-  particle: { core: 0.2, rim: 2.5, rimPow: 2.4, opacity: 0.6, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
+  // neige marine : points doux, plus lumineux au centre qu'au bord (sinon le flou en fait des anneaux)
+  particle: { core: 0.8, rim: 0.5, rimPow: 2.4, rimAlpha: 0, opacity: 0.45, spec: 0.15, back: 0.6, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   membrane: { core: 0.5, rim: 1.0, rimPow: 2.2, rimAlpha: 0.3, opacity: 0.18, spec: 0.2, back: 0.5, wrap: 0.6, micro: 0, semEdge: 0, order: 3, mask: -1, side: THREE.DoubleSide },
 });
 
@@ -130,6 +139,7 @@ export function jellyMaterial(p) {
     uCore: { value: p.core }, uRim: { value: p.rim }, uRimPow: { value: p.rimPow },
     uOpacity: { value: p.opacity }, uRimAlpha: { value: p.rimAlpha ?? 0.55 }, uSpec: { value: p.spec }, uBack: { value: p.back }, uWrap: { value: p.wrap },
     uLightDir: { value: new THREE.Vector3(...LIGHT_DIR) },
+    uHighlight: { value: 0 }, uGain: { value: 1 }, uHlColor: { value: new THREE.Color(HIGHLIGHT_COLOR) },
     uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 },
   }]);
   const defines = {};

@@ -36,7 +36,7 @@ export class Picking {
       this._down = null;
       if (moved > 5) return; // c'était un glisser (orbite), pas un clic
       const hit = this.pick(e.clientX, e.clientY);
-      this._emit('select', hit ? { key: hit.key, x: e.clientX, y: e.clientY } : null);
+      this._emit('select', hit ? { key: hit.key, object: hit.object, x: e.clientX, y: e.clientY } : null);
     });
   }
 
@@ -56,6 +56,13 @@ export class Picking {
       else if (obj.isInstancedMesh) for (let i = 0; i < obj.count; i++) add(k(i), obj);
     }
     return [...out.values()];
+  }
+
+  /** Objets inscrits sous une clé (clés fixes seulement). */
+  objectsFor(key) {
+    const out = [];
+    for (const [obj, k] of this.entries) if (k === key) out.push(obj);
+    return out;
   }
 
   /** Rôle de l'objet qui porte une clé (pour la pastille de couleur), ou null. */

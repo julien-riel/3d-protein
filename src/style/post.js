@@ -105,32 +105,42 @@ ${DEPTH_FN}
 ${COC_FN}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// Bord de profondeur en un point (différence relative avec les 4 voisins à px).
+float edgeAt(vec2 uv, vec2 px) {
+  float zc = linZ(texture2D(tDepth, uv).x);
+  float e = abs(linZ(texture2D(tDepth, uv + vec2(px.x, 0.0)).x) - zc) + abs(linZ(texture2D(tDepth, uv - vec2(px.x, 0.0)).x) - zc)
+          + abs(linZ(texture2D(tDepth, uv + vec2(0.0, px.y)).x) - zc) + abs(linZ(texture2D(tDepth, uv - vec2(0.0, px.y)).x) - zc);
+  return smoothstep(0.025, 0.11, e / zc);
+}
 void main() {
   vec2 uv = vUv;
   float aspect = uRes.x / uRes.y;
   vec2 dc = uv - 0.5;
+  float zc = linZ(texture2D(tDepth, uv).x);
+  float blurW = smoothstep(0.5, 1.6, abs(cocAt(zc)) * uCocScale); // 0 net, 1 flou
   vec3 col;
-  if (uChroma > 0.0) { // aberration chromatique, seulement vers les bords
-    vec2 off = dc * uChroma * 0.012;
+  if (uChroma > 0.0) { // aberration chromatique : vers les bords, et seulement sur ce qui est flou
+    vec2 off = dc * uChroma * 0.012 * blurW;
     col = vec3(texture2D(tColor, uv + off).r, texture2D(tColor, uv).g, texture2D(tColor, uv - off).b);
   } else col = texture2D(tColor, uv).rgb;
 
   if (uOutlineOn > 0.5 && uOutline > 0.0) { // liseré d'encre : acteurs nets uniquement
     vec2 px = uOutlineWidth / uRes;
-    float zc = linZ(texture2D(tDepth, uv).x);
-    float z1 = linZ(texture2D(tDepth, uv + vec2(px.x, 0.0)).x);
-    float z2 = linZ(texture2D(tDepth, uv - vec2(px.x, 0.0)).x);
-    float z3 = linZ(texture2D(tDepth, uv + vec2(0.0, px.y)).x);
-    float z4 = linZ(texture2D(tDepth, uv - vec2(0.0, px.y)).x);
-    float e = abs(z1 - zc) + abs(z2 - zc) + abs(z3 - zc) + abs(z4 - zc);
-    float edge = smoothstep(0.035, 0.09, e / zc);
     float m = texture2D(tMask, uv).r;
     m = max(m, max(texture2D(tMask, uv + vec2(px.x, 0.0)).r, texture2D(tMask, uv - vec2(px.x, 0.0)).r));
     m = max(m, max(texture2D(tMask, uv + vec2(0.0, px.y)).r, texture2D(tMask, uv - vec2(0.0, px.y)).r));
-    float zmin = min(zc, min(min(z1, z2), min(z3, z4)));
-    float fade = m * exp(-pow((zmin - uFocus) / uOutlineFocusW, 2.0));
-    fade *= 1.0 - smoothstep(0.5, 1.6, abs(cocAt(zmin)) * uCocScale); // jamais d'encre sur un objet flou
-    col = mix(col, uOutlineColor, edge * uOutline * fade);
+    if (m > 0.0) { // hors des acteurs : pas de lecture de profondeur
+      float z1 = linZ(texture2D(tDepth, uv + vec2(px.x, 0.0)).x), z2 = linZ(texture2D(tDepth, uv - vec2(px.x, 0.0)).x);
+      float z3 = linZ(texture2D(tDepth, uv + vec2(0.0, px.y)).x), z4 = linZ(texture2D(tDepth, uv - vec2(0.0, px.y)).x);
+      float e0 = smoothstep(0.025, 0.11, (abs(z1 - zc) + abs(z2 - zc) + abs(z3 - zc) + abs(z4 - zc)) / zc);
+      // second échantillon décalé d'un demi-pixel en diagonale : adoucit les marches d'escalier
+      // de la profondeur (non lissée par le MSAA) pour un coût de 5 lectures
+      float edge = 0.5 * (e0 + edgeAt(uv + 0.5 / uRes, px));
+      float zmin = min(zc, min(min(z1, z2), min(z3, z4)));
+      float fade = m * exp(-pow((zmin - uFocus) / uOutlineFocusW, 2.0));
+      fade *= 1.0 - smoothstep(0.5, 1.6, abs(cocAt(zmin)) * uCocScale); // jamais d'encre sur un objet flou
+      col = mix(col, uOutlineColor, edge * uOutline * fade);
+    }
   }
   col = mix(col, uVeilColor, uVeil); // voile de transition entre chapitres
   vec2 dv = dc * vec2(aspect, 1.0);

@@ -19,6 +19,14 @@
  *   style.ui                           couleurs de l'interface (§7.2)
  *   style.lightDir                     direction de la lumière unique, en espace vue (§3.3)
  *   style.quality                      { decorScale } réglé par la qualité adaptative (lecture seule)
+ *   style.setHighlight(objet, valeur)  repère #FFD166 (§7.2) sur un objet et ses enfants : 0 rien,
+ *                                      ~0,5 survol, 1 sélection (appelé par l'application, pas par les chapitres)
+ *
+ * Ajouts rétrocompatibles (décembre) :
+ *   - createDecor({ views, avoid, foreground }) : foule placée dans le champ des plans (voir decor.js) ;
+ *     sans `views`, comportement d'origine.
+ *   - Couleurs très claires : lumière diffuse et transmise modérées automatiquement (pas de surface brûlée).
+ *   - Fonds de lieu affichés exactement aux hex du §4 (inverse du rendu des tons), fondus en OKLCh.
  *
  * Rôles (palette.js) :
  *   ADN/ARN  dnaTemplate dnaCoding mrna baseA baseG baseU baseC baseT
@@ -77,6 +85,25 @@ function color(role, { emphasis = 'actor' } = {}) {
   return c;
 }
 
+/** Luminance (linéaire) au-delà de laquelle l'intensité lumineuse d'un acteur est modérée. */
+const BRIGHT_LUM = 0.3;
+
+// Couleur très claire : toute la lumière (diffuse, transmise, liseré de Fresnel, bords MEB) est
+// multipliée par un même gain, ce qui garde la teinte de l'hex et les rapports du §3.1 (back reste 0,9)
+// tout en laissant la surface sous le seuil du bloom (§3.6). Le reflet spéculaire n'est pas touché.
+function compensateBrightness(m, c, cls) {
+  if (cls === 'membrane') return;
+  const lum = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  if (cls === 'glow') { // les lueurs passent le seuil exprès : modération plus douce (cœur du granule)
+    const g = Math.min(1, Math.pow(0.45 / Math.max(lum, 1e-3), 0.8));
+    m.uniforms.uCore.value *= g;
+    m.uniforms.uBack.value *= Math.max(g, 0.6);
+    m.uniforms.uRim.value *= Math.max(g, 0.7);
+    return;
+  }
+  m.uniforms.uGain.value = Math.min(1, Math.pow(BRIGHT_LUM / Math.max(lum, 1e-3), 0.85));
+}
+
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced } = {}) {
   if (!PALETTE[role]) throw new Error(`style : rôle inconnu « ${role} »`);
   const cls = forced ?? roleClass(role);
@@ -89,16 +116,10 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   } else if (!instanceColors) {
     const c = color(role, { emphasis });
     m.uniforms.uColor.value.copy(c);
-    // Couleurs très claires (ARNm ivoire, SRP, peptide C, chaîne A…) : on modère la lumière
-    // diffuse et transmise pour qu'aucune surface entière ne dépasse le seuil du bloom (§3.6).
-    // La teinte (l'hex de la palette) est inchangée ; seule son intensité lumineuse baisse.
-    const lum = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
-    const k = Math.min(1, Math.pow(0.45 / Math.max(lum, 1e-3), 0.8));
-    if (cls !== 'membrane') {
-      m.uniforms.uCore.value *= k;
-      m.uniforms.uBack.value *= Math.max(k, 0.6);
-      m.uniforms.uRim.value *= Math.max(k, 0.7);
-    }
+    // Couleurs très claires (ARNm ivoire, SRP, peptide C, chaîne A…) : la lumière diffuse et
+    // transmise est ramenée à celle d'une couleur de luminance BRIGHT_LUM, pour que la surface reste
+    // sous le seuil du bloom (§3.6) et garde sa teinte après ACES. Le liseré est intact.
+    compensateBrightness(m, c, cls);
   }
   m.name = `style:${role}`;
   m.userData = { role, styleClass: cls, mask: p.mask, order: p.order };
@@ -136,6 +157,12 @@ export const style = {
   mesh,
   instanced,
   createDecor: (options) => createDecor(style, options),
+  setHighlight(object, amount = 1) {
+    object?.traverse?.((o) => {
+      const u = o.material?.uniforms?.uHighlight;
+      if (u && o.material.userData?.styleClass !== 'membrane') u.value = amount;
+    });
+  },
   shapes: { blobGeometry, membraneGeometry, ringGeometry },
   /** Réservé au moteur (qualité adaptative, §6.2). */
   _setQuality({ decorScale, microRelief }) {

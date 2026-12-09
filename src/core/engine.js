@@ -72,6 +72,7 @@ export class Engine {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.cssSize.x, this.cssSize.y, false);
     this.camera.aspect = this.cssSize.x / this.cssSize.y;
+    this.ambience.setAspect?.(this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.post.setSize(this.cssSize.x * this.dpr, this.cssSize.y * this.dpr);
     this._dirty = true;

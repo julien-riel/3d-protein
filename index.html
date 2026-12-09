@@ -32,10 +32,10 @@
           <summary data-i18n="ui.chapter.more"></summary>
           <p id="chapter-more-text"></p>
         </details>
-        <div class="scene-items" id="scene-items" hidden>
-          <h2 data-i18n="ui.chapter.inScene"></h2>
+        <details class="scene-items" id="scene-items" open hidden>
+          <summary data-i18n="ui.chapter.inScene"></summary>
           <ul id="scene-list"></ul>
-        </div>
+        </details>
         <p class="note" id="chapter-provisional" data-i18n="ui.chapter.provisional" hidden></p>
       </section>
 
@@ -82,7 +82,10 @@
     <label class="speed"><span class="label" data-i18n="ui.transport.speed"></span><select id="speed"></select></label>
   </div>
 
-  <a class="art-link" href="/art-directions/" data-i18n="ui.artDirections"></a>
+  <!-- Emplacement réservé au bandeau de séquence (§7.4), au-dessus de la barre de lecture -->
+  <div class="sequence-band" id="sequence-band" hidden></div>
+
+  <a class="art-link" id="art-link" href="/art-directions/" data-i18n="ui.artDirections" hidden></a>
 
   <section class="keys-dialog panel" id="keys-dialog" aria-labelledby="keys-title" hidden>
     <h2 id="keys-title" data-i18n="ui.keys.title"></h2>
@@ -93,6 +96,8 @@
       <dt><kbd data-i18n="ui.keys.keySpeed"></kbd></dt><dd data-i18n="ui.keys.speed"></dd>
       <dt><kbd data-i18n="ui.keys.keyEscape"></kbd></dt><dd data-i18n="ui.keys.escape"></dd>
       <dt><kbd data-i18n="ui.keys.keyFps"></kbd></dt><dd data-i18n="ui.keys.fps"></dd>
+      <dt><kbd data-i18n="ui.keys.keyDrag"></kbd></dt><dd data-i18n="ui.keys.drag"></dd>
+      <dt><kbd data-i18n="ui.keys.keyWheel"></kbd></dt><dd data-i18n="ui.keys.wheel"></dd>
     </dl>
   </section>
 

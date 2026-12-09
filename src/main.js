@@ -63,8 +63,26 @@ function start() {
 
   // Interface
   const transport = createTransport({ timeline, chapters: CHAPTERS });
-  const info = createInfoPanel({ chapters: CHAPTERS, timeline });
-  const chapterPanel = createChapterPanel({ timeline, chapters: CHAPTERS, onSelectItem: (key, role) => info.open(key, role) });
+  // Repère 3D (§7.2, #FFD166) : survol léger, sélection franche ; la mise au point suit la sélection.
+  let hovered = [], selected = [];
+  const highlight = (objs, v) => objs.forEach((o) => style.setHighlight(o, v));
+  function setHovered(key) {
+    highlight(hovered.filter((o) => !selected.includes(o)), 0);
+    hovered = key ? picking.objectsFor(key) : [];
+    highlight(hovered.filter((o) => !selected.includes(o)), 0.5);
+    engine.invalidate();
+  }
+  function setSelected(key) {
+    highlight(selected, 0);
+    selected = key ? picking.objectsFor(key) : [];
+    highlight(hovered, 0.5);
+    highlight(selected, 1);
+    rig.setFocusObject(selected[0] ?? null);
+    engine.invalidate();
+  }
+  const info = createInfoPanel({ chapters: CHAPTERS, timeline, onClose: () => { setSelected(null); refreshColumn(); } });
+  const openInfo = (key, role) => { info.open(key, role); setSelected(key); refreshColumn(); };
+  const chapterPanel = createChapterPanel({ timeline, chapters: CHAPTERS, onSelectItem: openInfo });
   const fpsEl = $('fps');
   const motionNote = $('motion-note');
   const resume = $('resume');
@@ -80,18 +98,37 @@ function start() {
   $('resume-btn').addEventListener('click', () => rig.resume());
   rig.onMode((m) => { resume.hidden = m !== 'free'; });
 
-  picking.on('hover', (h) => info.hover(h));
-  picking.on('select', (s) => (s ? info.open(s.key, picking.roleOf(s.key)) : info.close()));
+  picking.on('hover', (h) => { info.hover(h); setHovered(h?.key ?? null); });
+  picking.on('select', (s) => (s ? openInfo(s.key, picking.roleOf(s.key)) : info.close()));
 
-  timeline.on('chapter', () => chapterPanel.render());
+  // La colonne : quand une fiche est ouverte, le chapitre se replie (« Aller plus loin », « Dans la scène »)
+  // et un fondu en bas signale le texte qui dépasse.
+  const column = $('column'), chapterEl = $('chapter');
+  function refreshColumn() {
+    column.classList.toggle('has-info', info.isOpen);
+    if (info.isOpen) $('chapter-more').open = false;
+    requestAnimationFrame(() => {
+      for (const elx of [chapterEl, $('info')]) {
+        const over = elx.scrollHeight - elx.clientHeight - elx.scrollTop > 4;
+        elx.classList.toggle('overflowing', over);
+      }
+    });
+  }
+  chapterEl.addEventListener('scroll', refreshColumn, { passive: true });
+  $('info').addEventListener('scroll', refreshColumn, { passive: true });
+  for (const d of [$('chapter-more'), $('scene-items'), $('info-more')]) d.addEventListener('toggle', refreshColumn);
+
+  timeline.on('chapter', () => { chapterPanel.render(); refreshColumn(); });
   timeline.on('exit', () => {
+    setHovered(null);
+    setSelected(null);
     picking.clear();
     info.close();
     info.hover(null);
     // sécurité : rien ne doit survivre à un chapitre
     for (const child of [...engine.root.children]) engine.root.remove(child);
   });
-  timeline.on('enter', () => chapterPanel.setItems(picking.items()));
+  timeline.on('enter', () => { chapterPanel.setItems(picking.items()); refreshColumn(); });
   timeline.on('play', (p) => { if (p) motionNote.hidden = true; });
 
   onLangChange(() => {
@@ -102,17 +139,32 @@ function start() {
   });
 
   // Cadrage : l'acteur net se place du côté opposé au panneau de texte (§5.3).
+  // Zones de l'écran couvertes par l'interface (NDC) : la recherche de plans évite d'y mettre un acteur.
+  let wasNarrow = null;
   function updateLayout() {
     const W = window.innerWidth, H = window.innerHeight;
     engine.setSize(W, H);
-    if (W > NARROW) {
-      const col = $('column').getBoundingClientRect();
-      const left = col.right + 24, right = W - 24, top = 64, bottom = H - 112;
+    const narrow = W <= NARROW;
+    const toNdc = (r) => [(r.left / W) * 2 - 1, 1 - (r.bottom / H) * 2, (r.right / W) * 2 - 1, 1 - (r.top / H) * 2];
+    const tr = $('transport').getBoundingClientRect();
+    const zones = [toNdc(tr), toNdc(document.querySelector('.top-actions').getBoundingClientRect()),
+      toNdc(document.querySelector('.brand').getBoundingClientRect())];
+    if (!narrow) {
+      const col = column.getBoundingClientRect();
+      // toute la bande de la colonne : sa hauteur varie avec le texte et la fiche
+      zones.push(toNdc({ left: col.left, right: col.right, top: col.top, bottom: tr.top }));
+      const left = col.right + 24, right = W - 24, top = 64, bottom = tr.top - 16;
       rig.setFraming({ x: ((left + right) / 2 / W) * 2 - 1, y: 1 - ((top + bottom) / 2 / H) * 2 });
     } else {
-      const top = 56, bottom = H * 0.55;
+      const col = column.getBoundingClientRect();
+      zones.push(toNdc({ left: 0, right: W, top: col.top, bottom: tr.top }));
+      const top = 56, bottom = col.top;
       rig.setFraming({ x: 0, y: 1 - ((top + bottom) / 2 / H) * 2 });
     }
+    rig.setUiZones(zones);
+    // « Dans la scène » ouvert par défaut sur grand écran, replié sur écran étroit
+    if (narrow !== wasNarrow) { $('scene-items').open = !narrow; wasNarrow = narrow; }
+    refreshColumn();
     engine.invalidate();
   }
   window.addEventListener('resize', updateLayout);
@@ -142,7 +194,7 @@ function start() {
       engine.invalidate();
     }
     if (rig.update(timeline.time, dt)) engine.invalidate();
-    engine.focusPoint.copy(rig.focus);
+    engine.focusPoint.copy(rig.focusPoint);
     picking.update();
     transport.update();
   }
@@ -155,8 +207,10 @@ function start() {
 
   document.addEventListener('visibilitychange', () => (document.hidden ? engine.stop() : engine.start()));
 
-  updateLayout();
   chapterPanel.render();
+  updateLayout();
+  // lien vers les directions artistiques : outil de travail, seulement en développement ou avec ?debug
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) $('art-link').hidden = false;
   engine.start();
   if (reduced) motionNote.hidden = false;
   else requestAnimationFrame(() => timeline.play());
@@ -179,6 +233,7 @@ function start() {
         return (x >>> 0).toString(16);
       },
     };
+    import('./core/debug.js').then((m) => m.installDebug(window.__app));
   }
 }
 

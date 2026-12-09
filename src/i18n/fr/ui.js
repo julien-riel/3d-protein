@@ -61,6 +61,10 @@ export default {
       keySpeed: '− +',
       keyEscape: 'Échap',
       keyFps: 'F',
+      keyDrag: 'Glisser',
+      drag: 'Tourner autour de la scène (caméra libre)',
+      keyWheel: 'Molette',
+      wheel: 'Rapprocher ou éloigner la caméra',
     },
     fallback: {
       title: 'La 3D ne peut pas s’afficher',
