@@ -31,6 +31,7 @@ const CAVEATS = [
   'measuredOnAnalog', // mesuré sur un analogue (2KQP)
   'abstractOnly', // seul le résumé a été consulté
   'noCitation', // valeur sans référence dans le dossier
+  'drosophilaData', // mesuré chez la drosophile (gènes de choc thermique), d'après le résumé
 ];
 
 /** Identifiant de réserve → clé i18n. */
@@ -60,7 +61,7 @@ const RAW = [
   ['rnaDnaHybridLength', { range: [8, 9] }, 'bp', 'approx', '§3 étape 1', 'PMID 11313499', true, null],
 
   // Maturation du pré-ARNm (§3 étape 2)
-  ['capAddedAtLength', { range: [20, 30] }, 'nt', 'approx', '§3 étape 2', 'PMID 8367444 (drosophile, gènes hsp)', true, 'abstractOnly'],
+  ['capAddedAtLength', { range: [20, 30] }, 'nt', 'approx', '§3 étape 2', 'PMID 8367444 (drosophile, gènes hsp)', true, 'drosophilaData'],
   ['ejcUpstreamOfJunction', { range: [20, 24] }, 'nt', 'approx', '§3 étape 2', null, false, null],
   ['cleavageAfterPolyASignal', { range: [10, 30] }, 'nt', 'approx', '§3 étapes 1 et 2', 'Wikipédia « Polyadenylation » (Liu 2006)', true, 'secondarySource'],
   // Longueur à l'ajout dans le noyau ; à l'équilibre, la queue est bien plus courte (fait suivant).

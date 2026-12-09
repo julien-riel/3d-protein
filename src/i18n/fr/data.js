@@ -229,6 +229,7 @@ export default {
   'data.caveat.measuredOnAnalog': 'Mesuré sur un analogue (2KQP), pas sur la proinsuline native',
   'data.caveat.abstractOnly': 'D’après le résumé de l’article',
   'data.caveat.noCitation': 'Valeur sans référence dans le dossier',
+  'data.caveat.drosophilaData': 'Mesuré chez la drosophile (gènes de choc thermique), d’après le résumé de l’article',
 
   // Faits chiffrés (src/data/facts.js)
   'data.fact.glucoseTranslationFold1h': 'Hausse de la traduction des ARNm de préproinsuline après 1 h d’exposition au glucose',

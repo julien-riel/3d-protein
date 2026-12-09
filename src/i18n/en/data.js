@@ -229,6 +229,7 @@ export default {
   'data.caveat.measuredOnAnalog': 'Measured on an analog (2KQP), not on native proinsulin',
   'data.caveat.abstractOnly': 'From the article abstract',
   'data.caveat.noCitation': 'No reference given in the science file',
+  'data.caveat.drosophilaData': 'Measured in Drosophila (heat-shock genes), from the article abstract',
 
   // Numerical facts (src/data/facts.js)
   'data.fact.glucoseTranslationFold1h': 'Increase in preproinsulin mRNA translation after 1 h of glucose exposure',

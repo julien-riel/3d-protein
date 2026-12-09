@@ -129,8 +129,9 @@ const region = (id) => REGIONS.find((r) => r.id === id).prepro;
 export const CLEAVAGE_AFTER = Object.freeze({ bc: region('bcJunction').end, ca: region('caJunction').end });
 
 /**
- * Ordre consensus de formation des ponts (docs/SCIENCE.md §3 étape 7, PMID 30230185 ; §7.1 n° 10) :
- * B19–A20 d'abord (noyau de repliement), puis B7–A7, puis A6–A11.
+ * Ordre consensus de formation des ponts (docs/SCIENCE.md §3 étape 7, PMID 30230185 / PMC6463291 ; §7.1 n° 10) :
+ * B19–A20 d'abord (noyau de repliement), puis le plus souvent B7–A7 (rapide) et A6–A11 (plus lent) ;
+ * ordre établi in vitro, non strict : la scène montre l'ordre le plus fréquent.
  */
 export const DISULFIDE_ORDER = Object.freeze(['B19-A20', 'B7-A7', 'A6-A11']);
 const ORDER_OF = DISULFIDES.map((b) => DISULFIDE_ORDER.indexOf(b.id));

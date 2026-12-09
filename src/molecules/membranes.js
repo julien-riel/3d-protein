@@ -450,11 +450,6 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
   });
   const core = style.mesh(coreGeo, 'granuleCore', { class: 'glow' });
   core.name = 'granule:core';
-  // halo : enveloppe lumineuse discrète du même rôle (le cœur cristallin brille dans le granule)
-  const halo = style.mesh(coreGeo, 'granuleCore', { class: 'glow', opacity: 0.14 });
-  halo.name = 'granule:coreHalo';
-  halo.scale.setScalar(1.12);
-  core.add(halo);
   body.add(core);
 
   // Contenu : particules de proinsuline (partie insuline orange + peptide C lavande accroché)

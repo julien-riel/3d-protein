@@ -10,6 +10,7 @@
  *     withEef1a = false,   // eEF1A accroché au bras accepteur (état eef1a)
  *     seed,
  *     emphasis = 'actor', dense = false,  // dense : corps opaque (devant une coque claire)
+ *     finish, rimAlpha,                   // options de style du corps (ex. 'matte' : liseré clair réduit)
  *   }) → { group, update(state), anchors, anchor(name, state?, out), pickables, pickKey, dispose(), anticodon }
  *
  *   Repère local : anticodon (base du milieu) à l'origine, bases de l'anticodon vers −y, alignées sur +x
@@ -95,7 +96,7 @@ export function trnaPose(anticodonPos, ccaTarget, elbowHint, out = new THREE.Qua
   return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
-export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, withEef1a = false, seed = 51, emphasis = 'actor', dense = false } = {}) {
+export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, withEef1a = false, seed = 51, emphasis = 'actor', dense = false, finish, rimAlpha } = {}) {
   if (!isRna(codon) || codon.length !== 3) throw new Error('createTrna : codon d\'ARN de 3 nt attendu');
   const aa = aminoAcid ?? translate(codon);
   if (aa === '*') throw new Error('createTrna : aucun ARNt ne lit un codon stop (eRF1 le reconnaît)');
@@ -108,7 +109,7 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   group.add(body);
   const geo = sharedGeometry('trna:body:v2', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 3.2, amp: 0.03 }, { freq: 7, amp: 0.026 }, { freq: 14, amp: 0.012, billow: true }], seed: 7 }));
   // dense : corps plus opaque, liseré réduit (lisible devant une coque claire, ex. la 60S)
-  const mesh = style.mesh(geo, 'trna', { emphasis, ...(dense && { dense: true }) });
+  const mesh = style.mesh(geo, 'trna', { emphasis, ...(dense && { dense: true }), ...(finish && { finish }), ...(rimAlpha !== undefined && { rimAlpha }) });
   mesh.name = 'trna:body';
   body.add(mesh);
 

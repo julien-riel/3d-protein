@@ -373,7 +373,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   - La chaîne s'allonge de l'**extrémité N vers l'extrémité C** et sort par le **tunnel de sortie** de la grande sous-unité.
 - **Ordres de grandeur** : ≈ **5,6 acides aminés/s** dans les cellules de mammifère [Ingolia et al. 2011, PMID 22056041, texte intégral]. Le décodage chez l'humain est environ **10 fois plus lent** et plus fidèle que chez les bactéries [Holm et al. 2023, PMID 37020024]. La traduction de la préproinsuline prend **moins de 20 s** [PMID 30230185]. Tunnel de sortie ≈ 30–40 acides aminés en conformation étendue : la **borne haute** est sourcée (le segment de chaîne naissante protégé par la grande sous-unité mesure environ 39 acides aminés [Blobel & Sabatini 1970, *J Cell Biol*, PMID 5458992, résumé consulté ; ribosomes de foie de rat, protéolyse ménagée]) ; la **borne basse** (30 aa) reste **non vérifiée** (valeur de manuel). Taux d'erreur de traduction ≈ 1/10⁴ par codon : **non vérifié**.
 - **Polysomes** : plusieurs ribosomes traduisent le même ARNm en même temps. Pour l'insuline, ce sont des **polysomes liés à la membrane** du RE [Itoh & Okamoto 1980, PMID 6985712].
-- **Appariement bancal (wobble)** : la 3e base du codon peut s'apparier de façon non Watson-Crick avec la 1re base de l'anticodon ; un même ARNt lit alors plusieurs codons. Exemple : le codon GCC (Ala) peut être lu par l'ARNt-Ala d'anticodon IGC (inosine en 34). Règle de Crick (1966), **non re-vérifiée en source primaire** ; la planche dessine un appariement strictement complémentaire (tricherie déclarée « wobble »).
+- **Appariement bancal (wobble)** : la 3e base du codon peut s'apparier de façon non Watson-Crick avec la 1re base de l'anticodon ; un même ARNt lit alors plusieurs codons. Exemple : le codon GCC (Ala) peut être lu par l'ARNt-Ala d'anticodon 3′-CGI-5′ (5′-IGC-3′, inosine en 34). Règle de Crick (1966), **non re-vérifiée en source primaire** ; la planche dessine un appariement strictement complémentaire (tricherie déclarée « wobble »).
 
 #### 5c. Terminaison
 - **Acteurs** : **eRF1** (UniProt P62495), qui imite un ARNt (forme et dimensions d'ensemble proches d'un ARNt ; domaines 1, 2 et 3 ↔ boucle de l'anticodon, tige acceptrice et tige T [Song et al. 2000, *Cell*, PMID 10676813, résumé consulté]) et reconnaît les 3 codons stop ; **eRF3** (GSPT1, P15170, une GTPase) ; ABCE1 pour le recyclage (**non vérifié** ici).
@@ -417,7 +417,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
 - **Acteurs** : environnement **oxydant** de la lumière du RE ; famille **PDI** (PDIA1 = P4HB, P07237 ; ERp72, P5, ERp57, ERp44) ; **ERO1α et ERO1β** (ERO1β est très exprimée dans la cellule β) ; BiP ; p58^IPK ; calnexine et calréticuline ; système ERAD pour les protéines mal repliées [Liu et al. 2018, PMID 30230185].
 - **Ce qui se passe** :
   - La proinsuline se replie et forme **3 ponts disulfure** : **B7–A7** (Cys31–Cys96), **B19–A20** (Cys43–Cys109) et **A6–A11** (Cys95–Cys100) [UniProt P01308].
-  - **Ordre consensus** (modèles *in vitro*, mini-proinsuline et IGF-I) : **A20–B19 se forme en premier** et constitue un noyau de repliement. Viennent ensuite A7–B7 (rapide) ou A6–A11 (lent) [PMID 30230185].
+  - **Ordre consensus** (modèles *in vitro*, mini-proinsuline et IGF-I) : **A20–B19 se forme en premier** et constitue un noyau de repliement. Viennent ensuite A7–B7 (rapide) ou A6–A11 (lent) [Liu et al. 2018, *Diabetes Obes Metab*, PMID 30230185, PMC6463291]. **Nuance** : l'ordre est établi *in vitro* ; il n'est pas strict (après B19–A20, « le plus souvent » B7–A7 puis A6–A11) et n'a pas été suivi ainsi dans la cellule β.
   - Les PDI aident à former et à corriger les ponts ; ERO1 réoxyde les PDI. Le rôle essentiel de PDIA1 *in vivo* reste **non établi** [PMID 30230185].
   - La proinsuline **se dimérise dans le RE** avant d'en sortir [Germanos et al. 2021, PMID 34436456].
 - **Lieu** : lumière du RE rugueux.
@@ -617,7 +617,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 7. Le transport du noyau à l'ARNm traduit est raccourci (le remodelage de la mRNP n'est pas montré).
 8. Les facteurs d'initiation de la traduction sont regroupés, sauf la coiffe, la 40S, Met-ARNtᵢ et la 60S.
 9. La voie SRP co-traductionnelle est la seule montrée en niveau « lycée ». La voie post-traductionnelle Sec62 est mentionnée dans « aller plus loin ».
-10. Les ponts disulfure apparaissent dans l'ordre consensus, sans les intermédiaires mal appariés.
+10. Les ponts disulfure apparaissent dans l'ordre consensus (B19–A20, puis B7–A7, puis A6–A11), présenté comme l'ordre le plus fréquent établi *in vitro* et non comme un ordre strict [PMID 30230185, PMC6463291], sans les intermédiaires mal appariés.
 11. Golgi et TGN sont résumés en quelques citernes, sans le transport vésiculaire détaillé.
 12. Seuls PC1/3 (aux deux jonctions) et la CPE sont montrés, conformément aux données humaines [PMID 32291281]. PC2, l'enzyme de la jonction C/A dans le modèle établi chez la souris, n'apparaît qu'en « aller plus loin », avec la mention « contestée chez l'humain ».
 13. La proinsuline est représentée à partir d'un **analogue RMN (2KQP)** ou d'une forme stylisée, et le domaine C est montré flexible.

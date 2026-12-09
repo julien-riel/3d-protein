@@ -51,6 +51,8 @@ const POL_CENTER = (() => {
 // Pol II : ADN depuis l'amont du +1 (boîte TATA lue dans GENE.tataBox ; séquence du promoteur hors TATA
 // absente des données : paires N, barreaux neutres), puis le transcrit (brin codant = ARNm).
 const UPSTREAM = 34;
+// ARNt dans la coupe du ribosome : corps opaque, liseré clair réduit (fini mat) : sombre et net devant la 60S
+const TRNA_IN_RIBO = { dense: true, finish: 'matte' };
 // vue par défaut de l'entrée ribosome (la 60S y est creusée pour dégager la ligne de vue vers le site P)
 const RIBO_VIEW = [-0.65, 0.35, 0.75];
 const NASCENT_MAX = 60; // longueur maximale du transcrit naissant montré (nt)
@@ -80,28 +82,28 @@ const ENTRIES = [
       dna.labels = (st) => {
         const a = dna.anchors(st);
         // 5′ et 3′ en bout de brin (dans l'axe), noms des brins au-dessus et au-dessous, décalés vers l'intérieur
-        const out = (pnt, k) => pnt.clone().add(v3(k * 0.45, 0, 0));
+        const out = (pnt, k) => pnt.clone().add(v3(k * 0.2, 0, 0));
         // chaque 5′ / 3′ à la couleur de son brin : l'antiparallélisme se lit
         const C = STRAND_COLOR.coding, T = STRAND_COLOR.template;
         return [[out(a.coding5, -1), '5′', '', C], [out(a.coding3, 1), '3′', '', C], [out(a.template3, -1), '3′', '', T], [out(a.template5, 1), '5′', '', T],
-          [a.coding5.clone().lerp(a.coding3, 0.18).add(v3(0, 0.75, 0)), t('molecules.items.codingStrand.name'), '', C],
-          [a.template3.clone().lerp(a.template5, 0.18).add(v3(0, -0.75, 0)), t('molecules.items.templateStrand.name'), '', T]];
+          [a.coding5.clone().lerp(a.coding3, 0.18).add(v3(0, 0.5, 0)), t('molecules.items.codingStrand.name'), '', C],
+          [a.template3.clone().lerp(a.template5, 0.18).add(v3(0, -0.5, 0)), t('molecules.items.templateStrand.name'), '', T]];
       };
       return dna;
     },
     state: (p, time) => ({ time, bubble: { center: p.bubbleCenter, width: p.bubbleWidth, open: p.bubbleOpen } }),
   },
   {
-    // ARNm mature : la caméra suit la zone que le dernier curseur modifie (coiffe, codon, UTR, queue)
-    // vue presque frontale : toute la molécule reste dans le plan net (en oblique, l'extrémité 3′ s'assombrissait)
+    // ARNm mature, posé en lacets : entier par défaut ; ensuite, la caméra suit la zone que le dernier curseur
+    // modifie (coiffe, codon, UTR, queue). Vue presque frontale : toute la molécule reste dans le plan net (en oblique, l'extrémité 3′ s'assombrissait)
     id: 'mrna', item: 'mrna', size: null, place: 'cytoplasm', view: [0.05, 0.22, 1], cheats: ['rnaStretched', 'nucleotideBeads', 'polyAShortened', 'capBead', 'rnaFolded'],
     params: [P('codon', 1, CODONS.length, 1, 1), P('polyA', 0, 40, 1, 40), P('cap', 0, 1, 0.01, 1), P('dimUtr', 0, 1, 1, 1)],
     build: (s) => {
       const len = (RNA_MATURE.sequence.length + 40) * M.NT_SPACING;
-      const rna = M.createRna(s, { ...RNA_MATURE, cap: true, polyA: 40, path: M.wavyPath({ length: len, amplitude: 1.1, wavelength: 9, seed: 5 }) });
+      const rna = M.createRna(s, { ...RNA_MATURE, cap: true, polyA: 40, path: M.serpentinePath({ length: len, rows: 5, gap: 16 * M.NT_SPACING, depth: 0.3, seed: 5 }) });
       rna.labels = (st) => {
         const a = rna.anchors(st);
-        const out = [[a.fivePrime.clone().add(v3(-0.5, 0.5, 0)), st.cap > 0.5 ? `5′ · ${t('molecules.items.cap.name')}` : '5′'], [a.threePrime, '3′']];
+        const out = [[a.fivePrime.clone().add(v3(-0.5, 0.5, 0)), st.cap > 0.5 ? t('molecules.items.cap.name') : '5′'], [a.threePrime.clone().add(v3(0.4, 0, 0)), '3′']];
         if (st.codonK !== 1) out.push([rna.nucleotidePosition(MRNA.startCodon.start, st).add(v3(0, 0.45, 0)), MRNA.startCodon.codon]);
         out.push([rna.nucleotidePosition(MRNA.stopCodon.start, st).add(v3(0, 0.45, 0)), MRNA.stopCodon.codon]);
         const c = cdsCodon(st.codonK);
@@ -118,7 +120,7 @@ const ENTRIES = [
       if (last === 'codon') return [at(cdsCodon(p.codon).mrnaStart), 15 * M.NT_SPACING];
       if (last === 'dimUtr') return [at(MRNA.utr5.end - 6), 11 * M.NT_SPACING]; // 5′UTR atténuée à gauche, AUG à droite
       if (last === 'cap') return [at(1), 4 * M.NT_SPACING]; // gros plan sur la coiffe
-      return [at(26), 17 * M.NT_SPACING]; // coiffe, 5′UTR et AUG
+      return null; // par défaut : l'ARNm entier, de la coiffe au poly(A)
     },
     state: (p, time) => ({
       time, polyA: p.polyA, cap: p.cap, dim: p.dimUtr ? ['utr5', 'utr3'] : [], codonK: p.codon,
@@ -242,7 +244,7 @@ const ENTRIES = [
       const c = cdsCodon(2);
       const tr = M.createTrna(s, { codon: c.rnaCodon, withEef1a: true });
       tr.labels = (st) => {
-        const out = [[tr.anchors.anticodon.clone().add(v3(0, -0.4, 0)), `${t('molecules.items.anticodon.name')} ${tr.anticodon} (3′→5′)`]];
+        const out = [[tr.anchors.anticodon.clone().add(v3(0, -0.4, 0)), `${t('molecules.items.anticodon.name')} 3′-${tr.anticodon}-5′`]];
         if ((st.charged ?? 1) > 0.5 && !(st.peptidyl > 0)) out.push([tr.anchors.aminoAcid.clone().add(v3(0, 0.3, 0)), c.aa3]);
         return out;
       };
@@ -281,10 +283,21 @@ const ENTRIES = [
         const a = pp.anchors(st);
         const split = (st.cut ?? []).length >= 3; // signal, B–C et C–A coupés : trois chaînes
         // un N et un C par chaîne après les coupures (B1 / B30, A1 / A21), sinon ceux de la chaîne entière
+        // étiquette collée à son résidu : décalage de 0,08 unité vers l'extérieur, depuis le centre des chaînes B et A
+        const center = new THREE.Vector3();
+        if (split) {
+          let n = 0;
+          for (const id of ['bChain', 'aChain']) {
+            const r = REGIONS.find((x) => x.id === id).prepro;
+            for (let i = r.start; i <= r.end; i++, n++) center.add(pp.residuePosition(i - 1, st));
+          }
+          center.divideScalar(n);
+        }
+        const at = (i) => { const p = pp.residuePosition(i, st); return p.addScaledVector(p.clone().sub(center).normalize(), 0.08); };
         const ends = (id) => {
           const r = REGIONS.find((x) => x.id === id).prepro;
           const lab = (pos) => `${CODONS[pos - 1].aa3} ${CODONS[pos - 1].chainLabel}`;
-          return [[pp.residuePosition(r.start - 1, st).add(v3(-0.35, -0.3, 0)), `N · ${lab(r.start)}`], [pp.residuePosition(r.end - 1, st).add(v3(0.35, -0.3, 0)), `C · ${lab(r.end)}`]];
+          return [[at(r.start - 1), `N · ${lab(r.start)}`], [at(r.end - 1), `C · ${lab(r.end)}`]];
         };
         const out = split ? [...ends('bChain'), ...ends('aChain')] : [[a.nTerminus, 'N'], [a.cTerminus, 'C']];
         // après les coupures : nommer les chaînes B et A et le peptide C qui s'en va
@@ -350,11 +363,11 @@ function buildRibosomeEntry(s, k) {
   const window = 60;
   const from = mid - window / 2;
   const rna = M.createRna(s, { sequence: SEQUENCES.mrna.seq.slice(from, from + window), path: M.straightPath([-(mid - from) * M.NT_SPACING, 0, 0], [1, 0, 0], window * M.NT_SPACING) });
-  const tP = M.createTrna(s, { codon: pCodon.rnaCodon, seed: 3, dense: true });
-  const tA = M.createTrna(s, { codon: aCodon.rnaCodon, withEef1a: true, seed: 4, dense: true });
+  const tP = M.createTrna(s, { codon: pCodon.rnaCodon, seed: 3, ...TRNA_IN_RIBO });
+  const tA = M.createTrna(s, { codon: aCodon.rnaCodon, withEef1a: true, seed: 4, ...TRNA_IN_RIBO });
   // ARNt rejeté : anticodon non apparié à la base 2 du codon du site A, autre acide aminé
   const wrongCodon = M.nonCognateCodon(aCodon.rnaCodon);
-  const tW = M.createTrna(s, { codon: wrongCodon, withEef1a: true, seed: 6, dense: true });
+  const tW = M.createTrna(s, { codon: wrongCodon, withEef1a: true, seed: 6, ...TRNA_IN_RIBO });
   const ef2 = M.createEef2(s);
   const chain = M.createPolypeptide(s, { sequence: SEQUENCES.preproinsulin.seq.slice(0, k + 1), path: [L.ptc, ...L.tunnel] });
   const small = new THREE.Group(); // repère de la 40S (suit l'assemblage et la rotation)
@@ -491,6 +504,8 @@ const params = {};
 let current = null; // { entry, mol, target, dist }
 let index = 0;
 let scaleMode = false;
+// vue à l'échelle : part de la hauteur de vue réservée aux étiquettes, de chaque côté de la rangée
+const SCALE_LBL = 0.17;
 let time = 0;
 
 const placeOf = (entry, p) => (typeof entry.place === 'function' ? entry.place(p) : entry.place);
@@ -571,9 +586,11 @@ function entryBox(entry, mol, p, last) {
   mol.update(st);
   mol.group.updateMatrixWorld(true);
   if (entry.focus) {
-    const [c, r] = entry.focus(p, last, mol, st);
-    const w = c.clone().applyMatrix4(mol.group.matrixWorld);
-    return new THREE.Box3(w.clone().subScalar(r), w.clone().addScalar(r));
+    const f = entry.focus(p, last, mol, st);
+    if (f) { // null : pas de zone suivie, boîte de toute l'entrée
+      const w = f[0].clone().applyMatrix4(mol.group.matrixWorld);
+      return new THREE.Box3(w.clone().subScalar(f[1]), w.clone().addScalar(f[1]));
+    }
   }
   const own = entry.box?.(p, mol, st) ?? mol.frameBox?.(st);
   if (own) return own.applyMatrix4(mol.group.matrixWorld);
@@ -601,6 +618,7 @@ function mount(entry, p) {
 function show(i) {
   clearScene();
   scaleMode = false;
+  $('scale-zoom').hidden = true;
   $('scale').setAttribute('aria-pressed', 'false');
   index = (i + ENTRIES.length) % ENTRIES.length;
   const entry = ENTRIES[index];
@@ -632,9 +650,10 @@ function rebuild() {
   current.mol.group.position.copy(offset);
 }
 
-function showScale() {
+function showScale(zoom = 'all') {
   clearScene();
   scaleMode = true;
+  $('scale-zoom').hidden = false;
   $('scale').setAttribute('aria-pressed', 'true');
   applyViewOffset();
   const mols = [];
@@ -685,7 +704,7 @@ function showScale() {
   const pairW = pSize.x + GAP + gSize.x;
   // cadrage : bande d'étiquettes de chaque côté de la rangée (part LBL de la hauteur de vue, pour que les
   // hauteurs d'étiquettes restent lisibles en pixels), pore et granule au-dessus, tout dans la zone libre
-  const LBL = 0.17;
+  const LBL = SCALE_LBL;
   const aspect = engine.camera.aspect;
   const panel = Math.min(0.45, (sideRight() + 16) / canvas.clientWidth);
   const tanH = Math.tan((engine.camera.fov * Math.PI) / 360);
@@ -701,20 +720,39 @@ function showScale() {
   place(granule, gBox, pairW / 2 - gSize.x / 2);
   const top = rowTop + bgH + 0.06 * viewH; // nom du granule au-dessus
   viewH = Math.max(viewH, (top - bottom) / 0.98);
-  const viewW = viewH * aspect;
-  const dist = viewH / 2 / tanH;
-  const target = v3(-viewW * (panel / 2), (top + bottom) / 2, 0); // centre de la zone libre
-  controls.target.copy(target);
-  engine.camera.position.copy(target).addScaledVector(v3(0, 0.12, 1).normalize(), dist);
-  engine.camera.near = Math.max(0.02, dist / 300);
-  engine.camera.updateProjectionMatrix();
-  controls.update();
-  const f = { target, dist };
-  setPlace('cytoplasm', dist * 2); // brouillard très allégé : la rangée doit rester lisible de loin
-  current = { entry: null, mols, items, row, labelStep: (LBL * viewH) / 7.6, lens: { center: lensCenter, r: lensR, hex }, bg: [[pore, 'nuclearPore'], [granule, 'granule']].map(([m, key]) => { const b = visibleBox(m.group); return [v3((b.min.x + b.max.x) / 2, b.max.y + 1.5, 0), key]; }), ...f };
-  if (location.hash.slice(1) !== 'scale') location.hash = 'scale';
+  const frameOf = (vh, cy) => ({ target: v3(-vh * aspect * (panel / 2), cy, 0), dist: vh / 2 / tanH }); // centre de la zone libre
+  const overview = frameOf(viewH, (top + bottom) / 2);
+  // second niveau : loupe sur la rangée des petites molécules (même échelle, caméra plus proche)
+  const lensTop = lensCenter.y + lensR * 1.3;
+  let rowVH = Math.max(x / (0.92 * (1 - panel)) / aspect, 1);
+  for (let k = 0; k < 3; k++) {
+    const rTop = Math.max(rowH + LBL * rowVH, lensTop) + 0.05 * rowVH, rBottom = -(LBL + 0.06) * rowVH;
+    rowVH = Math.max(rowVH, (rTop - rBottom) / 0.98);
+  }
+  const rowFrame = frameOf(rowVH, (Math.max(rowH + LBL * rowVH, lensTop) + 0.05 * rowVH - (LBL + 0.06) * rowVH) / 2);
+  current = { entry: null, mols, items, row, frames: { all: overview, row: rowFrame }, lens: { center: lensCenter, r: lensR, hex }, bg: [[pore, 'nuclearPore'], [granule, 'granule']].map(([m, key]) => { const b = visibleBox(m.group); return [v3((b.min.x + b.max.x) / 2, b.max.y + 1.5, 0), key]; }) };
+  if (!location.hash.startsWith('#scale')) location.hash = zoom === 'row' ? 'scale-row' : 'scale'; // entrée d'historique
+  setScaleZoom(zoom === 'row' ? 'row' : 'all');
   renderPanel();
   $('params').replaceChildren();
+}
+
+/** Niveau de zoom de la vue à l'échelle : 'all' (vue d'ensemble) ou 'row' (rangée des petites molécules). */
+function setScaleZoom(level) {
+  if (!scaleMode || !current?.frames) return;
+  const f = current.frames[level];
+  current.zoom = level;
+  controls.target.copy(f.target);
+  engine.camera.position.copy(f.target).addScaledVector(v3(0, 0.12, 1).normalize(), f.dist);
+  engine.camera.near = Math.max(0.02, f.dist / 300);
+  engine.camera.updateProjectionMatrix();
+  controls.update();
+  Object.assign(current, f);
+  setPlace('cytoplasm', current.frames.all.dist * 2); // brouillard très allégé : la rangée doit rester lisible de loin
+  $('zoom-all').setAttribute('aria-pressed', String(level === 'all'));
+  $('zoom-row').setAttribute('aria-pressed', String(level === 'row'));
+  const h = level === 'row' ? 'scale-row' : 'scale';
+  if (location.hash.slice(1) !== h) history.replaceState(null, '', `#${h}`);
 }
 
 function renderPanel() {
@@ -900,6 +938,8 @@ engine.onFrame((dt) => {
     // placement glouton en espace écran : chaque étiquette prend la première hauteur (alternant dessous /
     // dessus, de plus en plus loin) dont le cadre ne recoupe ni une étiquette déjà posée ni la loupe
     const rows = [-1.0, 1.2, -2.2, 2.4, -3.4, 3.6, -4.6, 4.8, -5.8, 6.0, -7.0, 7.2];
+    // pas des hauteurs : suit la distance de la caméra (deux niveaux de zoom, molette)
+    const step = (SCALE_LBL * 2 * engine.camera.position.distanceTo(controls.target) * Math.tan((engine.camera.fov * Math.PI) / 360)) / 7.6;
     const labels = [], lines = [], placed = [];
     const L = current.lens;
     {
@@ -918,12 +958,12 @@ engine.onFrame((dt) => {
       const x = it.cx + current.row.position.x;
       // candidats : chaque hauteur, centrée puis décalée d'un demi-cadre à gauche et à droite ; à défaut
       // de place libre, le candidat qui recouvre le moins les étiquettes déjà posées
-      const wpp = (2 * current.dist * Math.tan((engine.camera.fov * Math.PI) / 360)) / canvas.clientHeight;
+      const wpp = (2 * engine.camera.position.distanceTo(controls.target) * Math.tan((engine.camera.fov * Math.PI) / 360)) / canvas.clientHeight;
       const overlap = (b) => placed.reduce((a, q) => a + Math.max(0, Math.min(b.x1, q.x1) - Math.max(b.x0, q.x0)) * Math.max(0, Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0)), 0);
       let best = null;
       search: for (const r of rows) {
         for (const dx of [0, -0.6, 0.6]) {
-          const at = v3(x + dx * w * wpp, (r > 0 ? it.top : 0) + r * current.labelStep, 0);
+          const at = v3(x + dx * w * wpp, (r > 0 ? it.top : 0) + r * step, 0);
           const sp = toScreen(at);
           const b = { x0: sp.x - w / 2, x1: sp.x + w / 2, y0: sp.y - h / 2, y1: sp.y + h / 2 };
           const o = overlap(b);
@@ -980,6 +1020,8 @@ window.addEventListener('resize', resize);
 $('prev').addEventListener('click', () => show(scaleMode ? index : index - 1));
 $('next').addEventListener('click', () => show(scaleMode ? index : index + 1));
 $('scale').addEventListener('click', () => (scaleMode ? show(index) : showScale()));
+$('zoom-all').addEventListener('click', () => setScaleZoom('all'));
+$('zoom-row').addEventListener('click', () => setScaleZoom('row'));
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === 'range') return;
   if (e.key === 'ArrowLeft') show(scaleMode ? index : index - 1);
@@ -989,7 +1031,7 @@ window.addEventListener('keydown', (e) => {
 // Lien direct ou navigation dans l'historique : molecules.html#ribosome, #scale
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (h === 'scale') { if (!scaleMode) showScale(); return; }
+  if (h === 'scale' || h === 'scale-row') { if (!scaleMode) showScale(h === 'scale' ? 'all' : 'row'); else setScaleZoom(h === 'scale' ? 'all' : 'row'); return; }
   const i = ENTRIES.findIndex((e) => e.id === h);
   if (i >= 0 && (scaleMode || i !== index)) show(i);
 });
@@ -1007,7 +1049,7 @@ document.title = t('molecules.sheet.title');
 setupLang();
 resize();
 const start = location.hash.slice(1);
-if (start === 'scale') showScale();
+if (start === 'scale' || start === 'scale-row') showScale(start === 'scale' ? 'all' : 'row');
 else show(Math.max(0, ENTRIES.findIndex((e) => e.id === start)));
 engine.start();
 

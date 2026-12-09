@@ -36,12 +36,14 @@
     dl.sizes dd { margin: 0; font-family: var(--mono); font-size: 0.85rem; }
     .note { color: var(--text-3); font-size: 0.82rem; margin: 4px 0 10px; }
     .nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+    .nav[hidden] { display: none; }
     .nav .count { font-family: var(--mono); color: var(--text-3); font-size: 0.85rem; margin-left: auto; }
     h2 { font: 600 0.78rem/1.4 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); margin: 14px 0 6px; }
     .param { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 0 8px; font-size: 0.88rem; }
     .param input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
     .param output { font-family: var(--mono); color: var(--text-2); font-size: 0.82rem; }
     #side .nav { position: sticky; top: -18px; z-index: 1; background: rgba(4, 18, 28, 0.97); padding: 6px 0; }
+    #side #scale-zoom { position: static; background: none; padding: 0; }
     .param .step { grid-column: 1 / -1; color: var(--accent); font-size: 0.82rem; min-height: 1.2em; }
     .param.off { opacity: 0.38; }
     .param.off input { cursor: not-allowed; }
@@ -82,6 +84,10 @@
     <p id="summary"></p>
     <dl class="sizes" id="sizes"></dl>
     <p class="note" id="note" hidden></p>
+    <div class="nav" id="scale-zoom" role="group" data-i18n-aria-label="molecules.sheet.zoomGroup" hidden>
+      <button type="button" id="zoom-all" aria-pressed="true" data-i18n="molecules.sheet.zoomAll"></button>
+      <button type="button" id="zoom-row" aria-pressed="false" data-i18n="molecules.sheet.zoomRow"></button>
+    </div>
     <section id="params-box">
       <h2 data-i18n="molecules.sheet.params"></h2>
       <div id="params"></div>
