@@ -16,19 +16,26 @@ L'insuline est une protéine sécrétée. Son parcours dépasse donc le schéma 
 
 | N° | Chapitre | Lieu | Ce que l'on voit |
 |---|---|---|---|
-| 0 | La cellule β | Vue d'ensemble | La cellule, son noyau, le signal glucose ; plongée vers le noyau |
+| 0 | La cellule β | Vue d'ensemble | Le glucose fait d'abord libérer l'insuline déjà stockée dans les granules ; la cellule doit ensuite reconstituer ses stocks. Plongée vers le noyau |
 | 1 | Transcription | Noyau | L'ARN polymérase II ouvre l'ADN et copie le brin matrice en pré-ARNm |
-| 2 | Maturation | Noyau | Coiffe 5', épissage des deux introns, queue poly-A |
+| 2 | Maturation | Noyau | Coiffe 5', épissage des deux introns (le second coupe le codon 63, dans le peptide C), queue poly-A |
 | 3 | Export | Pore nucléaire | L'ARNm mature traverse le pore vers le cytoplasme |
 | 4 | Charge des ARNt | Cytoplasme | Une aminoacyl-ARNt synthétase accroche le bon acide aminé à son ARNt |
 | 5 | Initiation | Cytoplasme | La petite sous-unité balaie l'ARNm, trouve AUG, la grande sous-unité s'assemble |
 | 6 | Élongation | Cytoplasme | Sites A, P, E ; les ARNt entrent, la liaison peptidique se forme, le ribosome avance |
-| 7 | Adressage au RE | Membrane du RE | Le peptide signal sort, la SRP le reconnaît, le ribosome s'arrime au translocon |
-| 8 | Terminaison | RE | Codon stop, facteur de terminaison, libération ; le peptide signal est coupé |
-| 9 | Repliement | Lumière du RE | La proinsuline se replie, trois ponts disulfure se forment |
-| 10 | Maturation finale | Golgi, granules | Clivage du peptide C ; insuline mature, hexamère avec zinc, sécrétion |
+| 7 | Adressage au RE | Membrane du RE | Le peptide signal (24 acides aminés) sort, la SRP le reconnaît, le ribosome s'arrime au translocon Sec61 ; la chaîne entre dans le RE et la signal peptidase coupe le peptide signal pendant la traduction |
+| 8 | Terminaison | RE | Codon stop UAG, facteur de terminaison eRF1 (une protéine, pas un ARNt), libération de la proinsuline (86 acides aminés) |
+| 9 | Repliement | Lumière du RE | La proinsuline se replie ; trois ponts disulfure se forment (B7–A7, B19–A20, A6–A11) avec l'aide de la PDI. Repliement stylisé : aucune structure de la proinsuline native n'existe |
+| 10 | Maturation finale | Golgi, granules | PC1/3 puis la carboxypeptidase E détachent le peptide C ; insuline mature (structure PDB réelle), hexamère avec zinc, stockage, exocytose |
 
-L'ordre, les acteurs et les chiffres de chaque chapitre sont à aligner sur `docs/SCIENCE.md` dès qu'il est validé.
+Points où `docs/SCIENCE.md` corrige la vision scolaire, et que le récit doit respecter :
+
+- **Le glucose ne déclenche pas « gène → insuline → sécrétion » en direct.** À court terme, il fait sécréter des granules fabriqués bien avant et accélère la traduction d'ARNm déjà présents. Le récit est donc « libération des stocks, puis reconstitution ».
+- **Le gène *INS* est sur le brin moins du chromosome 11.** L'orientation affichée est choisie pour que la transcription se lise de gauche à droite, et le brin matrice est étiqueté sans ambiguïté.
+- **L'adressage par la SRP n'est pas la seule voie.** Une partie des préproinsulines entre dans le RE après la traduction. On ne montre que la voie SRP ; l'autre figure au panneau « simplifications assumées » et dans « aller plus loin ».
+- **PC2 est contestée chez l'humain.** On montre PC1/3 et la carboxypeptidase E ; le débat sur PC2 va dans « aller plus loin ».
+- **Trois numérotations coexistent** (préproinsuline 1–110, proinsuline 1–86, chaînes B1–B30 et A1–A21). Les données stockent les trois ; un affichage n'en utilise qu'une à la fois.
+- **Structures** : insuline humaine 1ZNJ ou 1MSO (CC0). 4INS est de l'insuline de porc et ne doit pas être utilisée.
 
 ## 3. Expérience
 
