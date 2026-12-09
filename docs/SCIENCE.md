@@ -9,13 +9,13 @@
 
 ## 0. Ce qu'il faut savoir avant de concevoir (synthèse)
 
-1. **Le glucose n'enclenche pas d'abord la transcription.** À court terme (≤ 1-2 h), le glucose augmente surtout la **traduction** des ARNm d'insuline déjà présents : environ ×6 en 1 h, sans changement du taux d'ARNm. La quantité d'ARNm n'augmente qu'à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712 ; PMID 8522057]. **L'insuline sécrétée après un repas provient surtout de granules fabriqués plusieurs heures, voire plusieurs jours, plus tôt** : environ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks « anciens » [PMID 30230185]. Le récit « repas → gène → insuline » doit être présenté comme un **cycle de fabrication et de réapprovisionnement des stocks**, pas comme une réponse immédiate.
+1. **Le glucose n'enclenche pas d'abord la transcription.** À court terme (≤ 1-2 h), le glucose augmente surtout la **traduction** des ARNm d'insuline déjà présents : environ ×6 en 1 h, sans changement du taux d'ARNm. La quantité d'ARNm n'augmente qu'à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712 ; PMID 8522057]. *Ces chiffres viennent d'îlots de rat et de la lignée murine MIN6 ; ils n'ont pas été mesurés ainsi chez l'humain.* **L'insuline sécrétée après un repas provient surtout de granules déjà fabriqués avant le repas** : chez des volontaires humains, environ 80 % du peptide C libéré pendant les 3,5 h d'une hyperglycémie provoquée par voie orale vient de stocks « anciens », fabriqués avant un marquage isotopique fait 45 min avant le test [PMID 30230185]. **Nuance** : parmi les granules stockés, les plus récents sont libérés de préférence aux plus anciens (îlots de rat) [Rhodes & Halban 1987, PMID 3301864 ; PMID 34436456]. Le message reste : on sécrète des granules déjà fabriqués, puis on reconstitue le stock. Le récit « repas → gène → insuline » doit être présenté comme un **cycle de fabrication et de réapprovisionnement des stocks**, pas comme une réponse immédiate.
 2. **Le gène INS est sur le brin moins (−) du chromosome 11.** Si l'animation montre le chromosome dans l'orientation de l'assemblage de référence, l'ARN polymérase avance vers les coordonnées décroissantes, et le brin matrice est le brin « + » de la référence [NC_000011.10].
 3. **Le gène compte 3 exons et 2 introns, et le premier intron est dans la 5'UTR.** Il ne coupe donc aucune partie codante. Le second intron coupe le **peptide C**, à l'intérieur du codon 63 (GUG, Val) [NM_000207.3, NG_007114.1, calcul].
 4. **Le stop est UAG.** La CDS fait **333 nt avec le stop**, soit 110 codons sens + 1 stop [NM_000207.3].
 5. **La translocation de la préproinsuline est en partie post-traductionnelle.** Le schéma classique SRP → pause → Sec61 co-traductionnel est **incomplet pour l'insuline**. Cette petite protéine de 110 aa est souvent achevée avant d'être transloquée : 5 à 15 % ne sont pas transloquées après 10 min, jusqu'à 40 % après 5 min. Une voie post-traductionnelle dépendante de Sec62 prend le relais [PMID 30230185 ; PMID 29229776].
-6. **Le rôle de PC2 chez l'humain est contesté.** Le modèle classique (PC1/3 à la jonction B/C, puis PC2 à la jonction C/A) vient surtout des rongeurs. Ramzy et al. (2020) n'ont pas détecté PC2 dans les cellules β humaines saines. UniProt P01308 indique désormais « Processed by PCSK1 but not PCSK2 » [PMID 32291281 ; UniProt P01308].
-7. **Le transporteur principal du glucose dans la cellule β humaine n'est pas GLUT2** (c'est le cas chez la souris), mais GLUT1 et GLUT3 [PMID 21920790].
+6. **Le rôle de PC2 chez l'humain est contesté.** Le modèle classique (PC1/3 à la jonction B/C, puis PC2 à la jonction C/A) vient surtout des rongeurs. Ramzy et al. (2020) n'ont pas détecté PC2 dans les cellules β humaines saines. UniProt P01308 indique désormais « Processed by PCSK1 but not PCSK2 » [PMID 32291281 ; UniProt P01308]. **Décision pour l'animation** : le cas principal montré est **PC1/3 aux deux jonctions (B/C d'abord, puis C/A), puis la carboxypeptidase E** ; PC2 n'apparaît qu'en « aller plus loin », comme modèle des rongeurs contesté chez l'humain.
+7. **Le transporteur principal du glucose dans la cellule β humaine n'est pas GLUT2** (c'est le cas chez la souris), mais GLUT1 et GLUT3 [PMID 21920790]. *Donnée surtout fondée sur les ARNm (qRT-PCR) ; les trois transporteurs sont présents dans la cellule β humaine.*
 8. **Échelles** : ribosome 80S ≈ 26 à 30 nm ; hexamère d'insuline ≈ 5 nm ; monomère ≈ 3 nm ; granule ≈ 300 nm ; pore nucléaire ≈ 100 à 120 nm. Un ribosome est donc environ 6 fois plus grand qu'un hexamère d'insuline, et un granule contient de 200 000 à 1 million de molécules d'insuline.
 
 ---
@@ -249,7 +249,7 @@ Colonnes : n° dans la préproinsuline ; n° dans la proinsuline ; positions dan
 | 86 | 62 | 315–317 | CTG | CUG | Leu | L | Peptide C | C30 | 3 |  |
 | 87 | 63 | 318–320 | CAG | CAG | Gln | Q | Peptide C | C31 | 3 | Dernier résidu du peptide C (Gln) |
 | 88 | 64 | 321–323 | AAG | AAG | Lys | K | Clivage dibasique C/A | — | 3 | Lys64 (proinsuline) : retiré par la CPE |
-| 89 | 65 | 324–326 | CGT | CGU | Arg | R | Clivage dibasique C/A | — | 3 | Arg65 (proinsuline) : coupure après ce résidu (PC2 dans le modèle classique ; PC1/3 chez l'humain selon Ramzy 2020) |
+| 89 | 65 | 324–326 | CGT | CGU | Arg | R | Clivage dibasique C/A | — | 3 | Arg65 (proinsuline) : coupure après ce résidu par PC1/3 (cas montré, humain, Ramzy 2020) ; PC2 dans le modèle des rongeurs (aller plus loin) |
 | 90 | 66 | 327–329 | GGC | GGC | Gly | G | Chaîne A | A1 | 3 | 1er résidu de la chaîne A (Gly A1) |
 | 91 | 67 | 330–332 | ATT | AUU | Ile | I | Chaîne A | A2 | 3 |  |
 | 92 | 68 | 333–335 | GTG | GUG | Val | V | Chaîne A | A3 | 3 |  |
@@ -284,19 +284,19 @@ Récapitulatif pour le code : 24 codons pour le signal, 30 pour la chaîne B, 2 
 ### Étape 0. Contexte : la cellule β et le stimulus glucose
 
 - **Acteurs** : cellule β des îlots de Langerhans (pancréas endocrine) ; glucose ; transporteurs GLUT ; glucokinase ; mitochondries (production d'ATP) ; canaux K_ATP ; canaux Ca²⁺ dépendants du voltage ; granules de sécrétion.
-- **Ce qui se passe (couplage stimulus-sécrétion)** : le glucose entre et est métabolisé, ce qui augmente le rapport ATP/ADP. Les canaux K_ATP se ferment, la membrane se dépolarise, des canaux Ca²⁺ dépendants du voltage s'ouvrent, le Ca²⁺ entre, et ce Ca²⁺ déclenche l'exocytose des granules d'insuline [Yang & Gillis 2004, PMC2234025 ; Rorsman & Ashcroft 2018, PMID 29212789].
-- **Côté biosynthèse** : le glucose stimule la **traduction** des ARNm de préproinsuline en moins de 2 h (environ ×6 en 1 h, sans changement des ARNm), puis le taux d'ARNm à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712].
+- **Ce qui se passe (couplage stimulus-sécrétion)** : le glucose entre et est métabolisé, ce qui augmente le rapport ATP/ADP. Les canaux K_ATP se ferment, la membrane se dépolarise, des canaux Ca²⁺ dépendants du voltage s'ouvrent, le Ca²⁺ entre, et ce Ca²⁺ déclenche l'exocytose des granules d'insuline [Rorsman & Ashcroft 2018, PMID 29212789].
+- **Côté biosynthèse** : le glucose stimule la **traduction** des ARNm de préproinsuline en moins de 2 h (environ ×6 en 1 h, sans changement des ARNm), puis le taux d'ARNm à plus long terme (environ ×2 en 24 h) [PMID 12928442 ; PMID 6985712]. *Données d'îlots de rat.*
 - **Lieu** : îlot de Langerhans ; cytoplasme et membrane plasmique de la cellule β.
-- **Ordres de grandeur** : une cellule β peut synthétiser **environ 6 000 molécules de préproinsuline par seconde** [PMID 30230185, citant sa réf. 8]. Environ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks anciens [PMID 30230185]. Taille d'une cellule β ≈ 10–15 µm : **non vérifié**.
+- **Ordres de grandeur** : une cellule β peut synthétiser **environ 6 000 molécules de préproinsuline par seconde** [PMID 30230185, citant sa réf. 8]. Environ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks anciens [PMID 30230185], même si les granules récents sont libérés de préférence aux plus anciens [PMID 3301864, îlots de rat]. Taille d'une cellule β ≈ 10–15 µm : **non vérifié**.
 - **À retenir (lycée)** : la cellule β détecte une glycémie élevée. Elle libère l'insuline déjà stockée et relance la fabrication pour reconstituer ses stocks.
-- **Pour aller plus loin** : la cellule β humaine exprime surtout **GLUT1 et GLUT3**, pas GLUT2 comme chez la souris [PMID 21920790]. La sécrétion est biphasique : une 1re phase rapide puis une 2e phase soutenue [PMID 12879249].
+- **Pour aller plus loin** : la cellule β humaine exprime surtout **GLUT1 et GLUT3**, pas GLUT2 comme chez la souris [PMID 21920790 ; mesures d'ARNm surtout, GLUT2 reste présent]. La sécrétion est biphasique : une 1re phase rapide puis une 2e phase soutenue [PMID 12879249].
 - **Vigilance pour l'animation** : ne pas suggérer que le glucose entre dans le noyau ou se fixe sur le gène. Ne pas faire du glucose → transcription la seule réponse.
 
 ### Étape 1. Transcription par l'ARN polymérase II
 
 - **Acteurs** : ARN polymérase II (12 sous-unités ; RPB1 humaine = POLR2A, UniProt P24928, dont le **CTD compte 52 répétitions heptapeptidiques**) ; facteurs généraux TFIID (TBP sur la boîte TATA), TFIIA, TFIIB, TFIIE, TFIIF et TFIIH ; Médiateur ; facteurs spécifiques (PDX1, MAFA, NEUROD1) ; ribonucléosides triphosphates (ATP, GTP, CTP, UTP).
 - **Ce qui se passe** :
-  - **Initiation** : les facteurs spécifiques se fixent sur le promoteur ; la TBP se fixe sur la boîte TATA ; le complexe de pré-initiation s'assemble ; TFIIH ouvre l'ADN (bulle de transcription) et phosphoryle le CTD (Ser5), ce qui libère la polymérase du promoteur. La **pause proximale** juste en aval du promoteur, suivie de la sortie de pause, est une étape générale du cycle [PMID 24843027]. Structures de référence : complexe de pré-initiation humain avec Médiateur, 7NVR [PMID 33902107].
+  - **Initiation** : les facteurs spécifiques se fixent sur le promoteur ; la TBP se fixe sur la boîte TATA ; le complexe de pré-initiation s'assemble ; TFIIH ouvre l'ADN (bulle de transcription) et phosphoryle le CTD (Ser5), ce qui libère la polymérase du promoteur. La **pause proximale** juste en aval du promoteur, suivie de la sortie de pause, est une étape générale du cycle [PMID 24843027]. Structures de référence : complexe de pré-initiation avec Médiateur (facteurs humains, Pol II porcine), 7NVR [PMID 33902107].
   - **Élongation** : la polymérase lit le **brin matrice de 3' vers 5'** et synthétise l'ARN de **5' vers 3'**, complémentaire et antiparallèle au brin matrice. L'ARN a donc la séquence du **brin codant, avec U à la place de T**. L'ADN se rouvre devant la polymérase et se referme derrière elle. Seul un court hybride ARN-ADN subsiste dans le site actif (environ 8–9 pb : **non vérifié**, valeur de manuel). Deux ions métalliques (Mg²⁺) sont présents au site actif [PMID 11313498].
   - **Terminaison** : après le signal AAUAAA, l'ARN est **coupé** par le complexe CPSF, environ 10–30 nt en aval [Wikipedia « Polyadenylation », citant Liu 2006]. La polymérase continue un peu, puis se détache (modèle « torpille » de l'exonucléase XRN2 : **non vérifié**, valeur de manuel).
 - **Lieu** : noyau (nucléoplasme), sur la chromatine.
@@ -361,7 +361,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   4. eIF5B·GTP aide la 60S à s'associer : on obtient un **ribosome 80S avec Met-ARNtᵢ dans le site P**.
 - **Ordres de grandeur** : balayage ≈ **100 nt/s** une fois le 43S engagé (levure, molécule unique *in vitro*) ; le chargement sur l'ARNm est lent et dépend de l'ATP [Wang et al. 2022, PMID 36334590]. La 5'UTR d'INS (59 nt) se balaie donc en moins d'1 s.
 
-#### 5b. Élongation (cycle répété 110 fois)
+#### 5b. Élongation (cycle répété 109 fois : codons 2 à 110, le Met initiateur étant placé au site P pendant l'initiation ; la 109e translocation amène UAG au site A)
 - **Acteurs** : sites **A** (aminoacyl), **P** (peptidyl) et **E** (exit) du ribosome ; **eEF1A·GTP** (amène l'aminoacyl-ARNt) ; **eEF2·GTP** (translocation) ; **centre peptidyl-transférase** formé d'**ARNr 28S** (ribozyme).
 - **Ce qui se passe** :
   1. eEF1A·GTP présente un aminoacyl-ARNt au site A. **De nombreux ARNt incorrects sont essayés et rejetés** avant que le bon soit accepté.
@@ -383,18 +383,21 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
 
 - **Acteurs** :
   - **peptide signal** (aa 1–24 : région n chargée positivement avec Arg6, région h hydrophobe LLPLLALLALW, région c avec AAA en −3 à −1) ;
-  - **SRP**, particule de reconnaissance du signal : **ARN 7SL** (≈ 300 nt, **non vérifié**) + SRP9/14, SRP19, **SRP54** (UniProt P61011), SRP68/72 [PMID 39563162] ;
+  - **SRP**, particule de reconnaissance du signal : **ARN 7SL** (300 nt) + six protéines : SRP9/14, SRP19, **SRP54**, SRP68/72 [UniProt P61011, SUBUNIT] ;
   - **récepteur de la SRP** (SRα/SRβ) sur le RE ;
   - **translocon Sec61** (Sec61α1 = P61619, β, γ) ;
   - **TRAP** et **Sec62/Sec63** ;
   - **complexe signal peptidase** (sous-unité catalytique SEC11A, P67812).
 - **Ce qui se passe (modèle classique, co-traductionnel)** :
   1. Le peptide signal sort du tunnel du ribosome.
-  2. **SRP54 le reconnaît** ; le domaine Alu de la SRP (SRP9/14) provoque une **pause** de l'élongation [PMID 39563162].
+  2. **SRP54 le reconnaît** ; le domaine Alu de la SRP (SRP9/14) atteint le site de fixation des facteurs d'élongation et provoque une **pause** de l'élongation [Halic et al. 2004, PMID 14985753 ; dans des cellules : Lakkaraju et al. 2008, PMID 18455985].
   3. Le complexe ribosome-SRP est adressé au récepteur de la SRP sur la membrane du RE (étape dépendante du GTP).
   4. Le ribosome est transféré sur **Sec61**. Le peptide signal **ouvre** le canal, à la fois axialement et latéralement vers la bicouche : il **remplace l'hélice 2 de Sec61α** [Voorhees & Hegde 2016, PMID 26721998].
   5. La traduction reprend et la chaîne passe dans la **lumière du RE**.
   6. La **signal peptidase** coupe après **Ala24**. Il en résulte la **proinsuline** (86 aa) dans la lumière du RE.
+     - **Établi (cas général)** : c'est le **complexe signal peptidase** de la membrane du RE, et non le ribosome ni Sec61, qui coupe ; son site actif est au ras de la membrane, **côté lumière**. On admet que la coupure est en général **co-traductionnelle**, mais elle peut aussi être post-traductionnelle ; le plus tôt possible est après la translocation d'environ **80 acides aminés** à travers Sec61 [Liaci & Förster 2021, PMID 34769302 ; Liaci et al. 2021, PMID 34388369].
+     - **Non établi pour la préproinsuline** : aucune mesure directe du moment de la coupure n'a été trouvée. Par déduction (110 aa au total, environ 30–40 aa dans le tunnel du ribosome, seuil d'environ 80 aa transloqués), la coupure ne peut guère avoir lieu avant la fin de la synthèse ; pour la fraction transloquée après la traduction (voir plus bas), elle est forcément post-traductionnelle.
+     - **Recommandation pour l'animation** : montrer la coupure par la signal peptidase, côté lumière, **une fois la chaîne entière passée dans le RE** (à la fin de la traduction ou juste après), jamais pendant les premiers codons.
 - **Spécificité de la préproinsuline (à montrer en « aller plus loin »)** : la préproinsuline est courte (110 aa). Avec un peptide signal de 24 aa et un tunnel qui abrite environ 30–40 aa (**non vérifié**), le signal n'émerge qu'après environ 55–65 codons. Il reste alors environ 45–55 codons, soit environ 8–10 s à 5,6 aa/s : la fenêtre pour la SRP est étroite. Les données montrent que :
   - dans des îlots humains et des lignées β, **5 à 15 %** des préproinsulines achevées ne sont pas transloquées après 10 min de marquage, et **jusqu'à 40 %** après 5 min ;
   - l'inhibition de la SRP ou de son récepteur n'empêche pas la translocation, alors que l'inhibition de **Sec62** la diminue ;
@@ -404,7 +407,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
 - **Lieu** : cytosol, puis membrane du **RE rugueux**, puis lumière du RE.
 - **À retenir (lycée)** : l'insuline doit sortir de la cellule. Le début de la protéine porte une **« étiquette d'adresse »**, le peptide signal, qui conduit le ribosome jusqu'au RE. La chaîne traverse la membrane par un **canal protéique** (Sec61), puis l'étiquette est coupée.
 - **Pour aller plus loin** : SRP et pause d'élongation ; cycle GTPase SRP54/SRα ; ouverture latérale de Sec61 ; inefficacité de la translocation de l'insuline et rôle de Sec62 et de TRAP ; conséquences pathologiques (MODY, diabète néonatal).
-- **Vigilance pour l'animation** : montrer le **ribosome posé sur Sec61**, son tunnel de sortie aligné avec le canal. La chaîne ne doit pas traverser la membrane « à nu ». Le peptide signal est **coupé dans la lumière du RE**, pas dans le cytosol. La séquence ne commence donc pas par Met dans la proinsuline.
+- **Vigilance pour l'animation** : montrer le **ribosome posé sur Sec61**, son tunnel de sortie aligné avec le canal. La chaîne ne doit pas traverser la membrane « à nu ». Le peptide signal est **coupé côté lumière du RE par la signal peptidase**, pas dans le cytosol ni par le ribosome, et une fois la chaîne entière transloquée (voir le point 6 ci-dessus). La séquence ne commence donc pas par Met dans la proinsuline.
 
 ### Étape 7. Repliement de la proinsuline dans le RE et ponts disulfure
 
@@ -427,7 +430,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   - appareil de Golgi (cis → trans), réseau trans-golgien (TGN) ;
   - **granules immatures** recouverts de clathrine ;
   - **V-ATPase** (acidification) ;
-  - **PC1/3** (PCSK1, P29120) et **PC2** (PCSK2, P16519 ; son chaperon 7B2) ;
+  - **PC1/3** (PCSK1, P29120), seule convertase du cas montré ; **PC2** (PCSK2, P16519 ; son chaperon 7B2) en « aller plus loin » seulement (modèle des rongeurs) ;
   - **carboxypeptidase E/H** (CPE, P16870) ;
   - **Zn²⁺** et le transporteur **ZnT8** (SLC30A8, Q8IWU4) ;
   - machinerie SNARE pour l'exocytose.
@@ -435,16 +438,17 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   1. La proinsuline traverse le Golgi. **Sur le trajet vers le TGN, elle forme des hexamères avec le Zn²⁺**, et ces hexamères de proinsuline restent **solubles** [PMID 34436456].
   2. Au TGN, la proinsuline est triée dans des **granules immatures**.
   3. Le granule s'**acidifie** grâce à la V-ATPase en environ **30 min** après son bourgeonnement, et perd son manteau de clathrine [Omar-Hmeadi & Idevall-Hagren 2021, PMID 33146746].
-  4. **Clivages, modèle classique** [Germanos et al. 2021, PMID 34436456] :
+  4. **Clivages, cas montré (cellule β humaine)** [PMID 32291281 ; sites et rôle de la CPE : Germanos et al. 2021, PMID 34436456] (numérotation de la proinsuline) :
      - **PC1/3** coupe du côté C-terminal de **Arg32** (jonction B/C, paire Arg31-Arg32) ;
-     - **PC2** coupe du côté C-terminal de **Arg65** (jonction C/A, paire Lys64-Arg65) ;
-     - la **CPE** retire ensuite les acides aminés basiques restés aux extrémités, ce qui produit les intermédiaires « des-31,32 » ou « des-64,65 » ;
+     - **PC1/3** coupe ensuite du côté C-terminal de **Arg65** (jonction C/A, paire Lys64-Arg65) ;
+     - après chaque coupure, la **carboxypeptidase E (CPE)** retire les acides aminés basiques restés aux extrémités, ce qui produit les intermédiaires « des-31,32 » ou « des-64,65 » ;
+     - **ordre observé dans des îlots humains** : la jonction B/C est coupée **avant** la jonction C/A. L'intermédiaire des-31,32 s'accumule (≈ 29 % à 75 min de chasse) alors que des-64,65 reste mineur (≤ 5 %) ; 50 % de la proinsuline marquée est convertie en 45 min, l'insuline complète apparaît avec un temps de demi-apparition de ≈ 100 min [Sizonenko et al. 1993, PMID 8495816, résumé ; ajout de la relecture du 8 déc. 2026] ;
      - un second tour de clivage donne **insuline + peptide C en rapport 1:1** ;
      - **au moins 99 %** de la proinsuline est convertie.
 
      PC1/3 et PC2 ont un pH optimal d'environ 5,5. PC2 n'est pleinement active qu'à un pH d'environ 5,2, dans les granules matures [PMID 34436456].
-  5. **Controverse chez l'humain** : Ramzy et al. (2020) **ne détectent pas PC2 dans les cellules β humaines saines**. Dans des îlots humains, PC1/3 suffit à produire l'insuline mature, et PC2 n'apparaît que dans les cellules β de donneurs diabétiques de type 2 [PMID 32291281]. UniProt P01308 (PTM) : « Processed by PCSK1 but not PCSK2 ».
-  6. L'insuline mature **cristallise avec le Zn²⁺**. L'hexamère compte **2 Zn²⁺, chacun coordonné par 3 His B10** [PMID 34436456]. Le Zn²⁺ est importé notamment par **ZnT8** [PMID 33146746]. Le **peptide C reste soluble** dans le halo du granule.
+  5. **Aller plus loin : modèle classique des rongeurs, contesté chez l'humain.** Dans ce modèle, **PC2** coupe préférentiellement la jonction C/A (après Arg65) [PMID 34436456]. Mais Ramzy et al. (2020) **ne détectent pas PC2 dans les cellules β humaines saines** ; les îlots de rat n'en expriment pas non plus à un niveau détectable [PMID 32291281 ; PMID 34436456]. Dans des îlots humains, PC1/3 suffit à produire l'insuline mature, et PC2 n'apparaît que dans les cellules β de donneurs diabétiques de type 2 [PMID 32291281]. UniProt P01308 (PTM) : « Processed by PCSK1 but not PCSK2 ».
+  6. L'insuline mature **cristallise avec le Zn²⁺**. L'hexamère compte **2 Zn²⁺, chacun coordonné par 3 His B10** [PMID 34436456]. Le Zn²⁺ est importé notamment par **ZnT8** [PMID 33146746]. Le **peptide C reste soluble** dans le halo du granule. *Aller plus loin* : l'hexamère est stocké en interaction avec le zinc **et le calcium** [PMID 33146746].
   7. **Exocytose** (voir l'étape 0) : le granule fusionne avec la membrane plasmique (SNARE, Ca²⁺). Au **pH neutre** du milieu extracellulaire, le cristal se dissout rapidement et l'insuline circule sous forme de **monomère** [PMID 34436456]. Le **peptide C est libéré en quantité équimolaire**, et c'est pour cela qu'il sert de marqueur clinique de la sécrétion.
 - **Lieu** : Golgi → TGN → granules immatures puis matures (cytoplasme) → membrane plasmique → espace extracellulaire et capillaires.
 - **Ordres de grandeur** :
@@ -461,8 +465,8 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   | Granules du *pool* immédiatement libérable | ≈ 50–200 | **non vérifié** en source primaire |
 
 - **À retenir (lycée)** : la proinsuline est emballée dans des granules. Des enzymes y **découpent le peptide C** et laissent les chaînes A et B reliées par leurs ponts disulfure : c'est l'insuline. Elle est stockée sous forme d'**hexamères avec du zinc**, puis libérée par **exocytose** quand la glycémie monte.
-- **Pour aller plus loin** : ordre des coupures et intermédiaires des-31,32 / des-64,65 ; débat sur PC2 chez l'humain ; rôle du pH et du Ca²⁺ ; tri au TGN et dans les granules immatures ; cristallisation ; *pools* de granules et sécrétion biphasique ; proinsuline circulante comme marqueur de stress β.
-- **Vigilance pour l'animation** : les coupures ont lieu **dans les granules**, pas dans le RE ni dans le cytosol. L'insuline n'est **pas un hexamère dans le sang** : on montre l'hexamère dans le granule et le monomère après la sécrétion. **Ne pas présenter PC2 comme un fait établi chez l'humain** sans nuance.
+- **Pour aller plus loin** : ordre des coupures et intermédiaires des-31,32 / des-64,65 ; PC2 (modèle des rongeurs) et débat chez l'humain ; rôle du pH et du Ca²⁺ (dont le Ca²⁺ associé aux hexamères stockés) ; tri au TGN et dans les granules immatures ; cristallisation ; *pools* de granules et sécrétion biphasique ; proinsuline circulante comme marqueur de stress β.
+- **Vigilance pour l'animation** : les coupures ont lieu **dans les granules**, pas dans le RE ni dans le cytosol. L'insuline n'est **pas un hexamère dans le sang** : on montre l'hexamère dans le granule et le monomère après la sécrétion. **Montrer PC1/3 aux deux jonctions (B/C d'abord), puis la CPE.** PC2 n'apparaît qu'en « aller plus loin », étiquetée « modèle des rongeurs, contesté chez l'humain ».
 
 ---
 
@@ -474,8 +478,8 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 
 | Usage | PDB | Méthode / résolution | Contenu | Dimensions mesurées | Remarques |
 |---|---|---|---|---|---|
-| **Hexamère d'insuline humaine (recommandé)** | **1ZNJ** | Rayons X, 2,0 Å | Insuline **humaine**, 12 chaînes (6 A + 6 B) = **1 hexamère**, **2 Zn** dans l'unité asymétrique | ≈ 5,3 × 4,8 × 4,2 nm | Fichier prêt à l'emploi. Les facteurs de structure n'ont pas été déposés : sans gêne pour la visualisation. |
-| Hexamère T6 haute résolution | **1MSO** (assemblage 1) | Rayons X, 1,0 Å | Séquence humaine (peptides synthétiques), l'assemblage 1 donne 12 chaînes = hexamère T6 avec Zn | ≈ 5,0 × 4,9 × 3,9 nm | **Utiliser l'assemblage biologique, pas l'unité asymétrique** (4 chaînes seulement). |
+| Hexamère **R6** (phénol), *pas pour le granule* | **1ZNJ** | Rayons X, 2,0 Å | Insuline **humaine**, 12 chaînes (6 A + 6 B) = **1 hexamère**, **2 Zn** dans l'unité asymétrique | ≈ 5,3 × 4,8 × 4,2 nm | **Correction (relecture du 8 déc. 2026)** : cristallisé avec **0,7 % de phénol** (conditions RCSB), sites de fixation du phénol (IPH) annotés, hélice B2–B22 dans les 6 chaînes B (distance Cα B1–B8 ≈ 11 Å, comme 1EV6, contre ≈ 21 Å dans 1MSO/3W7Y) : c'est un hexamère **R6**, conformation induite par les phénols dont la signification physiologique n'est pas établie [RCSB 1ZNJ ; PMID 30230185]. Même statut que 1EV6 : **ne pas l'utiliser pour le granule.** |
+| **Hexamère T6 haute résolution (recommandé pour le granule)** | **1MSO** (assemblage 1) | Rayons X, 1,0 Å | Séquence humaine (peptides synthétiques), l'assemblage 1 donne 12 chaînes = hexamère T6 avec Zn | ≈ 5,0 × 4,9 × 3,9 nm | **Utiliser l'assemblage biologique, pas l'unité asymétrique** (4 chaînes seulement). **Piège** : le fichier d'assemblage contient **6 enregistrements Zn mais seulement 2 positions distinctes** (chaque Zn, sur l'axe d'ordre 3, est recopié 3 fois) : n'afficher que 2 Zn [fichier 1MSO-assembly1.cif]. |
 | Hexamère R6 (contexte pharmaceutique) | 1EV6 | Rayons X, 1,9 Å | Hexamère R6 humain avec m-crésol | — | La conformation R6 est induite par des phénols (formulations). **Ne pas l'utiliser pour le granule.** |
 | Hexamère T3R3 | 1TRZ | Rayons X, 1,6 Å | Insuline humaine T3R3, Zn | — | Utilisé par le modèle 3D de granule cellPACK [PMID 37529283]. |
 | **Monomère (A + B)** | **3W7Y** (une paire de chaînes A/B) ou une paire A/B de 1MSO | Rayons X, 0,92 Å (3W7Y) | Insuline humaine 2Zn | Monomère ≈ 3 nm | **Piège** : l'« assemblage 1 » RCSB de 3W7Y est annoté « Hetero 6-mer ». Ce sont **6 chaînes, soit 3 monomères**, et non un hexamère d'insuline. Un hexamère d'insuline compte **12 chaînes**. |
@@ -489,9 +493,9 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Objet | PDB recommandé | Méthode / résolution | Organisme | Contenu | Dimensions mesurées | Remarques |
 |---|---|---|---|---|---|---|
 | **Ribosome 80S** | **6QZP** | Cryo-ME, 2,9 Å | *Homo sapiens* | 80S humain complet (ARNr 28S, 5,8S, 5S et 18S ; environ 80 protéines, nombre exact non vérifié) | **≈ 30 × 27,5 × 26 nm** | [Natchiar et al. 2017, PMID 29143818] |
-| Ribosome 80S (alternatives) | 4UG0 ; 4V6X ; 8GLP | 3,6 Å ; 5,0 Å ; 1,67 Å (carte consensus, grande sous-unité) | Humain | 4V6X : avec eEF2 et ARNt au site E. 8GLP : décodage avec eEF1A | — | [PMID 25901680 ; 23636399 ; 37020024] |
+| Ribosome 80S (alternatives) | 4UG0 ; 4V6X ; 8GLP | 3,6 Å ; 5,0 Å ; 1,67 Å (carte consensus, grande sous-unité) | Humain | 4V6X : avec eEF2 et ARNt au site E. 8GLP : 80S avec ARNm et ARNt au site P, **sans eEF1A** (structure consensus affinée sur la grande sous-unité, issue de l'étude du décodage) [RCSB 8GLP] | — | [PMID 25901680 ; 23636399 ; 37020024] |
 | **ARN polymérase II** | **5FLM** | Cryo-ME, 3,4 Å | *Bos taurus* | Pol II en transcription avec ADN matrice et ARN | **≈ 16 × 15 × 15 nm** | Pol II bovine = humaine à 7 résidus près [Bernecky et al. 2016, PMID 26789250] |
-| Pol II (alternatives) | 1WCM ; 1I50 ; 7NVR ; 6GMH | 3,8 Å ; 2,8 Å ; 4,5 Å ; 3,1 Å | Levure ; levure ; humain ; porc + facteurs humains | 1WCM : 12 sous-unités. 1I50 : 10 sous-unités (≈ 15 nm). 7NVR : Médiateur + complexe de pré-initiation humain. 6GMH : complexe d'élongation | — | 7NVR pour l'initiation ; 6GMH pour l'élongation |
+| Pol II (alternatives) | 1WCM ; 1I50 ; 7NVR ; 6GMH | 3,8 Å ; 2,8 Å ; 4,5 Å ; 3,1 Å | Levure ; levure ; Pol II de porc + Médiateur et facteurs humains ; porc + facteurs humains | 1WCM : 12 sous-unités. 1I50 : 10 sous-unités (≈ 15 nm). 7NVR : Médiateur + complexe de pré-initiation (facteurs généraux humains, Pol II de *Sus scrofa*, identique à 99,9 % à l'humaine) [RCSB 7NVR ; PMID 33902107]. 6GMH : complexe d'élongation | — | 7NVR pour l'initiation ; 6GMH pour l'élongation |
 | **ARNt** | **1EHZ** | Rayons X, 1,93 Å | Levure (ARNt^Phe) | ARNt complet en L | **≈ 8,2 × 6,3 × 3,3 nm** | Référence de forme classique. Alternative humaine : 1FIR (ARNt^Lys3, 3,3 Å). |
 | **Ribosome + Sec61** | **3J7Q** | Cryo-ME, 3,4 Å | *Sus scrofa* | Ribosome de mammifère au repos + Sec61 | — | [Voorhees et al. 2014, PMID 24930395] |
 | Sec61 ouvert par un peptide signal | **3JC2** | Cryo-ME, 3,6 Å | Canin / bovin | Sec61αβγ + peptide signal | — | [PMID 26721998] |
@@ -516,7 +520,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Insuline hexamère | ≈ 5 × 5 × 4 nm | Mesuré sur 1ZNJ et 1MSO |
 | Proinsuline | ≈ 5–6 nm, extrémité flexible | Mesuré sur 2KQP (analogue) |
 | ARNt | ≈ 8 × 6 nm (forme en L) | Mesuré sur 1EHZ |
-| Ribosome 80S | ≈ 26–30 nm ; ≈ 4,3 MDa | Mesuré sur 6QZP. Masse : recherche web (source citée : Nucleic Acids Res 2014, PMC3973290, Fig. 1), **non vérifiée en texte intégral**. Wikipédia donne ≈ 3,2 MDa (**incohérence**, section 9). |
+| Ribosome 80S | ≈ 26–30 nm ; ≈ 4,3 MDa | Mesuré sur 6QZP. Masse : recherche web (source citée : Nucleic Acids Res 2014, PMC3973290, Fig. 1), **non vérifiée en texte intégral**. Wikipédia donne ≈ 3,2 MDa (**incohérence** ; valeur générique eucaryote, non spécifique de l'humain). |
 | Pore nucléaire | ≈ 100–120 nm de diamètre ; canal ≈ 40–60 nm ; ≈ 125 MDa | PMID 20844488 ; PMID 41943216 |
 | Granule de sécrétion | ≈ 300 nm (cœur cristallin ≈ 200 nm) | PMID 12879249 ; PMID 37529283 |
 | Noyau / cellule β | ≈ 5–10 µm / ≈ 10–15 µm | **non vérifié** |
@@ -544,7 +548,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 
 | Processus | Vitesse ou durée réelle | Source | Suggestion pour l'animation |
 |---|---|---|---|
-| Transcription (Pol II) | ≈ 0,5–2,4 kb/min (≈ 8–40 nt/s) ; gène INS en ≈ 1–3 min | PMID 24843027 | Montrer quelques dizaines de nt au ralenti, puis accélérer (affichage « ×N ») |
+| Transcription (Pol II) | ≈ 0,5–2,4 kb/min (≈ 8–40 nt/s) ; gène INS en ≈ 40 s – 3 min (cf. étape 1) | PMID 24843027 | Montrer quelques dizaines de nt au ralenti, puis accélérer (affichage « ×N ») |
 | Épissage | minutes | BioNumbers (**non vérifié** en primaire) | Ellipse temporelle signalée |
 | Export à travers un pore | ≈ 180 ms | PMID 20844488 | Ralenti ×10–×20 |
 | Balayage 5'UTR | ≈ 100 nt/s (levure) | PMID 36334590 | 1–2 s à l'écran |
@@ -565,7 +569,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 |---|---|---|---|
 | 1 | Le ribosome est une « tête de lecture » rigide qui glisse en continu | C'est une machine de 4,3 MDa faite surtout d'ARN. Ses sous-unités tournent l'une par rapport à l'autre, les ARNt passent par des états hybrides, et l'ARNm avance **par pas de 3 nt** grâce à eEF2·GTP | Mouvement **par saccades** (un codon à la fois), léger mouvement de rotation des sous-unités |
 | 2 | Le bon ARNt arrive toujours du premier coup | Des ARNt arrivent au hasard (diffusion) ; les mauvais sont rejetés et le bon est sélectionné | Montrer des rejets ; montrer les ARNt avec eEF1A |
-| 3 | Un gène = une protéine, directement | Il faut un pré-ARNm, l'épissage, la traduction, puis des coupures (préproinsuline → proinsuline → insuline + peptide C) | Montrer les **4 formes successives** |
+| 3 | Un gène = une protéine, directement | Il faut un pré-ARNm, l'épissage, la traduction, puis des coupures (préproinsuline → proinsuline → insuline + peptide C) | Montrer les **3 formes successives de la protéine** : préproinsuline (110 aa), proinsuline (86 aa), puis insuline (chaînes A + B), avec le **peptide C** libéré à part à la dernière étape |
 | 4 | L'ADN sort du noyau / le gène va au ribosome | Seul l'ARNm sort, par les pores | Aucun ADN hors du noyau |
 | 5 | Confusion brin matrice / brin codant | L'ARN est complémentaire du brin **matrice** et a la séquence du brin **codant** (T → U) | Étiqueter les deux brins ; mettre en évidence le brin matrice pendant la transcription |
 | 6 | T dans l'ARN, U dans l'ADN | ADN : A, T, G, C ; ARN : A, **U**, G, C | Vérification automatique : aucun T dans les ARN affichés |
@@ -583,6 +587,9 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | 18 | Les introns sont « inutiles » ou coupés au hasard | Ils sont excisés précisément aux sites GU…AG, sous forme de lasso | Lasso, sites marqués |
 | 19 | Tous les ribosomes sont « sur » le RE | Les ribosomes sont les mêmes partout ; c'est la protéine traduite (peptide signal) qui les adresse au RE | La traduction **commence dans le cytosol** puis le ribosome est adressé au RE |
 | 20 | La boîte TATA ou le promoteur est transcrit et traduit | Le promoteur est en amont du site +1 et n'est pas dans l'ARNm | L'ARN commence au site +1, après la boîte TATA |
+| 21 | Un hexamère d'insuline compte 6 chaînes | C'est l'assemblage de **6 molécules** d'insuline, soit **12 chaînes** (6 A + 6 B), autour de 2 Zn²⁺ | Hexamère à 12 chaînes et 2 Zn (section 4.1) |
+| 22 | L'épissage a lieu dans le cytoplasme, après l'export | L'épissage a lieu **dans le noyau**, en grande partie pendant la transcription ; seul l'ARNm mature est exporté | Lasso excisé dans le noyau, avant le passage du pore |
+| 23 | Le ribosome (ou Sec61) coupe le peptide signal | C'est le **complexe signal peptidase** de la membrane du RE, côté lumière [PMID 34388369] | Coupure par la signal peptidase, côté lumière, après la translocation (étape 6) |
 
 ---
 
@@ -601,7 +608,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 9. La voie SRP co-traductionnelle est la seule montrée en niveau « lycée ». La voie post-traductionnelle Sec62 est mentionnée dans « aller plus loin ».
 10. Les ponts disulfure apparaissent dans l'ordre consensus, sans les intermédiaires mal appariés.
 11. Golgi et TGN sont résumés en quelques citernes, sans le transport vésiculaire détaillé.
-12. Le modèle classique PC1/3 + PC2 + CPE est montré, **avec la note** que PC1/3 pourrait suffire chez l'humain.
+12. Seuls PC1/3 (aux deux jonctions) et la CPE sont montrés, conformément aux données humaines [PMID 32291281]. PC2, l'enzyme de la jonction C/A dans le modèle des rongeurs, n'apparaît qu'en « aller plus loin », avec la mention « contestée chez l'humain ».
 13. La proinsuline est représentée à partir d'un **analogue RMN (2KQP)** ou d'une forme stylisée, et le domaine C est montré flexible.
 14. La sécrétion est montrée pour un seul granule ; en réalité, une petite fraction seulement des milliers de granules est libérée lors d'une stimulation (*pool* immédiatement libérable de l'ordre de 50–200 granules : **non vérifié**).
 15. Les couleurs sont conventionnelles (A/T/G/C/U, chaînes A/B/C) et n'ont pas de réalité physique.
@@ -625,7 +632,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 14. Une protéine (et non l'ARNr) présentée comme le catalyseur de la liaison peptidique.
 15. Une insuline de porc (4INS) présentée comme humaine.
 16. Un analogue (2KQP) ou une prédiction (AlphaFold) présenté comme la structure native, sans mention.
-17. PC2 présentée comme établie chez l'humain sans nuance dans « aller plus loin ».
+17. PC2 montrée dans le cas principal, ou présentée comme établie chez l'humain sans la mention « modèle des rongeurs, contesté chez l'humain ».
 18. Un récit qui affirme que l'insuline libérée après un repas a été transcrite après ce repas.
 
 ---
@@ -648,12 +655,14 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Exon | Exon | Partie du gène conservée dans l'ARNm mature. | Gene segment retained in the mature mRNA. |
 | Intron | Intron | Partie du gène retirée du pré-ARNm par épissage. | Gene segment removed from pre-mRNA by splicing. |
 | Épissage | Splicing | Excision des introns et ligature des exons. | Removal of introns and joining of exons. |
+| Lasso | Lariat | Forme en boucle de l'intron excisé, fermée au point de branchement. | Looped form of the excised intron, closed at the branch point. |
+| Point de branchement | Branch point | Adénosine de l'intron qui attaque le site 5' lors de la 1re étape de l'épissage. | Intron adenosine that attacks the 5′ splice site in the first splicing step. |
 | Splicéosome | Spliceosome | Complexe d'ARN et de protéines qui catalyse l'épissage. | RNA–protein complex that catalyzes splicing. |
 | Coiffe 5' | 5′ cap | Guanosine méthylée ajoutée à l'extrémité 5' de l'ARNm. | Methylated guanosine added to the mRNA 5′ end. |
 | Queue poly(A) | Poly(A) tail | Suite d'environ 250 adénosines ajoutée à l'extrémité 3'. | Stretch of ~250 adenosines added to the 3′ end. |
 | Signal de polyadénylation | Polyadenylation signal | Motif AAUAAA qui dirige la coupure et l'ajout de la queue poly(A). | AAUAAA motif directing 3′ cleavage and poly(A) addition. |
 | Région non traduite (UTR) | Untranslated region (UTR) | Partie de l'ARNm avant l'AUG (5'UTR) ou après le stop (3'UTR). | mRNA segment before the start (5′UTR) or after the stop codon (3′UTR). |
-| Pore nucléaire | Nuclear pore complex | Grand complexe protéique de l'enveloppe nucléaire, porte d'entrée et de sortie du noyau. | Large protein complex in the nuclear envelope that gates nuclear traffic. |
+| Pore nucléaire (précisément : complexe du pore nucléaire) | Nuclear pore complex (NPC) | Grand complexe protéique de l'enveloppe nucléaire, porte d'entrée et de sortie du noyau. | Large protein complex in the nuclear envelope that gates nuclear traffic. |
 | Codon | Codon | Triplet de nucléotides de l'ARNm qui code un acide aminé ou un stop. | mRNA nucleotide triplet specifying an amino acid or stop. |
 | Anticodon | Anticodon | Triplet de l'ARNt complémentaire du codon. | tRNA triplet complementary to the codon. |
 | Cadre de lecture | Reading frame | Découpage de l'ARNm en codons successifs à partir de l'AUG. | Partition of the mRNA into successive codons from the AUG. |
@@ -672,7 +681,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Peptide signal | Signal peptide | Séquence N-terminale qui adresse une protéine au réticulum endoplasmique. | N-terminal sequence targeting a protein to the endoplasmic reticulum. |
 | Particule de reconnaissance du signal (SRP) | Signal recognition particle (SRP) | Complexe d'ARN et de protéines qui reconnaît le peptide signal et conduit le ribosome au RE. | RNA–protein complex that binds the signal peptide and brings the ribosome to the ER. |
 | Translocon Sec61 | Sec61 translocon | Canal protéique de la membrane du RE par lequel passe la chaîne naissante. | ER membrane channel through which the nascent chain passes. |
-| Réticulum endoplasmique rugueux (RER) | Rough endoplasmic reticulum (RER) | Réseau de membranes couvert de ribosomes, lieu d'entrée des protéines sécrétées. | Ribosome-studded membrane network where secretory proteins enter. |
+| Réticulum endoplasmique rugueux (RER) ; synonyme : réticulum endoplasmique granuleux (REG), usuel en France | Rough endoplasmic reticulum (RER) | Réseau de membranes couvert de ribosomes, lieu d'entrée des protéines sécrétées. | Ribosome-studded membrane network where secretory proteins enter. |
 | Signal peptidase | Signal peptidase | Enzyme du RE qui coupe le peptide signal. | ER enzyme that cleaves off the signal peptide. |
 | Translocation co-traductionnelle | Co-translational translocation | Passage de la chaîne dans le RE pendant sa synthèse. | Transfer of the chain into the ER during its synthesis. |
 | Préproinsuline | Preproinsulin | Précurseur de 110 aa : peptide signal + chaîne B + peptide C + chaîne A. | 110-aa precursor: signal peptide + B chain + C-peptide + A chain. |
@@ -687,10 +696,16 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Granule de sécrétion | Secretory granule | Vésicule (≈ 300 nm) où l'insuline est maturée et stockée. | Vesicle (~300 nm) where insulin is matured and stored. |
 | Prohormone convertase (PC1/3, PC2) | Prohormone convertase (PC1/3, PC2) | Protéases qui coupent après des paires d'acides aminés basiques. | Proteases that cleave after pairs of basic residues. |
 | Carboxypeptidase E | Carboxypeptidase E | Enzyme qui retire les acides aminés basiques C-terminaux après les coupures. | Enzyme that trims C-terminal basic residues after cleavage. |
-| Hexamère | Hexamer | Assemblage de 6 molécules d'insuline autour de 2 ions zinc. | Assembly of six insulin molecules around two zinc ions. |
+| Granule immature / granule mature | Immature / mature granule | Granule tout juste formé au TGN, recouvert de clathrine, où la proinsuline est coupée ; puis granule acidifié qui stocke l'insuline cristallisée. | Newly formed, clathrin-coated granule where proinsulin is cleaved; then acidified granule storing crystallized insulin. |
+| Intermédiaire des-31,32 | Des-31,32 proinsulin (split proinsulin) | Proinsuline coupée à la jonction B/C et débarrassée de Arg31-Arg32 ; principal intermédiaire chez l'humain. | Proinsulin cleaved at the B/C junction with Arg31-Arg32 removed; main intermediate in humans. |
+| Monomère | Monomer | Une molécule d'insuline (chaînes A + B) ; forme qui circule dans le sang. | One insulin molecule (A + B chains); the circulating form. |
+| Hexamère | Hexamer | Assemblage de 6 molécules d'insuline (12 chaînes) autour de 2 ions zinc. | Assembly of six insulin molecules (12 chains) around two zinc ions. |
 | Exocytose | Exocytosis | Fusion d'une vésicule avec la membrane plasmique qui libère son contenu. | Fusion of a vesicle with the plasma membrane releasing its content. |
 | Cellule β | Beta cell | Cellule des îlots pancréatiques qui produit l'insuline. | Pancreatic islet cell that produces insulin. |
 | Îlot de Langerhans | Islet of Langerhans | Amas de cellules endocrines du pancréas. | Cluster of endocrine cells in the pancreas. |
+| Glycémie | Blood glucose (glycemia) | Concentration du glucose dans le sang. | Glucose concentration in the blood. |
+| Transporteur de glucose (GLUT) | Glucose transporter (GLUT) | Protéine membranaire qui fait entrer le glucose dans la cellule (surtout GLUT1 et GLUT3 dans la cellule β humaine). | Membrane protein that carries glucose into the cell (mainly GLUT1 and GLUT3 in human beta cells). |
+| Glucokinase | Glucokinase | Enzyme qui phosphoryle le glucose dans la cellule β ; elle règle la vitesse du métabolisme du glucose. | Enzyme that phosphorylates glucose in the beta cell, setting the rate of glucose metabolism. |
 | Canal K_ATP | K_ATP channel | Canal potassique fermé par l'ATP, qui couple le métabolisme à l'activité électrique. | ATP-inhibited potassium channel linking metabolism to electrical activity. |
 
 ---
@@ -709,21 +724,25 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | P1 | Polarités : ARN synthétisé 5'→3' ; ARNm lu 5'→3' ; protéine N→C ; brin matrice lu 3'→5' | Pause sur la frame de chaque étape ; étiquettes 5'/3' et N/C présentes | 6 | B |
 | P2 | Brin matrice et brin codant correctement identifiés et étiquetés | Revue de la scène de transcription | 4 | |
 | L1 | Bon compartiment pour chaque étape (transcription et maturation : noyau ; traduction : cytosol puis RER ; repliement : RE ; coupures : granules ; ADN jamais hors du noyau) | Liste de contrôle par scène | 8 | B |
-| L2 | Ordre des étapes conforme à la section 3 (les chevauchements co-transcriptionnels sont admis) | Comparaison avec le storyboard | 4 | |
-| A1 | Acteurs corrects et nommés (Pol II, splicéosome, NXF1/pore, aaRS, 40S/60S, eEF1A, eEF2, eRF1, SRP, Sec61, signal peptidase, PDI, PC1/3, CPE, Zn²⁺) | Liste de contrôle des étiquettes ; aucun acteur inventé | 8 | |
+| L2 | Ordre des étapes conforme à la section 3 (les chevauchements co-transcriptionnels sont admis) | Comparaison avec le storyboard | 3 | |
+| A1 | Acteurs corrects et nommés (Pol II, splicéosome, NXF1/pore, aaRS, 40S/60S, eEF1A, eEF2, eRF1, SRP, Sec61, signal peptidase, PDI, PC1/3, CPE, Zn²⁺) | Liste de contrôle des étiquettes ; aucun acteur inventé | 7 | |
 | A2 | Gène : 3 exons et 2 introns, intron 1 dans la 5'UTR, intron 2 dans le peptide C ; épissage en lasso | Revue de la scène d'épissage | 5 | B |
 | A3 | Ponts disulfure : 3, aux positions B7–A7, B19–A20 et A6–A11, formés dans le RE | Contrôle des coordonnées 3D et des étiquettes | 5 | B |
-| A4 | Coupures : signal après Ala24 (RE) ; PC1/3 après Arg32 ; coupure C/A après Arg65 ; CPE retire les basiques ; peptide C co-sécrété | Revue de la scène des granules | 5 | B |
-| E1 | Proportions entre objets cohérentes avec la section 5.1 (±50 %) dans une même vue, ou tricherie signalée | Mesure à l'écran par rapport au ribosome | 6 | |
+| A4 | Coupures, **en numérotation de la préproinsuline (table 2.5)** : signal peptidase après Ala24, côté lumière du RE ; PC1/3 après Arg56 (jonction B/C), puis PC1/3 après Arg89 (jonction C/A) ; CPE retire Arg55-Arg56 et Lys88-Arg89 ; peptide C co-sécrété. Toute étiquette affichée nomme sa numérotation | Revue des scènes du RE et des granules | 5 | B |
+| E1 | Proportions entre objets cohérentes avec la section 5.1 (±50 %) dans une même vue, ou tricherie signalée | Mesure à l'écran par rapport au ribosome | 5 | |
+| S4 | Structures 3D conformes à la section 4.1 : bon identifiant PDB pour chaque objet (pas de 4INS porcine, pas de 2KQP ni d'AlphaFold présentés comme natifs) ; hexamère du granule en **T6** (1MSO), **jamais R6** (1ZNJ, 1EV6) ; **2 Zn** par hexamère (pas les 6 copies du fichier d'assemblage) ; **12 chaînes** (6 A + 6 B) par hexamère | Contrôle des fichiers chargés par le code et revue de la scène du granule | 4 | |
 | E2 | Barre d'échelle ou indication de zoom à chaque changement d'échelle | Revue | 3 | |
 | T1 | Facteur de temps affiché pour chaque séquence accélérée ou ralentie ; ordres de grandeur de la section 5.3 respectés dans les textes | Revue des textes et des écriteaux | 4 | |
 | T2 | Récit glucose correct : stocks libérés d'abord, puis traduction et reconstitution (pas de « gène → sécrétion immédiate ») | Revue du script narratif | 4 | B |
-| M1 | Aucune des idées fausses de la section 6 n'est propagée (vérifier les 20) | Liste de contrôle | 6 | |
+| M1 | Aucune des idées fausses de la section 6 n'est propagée (vérifier les 23) | Liste de contrôle | 3 | |
 | M2 | Sélection des ARNt avec au moins un rejet montré ; avancée du ribosome codon par codon | Revue de la séquence de traduction | 3 | |
 | G1 | Terminologie FR et EN conforme au glossaire (section 8), sans faux-amis (par ex. « translocation » ≠ « translation ») | Relecture bilingue | 4 | |
 | D1 | Panneau « Simplifications assumées » présent et complet (section 7.1), structures PDB créditées (ID et article) | Revue | 3 | |
-| D2 | Contenu « aller plus loin » exact et nuancé : translocation post-traductionnelle, controverse PC2, GLUT1/3 chez l'humain, analogue 2KQP | Revue d'expert | 3 | |
+| D2 | Contenu « aller plus loin » exact et nuancé : translocation post-traductionnelle, controverse PC2, GLUT1/3 chez l'humain, analogue 2KQP | Revue d'expert | 2 | |
+| X1 | **Aucune des simplifications inacceptables de la section 7.2** n'est présente (vérifier les 18) | Liste de contrôle, scène par scène | 2 | B |
 | **Total** | | | **100** | |
+
+**Note sur les poids (relecture du 8 déc. 2026)** : la version précédente totalisait 101. Un point a été retiré à D2, le critère le moins vérifiable (« revue d'expert »). Pour faire place à S4 (structures 3D) et X1 (verrou bloquant sur la section 7.2), M1 passe de 6 à 3 (en partie couvert par X1), et A1, L2 et E1 perdent chacun 1 point. X1 a un poids faible parce qu'il agit surtout comme un verrou : à 0, il bloque le jalon.
 
 **Procédure** : deux relecteurs indépendants, dont au moins un biologiste. Les écarts de plus de 10 points entre leurs scores sont arbitrés. Chaque non-conformité est consignée avec le numéro de frame ou de scène et le critère concerné.
 
@@ -748,20 +767,23 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 - Hay & Docherty 2006, *Diabetes*, promoteurs de l'insuline : PMID 17130462 (résumé seulement)
 - Liu et al. 2018, *Diabetes Obes Metab*, biosynthèse et repliement de la proinsuline : PMID 30230185 (PMC6463291, texte intégral)
 - Ramzy, Asadi & Kieffer 2020, *Diabetes*, PC1/3 mais pas PC2 : PMID 32291281
+- Sizonenko et al. 1993, *Diabetes*, cinétique de conversion de la proinsuline dans des îlots humains : PMID 8495816 (résumé)
 - Germanos et al. 2021, *Metabolites*, intérieur du granule : PMID 34436456 (PMC8401130, texte intégral)
 - Omar-Hmeadi & Idevall-Hagren 2021, *Cell Mol Life Sci* : PMID 33146746 (PMC7966131, texte intégral)
 - Autin et al. 2022, *QRB Discovery*, modèle 3D du granule : PMID 37529283 (PMC10392685)
 - Rao et al. 2020, *J Struct Biol*, temps de maturation : PMID 32736074
 - Wicksteed et al. 2003, *J Biol Chem* : PMID 12928442 ; Itoh & Okamoto 1980, *Nature* : PMID 6985712 ; Skelly et al. 1996, *Diabetes* : PMID 8522057
 - McCulloch et al. 2011, *Mol Genet Metab*, GLUT1/3 vs GLUT2 : PMID 21920790
-- Yang & Gillis 2004, *J Gen Physiol* : PMID 15572344 (PMC2234025) ; Rorsman & Ashcroft 2018, *Physiol Rev* : PMID 29212789 ; Rorsman & Renström 2003, *Diabetologia* : PMID 12879249
+- Rorsman & Ashcroft 2018, *Physiol Rev* : PMID 29212789 ; Rorsman & Renström 2003, *Diabetologia* : PMID 12879249
 - Jonkers, Kwak & Lis 2014, *eLife*, vitesse de la Pol II : PMID 24843027 (PMC4001325, texte intégral)
 - Ingolia, Lareau & Weissman 2011, *Cell*, 5,6 aa/s : PMID 22056041 (PMC3225288, texte intégral)
 - Holm et al. 2023, *Nature*, décodage humain : PMID 37020024
 - Wang et al. 2022, *Cell*, balayage par la 40S : PMID 36334590
 - Grünwald & Singer 2010, *Nature*, export de l'ARNm : PMID 20844488
 - Fu et al. 2026, *RNA Biol*, export par le pore nucléaire : PMID 41943216 (PMC13078225)
-- Gussakovsky et al. 2024, *RNA Biol*, SRP9/14 et SRP : PMID 39563162
+- Halic et al. 2004, *Nature*, SRP sur le ribosome et pause de l'élongation par le domaine Alu : PMID 14985753 ; Lakkaraju et al. 2008, *Cell*, pause par SRP14 dans des cellules : PMID 18455985 (ces deux sources remplacent Gussakovsky et al. 2024, PMID 39563162, une revue sur l'ARN Alu jugée faible ; la composition de la SRP vient d'UniProt P61011)
+- Liaci & Förster 2021, *Int J Mol Sci*, peptides signal et translocation dans le RE : PMID 34769302 (PMC8584900, texte intégral) ; Liaci et al. 2021, *Mol Cell*, structure du complexe signal peptidase humain : PMID 34388369
+- Rhodes & Halban 1987, *J Cell Biol*, libération préférentielle de l'insuline nouvellement synthétisée (îlots de rat) : PMID 3301864
 - Guo et al. 2018, *J Biol Chem*, région n du peptide signal : PMID 29229776
 - Cramer, Bushnell & Kornberg 2001, *Science* : PMID 11313498 ; Bernecky et al. 2016, *Nature* : PMID 26789250
 - Voorhees et al. 2014, *Cell* : PMID 24930395 ; Voorhees & Hegde 2016, *Science* : PMID 26721998
