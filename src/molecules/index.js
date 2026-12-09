@@ -1,0 +1,36 @@
+/**
+ * Bibliothèque de molécules 3D (jalon B5) : constructeurs procéduraux réutilisables par les chapitres.
+ *
+ * Chaque constructeur prend `style` (src/style/index.js) et des options, et renvoie au minimum :
+ *   { group, update(state), pickKey, pickables: [[objet, clé | (instanceId) => clé]], dispose() }
+ *   - group     THREE.Group à ajouter à ctx.root ; sa transformation appartient au chapitre
+ *               (l'agitation brownienne est appliquée à un groupe intérieur) ;
+ *   - update    FONCTION PURE de l'état passé : même état ⇒ même image (lecture dans les deux sens) ;
+ *               state.time (s) et state.motion (0 en mouvement réduit) pilotent l'agitation déterministe ;
+ *   - pickables à inscrire : for (const [o, k] of mol.pickables) ctx.picking.register(o, k) ;
+ *               les clés (molecules.items.*) ont un nom et un résumé dans src/i18n/{fr,en}/molecules.js ;
+ *   - dispose   libère géométries (partagées : compteur de références) et matériaux, détache le groupe.
+ *
+ * Aucun matériau ni couleur n'est créé ici (rôles de src/style/, emprunts listés dans roles.js) ;
+ * aucun fait biologique en dur (src/data/). Échelle : scale.js (SCENE_UNITS_PER_NM, SIZES, SCALE_CHEATS).
+ * La documentation de chaque constructeur est en tête de son fichier.
+ */
+export {
+  SCENE_UNITS_PER_NM, nm, toNm, SIZES, MOLECULE_SIZE_FACT, SCALE_CHEATS,
+  NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA,
+} from './scale.js';
+export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole } from './roles.js';
+export { Path, straightPath, wavyPath, releaseGeometry } from './util.js';
+export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
+export { createRna, preMrnaModel, matureMrnaModel } from './rna.js';
+export { createPolII, polIILayout } from './polymerase.js';
+export { createRibosome, ribosomeLayout, ribosomeGeometries, subunitPose, ANTICODON_LIFT } from './ribosome.js';
+export { createTrna, trnaLayout, trnaPose, createSynthetase } from './trna.js';
+export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole } from './protein.js';
+export {
+  createFactor, FACTOR_KINDS, FACTOR_INFO, factorGeometry,
+  createCapComplex, createInitiationFactors, createEef1a, createErf1, createSrp, createSec61,
+  createSignalPeptidase, createPdi, createPc13, createCpe,
+} from './factors.js';
+export { createNuclearPore, createNuclearEnvelope, createErMembrane, createGolgi, createGranule, createBetaCell } from './membranes.js';
+export { createInsulin, insulinTrace, hexamerTrace } from './insulin-mature.js';

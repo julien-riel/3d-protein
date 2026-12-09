@@ -1,0 +1,172 @@
+/**
+ * Ribosome 80S : petite sous-unité 40S et grande sous-unité 60S, séparables.
+ *
+ * ─── API ──────────────────────────────────────────────────────────────────────────────────────
+ *   ribosomeLayout()  → points d'ancrage (repère local du ribosome assemblé, fonction pure) :
+ *     mrnaAxis         direction de l'ARNm (+x : 5' → 3' ; le ribosome lit vers +x)
+ *     sites.{A,P,E}    centres des codons des sites A, P, E sur l'ARNm (espacés d'un codon, CODON_SPACING)
+ *     anticodon.{A,P,E}  position de l'anticodon d'un ARNt dans chaque site
+ *     cca.{A,P,E}      direction visée par l'extrémité CCA (A et P convergent vers le centre peptidyl-transférase)
+ *     ptc              centre peptidyl-transférase (dans la 60S, ARNr : ribozyme)
+ *     tunnel[]         axe du tunnel de sortie, du PTC à la sortie ; tunnelExit ; tunnelExitNormal
+ *     mrnaEntry, mrnaExit   entrée (côté 3', +x) et sortie (côté 5', −x) de l'ARNm
+ *     decodingCenter   centre de décodage (site A, 40S)
+ *     elbowDir         côté vers lequel pointent les coudes des ARNt (+z, face « avant »)
+ *
+ *   createRibosome(style, { seed }) → {
+ *     group, small (40S, Mesh), large (60S, Mesh), layout,
+ *     update(state), anchor(name, state?, out) (ex. 'sites.A', 'ptc', 'tunnelExit'), pickables, dispose()
+ *   }
+ *   state = {
+ *     time, motion,
+ *     assembly = 1,     // 0 : sous-unités séparées ; 1 : 80S assemblé
+ *     ratchet = 0,      // rotation relative de la 40S autour de l'axe vertical (rad) ; amplitude stylisée
+ *     emphasis: non géré ici (choisir le matériau à la construction : options.emphasis)
+ *   }
+ *   ribosomeGeometries() → { small, large } géométries partagées (relâcher avec releaseGeometry)
+ *
+ * L'ARNm passe ENTRE les deux sous-unités (sillon de la 40S, y = 0), les ARNt occupent l'espace
+ * entre elles, le tunnel traverse la 60S jusqu'à la face opposée à la 40S.
+ * ──────────────────────────────────────────────────────────────────────────────────────────────
+ */
+import * as THREE from 'three';
+import { CODON_SPACING, SIZES, nm } from './scale.js';
+import { meshSdf, ellipsoid, capsule, chain, box, smoothUnion, subtract } from './sdf.js';
+import { sharedGeometry, disposeObject, bodyDrift, smooth01 } from './util.js';
+
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/** Hauteur de l'anticodon au-dessus de l'axe de l'ARNm (bases appariées). */
+export const ANTICODON_LIFT = 0.24;
+
+/** Points d'ancrage du ribosome assemblé (repère local), fonction pure. */
+export function ribosomeLayout() {
+  const c = CODON_SPACING;
+  const span = nm(SIZES.trnaAnticodonToAminoAcid.nm);
+  const ptc = v3(c * 0.5, ANTICODON_LIFT + span, 0);
+  const tunnel = [ptc.clone(), v3(0.25, 1.95, -0.25), v3(0.1, 2.4, -0.6), v3(-0.05, 2.78, -0.92), v3(-0.15, 3.08, -1.2)];
+  const exit = tunnel[tunnel.length - 1];
+  return {
+    mrnaAxis: v3(1, 0, 0),
+    elbowDir: v3(0, 0, 1),
+    sites: { A: v3(c, 0, 0), P: v3(0, 0, 0), E: v3(-c, 0, 0) },
+    anticodon: { A: v3(c, ANTICODON_LIFT, 0), P: v3(0, ANTICODON_LIFT, 0), E: v3(-c, ANTICODON_LIFT, 0) },
+    cca: { A: v3(ptc.x + 0.1, ptc.y, 0), P: v3(ptc.x - 0.1, ptc.y, 0), E: v3(-c - 0.35, ptc.y - 0.2, -0.25) },
+    ptc,
+    tunnel,
+    tunnelExit: exit.clone(),
+    tunnelExitNormal: exit.clone().sub(tunnel[tunnel.length - 2]).normalize(),
+    mrnaEntry: v3(2.6, 0, 0),
+    mrnaExit: v3(-2.6, 0, 0),
+    decodingCenter: v3(c, 0.08, 0),
+    codonSpacing: c,
+    trnaSpan: span,
+  };
+}
+
+const BUMPS = [{ freq: 1.4, amp: 0.07 }, { freq: 3.6, amp: 0.045 }, { freq: 8, amp: 0.025, billow: true }];
+
+function smallSubunitSdf() {
+  const body = ellipsoid([0.3, -0.8, 0.05], [1.95, 0.72, 1.45]);
+  const head = ellipsoid([-1.35, -0.32, -0.1], [0.92, 0.6, 1.02]);
+  const platform = ellipsoid([0.35, -0.42, -1.15], [1.0, 0.4, 0.6]);
+  const shoulder = ellipsoid([1.45, -0.38, 0.9], [0.7, 0.42, 0.55]);
+  const beak = capsule([-1.85, -0.3, 0.6], [-2.25, -0.42, 1.0], 0.3, 0.17);
+  const spur = capsule([0.9, -1.25, 0.4], [1.15, -1.62, 0.6], 0.32, 0.17);
+  let f = smoothUnion(0.35, body, head, platform, shoulder, beak, spur);
+  f = subtract(f, capsule([-0.6, -0.4, -1.8], [-0.6, -0.4, 1.8], 0.17), 0.15); // cou entre tête et corps
+  f = subtract(f, capsule([-3.2, 0.0, 0], [3.2, 0.0, 0], 0.2), 0.12);          // sillon de l'ARNm
+  f = subtract(f, box([0, 0.95, 0], [4, 0.9, 3]), 0.15);                        // face d'interface
+  return f;
+}
+
+function largeSubunitSdf(L) {
+  const core = ellipsoid([0, 1.72, -0.2], [2.35, 1.4, 2.0]);
+  const cp = ellipsoid([0.15, 2.92, -0.25], [0.72, 0.52, 0.72]);                // protubérance centrale
+  const l1 = capsule([-1.85, 1.85, 0.2], [-2.55, 2.4, 0.7], 0.45, 0.3);         // tige L1
+  const pStalk = capsule([2.0, 1.85, 0.4], [2.55, 2.5, 0.9], 0.24, 0.12);       // tige P
+  const back = ellipsoid([0.2, 1.55, -1.55], [1.6, 1.05, 0.8]);
+  let f = smoothUnion(0.4, core, cp, l1, pStalk, back);
+  f = subtract(f, box([0, -1.0, 0], [4, 1.2, 3]), 0.2);                          // face d'interface (y ≈ 0,2)
+  f = subtract(f, box([-0.15, 0.95, 0.3], [1.05, 0.8, 0.6]), 0.3);               // cavité des ARNt
+  const t = L.tunnel.map((p) => [p.x, p.y, p.z]);
+  const out = L.tunnelExit.clone().addScaledVector(L.tunnelExitNormal, 0.6);
+  f = subtract(f, chain([...t, [out.x, out.y, out.z]], 0.13), 0.06);           // tunnel de sortie
+  return f;
+}
+
+/** Géométries des deux sous-unités (partagées : construction déterministe). */
+export function ribosomeGeometries() {
+  const L = ribosomeLayout();
+  return {
+    small: sharedGeometry('ribosome:40S', () => meshSdf(smallSubunitSdf(), { bounds: [[-2.6, -1.9, -1.9], [2.3, 0.2, 2.0]], res: 70, bumps: BUMPS, seed: 23 })),
+    large: sharedGeometry('ribosome:60S', () => meshSdf(largeSubunitSdf(L), { bounds: [[-3.0, 0.1, -2.4], [2.8, 3.5, 2.0]], res: 74, bumps: BUMPS, seed: 11 })),
+  };
+}
+
+/** Pose de chaque sous-unité pour un état (fonction pure). */
+export function subunitPose(state = {}, out = {}) {
+  const a = smooth01(state.assembly ?? 1);
+  const sep = 1 - a;
+  out.small = out.small ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  out.large = out.large ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  out.small.p.set(0, -0.9 * sep, 0.3 * sep);
+  out.small.q.setFromEuler(new THREE.Euler(0.12 * sep, (state.ratchet ?? 0), -0.08 * sep));
+  out.large.p.set(-0.3 * sep, 2.6 * sep, -0.6 * sep);
+  out.large.q.setFromEuler(new THREE.Euler(-0.2 * sep, 0.25 * sep, 0.1 * sep));
+  return out;
+}
+
+// Ancres liées à chaque sous-unité
+const LARGE_ANCHORS = new Set(['ptc', 'tunnelExit', 'cca.A', 'cca.P', 'cca.E']);
+
+export function createRibosome(style, { seed = 31, emphasis = 'actor' } = {}) {
+  const L = ribosomeLayout();
+  const geos = ribosomeGeometries();
+  const group = new THREE.Group();
+  group.name = 'ribosome';
+  const body = new THREE.Group();
+  group.add(body);
+  const small = style.mesh(geos.small, 'ribosome40S', { emphasis });
+  const large = style.mesh(geos.large, 'ribosome60S', { emphasis });
+  small.name = 'ribosome:40S';
+  large.name = 'ribosome:60S';
+  body.add(small, large);
+
+  const pose = {};
+  const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  let cur = {};
+
+  function update(state = {}) {
+    cur = state;
+    bodyDrift(state, seed, drift, 0.015);
+    body.position.copy(drift.p);
+    body.quaternion.copy(drift.q);
+    subunitPose(state, pose);
+    small.position.copy(pose.small.p);
+    small.quaternion.copy(pose.small.q);
+    large.position.copy(pose.large.p);
+    large.quaternion.copy(pose.large.q);
+  }
+
+  /** Ancre dans le repère du groupe, pour l'état courant (ou donné). name : 'sites.A', 'ptc', … */
+  function anchor(name, state = cur, out = new THREE.Vector3()) {
+    const [k, sub] = name.split('.');
+    const p = sub ? L[k][sub] : L[k];
+    if (!p) throw new Error(`ribosome : ancre inconnue « ${name} »`);
+    subunitPose(state, pose);
+    const sp = LARGE_ANCHORS.has(name) || k === 'tunnel' ? pose.large : pose.small;
+    out.copy(p).applyQuaternion(sp.q).add(sp.p);
+    bodyDrift(state, seed, drift, 0.015);
+    return out.applyQuaternion(drift.q).add(drift.p);
+  }
+
+  update({});
+  return {
+    group, small, large, layout: L,
+    update, anchor,
+    pickKey: 'molecules.items.ribosome',
+    pickables: [[small, 'molecules.items.ribosome40S'], [large, 'molecules.items.ribosome60S']],
+    dispose() { disposeObject(group); },
+  };
+}

@@ -1,0 +1,149 @@
+/**
+ * Échelle de la bibliothèque de molécules (docs/SCIENCE.md §5).
+ *
+ * Module pur (sans three, sans DOM) : s'importe sous Node pour les tests.
+ *
+ * ─── API ──────────────────────────────────────────────────────────────────────────────────────
+ *   SCENE_UNITS_PER_NM          unités de scène par nanomètre (un ribosome 80S ≈ 5 unités, comme le prototype)
+ *   nm(x)                       x nanomètres → unités de scène
+ *   toNm(u)                     unités de scène → nanomètres
+ *   SIZES                       tailles réelles tirées de src/data/facts.js : { id: { factId, nm, range?, dims?, unit, verified } }
+ *   MOLECULE_SIZE_FACT          molécule de la bibliothèque → identifiant de SIZES (null : taille non documentée, forme stylisée)
+ *   NT_SPACING, CODON_SPACING   pas d'un nucléotide d'ARN simple brin et d'un codon (unités) — TRICHERIE, voir SCALE_CHEATS
+ *   AA_SPACING, AA_RADIUS       pas et rayon d'une perle d'acide aminé de chaîne naissante (unités) — TRICHERIE
+ *   DNA                         géométrie de l'ADN B (unités) : rayon, montée par pb, pb par tour, déphasage des sillons
+ *   SCALE_CHEATS                tricheries délibérées : [{ id, key, params }], à afficher par t(key, params)
+ *                               dans le panneau « simplifications assumées »
+ * ──────────────────────────────────────────────────────────────────────────────────────────────
+ */
+import { fact } from '../data/facts.js';
+
+/** Unités de scène par nm. Le prototype (art-directions/) dessine un ribosome d'environ 5 unités. */
+export const SCENE_UNITS_PER_NM = 0.18;
+
+export const nm = (x) => x * SCENE_UNITS_PER_NM;
+export const toNm = (u) => u / SCENE_UNITS_PER_NM;
+
+// Valeur représentative d'un fait : la valeur, le milieu d'un intervalle, ou la plus grande dimension.
+function representative(f) {
+  if (f.value !== undefined) return f.value;
+  if (f.range) return (f.range[0] + f.range[1]) / 2;
+  return Math.max(...f.dims);
+}
+
+function size(factId) {
+  const f = fact(factId);
+  const s = { factId, nm: representative(f), unit: f.unit, verified: f.verified, key: f.key };
+  if (f.unit === 'um') s.nm = representative(f) * 1000;
+  if (f.range) s.range = f.range;
+  if (f.dims) s.dims = f.dims;
+  return Object.freeze(s);
+}
+
+/** Tailles réelles (src/data/facts.js). `nm` : valeur représentative en nm (les µm sont convertis). */
+export const SIZES = Object.freeze({
+  dnaDiameter: size('dnaDiameter'),
+  dnaRisePerBp: size('dnaRisePerBp'),
+  nucleosome: size('nucleosomeDiameter'),
+  polII: size('polIISize'),
+  ribosome80S: size('ribosome80sSize'),
+  trna: size('trnaSize'),
+  trnaAnticodonToAminoAcid: size('trnaAnticodonToAminoAcid'),
+  insulinMonomer: size('insulinMonomerSize'),
+  insulinHexamer: size('insulinHexamerSize'),
+  proinsulin: size('proinsulinSize'),
+  nuclearPore: size('nuclearPoreDiameter'),
+  nuclearPoreChannel: size('nuclearPoreChannel'),
+  granule: size('granuleDiameter'),
+  granuleCore: size('granuleCoreDiameter'),
+  betaCell: size('betaCellDiameter'),
+  nucleus: size('nucleusDiameter'),
+});
+
+/** Nombre de paires de bases par tour (fait du dossier, valeur de manuel). */
+const BP_PER_TURN = fact('dnaBpPerTurn').value;
+
+/**
+ * Molécule de la bibliothèque → taille de référence (clé de SIZES), ou null quand le dossier ne
+ * donne pas de taille : la forme et la taille sont alors stylisées (SCALE_CHEATS « factorsStylized »).
+ */
+export const MOLECULE_SIZE_FACT = Object.freeze({
+  dna: 'dnaDiameter',
+  rna: null,
+  polII: 'polII',
+  ribosome: 'ribosome80S',
+  trna: 'trna',
+  synthetase: null,
+  aminoAcid: null,
+  polypeptide: null,
+  capComplex: null,
+  initiationFactors: null,
+  eef1a: null,
+  erf1: 'trna', // forme et taille d'un ARNt qu'il imite ; aucune mesure propre dans le dossier
+  srp: null,
+  sec61: null,
+  signalPeptidase: null,
+  pdi: null,
+  pc13: null,
+  cpe: null,
+  nuclearPore: 'nuclearPore',
+  nuclearEnvelope: 'nuclearPore',
+  erMembrane: null,
+  golgi: null,
+  granule: 'granule',
+  betaCell: 'betaCell',
+  insulinMonomer: 'insulinMonomer',
+  insulinHexamer: 'insulinHexamer',
+});
+
+// ── Pas de dessin (choix de lisibilité, pas des faits) ────────────────────────────────────────
+
+/** Pas d'un nucléotide d'ARN simple brin à l'écran (nm). Étiré pour lire les codons (§5.2). */
+export const NT_SPACING_NM = 1.1;
+export const NT_SPACING = nm(NT_SPACING_NM);
+export const CODON_SPACING = 3 * NT_SPACING;
+
+/** Perles d'acides aminés de la chaîne naissante : pas et rayon (nm), grossis pour la lecture. */
+export const AA_SPACING_NM = 1.5;
+export const AA_RADIUS_NM = 0.8;
+export const AA_SPACING = nm(AA_SPACING_NM);
+export const AA_RADIUS = nm(AA_RADIUS_NM);
+
+/** Rayon d'une perle de nucléotide (purine) en nm ; pyrimidine ≈ 0,7 × purine (DIRECTION-ARTISTIQUE §2.2). */
+export const PURINE_RADIUS_NM = 0.42;
+export const PYRIMIDINE_RATIO = 0.7;
+
+/** ADN B (unités) : rayon, montée, pas, et déphasage des deux squelettes (sillons majeur/mineur). */
+export const DNA = Object.freeze({
+  radius: nm(SIZES.dnaDiameter.nm / 2),
+  rise: nm(SIZES.dnaRisePerBp.nm),
+  bpPerTurn: BP_PER_TURN,
+  // Les deux squelettes ne sont pas diamétralement opposés : l'écart angulaire inégal crée un
+  // sillon large et un sillon étroit. Valeur stylisée (le dossier ne la donne pas).
+  grooveOffset: (150 / 180) * Math.PI,
+});
+
+/**
+ * Tricheries d'échelle délibérées, pour le panneau « simplifications assumées ».
+ * Chaque entrée : id ; key (texte i18n, molecules.cheat.<id>) ; params (valeurs insérées dans le texte).
+ */
+export const SCALE_CHEATS = Object.freeze([
+  { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
+  { id: 'aminoAcidBeads', params: { spacing: AA_SPACING_NM, diameter: 2 * AA_RADIUS_NM } },
+  { id: 'nucleotideBeads', params: { ratio: PYRIMIDINE_RATIO } },
+  { id: 'abcSitesOneCodon', params: { codon: Math.round(3 * NT_SPACING_NM * 10) / 10 } },
+  { id: 'grooves', params: {} },
+  { id: 'bubbleWidth', params: {} },
+  { id: 'ribosomeRatchet', params: {} },
+  { id: 'exitTunnel', params: {} },
+  { id: 'factorsStylized', params: {} },
+  { id: 'intronsShortened', params: {} },
+  { id: 'lariatBranchPoint', params: {} },
+  { id: 'polyAShortened', params: { real: fact('polyATailLength').value } },
+  { id: 'membranesStylized', params: {} },
+  { id: 'erRibosomeCount', params: {} },
+  { id: 'granuleCore', params: { min: fact('insulinPerGranule').range[0], max: fact('insulinPerGranule').range[1] } },
+  { id: 'betaCellOwnScale', params: {} },
+  { id: 'insulinTrace', params: {} },
+  { id: 'proinsulinFold', params: {} },
+].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));
