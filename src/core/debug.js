@@ -284,30 +284,23 @@ export function installDebug(a) {
     return best;
   };
   /**
-   * Temps GPU moyen d'une image (ms), mesuré par EXT_disjoint_timer_query_webgl2 sur `frames` rendus
-   * successifs à l'instant courant (indépendant des autres onglets qui partagent le GPU pour la cadence).
+   * Temps d'une image (ms) à l'instant courant : rendu puis attente de la fin du travail du GPU (lecture d'un
+   * pixel d'une petite cible), image après image ; médiane et p95 sur `frames`. Pas de minuteur
+   * EXT_disjoint_timer_query : il compte aussi l'attente de l'affichage (mesuré : 20 ms pour 16 ms réels).
    */
-  H.gpuTime = async (frames = 30) => {
-    const gl = a.engine.renderer.getContext();
-    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    if (!ext) return 'extension absente';
-    const qs = [];
+  H.frameTime = (frames = 120) => {
+    const e = a.engine, t = [];
+    for (let i = 0; i < 10; i++) e.render();
+    e._gpuSync();
     for (let i = 0; i < frames; i++) {
-      const q = gl.createQuery();
-      gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-      a.engine.render();
-      gl.endQuery(ext.TIME_ELAPSED_EXT);
-      qs.push(q);
-      await new Promise((r) => requestAnimationFrame(r));
+      const t0 = performance.now();
+      e.render();
+      e._gpuSync();
+      t.push(performance.now() - t0);
     }
-    const ms = [];
-    for (const q of qs) {
-      for (let k = 0; k < 60 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 16));
-      if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
-      gl.deleteQuery(q);
-    }
-    ms.sort((x, y) => x - y);
-    return { frames: ms.length, median: +ms[ms.length >> 1]?.toFixed(2), p90: +ms[Math.floor(ms.length * 0.9)]?.toFixed(2), size: [gl.drawingBufferWidth, gl.drawingBufferHeight] };
+    t.sort((x, y) => x - y);
+    const gl = e.renderer.getContext();
+    return { median: +t[frames >> 1].toFixed(2), p95: +t[Math.floor(frames * 0.95)].toFixed(2), size: [gl.drawingBufferWidth, gl.drawingBufferHeight], dpr: e.dpr, tier: e.tier };
   };
   /**
    * Acteurs sous l'interface : balaie [t0, t1] au pas `step` (voile exclu) et liste tout acteur dont plus de

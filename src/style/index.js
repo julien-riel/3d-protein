@@ -71,6 +71,9 @@
  *                           par instance : 'matte' = hydrophobe, sans reflet, liseré 0,6 ; 'smooth' = polaire)
  *   relief: 0..1            facteur du micro-relief de la classe (0 : surface lisse, sans hachurage ;
  *                           conseillé pour les perles de nucléotides et d'acides aminés)
+ *   rim: nombre             intensité (lumière) du liseré de Fresnel (défaut de la classe : acteur 1,6, lueur 0,9,
+ *                           membrane 1,0 ; dense 0,9) ; avec rimAlpha ~0,1, rim ~0,3 détache un objet vu dans
+ *                           une coque sans halo clair (ARNt dans la coupe du ribosome)
  *   rimAlpha: nombre        opacité ajoutée par le liseré de Fresnel (défaut de la classe : 0,55, membranes
  *                           0,24) ; ~0,1 pour une grande masse qu'on doit voir au travers (60S à l'interface)
  *   seeThrough: true        coque translucide qui laisse voir son contenu (mesh() seulement) : la passe de
@@ -140,7 +143,7 @@ const ROLE_PARAMS = Object.freeze({
   ribosome60S: { opacity: 0.62, chromaK: 1.5 },
 });
 
-function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rimAlpha, relief, finish, seeThrough = false } = {}) {
+function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {
   if (!PALETTE[role]) throw new Error(`style : rôle inconnu « ${role} »`);
   const cls = forced ?? roleClass(role);
   const p = CLASS_PARAMS[cls];
@@ -153,7 +156,7 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   if (FINISH[finish]) q = { ...q, ...FINISH[finish] };
   // relief : facteur du micro-relief (0 le coupe : perles, petits objets où il crée un hachurage qui aliase)
   if (relief !== undefined) q = { ...q, micro: (q.micro ?? 0) * Math.max(0, relief), semEdge: relief > 0 ? q.semEdge : 0 };
-  const m = jellyMaterial({ ...q, opacity: opacity ?? q.opacity, rimAlpha: rimAlpha ?? q.rimAlpha, bilayer: bilayer && cls === 'membrane' });
+  const m = jellyMaterial({ ...q, opacity: opacity ?? q.opacity, rim: rim ?? q.rim, rimAlpha: rimAlpha ?? q.rimAlpha, bilayer: bilayer && cls === 'membrane' });
   if (role === 'crowd' || role === 'particle') {
     // teinte partagée avec l'ambiance : la foule change de couleur avec le lieu
     m.uniforms.uColor = cls === 'decor' ? AMBIENT_UNIFORMS.crowdTint : AMBIENT_UNIFORMS.particleTint;

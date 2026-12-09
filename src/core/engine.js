@@ -7,11 +7,17 @@
 //   engine.focusPoint                   // point focal (monde) : la mise au point suit sa profondeur
 //   engine.veil, engine.grainTime       // voile de transition (0..1), temps du grain
 //   engine.invalidate()                 // demande une image (le rendu se fait à la demande)
+//   engine.canAdapt = () => bool        // la qualité adaptative n'agit que si vrai (ex. : en lecture, pas en pause)
 //   engine.start() / engine.stop()
 import * as THREE from 'three';
 import { PostPipeline, POST_09, style } from '../style/index.js';
 
 const DPR_STEPS = [1.75, 1.5, 1.25, 1];
+// Palier de départ : temps GPU médian des images CALIB_FRAMES (après CALIB_SKIP images de mise en route),
+// mesuré par une lecture synchrone ; le pixel ratio de départ est le plus grand qui tient dans CALIB_BUDGET ms.
+const CALIB_SKIP = 4;
+const CALIB_FRAMES = 8;
+const CALIB_BUDGET = 14;
 
 export class Engine {
   /**
@@ -57,6 +63,10 @@ export class Engine {
     this._fwd = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
     this._qualityFns = new Set();
+    this.canAdapt = () => true;
+    this._calib = adaptive; // vrai tant que le palier de départ n'est pas choisi (première image)
+    this._syncRT = null;
+    this._syncPx = new Uint8Array(4);
   }
 
   /** Callback appelé à chaque image : fn(dt secondes réelles, now ms). Renvoie le désabonnement. */
@@ -74,7 +84,7 @@ export class Engine {
     this.camera.aspect = this.cssSize.x / this.cssSize.y;
     this.ambience.setAspect?.(this.camera.aspect);
     this.camera.updateProjectionMatrix();
-    this.post.setSize(this.cssSize.x * this.dpr, this.cssSize.y * this.dpr);
+    this.post.setSize(this.cssSize.x * this.dpr, this.cssSize.y * this.dpr, this.dpr);
     this._dirty = true;
   }
 
@@ -112,8 +122,40 @@ export class Engine {
     this._last = now;
     for (const fn of this._frameFns) fn(dt, now);
     if (!this._dirty) { this._renderTimes.length = 0; this._slowSince = -1; return; }
+    if (this._calib) this._calibrate();
     this.render();
     this._measure(now, dt);
+  }
+
+  // Attend la fin du travail du GPU (lecture d'un pixel d'une petite cible).
+  _gpuSync() {
+    const r = this.renderer;
+    this._syncRT ??= new THREE.WebGLRenderTarget(1, 1);
+    r.setRenderTarget(this._syncRT);
+    r.clear();
+    const gl = r.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this._syncPx);
+    r.setRenderTarget(null);
+  }
+
+  // Palier de départ, une fois, à la première image : quelques images de la scène de départ rendues et
+  // mesurées une à une (≈ 0,1 à 0,3 s) ; le coût est supposé proportionnel au nombre de pixels.
+  _calibrate() {
+    const c = [];
+    for (let i = 0; i < CALIB_SKIP + CALIB_FRAMES; i++) {
+      const t0 = performance.now();
+      this.render();
+      this._gpuSync();
+      c.push(performance.now() - t0);
+    }
+    const ms = c.slice(CALIB_SKIP).sort((p, q) => p - q)[CALIB_FRAMES >> 1];
+    this._calib = null;
+    this.calibMs = ms;
+    const d0 = this.dpr;
+    for (const d of DPR_STEPS) {
+      if (ms * (this.dpr / d0) ** 2 <= CALIB_BUDGET) break;
+      if (this.dpr > d + 1e-6) this._degrade(); // pixel ratio suivant (= d)
+    }
   }
 
   // Cadence et dégradation adaptative : sous 55 i/s (palier 0) puis 45 i/s pendant 2 s, palier suivant ;
@@ -124,6 +166,8 @@ export class Engine {
     times.push(now);
     while (times.length && now - times[0] > 1000) times.shift();
     this.fps = times.length;
+    // jamais en pause : l'image à l'instant t ne dépend que de t (à qualité donnée)
+    if (!this.canAdapt()) { times.length = 0; this._slowSince = -1; return; }
     if (!this.adaptive || times.length < 10 || now - this._lastAdapt < 1500) return;
     // palier 0 : on passe au palier 1 dès 55 i/s (cible 60, §6.1) ; ensuite seuil de 45 i/s
     if (this.fps < (this.tier === 0 ? 55 : 45)) {
@@ -146,7 +190,7 @@ export class Engine {
         return `dpr ${d}`;
       }),
       () => { if (this.post.bloom.nMips <= 3) return null; this.post.reduceBloom(); return 'bloom 3'; },
-      () => { if (this.post.dofScale >= 4) return null; this.post.quarterDof(); return 'dof 1/4'; },
+      () => { if (this.post.dofDiv >= 4) return null; this.post.quarterDof(); return 'dof 1/4'; },
       () => { if (style.quality.decorScale <= 0.5) return null; style._setQuality({ decorScale: 0.5 }); return 'decor 1/2'; },
       () => { if (!this.post.outlineOn) return null; this.post.outlineOn = false; return 'outline off'; },
       () => { if (this._microOff) return null; this._microOff = true; style._setQuality({ microRelief: false }); return 'micro off'; },

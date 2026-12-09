@@ -336,6 +336,8 @@ function start() {
     transport.update();
   }
   engine.onFrame(step);
+  // qualité adaptative : seulement en lecture (en pause, l'image à l'instant t ne change pas)
+  engine.canAdapt = () => timeline.playing && !transport.scrubbing;
 
   setInterval(() => {
     if (fpsEl.hidden) return;

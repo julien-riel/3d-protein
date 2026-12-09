@@ -284,7 +284,7 @@ la foule devient lisible et vole l'attention.
 
 ### 3.7 Ce que fait le code (style 09)
 
-État du socle (`src/style/materials.js`, `src/style/index.js`, `src/style/post.js`, `src/main.js`), à tenir à jour.
+État du socle (`src/style/materials.js`, `src/style/index.js`, `src/style/post.js`, `src/core/engine.js`, `src/main.js`), à tenir à jour.
 
 **Classes de matériau** (`CLASS_PARAMS`). `cap` est le plafond de luminance du centre éclairé, avant le rendu des tons. Il se compare au seuil du bloom, 0,75.
 
@@ -302,7 +302,9 @@ Un genou doux ramène toute surface sous `cap` (ou sous `peak × cap` en comptan
 - `aaPolar` : lisse (spec 0,85, specCap 0,8) ;
 - `ribosome60S` : opacity 0,62 et chromaK 1,5, pour que la pipette lise l'hex malgré la transparence.
 
-L'option `finish: 'matte' | 'smooth'` applique le même fini à n'importe quel rôle.
+L'option `finish: 'matte' | 'smooth'` applique le même fini à n'importe quel rôle. Les options `rim` et `rimAlpha` règlent, objet par objet, l'intensité et l'opacité du liseré de Fresnel (par exemple `rim` 0,3 et `rimAlpha` 0,1 pour l'ARNt vu dans la coupe du ribosome).
+
+**Limite de gamut des couleurs très saturées.** Le rendu des tons ACES désature. Pour afficher un cyan clair et saturé comme la 60S (`#46E0C8`, L 0,82, C 0,131), il faudrait une composante rouge négative avant le rendu des tons. L'inverse d'ACES la ramène à 0, et la chroma affichée plafonne vers 0,09 à 0,10. Relever `chromaK` ne change rien, car la cible part encore plus hors gamut et elle est bornée dès la conversion OKLab → linéaire. Même pour une surface opaque parfaitement calibrée, la couleur la plus proche que l'on peut atteindre avec une lumière positive reste à ΔE 0,032 de l'hex.
 
 **Lueurs** (classe glow : `granuleCore`, `zinc`, `rrna`, `disulfide`, `disulfideHalo`). Le rôle seul fixe le halo, sans dépendre de la taille à l'écran, de la lumière ni de la scène :
 - le corps s'affiche à l'hex du rôle, sous le seuil (`cap` 0,62) ;
@@ -317,9 +319,16 @@ L'option `finish: 'matte' | 'smooth'` applique le même fini à n'importe quel r
 - les classes actor et shell sont en plus désaturées de `desat` 0,4 × flou ;
 - le brouillard, compensé au centre éclairé, couvre au plus 90 % de la couleur, et rien hors foyer.
 
-**Bloom et rendu des tons** (`POST_09`) :
-- bloom `UnrealBloomPass` sur la scène HDR : intensité 0,8, rayon 0,7, seuil 0,75, genou (`smoothWidth`) 0,1, 3 niveaux ;
-- rendu des tons ACES, exposition 1,25.
+**Chaîne de rendu** (`PostPipeline`, une image) :
+1. scène dans une cible MSAA 4×, en demi-flottants, avec texture de profondeur ;
+2. masque des acteurs (liseré d'encre, repère de survol et de sélection) ;
+3. flou de profondeur en deux niveaux :
+   - les petits flous (cercle jusqu'à `DOF_SPLIT` = 4 px du niveau fin) sont collectés à la demi-résolution de l'image, sur un rayon de `DOF_SMALL_R` = 6 px au plus, une prise pour ≈ 5,3 px² ;
+   - les grands flous sont collectés à la résolution CSS / `dofDiv` (2), donc au quart de l'image au pixel ratio 2, sur tout le rayon (`maxBlur` 0,02 de la hauteur), avec une spirale plus serrée (une prise pour ≈ 1,9 px²) pour qu'une petite source vive donne un disque et non une étoile ;
+   - au pixel ratio 1, les deux niveaux sont confondus et un seul est calculé ;
+4. composition net / flou à pleine résolution. Le flou propre d'un point est relu à pleine résolution ; le niveau réduit ne fournit que la couleur et le débord d'un premier plan flou ;
+5. bloom `UnrealBloomPass` sur la scène HDR : intensité 0,8, rayon 0,7, seuil 0,75, genou (`smoothWidth`) 0,1, 5 niveaux (3 au palier « bloom 3 ») ;
+6. étalonnage (liseré, repère, voile, vignette, aberration, grain), puis rendu des tons ACES (exposition 1,25) et sRGB, dans la même passe, vers l'écran. Les lectures du repère ne sont faites que si un objet est survolé ou sélectionné.
 
 **Ordre de dessin des transparents.** Three trie par `renderOrder`, puis par profondeur du centre de la sphère englobante. Pour un `InstancedMesh`, three calcule cette sphère une seule fois, au premier rendu, et ne la met plus à jour. `style.instanced` la remplace par une sphère recalculée des instances à chaque changement de `instanceMatrix` ou de `count`. Sans cela, l'image à l'instant t dépendait de l'instant d'entrée dans le chapitre, ce qui contredisait « le temps commande tout ».
 
@@ -401,14 +410,32 @@ foule, les nucléotides et les acides aminés), 64 Mo de textures, un seul conte
 Mesure du prototype : Apple M5, Chrome, 3420 × 1902 px. Les styles 4, 9 et 10 tiennent 60 i/s.
 Non mesuré sur M1 : à vérifier au premier jalon.
 
+**Mesure du site (socle, décembre)** sur Apple M5, Chrome, 1440 × 900 CSS au pixel ratio 2 (2880 × 1800 px).
+
+Méthode : chaque image est rendue puis suivie d'une attente de la fin du travail du GPU, par la lecture d'un pixel d'une petite cible (`__app.debug.frameTime()`). On prend la médiane sur 120 images. Ce temps varie du simple au double selon l'état d'horloge du GPU : on compare toujours en alternant image par image. On n'utilise pas le minuteur `EXT_disjoint_timer_query`, qui compte aussi l'attente de l'affichage.
+
+| Poste (temps 150, mêmes conditions) | Avant | Après |
+|---|---|---|
+| Scène (MSAA 4×, demi-flottants ; dont ≈ 1,3 ms d'effacement et de résolution) | 3,1 ms | 3,0 ms |
+| Masque des acteurs | 0,5 | 0,5 |
+| Flou de profondeur (cercle de confusion + collecte) | 6,3 | 3,1 (deux niveaux) |
+| Composition net / flou | 0,6 | 0,6 |
+| Bloom | 1,1 | 1,1 |
+| Étalonnage et sortie (rendu des tons) | 2,8 | 0,9 (une passe) |
+| Travail CPU par image (`step`, hors rendu) | 0,3 à 0,9 | idem |
+| **Image entière (médiane)** | **12 à 14 ms** | **8 à 11 ms** |
+
+Chaque passe est mesurée avec une synchronisation avant et après. La somme dépasse donc l'image entière d'environ 0,3 ms par passe.
+
 ### 6.2 Dégradation adaptative
 
-Si la cadence moyenne passe sous 45 i/s pendant 2 s, on applique les paliers dans cet ordre, sans
-jamais remonter pendant une même séquence (pour éviter les oscillations) :
+**Palier de départ.** À la première image, le moteur rend 12 images de la scène de départ, une à une, avec attente du GPU. Il garde la médiane des 8 dernières. Il prend alors le plus grand pixel ratio de la liste dont le coût estimé (proportionnel au nombre de pixels) tient dans 14 ms. Cela dure environ 0,1 à 0,3 s, au lieu d'une descente d'une quinzaine de secondes de lecture saccadée.
+
+**En cours de lecture.** Si la cadence passe sous 55 i/s au palier 0, puis sous 45 i/s aux paliers suivants, pendant 2 s, on applique le palier suivant. On ne remonte jamais pendant une même séquence, pour éviter les oscillations. La qualité ne change jamais en pause ni pendant que l'on glisse la barre de temps (`engine.canAdapt`) : à qualité donnée, l'image à l'instant t ne dépend que de t. Les paliers s'appliquent dans cet ordre :
 
 1. Pixel ratio : 2 → 1,75 → 1,5 → 1,25 → 1.
 2. Bloom à 3 niveaux au lieu de 5.
-3. Profondeur de champ au quart de résolution, avec un rayon maximal réduit.
+3. Grands flous de profondeur au quart de la résolution CSS au lieu de la moitié.
 4. Foule et particules réduites de moitié (les plus lointaines d'abord).
 5. Masque et contours d'encre désactivés **[CHOIX 4/9/10 : sans objet pour 04]**.
 6. Micro-relief désactivé.

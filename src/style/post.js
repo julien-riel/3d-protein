@@ -1,12 +1,12 @@
 // Post-traitement de la variante 09 (porté de art-directions/js/post.js) :
-//   scène (MSAA + texture de profondeur) -> cercle de confusion (demi-résolution) -> bokeh (demi-résolution)
+//   scène (MSAA + texture de profondeur) -> cercle de confusion + bokeh, en deux niveaux : petits flous à la
+//   demi-résolution de l'image, grands flous à la demi-résolution CSS (dès que le pixel ratio dépasse 1)
 //   -> composition net/flou -> bloom -> étalonnage (liseré d'encre masqué, voile, vignette, aberration, grain)
-//   -> OutputPass (ACES + sRGB).
+//   et rendu des tons (ACES + sRGB) vers l'écran, en une passe.
 // Le plan focal est une distance en espace vue, fournie à chaque image par le moteur.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { acesInverse, hexToSrgb, srgbToLinear } from './color.js';
 
 /** Réglages 09 (§3.5, §3.6). */
@@ -20,6 +20,11 @@ export const POST_09 = Object.freeze({
     chroma: 0.25, vignette: 0.5, vigColor: '#010812', grain: 0.032, highlightColor: '#FFD166',
   },
 });
+
+// Flou de profondeur en deux niveaux (pixels du niveau fin) : au-delà de DOF_SPLIT, le niveau réduit ;
+// le niveau fin ne collecte que jusqu'à DOF_SMALL_R (au-delà, ses prises ne servent qu'aux grands flous).
+const DOF_SPLIT = 4;
+const DOF_SMALL_R = 6;
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -39,11 +44,15 @@ float cocAt(float z) {
 
 const PREPASS_FRAG = /* glsl */`
 uniform sampler2D tColor, tDepth;
+uniform vec2 uSrcTexel; // texel de la scène × (réduction de la passe) / 4
 varying vec2 vUv;
 ${DEPTH_FN}
 ${COC_FN}
 void main() {
-  vec3 c = texture2D(tColor, vUv).rgb;
+  // moyenne de la zone couverte (4 lectures bilinéaires) : pas de scintillement quand la passe est 4 fois
+  // plus petite que la scène ; à 2, identique à une lecture au centre
+  vec3 c = 0.25 * (texture2D(tColor, vUv + uSrcTexel * vec2(-1.0, -1.0)).rgb + texture2D(tColor, vUv + uSrcTexel * vec2(1.0, -1.0)).rgb
+    + texture2D(tColor, vUv + uSrcTexel * vec2(-1.0, 1.0)).rgb + texture2D(tColor, vUv + uSrcTexel * vec2(1.0, 1.0)).rgb);
   float z = linZ(texture2D(tDepth, vUv).x);
   gl_FragColor = vec4(c, cocAt(z));
 }`;
@@ -52,10 +61,11 @@ void main() {
 const GATHER_FRAG = /* glsl */`
 uniform sampler2D tPre;
 uniform vec2 uTexel;
-uniform float uMaxR;
+uniform float uMaxR, uRLim, uOwnA;
 varying vec2 vUv;
 const float GOLDEN = 2.39996323;
-const float RAD_SCALE = 0.85;
+// RAD_SCALE (define) : pas de la spirale, une prise pour ≈ 2π × RAD_SCALE pixels² ; 0,85 au niveau fin, plus
+// serré au niveau réduit, où une petite source vive ne couvre qu'un pixel (sinon une étoile au lieu d'un disque)
 void main() {
   vec4 c0 = texture2D(tPre, vUv);
   float cs = c0.a, cc = abs(cs);
@@ -63,7 +73,7 @@ void main() {
   float tot = 1.0, nearCov = 0.0;
   float r = RAD_SCALE, ang = 0.0;
   for (int i = 0; i < 200; i++) {
-    if (r >= uMaxR) break;
+    if (r >= uRLim) break;
     vec4 s = texture2D(tPre, vUv + vec2(cos(ang), sin(ang)) * uTexel * r);
     float ss = abs(s.a);
     if (s.a > cs) ss = min(ss, cc * 2.0);           // le fond ne bave pas sur un premier plan plus net
@@ -74,12 +84,15 @@ void main() {
     ang += GOLDEN;
     r += RAD_SCALE / r;
   }
-  gl_FragColor = vec4(col / tot, max(cc, nearCov));
+  // alpha : flou propre et débord d'un premier plan flou ; niveau des grands flous (uOwnA = 0) : débord seul
+  // (le flou propre est relu en pleine résolution), sinon l'interpolation de la passe réduite rognerait le
+  // bord des objets nets
+  gl_FragColor = vec4(col / tot, max(cc * uOwnA, nearCov));
 }`;
 
 const COMPOSITE_FRAG = /* glsl */`
-uniform sampler2D tSharp, tBlur, tDepth;
-uniform float uDof, uCocScale;
+uniform sampler2D tSharp, tBlur, tBlurL, tDepth;
+uniform float uDof, uCocScale, uSplit, uLScale;
 varying vec2 vUv;
 ${DEPTH_FN}
 ${COC_FN}
@@ -88,8 +101,15 @@ void main() {
   vec3 col = sharp;
   if (uDof > 0.5) {
     float z = linZ(texture2D(tDepth, vUv).x);
+    float c = abs(cocAt(z));
     vec4 b = texture2D(tBlur, vUv);
-    float w = smoothstep(0.35, 1.4, max(abs(cocAt(z)), b.a) * uCocScale);
+    if (uSplit > 0.0) {
+      // grands flous (au-delà de uSplit pixels de la passe fine) : niveau réduit ; débord converti
+      vec4 bl = texture2D(tBlurL, vUv);
+      float nl = bl.a * uLScale;
+      b = vec4(mix(b.rgb, bl.rgb, smoothstep(uSplit - 1.0, uSplit, max(c, nl))), max(b.a, nl));
+    }
+    float w = smoothstep(0.35, 1.4, max(c, b.a) * uCocScale);
     col = mix(sharp, b.rgb, w);
   }
   gl_FragColor = vec4(col, 1.0);
@@ -168,6 +188,9 @@ void main() {
     col += n * uGrain * (0.25 + sqrt(max(lum(col), 0.0)));
   }
   gl_FragColor = vec4(max(col, 0.0), 1.0);
+  // rendu des tons (ACES, exposition du renderer) et sRGB : ajoutés par three, rendu vers l'écran
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
 // Masque des acteurs (blanc = acteur qui peut recevoir le liseré, noir = décor), avec occlusion.
@@ -193,8 +216,9 @@ export class PostPipeline {
     this.sceneRT = new THREE.WebGLRenderTarget(1, 1, { ...hf, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
     this.halfA = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
     this.halfB = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
+    this.lowA = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false }); // niveau des grands flous
+    this.lowB = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
     this.fullA = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
-    this.fullB = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
     this.maskRT = new THREE.WebGLRenderTarget(1, 1);
     this.maskOn = maskMaterial(1);
     this.maskOff = maskMaterial(0);
@@ -208,13 +232,24 @@ export class PostPipeline {
       uCocScale: { value: 1 },
     };
     this.shared = shared;
-    const mat = (frag, uniforms) => new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: frag, uniforms: { ...uniforms, ...shared },
+    // own : uniformes propres au niveau des grands flous (résolution et rayon maximal en pixels de ce niveau)
+    const mat = (frag, uniforms, own = {}) => new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: frag, uniforms: { ...uniforms, ...shared, ...own },
       depthTest: false, depthWrite: false,
     });
-    this.preMat = mat(PREPASS_FRAG, { tColor: { value: null }, tDepth: { value: null } });
-    this.gatherMat = mat(GATHER_FRAG, { tPre: { value: null }, uTexel: { value: new THREE.Vector2() } });
-    this.compMat = mat(COMPOSITE_FRAG, { tSharp: { value: null }, tBlur: { value: null }, tDepth: { value: null }, uDof: { value: 1 } });
+    this.low = { uHalfH: { value: 250 }, uMaxR: { value: 9 } };
+    const pre = () => ({ tColor: { value: null }, tDepth: { value: null }, uSrcTexel: { value: new THREE.Vector2() } });
+    const gather = (ownA) => ({ tPre: { value: null }, uTexel: { value: new THREE.Vector2() }, uRLim: { value: 18 }, uOwnA: { value: ownA } });
+    this.preMat = mat(PREPASS_FRAG, pre());
+    this.gatherMat = mat(GATHER_FRAG, gather(1));
+    this.gatherMat.defines = { RAD_SCALE: '0.85' };
+    this.preLowMat = mat(PREPASS_FRAG, pre(), this.low);
+    this.gatherLowMat = mat(GATHER_FRAG, gather(0), this.low);
+    this.gatherLowMat.defines = { RAD_SCALE: '0.3' };
+    this.compMat = mat(COMPOSITE_FRAG, {
+      tSharp: { value: null }, tBlur: { value: null }, tBlurL: { value: null }, tDepth: { value: null }, uDof: { value: 1 },
+      uSplit: { value: 0 }, uLScale: { value: 1 },
+    });
     const g = settings.grade;
     this.gradeMat = mat(GRADE_FRAG, {
       tColor: { value: null }, tDepth: { value: null }, tMask: { value: null },
@@ -225,34 +260,53 @@ export class PostPipeline {
       uGrain: { value: g.grain }, uVeil: { value: 0 }, uVeilColor: { value: new THREE.Color() },
       uHlOn: { value: 0 }, uHlWidth: { value: 2 }, uHlColor: { value: new THREE.Color(...acesInverse(srgbToLinear(hexToSrgb(g.highlightColor)), settings.exposure)) },
     });
+    this.gradeMat.toneMapped = true; // seule passe rendue vers l'écran : rendu des tons et sRGB
+    for (const m of [this.preMat, this.gatherMat, this.preLowMat, this.gatherLowMat, this.compMat]) m.toneMapped = false;
     this.quad = new FullScreenQuad(this.preMat);
-    this.output = new OutputPass();
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), settings.bloom.strength, settings.bloom.radius, settings.bloom.threshold);
     // genou doux du seuil : la contribution au halo monte de 0 à 1 entre seuil et seuil + knee
     this.bloom.highPassUniforms.smoothWidth.value = settings.bloom.knee ?? 0.01;
     this.size = new THREE.Vector2(1, 1);
     // Qualité (§6.2) : réglée par le moteur, ne remonte jamais.
-    this.dofScale = 2;     // 2 = demi-résolution, 4 = quart
+    this.dofDiv = 2;       // grands flous à 1/dofDiv de la résolution CSS (2, puis 4 au palier « dof 1/4 »)
+    this.dpr = 1;
     this.outlineOn = true;
   }
 
-  setSize(w, h) {
+  /**
+   * @param {number} w  largeur en pixels de l'image ; h : hauteur
+   * @param {number} [dpr]  pixel ratio : les grands flous sont calculés à 1/dofDiv de la résolution CSS
+   */
+  setSize(w, h, dpr = this.dpr) {
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
     this.size.set(w, h);
+    this.dpr = dpr;
     this.sceneRT.setSize(w, h);
     this.fullA.setSize(w, h);
-    this.fullB.setSize(w, h);
     this.maskRT.setSize(w, h);
-    const hw = Math.max(1, Math.round(w / this.dofScale)), hh = Math.max(1, Math.round(h / this.dofScale));
+    // niveau fin : demi-résolution de l'image (référence des seuils de netteté, en pixels de ce niveau)
+    const hw = Math.max(1, Math.round(w / 2)), hh = Math.max(1, Math.round(h / 2));
     this.halfA.setSize(hw, hh);
     this.halfB.setSize(hw, hh);
+    this.preMat.uniforms.uSrcTexel.value.set(0.5 / w, 0.5 / h);
     this.gatherMat.uniforms.uTexel.value.set(1 / hw, 1 / hh);
     this.shared.uHalfH.value = hh;
-    // les seuils de netteté restent exprimés en pixels de demi-résolution
-    this.shared.uCocScale.value = this.dofScale / 2;
+    this.shared.uCocScale.value = 1;
+    // niveau des grands flous : un flou large n'a pas de détail ; sa collecte coûte (pixel ratio)^4 au niveau
+    // fin (pixels × prises sur le rayon maximal), d'où un niveau à la résolution CSS / dofDiv
+    const sL = this.dofDiv * Math.max(1, dpr);
+    this.split = sL > 2.01;
+    const lw = this.split ? Math.max(1, Math.round(w / sL)) : 1, lh = this.split ? Math.max(1, Math.round(h / sL)) : 1;
+    this.lowA.setSize(lw, lh);
+    this.lowB.setSize(lw, lh);
+    this.lowScale = sL / 2; // pixels du niveau réduit -> pixels du niveau fin
+    this.preLowMat.uniforms.uSrcTexel.value.set(sL / 4 / w, sL / 4 / h);
+    this.gatherLowMat.uniforms.uTexel.value.set(1 / lw, 1 / lh);
+    this.low.uHalfH.value = lh;
+    this.compMat.uniforms.uSplit.value = this.split ? DOF_SPLIT : 0;
+    this.compMat.uniforms.uLScale.value = this.lowScale;
     this.gradeMat.uniforms.uRes.value.set(w, h);
     this.bloom.setSize(w, h);
-    this.output.setSize(w, h);
   }
 
   /** Bloom à 3 niveaux au lieu de 5 (palier 2). */
@@ -261,9 +315,9 @@ export class PostPipeline {
     for (let i = 3; i < this.bloom.bloomTintColors.length; i++) this.bloom.bloomTintColors[i].set(0, 0, 0);
   }
 
-  /** Profondeur de champ au quart de résolution, rayon maximal réduit (palier 3). */
+  /** Grands flous de profondeur au quart de la résolution CSS (palier 3). */
   quarterDof() {
-    this.dofScale = 4;
+    this.dofDiv = 4;
     this.setSize(this.size.x, this.size.y);
   }
 
@@ -278,7 +332,12 @@ export class PostPipeline {
     s.uNear.value = camera.near;
     s.uFar.value = camera.far;
     s.uFocus.value = focus;
-    s.uMaxR.value = Math.min(18 / (this.dofScale / 2), Math.max(2, this.settings.dof.maxBlur * s.uHalfH.value));
+    const maxR = (hh, k) => Math.min(18 / k, Math.max(2, this.settings.dof.maxBlur * hh));
+    s.uMaxR.value = maxR(s.uHalfH.value, 1);
+    this.low.uMaxR.value = maxR(this.low.uHalfH.value, this.lowScale);
+    // niveau fin : rayon complet sans niveau réduit ; sinon petits flous seulement (le reste vient du niveau réduit)
+    this.gatherMat.uniforms.uRLim.value = this.split ? Math.min(s.uMaxR.value, DOF_SMALL_R) : s.uMaxR.value;
+    this.gatherLowMat.uniforms.uRLim.value = this.low.uMaxR.value;
 
     // 1. scène -> cible MSAA avec texture de profondeur
     r.setRenderTarget(this.sceneRT);
@@ -287,13 +346,14 @@ export class PostPipeline {
     r.render(scene, camera);
     r.autoClear = true;
 
-    // 1b. masque des acteurs (liseré d'encre)
+    // 1b. masque des acteurs (liseré d'encre, repère de survol ou de sélection)
     const outline = this.outlineOn && this.settings.grade.outline > 0;
     let highlight = false;
-    if (!outline) scene.traverseVisible((o) => { if (o.material?.uniforms?.uHighlight?.value > 0) highlight = true; });
+    scene.traverseVisible((o) => { if (o.material?.uniforms?.uHighlight?.value > 0) highlight = true; });
     if (outline || highlight) this._renderMask(scene, camera);
     this.gradeMat.uniforms.uOutlineOn.value = outline ? 1 : 0;
-    this.gradeMat.uniforms.uHlOn.value = outline || highlight ? 1 : 0;
+    // les 16 lectures du repère seulement s'il y a un objet survolé ou sélectionné
+    this.gradeMat.uniforms.uHlOn.value = highlight ? 1 : 0;
 
     const depth = this.sceneRT.depthTexture;
     // 2. cercle de confusion, 3. bokeh
@@ -304,16 +364,26 @@ export class PostPipeline {
     this.gatherMat.uniforms.tPre.value = this.halfA.texture;
     q.material = this.gatherMat;
     r.setRenderTarget(this.halfB); q.render(r);
+    if (this.split) {
+      this.preLowMat.uniforms.tColor.value = this.sceneRT.texture;
+      this.preLowMat.uniforms.tDepth.value = depth;
+      q.material = this.preLowMat;
+      r.setRenderTarget(this.lowA); q.render(r);
+      this.gatherLowMat.uniforms.tPre.value = this.lowA.texture;
+      q.material = this.gatherLowMat;
+      r.setRenderTarget(this.lowB); q.render(r);
+    }
     // 4. composition net / flou
     const cu = this.compMat.uniforms;
     cu.tSharp.value = this.sceneRT.texture;
     cu.tBlur.value = this.halfB.texture;
+    cu.tBlurL.value = this.lowB.texture;
     cu.tDepth.value = depth;
     q.material = this.compMat;
     r.setRenderTarget(this.fullA); q.render(r);
     // 5. bloom (ajouté sur fullA)
     this.bloom.render(r, null, this.fullA, 0, false);
-    // 6. étalonnage
+    // 6. étalonnage, rendu des tons et sRGB, vers l'écran
     const gu = this.gradeMat.uniforms;
     gu.tColor.value = this.fullA.texture;
     gu.tDepth.value = depth;
@@ -323,10 +393,7 @@ export class PostPipeline {
     gu.uVeil.value = veil;
     if (veilColor) gu.uVeilColor.value.copy(veilColor);
     q.material = this.gradeMat;
-    r.setRenderTarget(this.fullB); q.render(r);
-    // 7. rendu des tons + sRGB vers l'écran
-    this.output.renderToScreen = true;
-    this.output.render(r, null, this.fullB);
+    r.setRenderTarget(null); q.render(r);
   }
 
   _renderMask(scene, camera) {
@@ -366,10 +433,9 @@ export class PostPipeline {
 
   dispose() {
     for (const m of this._hlMasks?.values() ?? []) m.dispose();
-    for (const rt of [this.sceneRT, this.halfA, this.halfB, this.fullA, this.fullB, this.maskRT]) rt.dispose();
+    for (const rt of [this.sceneRT, this.halfA, this.halfB, this.lowA, this.lowB, this.fullA, this.maskRT]) rt.dispose();
     this.bloom.dispose();
-    this.output.dispose();
     this.quad.dispose();
-    for (const m of [this.preMat, this.gatherMat, this.compMat, this.gradeMat, this.maskOn, this.maskOff]) m.dispose();
+    for (const m of [this.preMat, this.gatherMat, this.preLowMat, this.gatherLowMat, this.compMat, this.gradeMat, this.maskOn, this.maskOff]) m.dispose();
   }
 }
