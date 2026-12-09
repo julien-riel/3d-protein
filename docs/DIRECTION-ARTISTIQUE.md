@@ -8,10 +8,9 @@ de revue esthétique à appliquer à chaque jalon.
 scientifique* (03 : lisibilité des silhouettes, aplats) et du *MEB colorisé* (02 : micro-relief, bords
 éclairés, décor désaturé). Les prototypes sont dans `art-directions/` (styles 4, 9 et 10).
 
-> **[CHOIX 4/9/10]** Ce marqueur signale chaque paramètre qui dépend du choix final entre
-> 04 *Gelée pure*, 09 *Synthèse douce* et 10 *Synthèse marquée*. Tant que le choix n'est pas fait,
-> on construit avec les valeurs de **09**, le compromis, et on garde les trois réglages dans la
-> configuration du site.
+> **Décision du commanditaire (9 décembre 2026) : la 09, *Synthèse douce*, est retenue.**
+> Partout où le marqueur **[CHOIX 4/9/10]** apparaît, ce sont les valeurs de **09** qui s'appliquent.
+> Les réglages 04 et 10 ne sont pas portés dans le site.
 
 ---
 
