@@ -8,7 +8,7 @@ export default {
       title: 'La cellule β',
       where: 'Vue d’ensemble de la cellule β',
       essential: 'La cellule β détecte une glycémie élevée. Elle libère l’insuline déjà stockée et relance la fabrication pour reconstituer ses stocks.',
-      more: 'À court terme, le glucose augmente surtout la traduction des ARNm d’insuline déjà présents ; la quantité d’ARNm n’augmente qu’à plus long terme. La cellule β humaine exprime surtout GLUT1 et GLUT3, pas GLUT2 comme chez la souris.',
+      more: 'À court terme, le glucose augmente surtout la traduction des ARNm d’insuline déjà présents ; la quantité d’ARNm n’augmente qu’à plus long terme (données de rongeurs). Dans la cellule β humaine, GLUT1 et GLUT3 semblent plus importants que GLUT2, le transporteur principal chez la souris.',
     },
     transcription: {
       title: 'Transcription',
@@ -20,12 +20,12 @@ export default {
       title: 'Maturation du pré-ARNm',
       where: 'Noyau',
       essential: 'Le pré-ARNm est modifié avant de quitter le noyau. Il reçoit une coiffe en 5′ et une queue poly(A) en 3′, et ses introns sont retirés pour ne garder que les exons.',
-      more: 'L’intron n’est pas découpé par des « ciseaux » isolés : il est excisé sous forme de lasso par le splicéosome. Coiffe, épissage et queue poly(A) se font pendant que la polymérase transcrit.',
+      more: 'L’intron n’est pas découpé par des « ciseaux » isolés : il est excisé sous forme de lasso par le splicéosome. Coiffe, épissage et queue poly(A) se font en grande partie pendant que la polymérase transcrit.',
     },
     export: {
       title: 'Export par le pore nucléaire',
       where: 'Pore nucléaire',
-      essential: 'Seul l’ARNm sort du noyau, par les pores nucléaires. L’ADN ne sort jamais.',
+      essential: 'L’ADN ne sort jamais du noyau : c’est une copie du gène, l’ARNm, qui en sort par les pores nucléaires.',
       more: 'L’ARNm traverse le pore empaqueté en ribonucléoprotéine compacte (mRNP), pas nu et étiré. Le récepteur d’export NXF1–NXT1 lui fait franchir le pore, indépendamment de Ran-GTP.',
     },
     trnaCharging: {
@@ -37,38 +37,38 @@ export default {
     initiation: {
       title: 'Initiation de la traduction',
       where: 'Cytoplasme',
-      essential: 'Le ribosome lit l’ARNm par codons de 3 nucléotides, de 5′ vers 3′.',
-      more: 'La petite sous-unité balaie la région non traduite de 5′ vers 3′ jusqu’au premier AUG ; la grande sous-unité s’associe alors, avec l’ARNt initiateur (Met-ARNtᵢ) dans le site P.',
+      essential: 'Le ribosome s’assemble sur l’ARNm au premier codon AUG : la lecture commence là, codon par codon (3 nucléotides), de 5′ vers 3′.',
+      more: 'La petite sous-unité, déjà porteuse de l’ARNt initiateur (Met-ARNtᵢ), se fixe près de la coiffe puis balaie la région 5′ non traduite (5′UTR) de 5′ vers 3′ jusqu’au premier AUG ; la grande sous-unité s’associe alors, et le ribosome complet (80S) porte l’ARNt initiateur dans son site P.',
     },
     elongation: {
       title: 'Élongation',
       where: 'Cytoplasme',
       essential: 'Chaque codon est reconnu par l’anticodon d’un ARNt chargé. La protéine se construit de l’extrémité N vers l’extrémité C, du premier AUG jusqu’au codon stop.',
-      more: 'La liaison peptidique est catalysée par l’ARN ribosomique : le ribosome est un ribozyme. De nombreux ARNt incorrects sont essayés et rejetés avant que le bon soit accepté.',
+      more: 'La liaison peptidique est catalysée par l’ARN ribosomique : le ribosome est un ribozyme. De nombreux ARNt incorrects sont essayés et rejetés avant que le bon soit accepté. Vers le 55e–65e codon (valeur déduite), le peptide signal sort du ribosome : la suite de l’élongation se déroule contre le RE.',
     },
     erTargeting: {
       title: 'Adressage au RE',
       where: 'Membrane du RE',
       essential: 'L’insuline doit sortir de la cellule. Le début de la protéine porte une « étiquette d’adresse », le peptide signal, qui conduit le ribosome jusqu’au RE.',
-      more: 'La voie de la SRP, pendant la traduction, n’est pas la seule : une partie des préproinsulines entre dans le RE après la traduction, par une voie qui dépend de Sec62.',
+      more: 'Quand le peptide signal sort du ribosome (vers le 55e–65e codon, valeur déduite), la SRP le reconnaît et le ribosome s’arrime au translocon Sec61 ; l’élongation se poursuit jusqu’au codon 110 et la chaîne entre dans le RE à mesure qu’elle s’allonge. Cette voie de la SRP, pendant la traduction, n’est pas la seule : une partie des préproinsulines entre dans le RE après la traduction, par une voie qui dépend de Sec62.',
     },
     termination: {
       title: 'Terminaison',
-      where: 'Réticulum endoplasmique',
-      essential: 'Aucun ARNt ne reconnaît le codon stop. La chaîne traverse la membrane par un canal protéique (Sec61), puis l’étiquette est coupée.',
+      where: 'Face cytosolique du RE, puis lumière du RE',
+      essential: 'Quand le codon stop arrive dans le ribosome, aucun ARNt ne le reconnaît : c’est une protéine, le facteur de terminaison, qui libère la chaîne. Celle-ci a traversé la membrane par un canal protéique (Sec61), puis son étiquette d’adresse est coupée.',
       more: 'Le codon stop est reconnu par un facteur de terminaison protéique, eRF1. Le peptide signal est coupé côté lumière du RE par la signal peptidase, jamais par le ribosome : il reste la proinsuline.',
     },
     folding: {
       title: 'Repliement',
       where: 'Lumière du RE',
       essential: 'La chaîne se replie en 3D dans le RE. Des ponts disulfure entre cystéines verrouillent la forme.',
-      more: 'Trois ponts disulfure se forment, B7–A7, B19–A20 et A6–A11, avec l’aide de la PDI. Aucune structure de la proinsuline native n’existe : le repliement montré est stylisé.',
+      more: 'Trois ponts disulfure se forment, B7–A7, B19–A20 et A6–A11, avec l’aide de la PDI. Aucune structure expérimentale de la proinsuline native n’a été déterminée (elle ne cristallise pas ; la structure RMN 2KQP est celle d’un analogue) : le repliement montré est stylisé.',
     },
     finalMaturation: {
       title: 'Maturation finale',
       where: 'Golgi et granules de sécrétion',
       essential: 'La proinsuline est emballée dans des granules. Des enzymes y découpent le peptide C et laissent les chaînes A et B reliées par leurs ponts disulfure : c’est l’insuline.',
-      more: 'Chez l’humain, PC1/3 coupe aux deux jonctions, B/C d’abord puis C/A, et la carboxypeptidase E retire ensuite les acides aminés basiques. PC2, enzyme du modèle des rongeurs, est contestée chez l’humain.',
+      more: 'Chez l’humain, PC1/3 coupe aux deux jonctions, B/C d’abord puis C/A, et la carboxypeptidase E retire ensuite les acides aminés basiques. Le rôle de PC2, établi chez la souris, est contesté chez l’humain.',
     },
 
     // Fiches des formes provisoires (glossaire, SCIENCE.md §8).
@@ -79,7 +79,7 @@ export default {
       },
       nucleus: {
         name: 'Noyau',
-        summary: 'Compartiment qui contient l’ADN. Seul l’ARNm en sort, par les pores nucléaires ; l’ADN ne sort jamais.',
+        summary: 'Compartiment qui contient l’ADN. L’ADN n’en sort jamais ; l’ARNm, copie du gène, en sort par les pores nucléaires.',
       },
       rnaPolII: {
         name: 'ARN polymérase II',
@@ -118,11 +118,11 @@ export default {
       },
       ribosome40S: {
         name: 'Ribosome, petite sous-unité (40S)',
-        summary: 'Machine d’ARN et de protéines (sous-unités 40S + 60S = 80S) qui traduit l’ARNm.',
+        summary: 'Petite sous-unité : elle se fixe sur l’ARNm, le balaie et y repère le codon AUG.',
       },
       ribosome60S: {
         name: 'Ribosome, grande sous-unité (60S)',
-        summary: 'Machine d’ARN et de protéines (sous-unités 40S + 60S = 80S) qui traduit l’ARNm.',
+        summary: 'Grande sous-unité : elle porte le centre peptidyl-transférase, fait d’ARN ribosomique, qui forme les liaisons peptidiques.',
       },
       srp: {
         name: 'Particule de reconnaissance du signal (SRP)',

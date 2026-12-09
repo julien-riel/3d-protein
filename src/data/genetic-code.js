@@ -158,19 +158,49 @@ export function isStopCodon(codon) {
   return translate(codon) === STOP;
 }
 
+/** Comportements possibles devant un codon final incomplet (1 ou 2 nt restants). */
+export const INCOMPLETE_CODON = Object.freeze({ IGNORE: 'ignore', THROW: 'throw' });
+
 /**
- * Traduit un ARN 5'→3' codon par codon à partir de `start` (indice 0).
- * S'arrête après le premier stop si `stopAtStop` (le stop est inclus sous forme '*').
+ * Lecture codon par codon d'un ARN 5'→3' à partir de `start` (indice 0), avec le détail de la lecture.
+ * Ne cherche pas d'AUG : la lecture commence exactement à `start`.
+ * Renvoie { protein, stopped, remainder } :
+ * - protein : acides aminés en code 1 lettre, le stop inclus sous forme '*' s'il a été lu ;
+ * - stopped : true si la lecture s'est arrêtée sur un codon stop (avec `stopAtStop`) ;
+ * - remainder : nucléotides en fin de lecture qui ne forment pas un codon complet ('' si aucun ;
+ *   toujours '' quand la lecture s'arrête sur un stop).
+ * `incomplete` : INCOMPLETE_CODON.IGNORE (défaut : le reste est rendu dans `remainder`, sans erreur)
+ * ou INCOMPLETE_CODON.THROW (RangeError si un reste de 1 ou 2 nt subsiste).
  */
-export function translateSequence(rna, { start = 0, stopAtStop = true } = {}) {
-  assertRna(rna, 'translateSequence');
-  let out = '';
-  for (let i = start; i + 3 <= rna.length; i += 3) {
-    const aa = GENETIC_CODE[rna.slice(i, i + 3)];
-    out += aa;
-    if (stopAtStop && aa === STOP) break;
+export function readCodons(rna, { start = 0, stopAtStop = true, incomplete = INCOMPLETE_CODON.IGNORE } = {}) {
+  assertRna(rna, 'readCodons');
+  if (!Number.isInteger(start) || start < 0) throw new RangeError(`readCodons : indice de départ entier ≥ 0 attendu, reçu « ${start} »`);
+  if (!Object.values(INCOMPLETE_CODON).includes(incomplete)) {
+    throw new RangeError(`readCodons : option incomplete inconnue « ${incomplete} »`);
   }
-  return out;
+  let protein = '';
+  let i = start;
+  for (; i + 3 <= rna.length; i += 3) {
+    const aa = GENETIC_CODE[rna.slice(i, i + 3)];
+    protein += aa;
+    if (stopAtStop && aa === STOP) return { protein, stopped: true, remainder: '' };
+  }
+  const remainder = rna.slice(Math.min(i, rna.length));
+  if (remainder && incomplete === INCOMPLETE_CODON.THROW) {
+    throw new RangeError(`readCodons : codon final incomplet « ${remainder} » (${remainder.length} nt)`);
+  }
+  return { protein, stopped: false, remainder };
+}
+
+/**
+ * Traduit un ARN 5'→3' codon par codon à partir de `start` (indice 0) et renvoie la seule chaîne protéique.
+ * S'arrête après le premier stop si `stopAtStop` (le stop est inclus sous forme '*').
+ * Codon final incomplet : ignoré par défaut (les 1 ou 2 nt restants ne sont pas traduits) ;
+ * avec { incomplete: INCOMPLETE_CODON.THROW }, lève une RangeError. Pour connaître le reste, voir readCodons.
+ */
+export function translateSequence(rna, { start = 0, stopAtStop = true, incomplete = INCOMPLETE_CODON.IGNORE } = {}) {
+  assertRna(rna, 'translateSequence');
+  return readCodons(rna, { start, stopAtStop, incomplete }).protein;
 }
 
 // Codes 3 lettres → 1 lettre (pour codonsFor).
@@ -182,6 +212,7 @@ const THREE_TO_ONE = Object.freeze({
 
 /** Codons ARN qui codent `aa` (code 1 lettre, code 3 lettres, ou '*' / 'Stop'). */
 export function codonsFor(aa) {
+  if (typeof aa !== 'string' || aa.length === 0) throw new RangeError(`codonsFor : acide aminé inconnu « ${aa} »`);
   const one = aa.length === 1 ? aa.toUpperCase() : THREE_TO_ONE[aa[0].toUpperCase() + aa.slice(1).toLowerCase()];
   if (!one) throw new RangeError(`codonsFor : acide aminé inconnu « ${aa} »`);
   const list = CODONS.filter((c) => GENETIC_CODE[c] === one);
@@ -193,8 +224,12 @@ export function codonsFor(aa) {
  * Anticodon strictement complémentaire d'un codon, écrit 5'→3'.
  * Simplification : ignore l'appariement bancal (wobble) et les bases modifiées des ARNt réels.
  * Codon 5'-AUG-3' → anticodon 5'-CAU-3'.
+ * Renvoie null pour un codon stop (UAA, UAG, UGA) : aucun ARNt ne le lit, c'est une protéine,
+ * le facteur de terminaison eRF1, qui le reconnaît (docs/SCIENCE.md §3 étape 5c, §6 n° 11).
  */
 export function anticodonFor(codon) {
   assertRna(codon, 'anticodonFor');
+  if (codon.length !== 3) throw new RangeError(`anticodonFor : codon de 3 nt attendu, reçu « ${codon} »`);
+  if (isStopCodon(codon)) return null;
   return reverse(complementRna(codon));
 }

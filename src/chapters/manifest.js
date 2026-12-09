@@ -10,7 +10,9 @@ export const CHAPTER_MANIFEST = [
   { id: 'initiation', duration: 22, place: 'cytoplasm' },
   { id: 'elongation', duration: 32, place: 'cytoplasm' },
   { id: 'erTargeting', duration: 26, place: 'cytoplasm' },
-  { id: 'termination', duration: 22, place: 'erLumen' },
+  // La terminaison a lieu dans le ribosome, côté cytosol contre le RE ; seule la coupure du peptide signal
+  // par la signal peptidase se passe côté lumière (docs/SCIENCE.md §3 étapes 5c et 6).
+  { id: 'termination', duration: 22, place: [[0, 'cytoplasm'], [0.6, 'erLumen']] },
   { id: 'folding', duration: 26, place: 'erLumen' },
   { id: 'finalMaturation', duration: 34, place: [[0, 'golgi'], [0.5, 'granule']] },
 ];

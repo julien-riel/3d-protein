@@ -1,7 +1,7 @@
 // Ordres de grandeur chiffrés de docs/SCIENCE.md que l'animation peut afficher.
 //
 // Chaque fait : id ; key (libellé i18n) ; une seule forme de valeur parmi
-//   value (nombre), range ([min, max]) ou dims ([a, b, c] pour des dimensions) ;
+//   value (nombre), range ([min, max]) ou dims ([a, b] ou [a, b, c] pour des dimensions) ;
 // unit (identifiant, null pour un nombre sans unité) et unitKey ;
 // qualifier : 'approx' (≈), 'exact', 'lt' (<), 'upTo' (≤, « jusqu'à »), 'atLeast' (≥) ;
 // section : renvoi à docs/SCIENCE.md ; source : référence citée par le dossier ;
@@ -37,12 +37,12 @@ const CAVEATS = [
 export const CAVEAT_KEYS = Object.freeze(Object.fromEntries(CAVEATS.map((c) => [c, `data.caveat.${c}`])));
 
 // [id, valeur, unité, qualifier, section, source, verified, caveat]
-// valeur : nombre, { range: [a, b] } ou { dims: [a, b, c] }
+// valeur : nombre, { range: [a, b] } ou { dims: [a, b] | [a, b, c] }
 const RAW = [
   // Cellule β et glucose (§0, §3 étape 0)
   ['glucoseTranslationFold1h', 6, 'fold', 'approx', '§0 point 1 ; §3 étape 0', 'PMID 12928442 ; PMID 6985712', true, 'rodentData'],
   ['glucoseMrnaFold24h', 2, 'fold', 'approx', '§0 point 1 ; §3 étape 0', 'PMID 12928442 ; PMID 6985712 ; PMID 8522057', true, 'rodentData'],
-  ['secretedFromOldStores', 80, 'percent', 'approx', '§0 point 1 ; §3 étape 0', 'PMID 30230185', true, null],
+  ['secretedFromOldStores', 80, 'percent', 'approx', '§0 point 1 ; §3 étape 0', 'PMID 30230185', true, 'citedViaReview'],
   ['preproinsulinSynthesisRate', 6000, 'moleculesPerS', 'approx', '§3 étape 0 ; §5.3', 'PMID 30230185', true, 'citedViaReview'],
   ['betaCellDiameter', { range: [10, 15] }, 'um', 'approx', '§3 étape 0 ; §5.1', null, false, null],
   ['nucleusDiameter', { range: [5, 10] }, 'um', 'approx', '§5.1', null, false, null],
@@ -63,7 +63,9 @@ const RAW = [
   ['capAddedAtLength', { range: [20, 30] }, 'nt', 'approx', '§3 étape 2', null, false, null],
   ['ejcUpstreamOfJunction', { range: [20, 24] }, 'nt', 'approx', '§3 étape 2', null, false, null],
   ['cleavageAfterPolyASignal', { range: [10, 30] }, 'nt', 'approx', '§3 étapes 1 et 2', 'Wikipédia « Polyadenylation » (Liu 2006)', true, 'secondarySource'],
+  // Longueur à l'ajout dans le noyau ; à l'équilibre, la queue est bien plus courte (fait suivant).
   ['polyATailLength', 250, 'nt', 'approx', '§3 étape 2', 'Wikipédia « Polyadenylation » (Wahle 1995 ; Viphakone 2008)', true, 'secondarySource'],
+  ['polyATailMedianSteadyState', { range: [67, 96] }, 'nt', 'approx', '§3 étape 2', 'PMID 24476825', true, null],
   ['splicingTime', { range: [5, 10] }, 'min', 'approx', '§3 étape 2 ; §5.3', 'BioNumbers', false, 'secondarySource'],
 
   // Export (§3 étape 3)
@@ -96,7 +98,7 @@ const RAW = [
   ['translationErrorRate', 1e-4, null, 'approx', '§3 étape 5b', null, false, null],
 
   // Adressage au RE (§3 étape 6)
-  ['srpRnaLength', 300, 'nt', 'exact', '§3 étape 6', 'UniProt P61011', true, null],
+  ['srpRnaLength', 300, 'nt', 'approx', '§3 étape 6', 'UniProt P61011 ; NR_002715 (RN7SL1 : 299 nt)', true, null],
   ['srpProteins', 6, null, 'exact', '§3 étape 6', 'UniProt P61011', true, null],
   ['signalPeptidaseEarliestTranslocated', 80, 'aa', 'approx', '§3 étape 6', 'PMID 34769302 ; PMID 34388369', true, null],
   ['signalEmergesAfterCodons', { range: [55, 65] }, 'codons', 'approx', '§3 étape 6', 'déduction du dossier', false, 'derivedFromUnverified'],
@@ -110,10 +112,10 @@ const RAW = [
   ['granuleMaturationTime', 3, 'h', 'approx', '§3 étape 8 ; §5.3', 'PMID 33146746', true, null],
   ['storedInsulinHalfLife', 3, 'day', 'approx', '§3 étape 8 ; §5.3', 'PMID 33146746', true, null],
   ['storageBeforeReleaseMouse', 96, 'h', 'approx', '§3 étape 8', 'PMID 32736074', true, 'mouseData'],
-  ['proinsulinHalfConversionTime', 45, 'min', 'exact', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
+  ['proinsulinHalfConversionTime', 45, 'min', 'approx', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
   ['insulinHalfAppearanceTime', 100, 'min', 'approx', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
   ['des3132At75min', 29, 'percent', 'approx', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
-  ['des6465Max', 5, 'percent', 'upTo', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
+  ['des6465Max', 5, 'percent', 'approx', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
   ['proinsulinConvertedFraction', 99, 'percent', 'atLeast', '§3 étape 8', 'PMID 32291281 ; PMID 34436456', true, null],
   ['convertasePhOptimum', 5.5, 'pH', 'approx', '§3 étape 8', 'PMID 34436456', true, null],
   ['pc2FullActivityPh', 5.2, 'pH', 'approx', '§3 étape 8', 'PMID 34436456', true, null],
@@ -147,7 +149,10 @@ const RAW = [
   ['ratioPoreToRibosome', 4, 'fold', 'approx', '§5.1', 'calcul', true, null],
   ['ratioGranuleToRibosome', 10, 'fold', 'approx', '§5.1', 'calcul', true, null],
   ['ratioCellToGranule', 40, 'fold', 'approx', '§5.1', 'calcul', false, 'derivedFromUnverified'],
+  // OBSOLÈTE : remplacé par ratioRibosomeToDnaWidth (un rapport < 1 s'afficherait « 0,067 × »).
+  // Gardé tant que d'autres modules peuvent l'utiliser ; à retirer ensuite.
   ['ratioDnaWidthToRibosome', 1 / 15, 'fold', 'approx', '§5.1', 'calcul', false, 'derivedFromUnverified'],
+  ['ratioRibosomeToDnaWidth', 15, 'fold', 'approx', '§5.1', 'calcul', false, 'derivedFromUnverified'],
 ];
 
 function toFact([id, v, unit, qualifier, section, source, verified, caveat]) {

@@ -14,6 +14,7 @@ import * as factsModule from '../src/data/facts.js';
 import * as glossaryModule from '../src/data/glossary.js';
 import fr from '../src/i18n/fr/data.js';
 import en from '../src/i18n/en/data.js';
+import frChapters from '../src/i18n/fr/chapters.js';
 import { generate, SCIENCE_PATH, OUTPUT_PATH } from '../tools/gen-insulin-data.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,6 +80,26 @@ test('code génétique : complément, brins et transcription', () => {
   assert.throws(() => gc.transcribe('CAT', { templateDirection: 'x' }), RangeError);
   assert.equal(gc.rnaBaseForTemplateBase('A'), 'U');
   assert.equal(gc.anticodonFor('AUG'), 'CAU');
+});
+
+test('code génétique : cas limites (stop, codon incomplet, entrées invalides)', () => {
+  // aucun ARNt ne lit un codon stop : pas d'anticodon (SCIENCE.md §6 n° 11)
+  for (const stop of gc.STOP_CODONS) assert.equal(gc.anticodonFor(stop), null, stop);
+  assert.throws(() => gc.anticodonFor('AUGG'), RangeError);
+  // codon final incomplet : ignoré par défaut, explicite avec readCodons, erreur sur demande
+  assert.equal(gc.translateSequence('AUGGC'), 'M');
+  assert.deepEqual(gc.readCodons('AUGGC'), { protein: 'M', stopped: false, remainder: 'GC' });
+  assert.deepEqual(gc.readCodons('AUGUAAGG'), { protein: 'M*', stopped: true, remainder: '' });
+  assert.deepEqual(gc.readCodons('AUGUAAGG', { stopAtStop: false }), { protein: 'M*', stopped: false, remainder: 'GG' });
+  assert.deepEqual(gc.readCodons('AUGGCC'), { protein: 'MA', stopped: false, remainder: '' });
+  assert.throws(() => gc.translateSequence('AUGGC', { incomplete: gc.INCOMPLETE_CODON.THROW }), RangeError);
+  assert.equal(gc.translateSequence('AUGGCC', { incomplete: gc.INCOMPLETE_CODON.THROW }), 'MA');
+  assert.throws(() => gc.readCodons('AUG', { incomplete: 'x' }), RangeError);
+  assert.throws(() => gc.readCodons('AUG', { start: -1 }), RangeError);
+  // codonsFor : entrée vide ou non textuelle => RangeError
+  assert.throws(() => gc.codonsFor(''), RangeError);
+  assert.throws(() => gc.codonsFor(undefined), RangeError);
+  assert.throws(() => gc.codonsFor('X'), RangeError);
 });
 
 // ---------------------------------------------------------------- séquences
@@ -224,6 +245,19 @@ test('les trois numérotations sont cohérentes entre elles', () => {
   assert.equal(insulin.codonForResidue(insulin.chainToPrepro('B10')).aa3, 'His');
   assert.equal(insulin.PRO_LENGTH, 86);
   assert.equal(insulin.PRO_OFFSET, 24);
+  // cas limites : casse et espaces indifférents ; positions inconnues refusées
+  assert.equal(insulin.chainToPrepro('b7'), 31);
+  assert.equal(insulin.chainToPrepro('a', 21), 110);
+  assert.equal(insulin.chainToPrepro(' B 19 '), 43);
+  assert.throws(() => insulin.chainToPrepro('B07'), RangeError);
+  assert.throws(() => insulin.chainToPrepro('A22'), RangeError);
+  assert.equal(insulin.chainToPro('s5'), null);
+  // disulfidesOf : entier 1–110 attendu
+  assert.throws(() => insulin.disulfidesOf('31'), RangeError);
+  assert.throws(() => insulin.disulfidesOf(0), RangeError);
+  assert.throws(() => insulin.disulfidesOf(111), RangeError);
+  assert.deepEqual(insulin.disulfidesOf(32), []);
+  assert.deepEqual(insulin.disulfidesOf(95).map((b) => b.id), ['A6-A11']);
 });
 
 test('coupures : signal peptidase, PC1/3 aux deux jonctions, CPE ; PC2 hors du cas principal', () => {
@@ -346,6 +380,52 @@ test('faits : une seule forme de valeur, champs complets', () => {
   assert.equal(fact('ribosome80sMass').verified, false);
   assert.equal(fact('translationElongationRate').value, 5.6);
   assert.throws(() => fact('inconnu'), RangeError);
+  for (const f of FACTS.filter((x) => x.dims)) assert.ok([2, 3].includes(f.dims.length), f.id);
+});
+
+test('faits : corrections de la revue du 9 déc. 2026', () => {
+  const { fact } = factsModule;
+  // rapports d'échelle affichés en « × » : toujours ≥ 1 sauf l'identifiant obsolète gardé pour compatibilité
+  assert.equal(fact('ratioRibosomeToDnaWidth').value, 15);
+  assert.equal(fact('ratioDnaWidthToRibosome').value, 1 / 15);
+  // queue poly(A) : 250 nt à l'ajout, médiane 67–96 nt à l'équilibre (PMID 24476825)
+  assert.equal(fact('polyATailLength').value, 250);
+  assert.deepEqual([...fact('polyATailMedianSteadyState').range], [67, 96]);
+  assert.equal(fact('polyATailMedianSteadyState').source, 'PMID 24476825');
+  // qualificatifs : valeurs arrondies, pas exactes
+  assert.equal(fact('srpRnaLength').qualifier, 'approx');
+  assert.equal(fact('proinsulinHalfConversionTime').qualifier, 'approx');
+  assert.equal(fact('des6465Max').qualifier, 'approx');
+  // 80 % de stocks anciens : chiffre cité par une revue
+  assert.equal(fact('secretedFromOldStores').caveat, 'citedViaReview');
+});
+
+test("acides aminés : volet « aller plus loin » de la classe basique (histidine)", () => {
+  const { AA_CLASSES } = aminoAcids;
+  const basic = AA_CLASSES.find((c) => c.id === 'basic');
+  assert.equal(basic.moreKey, 'data.aaClass.basicMore');
+  assert.ok(AA_CLASSES.filter((c) => c.id !== 'basic').every((c) => c.moreKey === null));
+  assert.match(fr[basic.moreKey], /histidine/i);
+  assert.match(en[basic.moreKey], /histidine/i);
+});
+
+test('textes français : apostrophe typographique et prime (5′, 3′), jamais de guillemet droit', () => {
+  for (const [k, v] of Object.entries(fr)) assert.ok(!v.includes("'"), `apostrophe droite dans ${k}`);
+  const walk = (o, path) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (typeof v === 'string') assert.ok(!v.includes("'"), `apostrophe droite dans ${path}${k}`);
+      else walk(v, `${path}${k}.`);
+    }
+  };
+  walk(frChapters, '');
+});
+
+test("chronologie : l'élongation se poursuit sur le RE ; la terminaison commence côté cytosol", async () => {
+  const { manifestEntry } = await import('../src/chapters/manifest.js');
+  assert.deepEqual(manifestEntry('termination').place, [[0, 'cytoplasm'], [0.6, 'erLumen']]);
+  assert.match(frChapters.chapters.elongation.more, /55e–65e codon/);
+  assert.match(frChapters.chapters.erTargeting.more, /codon 110/);
+  assert.match(SCIENCE, /55–65 codons \(\*\*déduction\*\*/);
 });
 
 // ---------------------------------------------------------------- i18n

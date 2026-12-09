@@ -756,9 +756,13 @@ export function preproToChain(preproPos) {
   return c.chain ? { chain: c.chain, index: c.chainIndex, label: c.chainLabel } : null;
 }
 
-/** Position dans la chaîne ('B7', ou ('B', 7)) → préproinsuline. */
+/**
+ * Position dans la chaîne ('B7', ou ('B', 7)) → préproinsuline.
+ * Casse et espaces indifférents ('b7', ' B 7 ') ; les zéros non significatifs sont refusés ('B07').
+ */
 export function chainToPrepro(chainOrLabel, index) {
-  const label = index === undefined ? String(chainOrLabel) : String(chainOrLabel) + index;
+  const raw = index === undefined ? String(chainOrLabel) : String(chainOrLabel) + index;
+  const label = raw.replace(/\s+/g, '').toUpperCase();
   const c = CODON_BY_CHAIN.get(label);
   if (!c) throw new RangeError('chainToPrepro : position inconnue « ' + label + ' »');
   return c.preproPos;
@@ -794,8 +798,9 @@ export function exonAtMrnaPos(pos) {
   return GENE.segments.find((s) => s.type === 'exon' && pos >= s.mrna.start && pos <= s.mrna.end).number;
 }
 
-/** Ponts disulfure qui engagent un résidu (numérotation préproinsuline). */
+/** Ponts disulfure qui engagent un résidu (numérotation préproinsuline, entier 1–110 ; sinon RangeError). */
 export function disulfidesOf(preproPos) {
+  assertInt(preproPos, 1, PREPRO_LENGTH, 'disulfidesOf');
   return DISULFIDES.filter((b) => b.prepro.includes(preproPos));
 }
 `;

@@ -4,13 +4,16 @@
 //   basique + (K R H), acide − (D E), cystéine (C).
 // Aucune couleur ici : la couleur d'une classe se demande à src/style/ par son identifiant.
 
-/** Identifiants des classes, dans l'ordre de la légende de DIRECTION-ARTISTIQUE.md §2.5. */
+/**
+ * Identifiants des classes, dans l'ordre de la légende de DIRECTION-ARTISTIQUE.md §2.5.
+ * moreKey : texte « aller plus loin » de la classe, ou null (précision sur l'histidine, SCIENCE.md §2.4).
+ */
 export const AA_CLASSES = Object.freeze([
-  Object.freeze({ id: 'hydrophobic', key: 'data.aaClass.hydrophobic' }),
-  Object.freeze({ id: 'polar', key: 'data.aaClass.polar' }),
-  Object.freeze({ id: 'basic', key: 'data.aaClass.basic' }),
-  Object.freeze({ id: 'acidic', key: 'data.aaClass.acidic' }),
-  Object.freeze({ id: 'cysteine', key: 'data.aaClass.cysteine' }),
+  Object.freeze({ id: 'hydrophobic', key: 'data.aaClass.hydrophobic', moreKey: null }),
+  Object.freeze({ id: 'polar', key: 'data.aaClass.polar', moreKey: null }),
+  Object.freeze({ id: 'basic', key: 'data.aaClass.basic', moreKey: 'data.aaClass.basicMore' }),
+  Object.freeze({ id: 'acidic', key: 'data.aaClass.acidic', moreKey: null }),
+  Object.freeze({ id: 'cysteine', key: 'data.aaClass.cysteine', moreKey: null }),
 ]);
 
 // [code 1, code 3, classe]

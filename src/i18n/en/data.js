@@ -31,6 +31,7 @@ export default {
   'data.aaClass.basic': 'Basic (+)',
   'data.aaClass.acidic': 'Acidic (−)',
   'data.aaClass.cysteine': 'Cysteine',
+  'data.aaClass.basicMore': 'Lysine and arginine carry a + charge at cellular pH. Histidine, grouped here with the basic residues, is only partly charged at pH 7.4 (pKa ≈ 6); in insulin, His B10 binds the zinc of the hexamer.',
 
   // Nucleotides
   'data.nt.A': 'Adenine',
@@ -192,7 +193,7 @@ export default {
   'data.place.capillary': 'Blood capillary',
 
   // Notes
-  'data.note.pc2RodentContested': 'Rodent model, contested in humans',
+  'data.note.pc2RodentContested': 'Model established in mice, disputed in humans',
 
   // Units (src/data/facts.js)
   'data.unit.nm': 'nm',
@@ -230,7 +231,7 @@ export default {
   'data.caveat.noCitation': 'No reference given in the science file',
 
   // Numerical facts (src/data/facts.js)
-  'data.fact.glucoseTranslationFold1h': 'Increase in preproinsulin mRNA translation after 1 h of glucose',
+  'data.fact.glucoseTranslationFold1h': 'Increase in preproinsulin mRNA translation after 1 h of glucose exposure',
   'data.fact.glucoseMrnaFold24h': 'Increase in insulin mRNA level after 24 h of glucose',
   'data.fact.secretedFromOldStores': 'Share of secreted C-peptide coming from stores made before the test',
   'data.fact.preproinsulinSynthesisRate': 'Preproinsulin molecules made per second in one beta cell',
@@ -249,7 +250,8 @@ export default {
   'data.fact.capAddedAtLength': 'Length of nascent RNA when the cap is added',
   'data.fact.ejcUpstreamOfJunction': 'EJC position upstream of the exon junction',
   'data.fact.cleavageAfterPolyASignal': 'Distance from AAUAAA to the cleavage site',
-  'data.fact.polyATailLength': 'Poly(A) tail length in mammals',
+  'data.fact.polyATailLength': 'Poly(A) tail length when first added in the nucleus (mammals)',
+  'data.fact.polyATailMedianSteadyState': 'Median poly(A) tail length at steady state (mammalian cells)',
   'data.fact.splicingTime': 'Duration of splicing',
   'data.fact.mrnaExportTotalTime': 'Passage of one mRNA through a nuclear pore',
   'data.fact.mrnaExportDockingTime': 'mRNA docking at the pore',
@@ -289,7 +291,7 @@ export default {
   'data.fact.proinsulinHalfConversionTime': 'Time to convert half of the proinsulin (human islets)',
   'data.fact.insulinHalfAppearanceTime': 'Half-appearance time of complete insulin (human islets)',
   'data.fact.des3132At75min': 'Des-31,32 intermediate after a 75 min chase',
-  'data.fact.des6465Max': 'Des-64,65 intermediate',
+  'data.fact.des6465Max': 'Des-64,65 intermediate (peak, at 60 min)',
   'data.fact.proinsulinConvertedFraction': 'Share of proinsulin converted',
   'data.fact.convertasePhOptimum': 'Optimal pH of PC1/3 and PC2',
   'data.fact.pc2FullActivityPh': 'pH for full PC2 activity',
@@ -320,6 +322,7 @@ export default {
   'data.fact.ratioGranuleToRibosome': 'Granule / ribosome',
   'data.fact.ratioCellToGranule': 'Cell / granule',
   'data.fact.ratioDnaWidthToRibosome': 'DNA width / ribosome width',
+  'data.fact.ratioRibosomeToDnaWidth': 'Ribosome width / DNA width',
 
   // Glossary (docs/SCIENCE.md §8, verbatim)
   'data.glossary.gene.term': "Gene",
@@ -359,11 +362,11 @@ export default {
   'data.glossary.cap5.term': "5′ cap",
   'data.glossary.cap5.definition': "Methylated guanosine added to the mRNA 5′ end.",
   'data.glossary.polyATail.term': "Poly(A) tail",
-  'data.glossary.polyATail.definition': "Stretch of ~250 adenosines added to the 3′ end.",
+  'data.glossary.polyATail.definition': "Stretch of adenosines added to the 3′ end (about 250 when added, later shortened in the cytoplasm).",
   'data.glossary.polyASignal.term': "Polyadenylation signal",
   'data.glossary.polyASignal.definition': "AAUAAA motif directing 3′ cleavage and poly(A) addition.",
   'data.glossary.utr.term': "Untranslated region (UTR)",
-  'data.glossary.utr.definition': "mRNA segment before the start (5′UTR) or after the stop codon (3′UTR).",
+  'data.glossary.utr.definition': "mRNA segment before the start codon (5′UTR) or after the stop codon (3′UTR).",
   'data.glossary.nuclearPoreComplex.term': "Nuclear pore complex (NPC)",
   'data.glossary.nuclearPoreComplex.definition': "Large protein complex in the nuclear envelope that gates nuclear traffic.",
   'data.glossary.codon.term': "Codon",
@@ -377,7 +380,7 @@ export default {
   'data.glossary.aminoacylTrnaSynthetase.term': "Aminoacyl-tRNA synthetase",
   'data.glossary.aminoacylTrnaSynthetase.definition': "Enzyme that attaches the correct amino acid to its tRNA.",
   'data.glossary.ribosome.term': "Ribosome",
-  'data.glossary.ribosome.definition': "RNA–protein machine (40S + 60S = 80S subunits) that translates mRNA.",
+  'data.glossary.ribosome.definition': "RNA–protein machine made of a small (40S) and a large (60S) subunit (80S ribosome; S values are not additive) that translates mRNA.",
   'data.glossary.apeSites.term': "A, P, E sites",
   'data.glossary.apeSites.definition': "Ribosome sites for aminoacyl-, peptidyl- and exiting tRNA.",
   'data.glossary.startCodon.term': "Start codon",
@@ -387,7 +390,7 @@ export default {
   'data.glossary.elongationFactor.term': "Elongation factor",
   'data.glossary.elongationFactor.definition': "Protein (eEF1A, eEF2) that delivers tRNAs or moves the ribosome.",
   'data.glossary.releaseFactor.term': "Release factor",
-  'data.glossary.releaseFactor.definition': "Protein (eRF1, eRF3) that recognizes the stop codon and releases the chain.",
+  'data.glossary.releaseFactor.definition': "Protein that recognizes the stop codon (eRF1, helped by the GTPase eRF3) and releases the chain.",
   'data.glossary.peptidylTransferase.term': "Peptidyl transferase",
   'data.glossary.peptidylTransferase.definition': "Ribosomal activity forming the peptide bond, carried by rRNA.",
   'data.glossary.ribozyme.term': "Ribozyme",
@@ -434,7 +437,7 @@ export default {
   'data.glossary.carboxypeptidaseE.definition': "Enzyme that trims C-terminal basic residues after cleavage.",
   'data.glossary.immatureMatureGranule.term': "Immature / mature granule",
   'data.glossary.immatureMatureGranule.definition': "Newly formed, clathrin-coated granule where proinsulin is cleaved; then acidified granule storing crystallized insulin.",
-  'data.glossary.des3132Proinsulin.term': "Des-31,32 proinsulin (split proinsulin)",
+  'data.glossary.des3132Proinsulin.term': "Des-31,32 proinsulin",
   'data.glossary.des3132Proinsulin.definition': "Proinsulin cleaved at the B/C junction with Arg31-Arg32 removed; main intermediate in humans.",
   'data.glossary.monomer.term': "Monomer",
   'data.glossary.monomer.definition': "One insulin molecule (A + B chains); the circulating form.",

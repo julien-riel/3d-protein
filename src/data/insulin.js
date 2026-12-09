@@ -1,6 +1,6 @@
 // FICHIER GÉNÉRÉ — NE PAS ÉDITER À LA MAIN.
 // Généré par tools/gen-insulin-data.mjs à partir de docs/SCIENCE.md
-// (sha256 e3376bb20256cb1a6a66e306ca36610a6360080be6a2bc9b2f3c0889b58da6f7).
+// (sha256 62e5fe39684f7bfcc9463bd6dab21c773aa82e896bc5572fcbfe99ec5ea20b10).
 // Source : NM_000207.3 (CDS 60..392), NP_000198.1, UniProt P01308 (sequence v1).
 // Régénérer : node tools/gen-insulin-data.mjs
 
@@ -16,7 +16,7 @@ function deepFreeze(o) {
 // Provenance des données.
 export const SOURCE = deepFreeze({
   document: "docs/SCIENCE.md",
-  documentSha256: "e3376bb20256cb1a6a66e306ca36610a6360080be6a2bc9b2f3c0889b58da6f7",
+  documentSha256: "62e5fe39684f7bfcc9463bd6dab21c773aa82e896bc5572fcbfe99ec5ea20b10",
   mrna: "NM_000207.3",
   cds: "60..392",
   protein: "NP_000198.1",
@@ -584,9 +584,13 @@ export function preproToChain(preproPos) {
   return c.chain ? { chain: c.chain, index: c.chainIndex, label: c.chainLabel } : null;
 }
 
-/** Position dans la chaîne ('B7', ou ('B', 7)) → préproinsuline. */
+/**
+ * Position dans la chaîne ('B7', ou ('B', 7)) → préproinsuline.
+ * Casse et espaces indifférents ('b7', ' B 7 ') ; les zéros non significatifs sont refusés ('B07').
+ */
 export function chainToPrepro(chainOrLabel, index) {
-  const label = index === undefined ? String(chainOrLabel) : String(chainOrLabel) + index;
+  const raw = index === undefined ? String(chainOrLabel) : String(chainOrLabel) + index;
+  const label = raw.replace(/\s+/g, '').toUpperCase();
   const c = CODON_BY_CHAIN.get(label);
   if (!c) throw new RangeError('chainToPrepro : position inconnue « ' + label + ' »');
   return c.preproPos;
@@ -622,7 +626,8 @@ export function exonAtMrnaPos(pos) {
   return GENE.segments.find((s) => s.type === 'exon' && pos >= s.mrna.start && pos <= s.mrna.end).number;
 }
 
-/** Ponts disulfure qui engagent un résidu (numérotation préproinsuline). */
+/** Ponts disulfure qui engagent un résidu (numérotation préproinsuline, entier 1–110 ; sinon RangeError). */
 export function disulfidesOf(preproPos) {
+  assertInt(preproPos, 1, PREPRO_LENGTH, 'disulfidesOf');
   return DISULFIDES.filter((b) => b.prepro.includes(preproPos));
 }

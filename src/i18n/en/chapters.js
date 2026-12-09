@@ -6,7 +6,7 @@ export default {
       title: 'The beta cell',
       where: 'Overview of the beta cell',
       essential: 'The beta cell senses high blood glucose. It releases the insulin it has already stored and restarts production to rebuild its stocks.',
-      more: 'In the short term, glucose mainly increases the translation of insulin mRNAs that are already present; the amount of mRNA only rises later. Human beta cells mainly express GLUT1 and GLUT3, not GLUT2 as in mice.',
+      more: 'In the short term, glucose mainly increases the translation of insulin mRNAs that are already present; the amount of mRNA only rises later (rodent data). In human beta cells, GLUT1 and GLUT3 appear more important than GLUT2, the main transporter in mice.',
     },
     transcription: {
       title: 'Transcription',
@@ -18,12 +18,12 @@ export default {
       title: 'Pre-mRNA processing',
       where: 'Nucleus',
       essential: 'The pre-mRNA is modified before it leaves the nucleus. It receives a 5′ cap and a 3′ poly(A) tail, and its introns are removed so that only the exons remain.',
-      more: 'The intron is not cut out by isolated “scissors”: the spliceosome excises it as a lariat. Capping, splicing and the poly(A) tail happen while the polymerase is still transcribing.',
+      more: 'The intron is not cut out by isolated “scissors”: the spliceosome excises it as a lariat. Capping, splicing and the poly(A) tail largely happen while the polymerase is still transcribing.',
     },
     export: {
       title: 'Export through the nuclear pore',
       where: 'Nuclear pore',
-      essential: 'Only the mRNA leaves the nucleus, through the nuclear pores. The DNA never leaves.',
+      essential: 'The DNA never leaves the nucleus: a copy of the gene, the mRNA, leaves it through the nuclear pores.',
       more: 'The mRNA crosses the pore packaged as a compact ribonucleoprotein (mRNP), not bare and stretched. The export receptor NXF1–NXT1 carries it through the pore, independently of Ran-GTP.',
     },
     trnaCharging: {
@@ -35,38 +35,38 @@ export default {
     initiation: {
       title: 'Translation initiation',
       where: 'Cytoplasm',
-      essential: 'The ribosome reads the mRNA in codons of 3 nucleotides, from 5′ to 3′.',
-      more: 'The small subunit scans the untranslated region from 5′ to 3′ up to the first AUG; the large subunit then joins, with the initiator tRNA (Met-tRNAᵢ) in the P site.',
+      essential: 'The ribosome assembles on the mRNA at the first AUG codon: reading starts there, codon by codon (3 nucleotides), from 5′ to 3′.',
+      more: 'The small subunit, already carrying the initiator tRNA (Met-tRNAᵢ), binds near the cap and scans the 5′ untranslated region (5′UTR) from 5′ to 3′ up to the first AUG; the large subunit then joins, and the complete (80S) ribosome holds the initiator tRNA in its P site.',
     },
     elongation: {
       title: 'Elongation',
       where: 'Cytoplasm',
       essential: 'Each codon is recognized by the anticodon of a charged tRNA. The protein is built from the N-terminus to the C-terminus, from the first AUG to the stop codon.',
-      more: 'The peptide bond is catalyzed by ribosomal RNA: the ribosome is a ribozyme. Many incorrect tRNAs are tried and rejected before the right one is accepted.',
+      more: 'The peptide bond is catalyzed by ribosomal RNA: the ribosome is a ribozyme. Many incorrect tRNAs are tried and rejected before the right one is accepted. Around codon 55–65 (an inferred value), the signal peptide emerges from the ribosome: the rest of elongation takes place at the ER.',
     },
     erTargeting: {
       title: 'Targeting to the ER',
       where: 'ER membrane',
       essential: 'Insulin has to leave the cell. The beginning of the protein carries an “address label”, the signal peptide, which brings the ribosome to the ER.',
-      more: 'The SRP pathway, during translation, is not the only one: some preproinsulin enters the ER after translation, through a pathway that depends on Sec62.',
+      more: 'When the signal peptide emerges from the ribosome (around codon 55–65, an inferred value), SRP recognizes it and the ribosome docks on the Sec61 translocon; elongation continues up to codon 110 and the chain enters the ER as it grows. This SRP pathway, during translation, is not the only one: some preproinsulin enters the ER after translation, through a pathway that depends on Sec62.',
     },
     termination: {
       title: 'Termination',
-      where: 'Endoplasmic reticulum',
-      essential: 'No tRNA recognizes the stop codon. The chain crosses the membrane through a protein channel (Sec61), then the label is cut off.',
+      where: 'Cytosolic face of the ER, then ER lumen',
+      essential: 'When the stop codon reaches the ribosome, no tRNA recognizes it: a protein, the release factor, frees the chain. The chain has crossed the membrane through a protein channel (Sec61), and its address label is then cut off.',
       more: 'The stop codon is recognized by a protein release factor, eRF1. The signal peptide is cut off on the lumen side of the ER by signal peptidase, never by the ribosome: what remains is proinsulin.',
     },
     folding: {
       title: 'Folding',
       where: 'ER lumen',
       essential: 'The chain folds in 3D inside the ER. Disulfide bonds between cysteines lock its shape.',
-      more: 'Three disulfide bonds form, B7–A7, B19–A20 and A6–A11, with the help of PDI. No structure of native proinsulin exists: the folding shown is stylized.',
+      more: 'Three disulfide bonds form, B7–A7, B19–A20 and A6–A11, with the help of PDI. No experimental structure of native proinsulin has been determined (it does not crystallize; the NMR structure 2KQP is of an analogue): the folding shown is stylized.',
     },
     finalMaturation: {
       title: 'Final maturation',
       where: 'Golgi and secretory granules',
       essential: 'Proinsulin is packed into granules. There, enzymes cut out the C-peptide and leave the A and B chains joined by their disulfide bonds: this is insulin.',
-      more: 'In humans, PC1/3 cuts at both junctions, B/C first and then C/A, and carboxypeptidase E then trims the basic residues. PC2, the enzyme of the rodent model, is disputed in humans.',
+      more: 'In humans, PC1/3 cuts at both junctions, B/C first and then C/A, and carboxypeptidase E then trims the basic residues. The role of PC2, established in mice, is disputed in humans.',
     },
 
     // Info cards for the provisional shapes (glossary, SCIENCE.md §8).
@@ -77,7 +77,7 @@ export default {
       },
       nucleus: {
         name: 'Nucleus',
-        summary: 'Compartment that holds the DNA. Only the mRNA leaves it, through the nuclear pores; the DNA never leaves.',
+        summary: 'Compartment that holds the DNA. The DNA never leaves it; the mRNA, a copy of the gene, leaves through the nuclear pores.',
       },
       rnaPolII: {
         name: 'RNA polymerase II',
@@ -116,11 +116,11 @@ export default {
       },
       ribosome40S: {
         name: 'Ribosome, small subunit (40S)',
-        summary: 'RNA–protein machine (40S + 60S = 80S subunits) that translates mRNA.',
+        summary: 'Small subunit: it binds the mRNA, scans it and finds the AUG codon.',
       },
       ribosome60S: {
         name: 'Ribosome, large subunit (60S)',
-        summary: 'RNA–protein machine (40S + 60S = 80S subunits) that translates mRNA.',
+        summary: 'Large subunit: it holds the peptidyl transferase centre, made of ribosomal RNA, which forms the peptide bonds.',
       },
       srp: {
         name: 'Signal recognition particle (SRP)',
