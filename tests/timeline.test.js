@@ -267,11 +267,11 @@ test('le code des chapitres et de la ligne de temps n\'utilise pas Math.random',
 
 test('le fondu d\'ambiance commence sous le voile de sortie, pas après la coupe', () => {
   const { tl } = make();
-  // frontière b -> c (noyau -> pore) à 30 s ; voile de sortie de 0,5 s
-  assert.deepEqual(tl.placeWeights(29.4), { nucleus: 1 }, 'avant le voile : lieu précédent intact');
-  const w = tl.placeWeights(29.9);
+  // frontière b -> c (noyau -> pore) à 30 s ; voile de sortie de 0,8 s
+  assert.deepEqual(tl.placeWeights(29.1), { nucleus: 1 }, 'avant le voile : lieu précédent intact');
+  const w = tl.placeWeights(29.6);
   assert.ok(w.pore > 0 && w.pore < 0.2, 'le fondu a déjà commencé sous le voile');
-  assert.ok(tl.veilAt(29.9) > 0.5, 'et le voile couvre ce début');
+  assert.ok(tl.veilAt(29.6) >= 0.5, 'et le voile couvre ce début');
   // un changement de lieu à l'intérieur d'un chapitre (d, t = 0,5) n'est pas avancé
   assert.deepEqual(tl.placeWeights(42.4), { cytoplasm: 1 });
   assert.ok(tl.placeWeights(42.6).erLumen > 0);
@@ -325,4 +325,11 @@ test('trackPose : direction sur la sphère, vitesse angulaire bornée', () => {
   // pureté : même instant, même pose
   assert.deepEqual(trackPose(keys, 6.3), trackPose(keys, 6.3));
   assert.deepEqual(trackPose(keys, 9, { instant: true }).target, [0, 1, 0]);
+});
+
+test('fondu entre lieux : voile visible au moins 1,6 s', () => {
+  const { tl } = make();
+  let on = 0;
+  for (let t = 27; t < 33; t += 0.01) if (tl.veilAt(t) > 0) on += 0.01;
+  assert.ok(on >= 1.6, `voile ${on.toFixed(2)} s`);
 });

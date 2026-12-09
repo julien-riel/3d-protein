@@ -15,6 +15,7 @@ export function createKeyboard({ timeline, onEscape, toggleFps }) {
     btn.setAttribute('aria-expanded', String(open));
   }
   btn.addEventListener('click', () => setDialog(dialog.hidden));
+  $('keys-close')?.addEventListener('click', () => { setDialog(false); btn.focus(); });
   document.addEventListener('pointerdown', (e) => {
     if (!dialog.hidden && !dialog.contains(e.target) && e.target !== btn) setDialog(false);
   });

@@ -34,12 +34,17 @@
  *                                  // cystéines sont à plus de ~2 perles l'une de l'autre (pas de pont sur chaîne dépliée)
  *     hide: [{ from, to, amount }],     // masquer un tronçon (numérotation préproinsuline) : peptide signal coupé…
  *     move: [{ from, to, offset: [x,y,z], amount }],  // déplacer un tronçon (peptide C qui s'éloigne)
+ *     cut: [56, 89],               // liaisons rompues : après ces positions (préproinsuline), plus de lien i → i + 1
+ *                                  // (coupures de PC1/3 ; phases.js maturationPhase().cuts). Une coupure précède
+ *                                  // toujours le départ du peptide C (move) : voir boundMaturation.
  *     wiggle = 0.02,
  *   }
  *   foldedProinsulin({ firstPrepro, scale = 'real' }) → Vector3[] (avec .beadScale) : chaînes B et A tirées de 1MSO,
  *     à l'échelle réelle (scale 'beads' : agrandies au pas des perles, ancien comportement) ; peptide C et doublets
  *     basiques en boucle STYLISÉE (structure de la proinsuline native non résolue : §4.1, §7.1 n° 13).
  *   anchors(state) → { nTerminus, cTerminus } : premier et dernier résidus effectivement visibles (hide compris).
+ *   maturationState(maturationPhase(phase) | { signalCut, fold, bridges, cut, trim, cMove }) → partie de state
+ *     (fold, bridges, cut, hide, move) et lieu (place) : maturation ordonnée de la préproinsuline.
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
 import * as THREE from 'three';
@@ -50,8 +55,37 @@ import { AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, instanceColor, DENSE } from './ro
 import { Path, straightPath, frameAt, newFrame, setInstance, hideInstance, disposeObject, bodyDrift, clamp01, smooth01, aminoAcidGeometry, sharedGeometry } from './util.js';
 import { insulinTrace } from './insulin-mature.js';
 import { noise1 } from '../core/rng.js';
+import { boundMaturation, CLEAVAGE_AFTER } from './phases.js';
 
 const SHAPES = ['knobbly', 'smooth', 'long', 'flat', 'sulfur'];
+
+/**
+ * État de createPolypeptide (préproinsuline, firstPrepro = 1) pour une étape de maturation (fonction pure).
+ * Entrée : sortie de maturationPhase(phase) (phases.js), ou anciens paramètres séparés
+ * { signalCut, fold, bridges, cut, trim, cMove } — bornés par l'ordre biologique (boundMaturation).
+ * Coupures : signal peptidase après le résidu 24 ; PC1/3 après chaque doublet basique (RR 55–56, KR 88–89) ;
+ * la CPE retire ensuite RR (bout C de la chaîne B) et KR (bout C du peptide C) ; le peptide C ne s'éloigne
+ * qu'une fois les deux liaisons rompues.
+ * @returns {{ fold, bridges, cut: number[], hide, move, place }}
+ */
+export function maturationState(m = {}) {
+  let s = m;
+  if (!Array.isArray(m.cuts)) {
+    const b = boundMaturation(m);
+    const cuts = b.cut >= 0.5 ? [CLEAVAGE_AFTER.bc, CLEAVAGE_AFTER.ca] : [];
+    s = { ...b, cuts, trimBC: b.trim, trimCA: b.trim, place: b.cut > 0 ? 'granule' : b.signalCut > 0 ? 'erLumen' : 'cytoplasm' };
+  }
+  const bc = REGIONS.find((r) => r.id === 'bcJunction').prepro, ca = REGIONS.find((r) => r.id === 'caJunction').prepro;
+  const signal = REGIONS.find((r) => r.id === 'signal').prepro;
+  return {
+    fold: s.fold, bridges: s.bridges,
+    cut: [...(s.signalCut >= 0.5 ? [signal.end] : []), ...s.cuts],
+    hide: [{ from: signal.start, to: signal.end, amount: s.signalCut },
+      { from: bc.start, to: bc.end, amount: s.trimBC }, { from: ca.start, to: ca.end, amount: s.trimCA }],
+    move: [{ from: bc.end + 1, to: ca.end, offset: [0, 3, 2.5], amount: s.cMove }],
+    place: s.place,
+  };
+}
 
 /** Rôle de couleur d'un résidu selon la lentille. */
 export function residueRole(code, preproPos, colorBy = 'region') {
@@ -172,7 +206,7 @@ export function createPolypeptide(style, {
   }
   const rodGeo = sharedGeometry('rod:unit', () => new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0));
   const rods = style.instanced(rodGeo, 'disulfide', Math.max(1, bridgePairs.length));
-  const halos = style.instanced(rodGeo, 'disulfideHalo', Math.max(1, bridgePairs.length), { opacity: 0.3 });
+  const halos = style.instanced(rodGeo, 'disulfideHalo', Math.max(1, bridgePairs.length), { opacity: 0.15 });
   rods.name = 'polypeptide:disulfides';
   body.add(rods, halos);
 
@@ -232,8 +266,10 @@ export function createPolypeptide(style, {
     }
   }
 
+  let cutAfter = new Set();
   function update(state = {}) {
     cur = state;
+    cutAfter = new Set(state.cut ?? []);
     bodyDrift(state, seed, drift, 0.012);
     body.position.copy(drift.p);
     body.quaternion.copy(drift.q);
@@ -246,7 +282,8 @@ export function createPolypeptide(style, {
       m.setColorAt(slot[i], lens[i]);
       if (i + 1 < n) {
         const k = Math.min(scale[i], scale[i + 1]);
-        if (k <= 0) { hideInstance(links, i); continue; }
+        // liaison peptidique rompue (PC1/3) : plus de bâtonnet entre i et i + 1
+        if (k <= 0 || cutAfter.has(prepro(i))) { hideInstance(links, i); continue; }
         d.subVectors(pos[i + 1], pos[i]);
         const len = d.length();
         q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
@@ -271,7 +308,7 @@ export function createPolypeptide(style, {
       if (a <= 0.01 || len > 2 * AA_SPACING) { hideInstance(rods, k); hideInstance(halos, k); return; }
       q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
       setInstance(rods, k, pos[b.i], q, sc.set(bead * 0.3 * a, len, bead * 0.3 * a));
-      setInstance(halos, k, pos[b.i], q, sc.set(bead * 0.62 * a, len, bead * 0.62 * a));
+      setInstance(halos, k, pos[b.i], q, sc.set(bead * 0.42 * a, len, bead * 0.42 * a)); // ≤ 1,5 × le bâtonnet : halo discret
     });
     if (!bridgePairs.length) { hideInstance(rods, 0); hideInstance(halos, 0); }
     rods.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
@@ -279,7 +316,7 @@ export function createPolypeptide(style, {
 
   function residuePosition(i, state = cur, out = new THREE.Vector3()) {
     layout(state);
-    return out.copy(pos[Math.max(0, Math.min(n - 1, i))]).applyQuaternion(body.quaternion).add(body.position);
+    return out.copy(pos[Math.max(0, Math.min(n - 1, Math.round(i)))]).applyQuaternion(body.quaternion).add(body.position);
   }
   update({});
 

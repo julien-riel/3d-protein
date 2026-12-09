@@ -131,6 +131,14 @@ export const DNA = Object.freeze({
 export const BETA_CELL_DRAW = Object.freeze({ poreOfNucleus: 0.035, poreTube: 0.45, poreCount: 70, ribosomeOfCell: 0.0075, ribosomeCount: 700 });
 /** Particules de proinsuline dessinées dans un granule immature (membranes.js, createGranule). */
 export const GRANULE_PARTICLES = 220;
+/** Particule de proinsuline d'un granule immature : diamètre dessiné (nm), ≈ taille d'une proinsuline repliée. */
+export const GRANULE_PARTICLE_NM = SIZES.proinsulin.nm;
+/**
+ * Golgi de la planche (membranes.js, createGolgi) : rayon de la plus grande citerne (unités) et diamètre réel
+ * d'une citerne (nm ; docs/SCIENCE.md §5.1, PMC8579194) : le Golgi est dessiné réduit (SCALE_CHEATS golgiScale).
+ */
+export const GOLGI_DRAW_RADIUS = 9;
+export const GOLGI_CISTERNA_NM = 700;
 /** Rayon d'un ion zinc dessiné (nm) : insulin-mature.js. */
 export const ZINC_RADIUS_NM = 0.28;
 
@@ -162,7 +170,7 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'membranesStylized', params: {} },
   { id: 'erRibosomeCount', params: {} },
   { id: 'granuleCore', params: { min: fact('insulinPerGranule').range[0], max: fact('insulinPerGranule').range[1] } },
-  { id: 'immatureGranule', params: { drawn: GRANULE_PARTICLES, min: fact('insulinPerGranule').range[0], max: fact('insulinPerGranule').range[1] } },
+  { id: 'immatureGranule', params: { drawn: GRANULE_PARTICLES, d: round1(GRANULE_PARTICLE_NM), min: fact('insulinPerGranule').range[0], max: fact('insulinPerGranule').range[1] } },
   { id: 'betaCellOwnScale', params: {} },
   { id: 'betaCellDetails', params: {
     // diamètre dessiné / diamètre réel, à l'échelle propre de la cellule
@@ -173,4 +181,10 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'zincSphere', params: { d: 2 * ZINC_RADIUS_NM } },
   { id: 'insulinTrace', params: {} },
   { id: 'proinsulinFold', params: {} },
+  { id: 'hybridStates', params: {} },
+  { id: 'capBead', params: {} },
+  { id: 'eif3Small', params: {} },
+  { id: 'wobble', params: {} },
+  { id: 'golgiScale', params: { factor: Math.round(GOLGI_CISTERNA_NM / toNm(2 * GOLGI_DRAW_RADIUS * 1.06)), real: GOLGI_CISTERNA_NM / 1000 } },
+  { id: 'rnaFolded', params: {} },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

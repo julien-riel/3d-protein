@@ -235,6 +235,133 @@ export function installDebug(a) {
     ms.sort((x, y) => x - y);
     return { frames: ms.length, median: +ms[ms.length >> 1]?.toFixed(2), p90: +ms[Math.floor(ms.length * 0.9)]?.toFixed(2), size: [gl.drawingBufferWidth, gl.drawingBufferHeight] };
   };
+  /**
+   * Acteurs sous l'interface : balaie [t0, t1] au pas `step` (voile exclu) et liste tout acteur dont plus de
+   * `frac` de la boîte écran entre dans une zone d'interface (colonne, barre de lecture, marque, boutons).
+   * Les masses de plus de 60 % de la hauteur de l'image (fond) et les acteurs sortis à plus de moitié par le
+   * bord de l'image ne comptent pas.
+   */
+  H.uiScan = (t0 = 0, t1 = a.timeline.duration, step = 0.5, frac = 0.1) => {
+    const out = [];
+    for (let t = t0; t <= t1 + 1e-9; t += step) {
+      a.seek(t);
+      if (a.engine.veil > 0.3) continue;
+      for (const s of a.rig._subjects?.() ?? []) {
+        const b = a.rig._box(a.engine.camera, s.center, s.radius);
+        if (!b || b.ry > 0.6) continue;
+        const fin = (Math.max(0, Math.min(1, b.x1) - Math.max(-1, b.x0)) * Math.max(0, Math.min(1, b.y1) - Math.max(-1, b.y0))) / Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
+        if (fin < 0.5) continue; // sorti à plus de moitié par le bord de l'image
+        const f = a.rig.uiOverlap(s);
+        if (f > frac) out.push([+t.toFixed(2), s.role, +f.toFixed(2)]);
+      }
+    }
+    return out;
+  };
+  /** Part des pixels d'un acteur (masque) dont la clarté OKLab à l'écran dépasse L (plaques blanches). */
+  H.brightFrac = (role, L = 0.9) => {
+    const e = a.engine, post = e.post, r = e.renderer;
+    e.render();
+    let mesh = null;
+    e.root.traverse((o) => { if (!mesh && o.isMesh && o.userData.role === role) mesh = o; });
+    if (!mesh) return 'no mesh';
+    const gl = r.getContext(), GW = gl.drawingBufferWidth, GH = gl.drawingBufferHeight;
+    const px = new Uint8Array(GW * GH * 4);
+    gl.readPixels(0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const W = post.size.x, Hh = post.size.y, mask = new Uint8Array(W * Hh * 4);
+    // masque de cet objet seul
+    const vis = [];
+    e.root.traverse((o) => { if (o.isMesh && o !== mesh && o.visible) { vis.push(o); o.visible = false; } });
+    post._renderMask(e.scene, e.camera);
+    vis.forEach((o) => { o.visible = true; });
+    r.readRenderTargetPixels(post.maskRT, 0, 0, W, Hh, mask);
+    const sx = W / GW;
+    let n = 0, over = 0;
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      if (mask[(Math.floor(y * sx) * W + Math.floor(x * sx)) * 4] < 128) continue;
+      n++;
+      const i = (y * GW + x) * 4;
+      if (lab('#' + [px[i], px[i + 1], px[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''))[0] > L) over++;
+    }
+    e.render();
+    return { role, pixels: n, over: +(over / Math.max(1, n)).toFixed(4) };
+  };
+  /**
+   * Objets flous contre acteur net : luminance moyenne à l'écran des pixels de chaque acteur (grille 9 × 9
+   * sur sa boîte, points où le rayon touche cet objet en premier), rapportée à celle de l'acteur au foyer.
+   * Renvoie l'acteur net et le pire rapport parmi les acteurs hors du plan net.
+   */
+  H.blurLum = () => {
+    const e = a.engine, cam = e.camera;
+    e.render();
+    const rc = new (a.picking.raycaster?.constructor ?? Object)();
+    if (!rc.setFromCamera) return 'raycaster absent';
+    const fwd = cam.getWorldDirection(new THREE_V());
+    const all = a.rig._subjects?.() ?? [];
+    const objs = all.map((s) => s.object);
+    const focus = e.focusDepth();
+    const list = [];
+    for (const s of all) {
+      const b = a.rig._box(cam, s.center, s.radius);
+      if (!b || b.x1 < -1 || b.x0 > 1 || b.y1 < -1 || b.y0 > 1) continue;
+      const pts = [];
+      for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) {
+        const x = b.x0 + (b.x1 - b.x0) * i / 10, y = b.y0 + (b.y1 - b.y0) * j / 10;
+        if (Math.abs(x) > 0.98 || Math.abs(y) > 0.98) continue;
+        rc.setFromCamera({ x, y }, cam);
+        const hit = rc.intersectObjects(objs, false)[0];
+        if (hit?.object === s.object) pts.push([(x + 1) / 2 * innerWidth, (1 - y) / 2 * innerHeight]);
+      }
+      if (pts.length < 4) continue;
+      const Y = H.pick(pts).map((h) => lab(h)[0] ** 3);
+      const d = s.center.clone().sub(cam.position).dot(fwd);
+      list.push({ role: s.role, d, y: Y.reduce((p, q) => p + q, 0) / Y.length, gap: Math.max(0, Math.abs(d - focus) - s.radius) });
+    }
+    if (!list.length) return null;
+    list.sort((p, q) => p.gap - q.gap);
+    const sharp = list[0];
+    const range = e.post.settings.dof.range;
+    let worst = null;
+    for (const s of list.slice(1)) {
+      if (s.gap < range + 2.5) continue;
+      const r = s.y / Math.max(1e-4, sharp.y);
+      if (!worst || r > worst.ratio) worst = { role: s.role, ratio: +r.toFixed(2) };
+    }
+    return { sharp: sharp.role, worst };
+  };
+  /**
+   * Repère de survol / sélection : met `role` en surbrillance (v = 0,5 survol, 1 sélection), lit les pixels
+   * juste à gauche des bords de l'objet ; renvoie l'écart OKLab moyen à #FFD166 et la largeur médiane
+   * (pixels de l'écran) de l'anneau.
+   */
+  H.ringColor = (role, v = 0.5) => {
+    let m = null;
+    a.engine.root.traverse((o) => { if (!m && o.isMesh && o.userData.role === role) m = o; });
+    if (!m) return 'no mesh';
+    a.style.setHighlight(m, v);
+    const e = a.engine, post = e.post, r = e.renderer;
+    e.render();
+    const W = post.size.x, Hh = post.size.y, mask = new Uint8Array(W * Hh * 4);
+    r.readRenderTargetPixels(post.maskRT, 0, 0, W, Hh, mask);
+    const gl = r.getContext(), GW = gl.drawingBufferWidth, GH = gl.drawingBufferHeight;
+    const px = new Uint8Array(GW * GH * 4);
+    gl.readPixels(0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    a.style.setHighlight(m, 0);
+    const sx = W / GW, ref = lab('#FFD166');
+    const at = (x, y) => { const i = (y * GW + x) * 4; return lab('#' + [px[i], px[i + 1], px[i + 2]].map((c) => c.toString(16).padStart(2, '0')).join('')); };
+    let n = 0; const acc = [0, 0, 0], widths = [];
+    for (let y = 2; y < GH - 2; y += 9) for (let x = 14; x < GW - 2; x++) {
+      if (mask[(Math.floor(y * sx) * W + Math.floor(x * sx)) * 4 + 1] > 10) continue;
+      if (mask[(Math.floor(y * sx) * W + Math.floor((x + 1) * sx)) * 4 + 1] < 10) continue;
+      const c = at(x - 1, y); acc[0] += c[0]; acc[1] += c[1]; acc[2] += c[2]; n++;
+      let w = 0;
+      for (let k = 0; k < 12; k++) { const l = at(x - k, y); if (Math.hypot(l[0] - ref[0], l[1] - ref[1], l[2] - ref[2]) < 0.1) w++; else break; }
+      widths.push(w);
+    }
+    if (!n) return 'no edge';
+    const mm = acc.map((c) => c / n);
+    widths.sort((p, q) => p - q);
+    return { role, v, n, dE: +Math.hypot(mm[0] - ref[0], mm[1] - ref[1], mm[2] - ref[2]).toFixed(3), width: widths[widths.length >> 1], dpr: r.getPixelRatio() };
+  };
   a.debug = H;
   return H;
 }

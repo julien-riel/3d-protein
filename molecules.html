@@ -41,6 +41,14 @@
     .param { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 0 8px; font-size: 0.88rem; }
     .param input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
     .param output { font-family: var(--mono); color: var(--text-2); font-size: 0.82rem; }
+    #side .nav { position: sticky; top: -18px; z-index: 1; background: rgba(4, 18, 28, 0.97); padding: 6px 0; }
+    .param .step { grid-column: 1 / -1; color: var(--accent); font-size: 0.82rem; min-height: 1.2em; }
+    .param.off { opacity: 0.38; }
+    .param.off input { cursor: not-allowed; }
+    .param .why { grid-column: 1 / -1; color: var(--text-3); font-size: 0.76rem; }
+    #credit { color: var(--text-3); font-size: 0.78rem; margin: 6px 0 0; }
+    #scalebar { position: fixed; bottom: 16px; left: calc(min(24rem, 34vw) + 52px); z-index: 1; pointer-events: none; font: 12px/1.2 var(--mono); color: var(--text-2); }
+    #scalebar .bar { height: 5px; border: 1px solid var(--text-2); border-top: none; margin-bottom: 3px; }
     #cheats { padding-left: 1.1em; margin: 0; color: var(--text-2); font-size: 0.82rem; }
     #cheats li { margin: 0 0 4px; }
     .top-right { position: fixed; top: 16px; right: 16px; display: flex; gap: 8px; z-index: 2; align-items: center; }
@@ -81,6 +89,7 @@
     <section>
       <h2 data-i18n="molecules.sheet.cheats"></h2>
       <ul id="cheats"></ul>
+      <p id="credit" hidden></p>
     </section>
     <p class="note"><a href="/" data-i18n="molecules.sheet.back"></a></p>
   </aside>
@@ -94,6 +103,7 @@
   </div>
   <p class="help panel" data-i18n="molecules.sheet.help"></p>
   <div id="tip" class="panel" hidden></div>
+  <div id="scalebar" aria-hidden="true"><div class="bar"></div><span></span></div>
 
   <script type="module" src="/src/molecules-sheet.js"></script>
 </body>

@@ -1,4 +1,5 @@
 // Point d'entrée : assemble le moteur, la ligne de temps, les chapitres et l'interface.
+import * as THREE from 'three';
 import './ui/ui.css';
 import { t, getLang, setLang, onLangChange, applyDom } from './i18n/index.js';
 import { CHAPTERS } from './chapters/index.js';
@@ -52,10 +53,57 @@ function start() {
 
   style._warm();
   const rig = new CameraRig(engine.camera, canvas, { reducedMotion: reduced });
+  // Acteurs présents (classes acteur, enveloppe, lueur ; pas la foule ni les membranes) : la visite guidée
+  // les garde hors de l'interface, la caméra libre n'y entre pas.
+  const _sphere = new THREE.Sphere();
+  function subjectSphere(o) {
+    if (o.isInstancedMesh) {
+      if (!o.boundingSphere) o.computeBoundingSphere();
+      return _sphere.copy(o.boundingSphere).applyMatrix4(o.matrixWorld);
+    }
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (g.boundingSphere.radius < 1e4) return _sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+    // géométrie déformable (bornes désactivées) : sphère des sommets, échantillonnés
+    const pos = g.attributes.position, step = Math.max(1, Math.floor(pos.count / 96));
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i += step) box.expandByPoint(v.fromBufferAttribute(pos, i));
+    box.getBoundingSphere(_sphere);
+    return _sphere.applyMatrix4(o.matrixWorld);
+  }
+  function subjects() {
+    const out = [];
+    engine.root.traverseVisible((o) => {
+      const u = o.material?.userData;
+      if (!o.isMesh || !u || !(u.mask >= 1)) return;
+      if ((o.material.uniforms?.uFade?.value ?? 1) < 0.5) return;
+      const sp = subjectSphere(o);
+      if (!(sp.radius > 0) || sp.radius > 1e3) return;
+      out.push({ center: sp.center.clone(), radius: sp.radius, role: o.userData.role ?? u.role, object: o });
+    });
+    return out;
+  }
+  rig.setSubjects(subjects);
+  // luminance de la couleur de base de l'acteur au foyer (le plus proche du point net) : les objets flous
+  // restent plus sombres que lui (style.setFocusLuminance)
+  const _c = new THREE.Color();
+  function focusLuminance() {
+    let best = null, bd = Infinity;
+    for (const s of subjects()) {
+      const d = s.center.distanceTo(rig.focusPoint) - s.radius;
+      if (d < bd) { bd = d; best = s; }
+    }
+    if (!best) return 0;
+    const o = best.object, u = o.material.uniforms;
+    _c.copy(u.uColor.value);
+    if (o.isInstancedMesh && o.instanceColor) { const ic = new THREE.Color(); o.getColorAt(0, ic); _c.multiply(ic); }
+    return 0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b;
+  }
   const picking = new Picking(engine.camera, canvas);
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
   // mouvement de caméra) ; mouvement réduit : voile court à chaque frontière, aucun mouvement.
-  const veilOptions = (r) => (r ? { veilIn: 0.2, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 0.8, veilOut: 0.5, placeBlend: 1.8, overlap: 5.5 });
+  const VEIL_PEAK = 0.88;
+  const veilOptions = (r) => (r ? { veilIn: 0.2, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
   const timeline = new Timeline(CHAPTERS, veilOptions(reduced));
 
   // Contexte donné aux chapitres (voir src/chapters/index.js).
@@ -107,6 +155,9 @@ function start() {
 
   // l'info-bulle ne propose pas d'ouvrir la fiche déjà ouverte
   picking.on('hover', (h) => { info.hover(h && info.isOpen && selectedKey === h.key ? null : h); setHovered(h?.key ?? null); });
+  // l'infobulle suit le pointeur, pas la scène : on la masque dès que la caméra bouge (molette, glisser)
+  canvas.addEventListener('wheel', () => info.hover(null), { passive: true });
+  rig.controls.addEventListener('change', () => { if (rig.mode !== 'guided') info.hover(null); });
   // un clic ouvre la fiche : l'info-bulle « Cliquez pour en savoir plus » disparaît aussitôt
   picking.on('select', (s) => { info.hover(null); if (s) openInfo(s.key, picking.roleOf(s.key)); else info.close(); });
 
@@ -245,7 +296,8 @@ function start() {
       timeline.sync(ctx);
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
-      engine.veil = timeline.veilAt(timeline.time);
+      // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque
+      engine.veil = VEIL_PEAK * timeline.veilAt(timeline.time);
       engine.grainTime = reduced ? 0 : timeline.time;
       lastSynced = timeline.time;
       needsSync = false;
@@ -256,6 +308,7 @@ function start() {
     if (nx < CHAPTERS.length && timeline.time > timeline.starts[nx] - 8) CHAPTERS[nx].prepare?.(ctx, 3);
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
+    style.setFocusLuminance(focusLuminance());
     picking.update();
     transport.update();
   }

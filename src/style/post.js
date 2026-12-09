@@ -15,7 +15,7 @@ export const POST_09 = Object.freeze({
   toneMapping: THREE.ACESFilmicToneMapping,
   exposure: 1.25,
   dof: { aperture: 0.045, range: 1.0, maxBlur: 0.02 },
-  bloom: { strength: 0.7, radius: 0.7, threshold: 0.55 },
+  bloom: { strength: 0.8, radius: 0.7, threshold: 0.75, knee: 0.1 },
   grade: {
     outline: 0.7, outlineWidth: 1.5, outlineColor: '#03111b', outlineFocusW: 3.5,
     chroma: 0.25, vignette: 0.5, vigColor: '#010812', grain: 0.032, highlightColor: '#FFD166',
@@ -145,18 +145,20 @@ void main() {
       col = mix(col, uOutlineColor, edge * uOutline * fade);
     }
   }
-  if (uHlOn > 0.5) { // repère de survol / sélection (§7.2) : contour #FFD166 de 2 px autour de l'objet, sans le recolorer
-    vec2 p2 = uHlWidth / uRes, p1 = 0.5 * p2; // 2 px CSS (× densité de l'écran)
+  if (uHlOn > 0.5) { // repère de survol / sélection (§7.2) : contour #FFD166 plein autour de l'objet, sans le
+    // recolorer ; survol (masque 0,5) : 1,5 px CSS, sélection (masque 1) : 2,5 px CSS (× densité de l'écran)
+    vec2 px1 = uHlWidth / uRes;
     float h0 = texture2D(tMask, uv).g;
-    float hn = 0.0;
-    hn = max(hn, max(texture2D(tMask, uv + vec2(p2.x, 0.0)).g, texture2D(tMask, uv - vec2(p2.x, 0.0)).g));
-    hn = max(hn, max(texture2D(tMask, uv + vec2(0.0, p2.y)).g, texture2D(tMask, uv - vec2(0.0, p2.y)).g));
-    hn = max(hn, max(texture2D(tMask, uv + p2 * vec2(0.7, 0.7)).g, texture2D(tMask, uv - p2 * vec2(0.7, 0.7)).g));
-    hn = max(hn, max(texture2D(tMask, uv + p2 * vec2(0.7, -0.7)).g, texture2D(tMask, uv + p2 * vec2(-0.7, 0.7)).g));
-    hn = max(hn, max(texture2D(tMask, uv + vec2(p1.x, 0.0)).g, texture2D(tMask, uv - vec2(p1.x, 0.0)).g));
-    hn = max(hn, max(texture2D(tMask, uv + vec2(0.0, p1.y)).g, texture2D(tMask, uv - vec2(0.0, p1.y)).g));
-    float ring = max(0.0, hn - h0); // hors de l'objet, à 2 px au plus de son bord
-    col = mix(col, uHlColor, clamp(ring * (0.55 + 0.45 * step(0.75, hn)), 0.0, 1.0));
+    float hs = 0.0, hh = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.7853982;
+      vec2 d = vec2(cos(a), sin(a));
+      hs = max(hs, max(texture2D(tMask, uv + d * px1 * 2.5).g, texture2D(tMask, uv + d * px1 * 1.25).g));
+      hh = max(hh, max(texture2D(tMask, uv + d * px1 * 1.5).g, texture2D(tMask, uv + d * px1 * 0.75).g));
+    }
+    float sel = step(0.75, hs) * step(h0, 0.74);               // anneau de sélection, hors de l'objet sélectionné
+    float hov = step(0.25, hh) * step(h0 + 0.2, hh);           // anneau de survol, hors de l'objet survolé
+    col = mix(col, uHlColor, max(sel, hov));
   }
   col = mix(col, uVeilColor, uVeil); // voile de transition entre chapitres
   vec2 dv = dc * vec2(aspect, 1.0);
@@ -227,6 +229,8 @@ export class PostPipeline {
     this.quad = new FullScreenQuad(this.preMat);
     this.output = new OutputPass();
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), settings.bloom.strength, settings.bloom.radius, settings.bloom.threshold);
+    // genou doux du seuil : la contribution au halo monte de 0 à 1 entre seuil et seuil + knee
+    this.bloom.highPassUniforms.smoothWidth.value = settings.bloom.knee ?? 0.01;
     this.size = new THREE.Vector2(1, 1);
     // Qualité (§6.2) : réglée par le moteur, ne remonte jamais.
     this.dofScale = 2;     // 2 = demi-résolution, 4 = quart
@@ -318,7 +322,7 @@ export class PostPipeline {
     gu.tDepth.value = depth;
     gu.tMask.value = this.maskRT.texture;
     gu.uTime.value = time;
-    gu.uHlWidth.value = 2 * r.getPixelRatio();
+    gu.uHlWidth.value = r.getPixelRatio(); // 1 px CSS ; le shader en prend 1,5 (survol) ou 2,5 (sélection)
     gu.uVeil.value = veil;
     if (veilColor) gu.uVeilColor.value.copy(veilColor);
     q.material = this.gradeMat;

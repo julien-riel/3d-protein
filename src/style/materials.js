@@ -10,6 +10,8 @@ const EXPOSURE = 1.25; // POST_09.exposure (post.js importe ce module : pas d'im
 export const SHARED_UNIFORMS = {
   uFocusDist: { value: 10 },
   uFocusRange: { value: 1.0 },
+  // luminance (linéaire, couleur de base) de l'acteur au foyer : un objet flou reste plus sombre que lui
+  uFocusLum: { value: 0 },
 };
 
 // Matrices de l'inverse d'ACES (lignes), injectées dans le GLSL.
@@ -53,12 +55,13 @@ const VERT = /* glsl */`
 #include <common>
 #include <fog_pars_vertex>
 uniform vec3 uColor;
-uniform float uComp, uCenterK, uCap, uLOffset;
+uniform float uComp, uCenterK, uCap, uLOffset, uChromaK;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vBase;
 varying vec3 vRimBase;
 varying float vW;
+varying float vLum;
 varying float vDepth;
 #ifdef USE_EDGE_FADE
 attribute float edgeFade;
@@ -87,17 +90,22 @@ void main() {
   // seuil du bloom (uCap), on baisse la clarté OKLab à a, b constants (teinte et chroma gardées).
   // Calcul par sommet : vaut aussi pour les couleurs par instance (setColorAt).
   float lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
-  float w = uComp * smoothstep(0.28, 0.4, lum);
+  // toutes les couleurs (sombres comprises : Pol II, ARNt) : le centre éclairé s'affiche à l'hex
+  float w = uComp;
   vW = w;
+  vLum = lum;
   vBase = base;
   // liseré et lumière transmise : intensité modérée pour les couleurs claires (le contour ne brûle pas)
   vRimBase = base * mix(1.0, min(1.0, pow(0.3 / max(lum, 1e-3), 0.85)), w);
   if (w > 0.0) {
     vec3 lab = toOklab(base);
     lab.x = max(0.0, lab.x - uLOffset);
+    // chroma relevée (acteurs +12 %, enveloppes +15 %) : compense la part de couleur perdue par
+    // transparence (fond et intérieur, plus neutres) et par le liseré et la lumière transmise, plus pâles
+    lab.yz *= uChromaK;
     vec3 pre = acesInv(fromOklab(lab));
-    // marge de 20 % : le côté éclairé (diffus ×1,3 du centre) garde son modelé au lieu d'être écrêté
-    float capC = uCap / 1.2;
+    // plafond au centre éclairé (point de calibrage) : le côté le plus éclairé ne le dépasse que de peu
+    float capC = uCap;
     if (lumB(pre) > capC) {
       float lo = 0.0, hi = lab.x;
       for (int i = 0; i < 8; i++) {
@@ -123,13 +131,14 @@ const FRAG = /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
 uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain, uFade;
-uniform float uComp, uCap, uFogComp, uDesat, uBilayer, uFocusDist, uFocusRange;
+uniform float uComp, uCap, uFogComp, uDesat, uBilayer, uFocusDist, uFocusRange, uFocusLum;
 uniform vec3 uLightDir;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vBase;
 varying vec3 vRimBase;
 varying float vW;
+varying float vLum;
 varying float vDepth;
 #ifdef USE_EDGE_FADE
 varying float vEdge;
@@ -156,6 +165,7 @@ vec3 perturbNormal(vec3 pos, vec3 n, float h) {
 #endif
 #ifdef USE_SEM_EDGE
 uniform float uSemEdge;
+uniform float uSpecCap;
 #endif
 void main() {
   vec3 N = normalize(vN);
@@ -172,13 +182,14 @@ void main() {
     N = perturbNormal(-vV, N, g * uMicroAmp * microFade);
   #endif
   float ndv = clamp(dot(N, V), 0.0, 1.0);
-  float fr = pow(1.0 - ndv, uRimPow);
+  // liseré sur la normale non perturbée : le micro-relief ne dessine pas de veines claires
+  float fr = pow(1.0 - clamp(dot(N0, V), 0.0, 1.0), uRimPow);
   vec3 base = vBase;
   vec3 L = normalize(uLightDir);
   float wrap = clamp((dot(N, L) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
-  float back = pow(clamp(dot(V, -L + N * 0.45), 0.0, 1.0), 2.5) * uBack;
-  // reflet : normale à peine perturbée (un reflet par bosse, pas un semis de points)
-  vec3 Ns = normalize(mix(N0, N, 0.15));
+  float back = pow(clamp(dot(V, -L + N0 * 0.45), 0.0, 1.0), 2.5) * uBack; // lumière transmise : forme, pas relief
+  // reflet : normale non perturbée (un lobe doux par forme, jamais un semis de plaques blanches)
+  vec3 Ns = N0;
   vec3 H = normalize(L + V);
   // anti-paillettes : là où la normale varie vite d'un pixel à l'autre (petites bosses, objet lointain),
   // le reflet s'élargit et baisse (à énergie égale) au lieu de se réduire à des points blancs isolés
@@ -187,6 +198,8 @@ void main() {
   float sp = pow(max(dot(Ns, H), 0.0), pw) * uSpec * (pw + 8.0) / 98.0;
   // couleurs claires : reflet modéré (spec effectif <= ~0,4)
   sp *= mix(1.0, 0.45, vW) * mix(1.0, uGain, 0.7);
+  // plafond : le reflet ne dépasse pas specCap (0,25 par défaut) × la luminance de la couleur de base (pas de plaque blanche)
+  sp = min(sp, uSpecCap * lumB(base));
   // corps (diffus) : couleur compensée ; lumière transmise, liseré et bords : couleur d'origine modérée
   vec3 rb = vRimBase;
   vec3 c = (base * (0.18 + 0.82 * wrap) * uCore + rb * back + rb * fr * uRim) * uGain;
@@ -202,10 +215,15 @@ void main() {
     float l = lumB(c), cap = uCap / max(alpha, 0.35), k0 = 0.7 * cap;
     if (l > k0) c *= (k0 + (cap - k0) * (1.0 - exp(-(l - k0) / (cap - k0)))) / l;
   }
-  // acteurs hors du plan net : désaturés et moins contrastés (l'acteur net garde le contraste le plus fort)
+  // acteurs hors du plan net : désaturés, et assombris de 30 % dès que le flou se voit (un objet flou
+  // n'est jamais plus lumineux que l'acteur net)
   float oof = smoothstep(uFocusRange, uFocusRange + 5.0, abs(vDepth - uFocusDist));
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDesat * oof);
-  c += vec3(sp);
+  // et jamais plus de 0,75 × la luminance de l'acteur au foyer (couleurs de base comparées)
+  float dimK = 0.7;
+  if (uFocusLum > 0.0) dimK = min(dimK, 0.75 * uFocusLum / max(vLum, 1e-3));
+  c *= mix(1.0, dimK, step(0.001, uDesat) * smoothstep(0.15, 0.6, oof));
+  c += vec3(sp) * (1.0 - 0.6 * step(0.001, uDesat) * oof);
   float aT = clamp(alpha + sp, 0.0, 1.0);
   if (uComp > 0.5) {
     // reflet compris : seul le cœur des reflets approche le seuil du bloom (§3.6), pas leur étendue
@@ -217,8 +235,8 @@ void main() {
   #endif
   gl_FragColor = vec4(c, aT * uFade);
   #ifdef USE_FOG
-    // couleurs claires nettes : une partie du brouillard (au plus uFogComp) est compensée, pour que le
-    // centre garde l'hex du rôle ; les acteurs flous restent dans le brouillard
+    // acteurs nets : le brouillard est compensé (au plus uFogComp), pour que le centre garde l'hex du rôle
+    // (teinte et chroma) ; les acteurs flous restent dans le brouillard
     float ff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
     float fc = min(ff, uFogComp) * vW * (1.0 - oof);
     if (fc > 0.0 && ff < 0.98) {
@@ -243,11 +261,12 @@ export const LIGHT_DIR = Object.freeze([0.4, 0.75, 0.55]);
  * rendu des tons) ; desat : désaturation des objets hors du plan net.
  */
 export const CLASS_PARAMS = Object.freeze({
-  actor: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.64, spec: 0.85, back: 0.9, wrap: 0.6, micro: 0.011, microFreq: 11, semEdge: 0.25, order: 0, mask: 1, comp: 1, cap: 0.45, desat: 0.45, lOffset: 0.02 },
-  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.85, back: 0.9, wrap: 0.6, micro: 0.011, microFreq: 11, semEdge: 0.25, order: 1, mask: 1, comp: 1, cap: 0.42, desat: 0.45, lOffset: 0.14 },
-  // lueurs : le centre s'affiche à l'hex et peut passer le seuil (halo voulu)
-  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0.6, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 2.5, desat: 0 },
-  decor: { core: 0.7, rim: 1.3, rimPow: 2.4, opacity: 0.33, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
+  actor: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.64, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 0, mask: 1, comp: 1, cap: 0.62, desat: 0.7, lOffset: 0.02 },
+  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.6, desat: 0.7, lOffset: 0.02, chromaK: 1.15 },
+  // lueurs : le centre s'affiche à l'hex et passe le seuil (halo voulu), sans déborder sur les voisins
+  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0.6, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 0.58, desat: 0 },
+  // foule : corps plein, liseré discret (un liseré fort sur un corps transparent se lit comme un anneau creux)
+  decor: { core: 0.7, rim: 0.7, rimPow: 2.4, rimAlpha: 0.3, opacity: 0.4, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   // neige marine : points doux, plus lumineux au centre qu'au bord (sinon le flou en fait des anneaux)
   particle: { core: 0.8, rim: 0.5, rimPow: 2.4, rimAlpha: 0, opacity: 0.45, spec: 0.15, back: 0.6, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   membrane: { core: 0.5, rim: 1.0, rimPow: 2.2, rimAlpha: 0.24, opacity: 0.13, spec: 0.2, back: 0.5, wrap: 0.6, micro: 0, semEdge: 0, order: 3, mask: -1, side: THREE.DoubleSide },
@@ -268,12 +287,14 @@ export function setMicroRelief(enabled) {
 }
 
 /**
- * Part de la couleur de base vue au centre éclairé (normale face à la caméra) : opacité × cœur × diffus.
+ * Part de la couleur de base vue au centre éclairé (normale entre la caméra et la lumière) : opacité × cœur × diffus.
  * Sert à choisir la couleur de base qui affiche l'hex du rôle à cet endroit.
  */
 function centerK(p) {
   const L = new THREE.Vector3(...LIGHT_DIR).normalize();
-  const wrap = Math.min(1, Math.max(0, (L.z + p.wrap) / (1 + p.wrap)));
+  // « centre éclairé » (§8.2) : normale entre la caméra et la lumière (V + 0,8 L), là où se lit la pipette
+  const N = new THREE.Vector3(0, 0, 1).addScaledVector(L, 0.8).normalize();
+  const wrap = Math.min(1, Math.max(0, (N.dot(L) + p.wrap) / (1 + p.wrap)));
   return Math.max(0.05, p.opacity * p.core * (0.18 + 0.82 * wrap));
 }
 
@@ -289,12 +310,13 @@ export function jellyMaterial(p) {
     uOpacity: { value: p.opacity }, uRimAlpha: { value: p.rimAlpha ?? 0.55 }, uSpec: { value: p.spec }, uBack: { value: p.back }, uWrap: { value: p.wrap },
     uLightDir: { value: new THREE.Vector3(...LIGHT_DIR) },
     uHighlight: { value: 0 }, uGain: { value: 1 }, uFade: { value: 1 },
-    uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 }, uCenterK: { value: centerK(p) }, uLOffset: { value: p.lOffset ?? 0.04 },
-    uFogComp: { value: p.comp ? 0.25 : 0 }, uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
-    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 },
+    uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 }, uCenterK: { value: centerK(p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
+    uFogComp: { value: p.comp ? 0.9 : 0 }, uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
+    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 },
   }]);
   uniforms.uFocusDist = SHARED_UNIFORMS.uFocusDist;
   uniforms.uFocusRange = SHARED_UNIFORMS.uFocusRange;
+  uniforms.uFocusLum = SHARED_UNIFORMS.uFocusLum;
   const defines = {};
   const wantsMicro = (p.micro ?? 0) > 0;
   if (wantsMicro && microEnabled) defines.USE_MICRO = '';

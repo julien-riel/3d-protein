@@ -39,6 +39,7 @@ export const MISSING_ROLES = Object.freeze({
   // sans rôle annoncé : emprunts durables
   erf3: { fallback: 'eef1a', class: 'actor' },              // GTPase homologue d'eEF1A, jamais présente en même temps
   srpReceptor: { fallback: 'nuclearPore', class: 'actor' }, // récepteur de la SRP (sur la membrane du RE)
+  dibasic: { fallback: 'aaBasic', class: 'actor' },        // sites dibasiques RR / KR coupés par PC1/3 et PC2 (rôle demandé à src/style/)
 });
 
 /** Classe physico-chimique (src/data/amino-acids.js) → rôle de la lentille « chimie ». */
@@ -53,8 +54,8 @@ export const AA_SHAPE = Object.freeze({
 
 /** Région (src/data/insulin.js REGIONS) → rôle de la lentille par défaut (segments). */
 export const REGION_ROLE = Object.freeze({
-  signal: 'signalPeptide', bChain: 'chainB', bcJunction: 'cPeptide', cPeptide: 'cPeptide',
-  caJunction: 'cPeptide', aChain: 'chainA',
+  signal: 'signalPeptide', bChain: 'chainB', bcJunction: 'dibasic', cPeptide: 'cPeptide',
+  caJunction: 'dibasic', aChain: 'chainA',
 });
 
 /** Base → rôle. */

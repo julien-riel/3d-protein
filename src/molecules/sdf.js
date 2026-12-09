@@ -195,10 +195,58 @@ export function meshSdf(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(index);
-  g.computeVertexNormals();
-  if (bumps.length) bumpify(g, { bumps, seed });
+  sdfRelief(g, f, h, bumps, seed);
   g.computeBoundingSphere();
   g.computeBoundingBox();
+  return g;
+}
+
+/** Déplacement du relief bosselé au point (x, y, z) : même bruit que bumpify (graine fixe). */
+function reliefField(bumps, seed) {
+  if (!bumps.length) return () => 0;
+  const noise = new SimplexNoise({ random: createRng(seed).next });
+  return (x, y, z) => {
+    let d = 0;
+    for (let k = 0; k < bumps.length; k++) {
+      const b = bumps[k], o = k * 17.31;
+      const v = noise.noise3d(x * b.freq + o, y * b.freq - o, z * b.freq + 2 * o);
+      d += b.amp * (b.billow ? Math.abs(v) * 2 - 0.6 : v);
+    }
+    return d;
+  };
+}
+
+/**
+ * Relief et normales tirés du champ : chaque sommet est déplacé le long du gradient de la SDF, et sa normale
+ * est le gradient du champ bosselé f − relief (différences centrées), pas la moyenne des facettes : pas
+ * d'arête vive ni de hachures sur les maillages de surface nets.
+ */
+function sdfRelief(g, f, h, bumps, seed) {
+  const relief = reliefField(bumps, seed);
+  const F = (x, y, z) => f(x, y, z) - relief(x, y, z);
+  const p = g.attributes.position;
+  const nrm = new Float32Array(p.count * 3);
+  const e = h * 0.5;
+  const grad = (fn, x, y, z, out) => {
+    out[0] = fn(x + e, y, z) - fn(x - e, y, z);
+    out[1] = fn(x, y + e, z) - fn(x, y - e, z);
+    out[2] = fn(x, y, z + e) - fn(x, y, z - e);
+    const l = Math.hypot(out[0], out[1], out[2]) || 1;
+    out[0] /= l; out[1] /= l; out[2] /= l;
+    return out;
+  };
+  const n0 = [0, 0, 0], n1 = [0, 0, 0];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    grad(F, x, y, z, n1);
+    nrm.set(n1, i * 3);
+    if (bumps.length) {
+      grad(f, x, y, z, n0);
+      const d = relief(x, y, z);
+      p.setXYZ(i, x + n0[0] * d, y + n0[1] * d, z + n0[2] * d);
+    }
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   return g;
 }
 

@@ -431,3 +431,180 @@ test('i18n : toute clé molecules.* citée dans le code existe en fr et en en', 
     }
   }
 });
+
+// ── Phases ordonnées (phases.js) : aucun état interdit atteignable ─────────────────────────────
+import {
+  elongationCycle, boundElongation, splicingPhase, boundSplice, maturationPhase, boundMaturation, maturationState,
+  ELONGATION_STEPS, REJECTION_STEPS, SPLICING_STEPS, MATURATION_STEPS, CLEAVAGE_AFTER, nonCognateCodon, branchIndex, BRANCH_MIN,
+} from '../src/molecules/index.js';
+import { translate, CODONS as CODONS_ALL } from '../src/data/genetic-code.js';
+import { GENE, REGIONS } from '../src/data/insulin.js';
+
+const grid = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
+const checkElongation = (e, label) => {
+  assert.ok(!(e.accommodate > 0) || e.arrive === 1, `${label} : accommodation pendant l'approche`);
+  assert.ok(!(e.transfer > 0) || e.accommodate === 1, `${label} : transfert avant l'accommodation`);
+  assert.ok(!(e.translocate > 0) || e.transfer === 1, `${label} : translocation sans transfert`);
+  assert.ok(!(e.eExit > 0) || e.translocate === 3, `${label} : sortie du site E avant la translocation`);
+};
+
+test('élongation : sous-étapes ordonnées, sortie de l’ARNt du site E, retour à l’état initial un codon plus loin', () => {
+  for (const reject of [false, true]) {
+    const total = (reject ? REJECTION_STEPS.length : 0) + ELONGATION_STEPS.length;
+    let last = -1;
+    for (const u of grid(700)) {
+      const e = elongationCycle(u * total, { reject });
+      checkElongation(e, `phase ${(u * total).toFixed(2)}`);
+      assert.ok(e.stepIndex >= last, 'sous-étapes dans l’ordre');
+      last = e.stepIndex;
+      assert.ok(!(e.eef2 > 0) || e.transfer === 1, 'eEF2 seulement après le transfert');
+      assert.ok(e.eef1a === 1 || e.arrive === 1, 'eEF1A ne part qu’une fois l’ARNt arrivé');
+      if (reject) {
+        // rien du bon ARNt tant que le mauvais n'est pas reparti ; le mauvais ne va jamais plus loin que l'arrivée
+        assert.ok(!(e.arrive > 0) || e.wrong.reject === 1, 'bon ARNt avant le départ de l’ARNt non apparié');
+        assert.ok(e.wrong.arrive < 1, 'l’ARNt non apparié n’atteint jamais l’état apparié');
+      }
+      assert.equal(e.place, 'cytoplasm');
+    }
+    const end = elongationCycle(total, { reject });
+    assert.equal(end.step, 'eExit');
+    assert.ok(end.translocate === 3 && end.eExit === 1 && end.residuesAdded === 1 && end.eef2 === 0 && end.ratchet === 0);
+    const start = elongationCycle(0, { reject });
+    assert.ok(start.arrive === 0 && start.transfer === 0 && start.translocate === 0 && start.eExit === 0);
+  }
+  assert.deepEqual(ELONGATION_STEPS.map((s) => s.id), ['arrival', 'codonCheck', 'gtpHydrolysis', 'accommodation', 'peptidylTransfer', 'translocation', 'eExit']);
+});
+
+test('élongation : anciens paramètres séparés bornés (aucune combinaison interdite)', () => {
+  const v = [0, 0.3, 0.99, 1];
+  for (const arrive of v) for (const accommodate of v) for (const transfer of v) for (const translocate of [0, 1.5, 3]) for (const eExit of v) for (const reject of [0, 0.5, 1]) {
+    const e = boundElongation({ arrive, accommodate, transfer, translocate, eExit, reject });
+    checkElongation(e, JSON.stringify({ arrive, accommodate, transfer, translocate, eExit, reject }));
+    if (reject > 0 && accommodate > 0 && arrive === 1) assert.ok(e.reject === 0 || e.accommodate === 0);
+    if (e.reject > 0) assert.ok(e.accommodate === 0 && e.transfer === 0 && e.translocate === 0, 'rien après un rejet');
+    // la livraison au site A et l'attache de la chaîne passent par les mêmes bornes
+    const d = aSiteDelivery({ arrive, accommodate, reject });
+    const free = aSiteDelivery({ arrive, accommodate: 0, reject });
+    if (!(arrive === 1 && reject === 0)) assert.ok(d.cca.distanceTo(free.cca) < 1e-9, 'pas d’accommodation sans arrivée complète');
+  }
+  assert.equal(peptidylAttach(1, undefined, { accommodate: 0.5 }).onA, false, 'pas de transfert avant l’accommodation');
+});
+
+test('ARNt rejeté : anticodon non apparié à la base 2, autre acide aminé, jamais un stop', () => {
+  for (const c of CODONS_ALL) {
+    if (translate(c) === '*') continue;
+    const w = nonCognateCodon(c);
+    assert.notEqual(w[1], c[1]);
+    assert.equal(w[0] + w[2], c[0] + c[2]);
+    assert.notEqual(translate(w), '*');
+    assert.notEqual(translate(w), translate(c));
+  }
+});
+
+test('épissage : phase ordonnée ; le lasso ne part jamais avant la ligature (anciens paramètres compris)', () => {
+  let last = -1;
+  for (const u of grid(400)) {
+    const s = splicingPhase(u * SPLICING_STEPS.length);
+    assert.ok(s.stepIndex >= last); last = s.stepIndex;
+    assert.ok(!(s.ligate > 0) || s.branch >= 0.5, 'ligature avant le branchement');
+    assert.ok(!(s.gone > 0) || s.ligate === 1, 'lasso parti avant la ligature');
+    assert.equal(s.place, 'nucleus');
+  }
+  const v = [0, 0.3, 0.49, 0.5, 0.8, 1];
+  for (const branch of v) for (const ligate of v) for (const gone of v) {
+    const b = boundSplice({ branch, ligate, gone });
+    assert.ok(!(b.ligate > 0) || b.branch >= 0.5);
+    assert.ok(!(b.gone > 0) || b.ligate === 1);
+  }
+  // l'ancien état interdit (branch 1, ligate 0, gone 1) laisse le lasso attaché à l'exon 3′
+  const m = preMrnaModel({ intronScale: 0.12 });
+  const intron = m.segments.find((sg) => sg.id === 'intron1');
+  const bonds = rnaBonds(m.sequence.length, m.sequence.length, m.segments, [{ segment: 'intron1', branch: 1, ligate: 0, gone: 1 }]);
+  assert.ok(bonds.some(([x, y]) => x === intron.to - 1 && y === intron.to), 'lasso encore attaché');
+  assert.ok(!bonds.some(([, , k]) => k === 'ligation'));
+});
+
+test('introns : extrémités réelles intactes, point de branchement dans la zone N, 21 à 34 nt avant la fin', () => {
+  const m = preMrnaModel({ intronScale: 0.12 });
+  const introns = GENE.segments.filter((s) => s.type === 'intron');
+  for (const s of introns) {
+    const seg = m.segments.find((x) => x.id === `intron${s.number}`);
+    const a = seg.from - 1, b = seg.to - 1;
+    assert.equal(m.sequence.slice(a, a + s.donorRna.length), s.donorRna, 'site donneur réel intact');
+    assert.equal(m.sequence.slice(b + 1 - s.acceptorRna.length, b + 1), s.acceptorRna, 'site accepteur réel intact');
+    const bp = branchIndex(a, b);
+    assert.equal(m.sequence[bp], 'A', 'le point de branchement est un A');
+    assert.ok(bp >= a + s.donorRna.length && bp <= b - s.acceptorRna.length, 'dans la zone intérieure (N), jamais sur un nucléotide réel');
+    assert.ok(b - bp >= 21 && b - bp <= 34, `${b - bp} nt avant l'extrémité 3′ (21 à 34, PMID 18285363)`);
+    assert.ok(BRANCH_MIN >= 21);
+  }
+  // les perles affichées des extrémités gardent leur base réelle, quel que soit l'état d'épissage
+  const rna = createRna(style, { sequence: m.sequence, segments: m.segments });
+  for (const ph of [0, 1, 1.5, 2.5, 4]) {
+    const r = splicingPhase(ph);
+    rna.update({ motion: 0, splice: ['intron1', 'intron2'].map((segment) => ({ segment, ...r })) });
+    for (const s of introns) {
+      const seg = m.segments.find((x) => x.id === `intron${s.number}`);
+      const ends = [...Array(s.donorRna.length).keys()].map((k) => seg.from - 1 + k).concat([...Array(s.acceptorRna.length).keys()].map((k) => seg.to - s.acceptorRna.length + k));
+      for (const i of ends) assert.equal(rna.pickKeyFor(i), `molecules.items.rnaBase${m.sequence[i]}`, `nt ${i} (phase ${ph})`);
+    }
+  }
+  rna.dispose();
+});
+
+test('maturation : ordre biologique, lieux, coupures après 24, 56 et 89 ; anciens paramètres bornés', () => {
+  assert.deepEqual([CLEAVAGE_AFTER.bc, CLEAVAGE_AFTER.ca], [56, 89]);
+  let last = -1;
+  const check = (r, label) => {
+    assert.ok(!(r.fold > 0) || r.signalCut === 1, `${label} : repliement avant la coupure du signal`);
+    assert.ok(r.bridges <= r.fold + 1e-12, `${label} : ponts sur chaîne dépliée`);
+    if (r.cuts.length) assert.ok(r.fold === 1 && r.bridges === 1 && r.place === 'granule', `${label} : coupure hors du granule ou avant le repliement`);
+    assert.ok(!(r.trimBC > 0) || r.cuts.includes(56), `${label} : CPE avant PC1/3 (B–C)`);
+    assert.ok(!(r.trimCA > 0) || r.cuts.includes(89), `${label} : CPE avant la coupure C–A`);
+    assert.ok(!(r.cMove > 0) || (r.cuts.includes(56) && r.cuts.includes(89)), `${label} : peptide C parti encore lié`);
+  };
+  for (const u of grid(500)) {
+    const r = maturationPhase(u * MATURATION_STEPS.length);
+    check(r, `phase ${(u * MATURATION_STEPS.length).toFixed(2)}`);
+    assert.ok(r.stepIndex >= last); last = r.stepIndex;
+    assert.equal(r.place, MATURATION_STEPS[r.stepIndex].place);
+  }
+  assert.deepEqual(MATURATION_STEPS.map((s) => s.place), ['erLumen', 'erLumen', 'erLumen', 'erLumen', 'golgi', 'granule', 'granule', 'granule', 'granule', 'granule']);
+  const v = [0, 0.4, 1];
+  for (const signalCut of v) for (const fold of v) for (const bridges of v) for (const cut of v) for (const trim of v) for (const cMove of v) {
+    const b = boundMaturation({ signalCut, fold, bridges, cut, trim, cMove });
+    assert.ok(!(b.fold > 0) || b.signalCut === 1);
+    assert.ok(!(b.cut > 0) || (b.fold === 1 && b.bridges === 1));
+    assert.ok(!(b.trim > 0 || b.cMove > 0) || b.cut === 1);
+    const st = maturationState({ signalCut, fold, bridges, cut, trim, cMove });
+    if (st.cut.includes(56)) assert.equal(st.place, 'granule');
+    assert.ok(!(st.move[0].amount > 0) || (st.cut.includes(56) && st.cut.includes(89)));
+  }
+});
+
+test('chaîne : une liaison coupée (state.cut) n’a plus de bâtonnet', () => {
+  const pp = createPolypeptide(style, { folded: foldedProinsulin({ firstPrepro: 1 }) });
+  const links = [];
+  pp.group.traverse((o) => { if (o.isInstancedMesh && o.count === PREPRO_LENGTH - 1) links.push(o); });
+  assert.equal(links.length, 1);
+  const m = new THREE.Matrix4(), sc = new THREE.Vector3();
+  const linkScale = (prepro) => { links[0].getMatrixAt(prepro - 1, m); return sc.setFromMatrixScale(m).length(); };
+  const st = maturationState(maturationPhase(MATURATION_STEPS.length));
+  pp.update({ motion: 0, ...st });
+  for (const after of [24, 56, 89]) assert.ok(linkScale(after) < 1e-6, `liaison ${after}→${after + 1} rompue`);
+  assert.ok(linkScale(30) > 1e-3 && linkScale(70) > 1e-3 && linkScale(95) > 1e-3, 'les autres liaisons restent');
+  // avant les coupures : continue
+  pp.update({ motion: 0, ...maturationState(maturationPhase(4.5)) });
+  for (const after of [56, 89]) assert.ok(linkScale(after) > 1e-3, `liaison ${after}→${after + 1} présente avant PC1/3`);
+  pp.dispose();
+});
+
+test('rôle dibasic : les jonctions B-C et C-A (RR, KR) ont leur propre rôle, résolu vers la palette', async () => {
+  const { residueRole, resolveRole } = await import('../src/molecules/index.js');
+  const { REGIONS } = await import('../src/data/insulin.js');
+  for (const id of ['bcJunction', 'caJunction']) {
+    const r = REGIONS.find((x) => x.id === id);
+    for (let p = r.prepro.start; p <= r.prepro.end; p++) assert.equal(residueRole(r.sequence[p - r.prepro.start], p), 'dibasic', `${id} ${p}`);
+  }
+  assert.ok(style.palette[resolveRole(style, 'dibasic').role], 'repli dibasic résolu');
+});

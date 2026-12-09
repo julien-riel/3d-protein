@@ -50,7 +50,7 @@ export function createPlaceholderChapter({ id, duration, place, seed = 1, actors
             { dir: [R.range(-1, 1), R.range(-1, 1), R.range(-1, 1)], amp: 0.28 * size, width: 0.12 },
             { dir: [R.range(-1, 1), R.range(-1, 1), R.range(-1, 1)], amp: 0.2 * size, width: 0.08 },
           ],
-          bumps: [{ freq: 1.7 * f, amp: 0.08 * amp }, { freq: 4.3 * f, amp: 0.045 * amp }, { freq: 9 * f, amp: 0.03 * amp, billow: true }],
+          bumps: [{ freq: 1.7 * f, amp: 0.08 * amp }, { freq: 4.3 * f, amp: 0.045 * amp }, { freq: 9 * f, amp: 0.008 * amp, billow: true }],
         } };
       }
       const rot0 = new THREE.Euler(R.range(-0.5, 0.5), R.range(0, Math.PI * 2), R.range(-0.4, 0.4));

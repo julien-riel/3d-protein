@@ -15,6 +15,7 @@
  *   (sens 5'→3' de l'ARNm lu) ; acide aminé (extrémité CCA) en +y à 7 nm (facts : trnaAnticodonToAminoAcid) ;
  *   coude du L vers +z. anchors : { anticodon, cca, aminoAcid, elbow }.
  *   trnaPose(anticodonPos, ccaTarget, elbowHint, outQuat) : orientation qui place l'ARNt entre deux points.
+ *   nonCognateCodon(codon) → codon dont la base 2 diffère (autre acide aminé, pas de stop) : ARNt rejeté.
  *
  *   state = {
  *     time, motion, visible = 1,
@@ -22,6 +23,9 @@
  *     peptidyl = 0,   // 1 : peptidyl-ARNt — l'acide aminé fait partie de la chaîne naissante, accrochée à l'ancre
  *                     // 'cca' (placer l'extrémité C de createPolypeptide sur anchor('cca')) : la perle propre est masquée
  *     eef1a = 1,      // eEF1A accroché (1) au bras accepteur et à la tige T, côté extérieur du L ; 0 : parti
+ *     anticodonAxis,  // Vector3 dans le repère du parent du groupe : direction 5′→3′ de l'ARNm lu ; les trois bases
+ *                     // de l'anticodon s'y alignent base à base même si le corps est incliné (état A/T)
+ *     anticodonDown,  // Vector3 (repère du parent) : côté de l'ARNm (défaut −y)
  *   }
  *
  *   createSynthetase(style, o) : aminoacyl-ARNt synthétase générique (voir factors.js) ;
@@ -67,6 +71,21 @@ function trnaSdf() {
   return smoothUnion(0.1, loop, acArm, accArm, corner, tLoop, dLoop);
 }
 
+/**
+ * Codon non apparié pour un ARNt rejeté (fonction pure) : la base du milieu du codon est remplacée, de sorte
+ * que l'anticodon de l'ARNt ne s'apparie pas au codon réel à la position 2, porte un autre acide aminé et ne
+ * lit pas un codon stop. Ordre d'essai fixe (transversions d'abord) : déterministe.
+ */
+export function nonCognateCodon(codon) {
+  const swap = { A: 'CUG', G: 'UCA', C: 'AGU', U: 'GAC' }[codon[1]];
+  for (const b of swap) {
+    const c = codon[0] + b + codon[2];
+    const aa = translate(c);
+    if (aa !== '*' && aa !== translate(codon)) return c;
+  }
+  throw new Error(`nonCognateCodon : aucun codon non apparié pour ${codon}`);
+}
+
 /** Orientation qui met l'anticodon en `anticodonPos`, l'acide aminé vers `ccaTarget`, le coude vers `elbowHint`. */
 export function trnaPose(anticodonPos, ccaTarget, elbowHint, out = new THREE.Quaternion()) {
   const y = new THREE.Vector3().subVectors(ccaTarget, anticodonPos).normalize();
@@ -99,13 +118,22 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   const q = new THREE.Quaternion();
   const down = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
   const p = new THREE.Vector3();
-  for (let k = 0; k < 3; k++) {
-    // anticodon : perles de même taille que celles de l'ARNm, bien dégagées sous la boucle
-    const b = anticodon[k];
-    const r = R * (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO);
-    setInstance(ac, k, p.set((k - 1) * NT_SPACING, -r * 1.45, 0), down, r);
-    ac.setColorAt(k, instanceColor(style, BASE_ROLE[b]));
+  const acR = anticodon.split('').map((b) => R * (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO));
+  // anticodon : perles de même taille que celles de l'ARNm, bien dégagées sous la boucle, le long de `row`
+  // (x local par défaut) et du côté `toward` (−y local par défaut)
+  const qa = new THREE.Quaternion();
+  const Yd = new THREE.Vector3(0, -1, 0);
+  function placeAnticodon(row, toward) {
+    qa.setFromUnitVectors(Yd, toward).multiply(down);
+    for (let k = 0; k < 3; k++) {
+      p.copy(L.anticodon).addScaledVector(row, (k - 1) * NT_SPACING).addScaledVector(toward, acR[k] * 1.45);
+      setInstance(ac, k, p, qa, acR[k]);
+    }
+    ac.instanceMatrix.needsUpdate = true;
   }
+  const ROW0 = new THREE.Vector3(1, 0, 0), DOWN0 = new THREE.Vector3(0, -1, 0);
+  placeAnticodon(ROW0, DOWN0);
+  for (let k = 0; k < 3; k++) ac.setColorAt(k, instanceColor(style, BASE_ROLE[anticodon[k]]));
   // extrémité CCA (5′-C-C-A-3′) : petites perles avant l'acide aminé
   'CCA'.split('').forEach((b, k) => {
     setInstance(ac, 3 + k, L.cca[k], q.identity(), R * 0.6 * (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO));
@@ -134,12 +162,24 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   const grip = new THREE.Vector3(...TRNA_ARM.grip);
   const outDir = new THREE.Vector3(...TRNA_ARM.out);
   let cur = {};
+  const qInv = new THREE.Quaternion(), rowL = new THREE.Vector3(), downL = new THREE.Vector3();
+  const DOWN_PARENT = new THREE.Vector3(0, -1, 0);
+  let bent = false;
 
   function update(state = {}) {
     cur = state;
     bodyDrift(state, seed, drift);
     body.position.copy(drift.p);
     body.quaternion.copy(drift.q);
+    // anticodon tenu base à base sur le codon (état A/T : la tige de l'anticodon se plie, le corps reste incliné)
+    if (state.anticodonAxis) {
+      const inv = qInv.copy(group.quaternion).multiply(body.quaternion).invert();
+      rowL.copy(state.anticodonAxis).applyQuaternion(inv).normalize();
+      downL.copy(state.anticodonDown ?? DOWN_PARENT).applyQuaternion(inv);
+      downL.addScaledVector(rowL, -downL.dot(rowL)).normalize();
+      placeAnticodon(rowL, downL);
+      bent = true;
+    } else if (bent) { placeAnticodon(ROW0, DOWN0); bent = false; }
     const vis = clamp01(state.visible ?? 1);
     body.scale.setScalar(Math.max(vis, 1e-4));
     group.visible = vis > 0;

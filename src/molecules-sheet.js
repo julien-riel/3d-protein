@@ -9,30 +9,17 @@ import { t, getLang, setLang, onLangChange, applyDom, formatNumber } from './i18
 import { Engine } from './core/engine.js';
 import { Picking } from './core/picking.js';
 import { style } from './style/index.js';
-import { SEQUENCES, CODONS, MRNA, PRO_OFFSET, PREPRO_LENGTH, REGIONS } from './data/insulin.js';
+import { SEQUENCES, CODONS, MRNA, PREPRO_LENGTH, REGIONS, GENE } from './data/insulin.js';
 import * as M from './molecules/index.js';
 
 const $ = (id) => document.getElementById(id);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// ── Chemins utiles ────────────────────────────────────────────────────────────────────────────
-/** Ressort lâche (ARN compacté pour tenir à l'écran) : longueur, rayon, pas par tour. */
-function coilPath(length, radius = 3.2, rise = 1.6) {
-  const pts = [];
-  const turns = length / (2 * Math.PI * radius);
-  const n = Math.ceil(turns * 24) + 2;
-  for (let i = 0; i <= n; i++) {
-    const a = (i / n) * turns * Math.PI * 2;
-    const r = radius * (1 + 0.08 * Math.sin(a * 2.3));
-    pts.push(v3(Math.cos(a) * r, (i / n) * turns * rise - (turns * rise) / 2, Math.sin(a) * r));
-  }
-  return new M.Path(pts);
-}
-
 // ── Entrées de la planche ─────────────────────────────────────────────────────────────────────
 // build(style, p) → objet { group, update, pickables, dispose, labels?(state) } ; state(p, time) → état.
 // rebuild : paramètres qui reconstruisent l'entrée (fin du glissement) ; place : lieu (ou fonction de p).
-const P = (id, min, max, step, value) => ({ id, min, max, step, value });
+// P(id, min, max, pas, valeur, { active(p) : le curseur agit-il dans l'état courant ?, stepName(p) : sous-étape affichée })
+const P = (id, min, max, step, value, o = {}) => ({ id, min, max, step, value, ...o });
 const cdsCodon = (k) => CODONS[k - 1];
 const RNA_MATURE = M.matureMrnaModel();
 const MRNA_DNA = SEQUENCES.mrna.seq.replace(/U/g, 'T'); // brin codant du transcrit (+1 = 1er nt de l'ARNm)
@@ -54,75 +41,120 @@ const POL_CENTER = (() => {
   return Math.round(best / M.DNA.rise);
 })();
 
+// Pol II : ADN depuis l'amont du +1 (boîte TATA lue dans GENE.tataBox ; séquence du promoteur hors TATA
+// absente des données : paires N, barreaux neutres), puis le transcrit (brin codant = ARNm).
+const UPSTREAM = 34;
+const PROMOTER = Array.from({ length: UPSTREAM }, (_, j) => {
+  const pos = j - UPSTREAM; // −34 … −1
+  const box = GENE.tataBox;
+  return pos >= box.from && pos <= box.to ? box.motif[pos - box.from] : 'N';
+}).join('');
+
+// Sous-étape courante d'un cycle (texte sous le curseur de phase)
+const stepText = (cycle, r) => t(`molecules.step.${cycle}.${r.step}`);
+const elongationOf = (p) => M.elongationCycle(p.cycle * (p.reject ? M.REJECTION_STEPS.length + M.ELONGATION_STEPS.length : M.ELONGATION_STEPS.length), { reject: !!p.reject });
+
+// Vue par défaut des facteurs : du côté de leur trait distinctif (domaine IV d'eEF2, doigts d'eIF3, sillon de la CPE…)
+const FACTOR_VIEW = {
+  eef2: [0.2, 0.3, 1], erf1: [1, 0.25, 0.2], initiationFactors: [0.3, 0.9, 0.6], pc13: [0.6, 0.35, 1], cpe: [0.25, 0.5, 1],
+  signalPeptidase: [0.4, 0.3, 1], srp: [0.2, 0.5, 1],
+};
+
 const ENTRIES = [
   {
-    id: 'dna', item: 'dna', size: 'dnaDiameter', place: 'nucleus',
+    id: 'dna', item: 'dna', size: 'dnaDiameter', place: 'nucleus', cheats: ['nucleotideBeads', 'grooves', 'bubbleWidth'],
     params: [P('bubbleOpen', 0, 1, 0.01, 0.8), P('bubbleCenter', 0, 47, 0.1, 24), P('bubbleWidth', 6, 30, 1, 14)],
     build: (s) => {
       const seq = SEQUENCES.cdsCodingDna.seq.slice(0, 48);
       const dna = M.createDna(s, { sequence: seq });
       dna.labels = (st) => {
         const a = dna.anchors(st);
-        const up = v3(0, 0.42, 0), down = v3(0, -0.42, 0);
-        return [[a.coding5.clone().add(up), `5′ · ${t('molecules.items.codingStrand.name')}`], [a.coding3.clone().add(up), '3′'],
-          [a.template3.clone().add(down), `3′ · ${t('molecules.items.templateStrand.name')}`], [a.template5.clone().add(down), '5′']];
+        // 5′ et 3′ en bout de brin (dans l'axe), noms des brins au-dessus et au-dessous, décalés vers l'intérieur
+        const out = (pnt, k) => pnt.clone().add(v3(k * 0.45, 0, 0));
+        return [[out(a.coding5, -1), '5′'], [out(a.coding3, 1), '3′'], [out(a.template3, -1), '3′'], [out(a.template5, 1), '5′'],
+          [a.coding5.clone().lerp(a.coding3, 0.18).add(v3(0, 0.75, 0)), t('molecules.items.codingStrand.name')],
+          [a.template3.clone().lerp(a.template5, 0.18).add(v3(0, -0.75, 0)), t('molecules.items.templateStrand.name')]];
       };
       return dna;
     },
     state: (p, time) => ({ time, bubble: { center: p.bubbleCenter, width: p.bubbleWidth, open: p.bubbleOpen } }),
   },
   {
-    id: 'mrna', item: 'mrna', size: null, place: 'nucleus',
-    params: [P('visible', 1, RNA_MATURE.sequence.length, 1, RNA_MATURE.sequence.length), P('codon', 1, CODONS.length, 1, 1),
-      P('polyA', 0, 40, 1, 40), P('cap', 0, 1, 0.01, 1), P('dimUtr', 0, 1, 1, 1)],
+    // ARNm mature : la caméra suit la zone que le dernier curseur modifie (coiffe, codon, UTR, queue)
+    id: 'mrna', item: 'mrna', size: null, place: 'cytoplasm', cheats: ['rnaStretched', 'nucleotideBeads', 'polyAShortened', 'capBead', 'rnaFolded'],
+    params: [P('codon', 1, CODONS.length, 1, 1), P('polyA', 0, 40, 1, 40), P('cap', 0, 1, 0.01, 1), P('dimUtr', 0, 1, 1, 1)],
     build: (s) => {
-      const rna = M.createRna(s, { ...RNA_MATURE, cap: true, polyA: 40, path: coilPath((RNA_MATURE.sequence.length + 40) * M.NT_SPACING, 4.2, 2.2) });
+      const len = (RNA_MATURE.sequence.length + 40) * M.NT_SPACING;
+      const rna = M.createRna(s, { ...RNA_MATURE, cap: true, polyA: 40, path: M.wavyPath({ length: len, amplitude: 1.1, wavelength: 9, seed: 5 }) });
       rna.labels = (st) => {
         const a = rna.anchors(st);
-        const vis = st.visible ?? rna.length;
-        const out = [[a.fivePrime, '5′'], [a.threePrime, '3′']];
-        // pas d'étiquette sur un nucléotide pas encore synthétisé
-        if (vis >= MRNA.startCodon.end) out.push([rna.nucleotidePosition(MRNA.startCodon.start, st), MRNA.startCodon.codon]);
-        if (vis >= MRNA.stopCodon.end) out.push([rna.nucleotidePosition(MRNA.stopCodon.start, st), MRNA.stopCodon.codon]);
+        const out = [[a.fivePrime.clone().add(v3(-0.5, 0.5, 0)), st.cap > 0.5 ? `5′ · ${t('molecules.items.cap.name')}` : '5′'], [a.threePrime, '3′']];
+        if (st.codonK !== 1) out.push([rna.nucleotidePosition(MRNA.startCodon.start, st).add(v3(0, 0.45, 0)), MRNA.startCodon.codon]);
+        out.push([rna.nucleotidePosition(MRNA.stopCodon.start, st).add(v3(0, 0.45, 0)), MRNA.stopCodon.codon]);
+        const c = cdsCodon(st.codonK);
+        out.push([rna.nucleotidePosition(c.mrnaStart, st).add(v3(0, -0.5, 0)), `${c.rnaCodon} · ${c.aa3}`]);
         return out;
       };
       return rna;
     },
+    focus: (p, last, mol, st) => {
+      const n = RNA_MATURE.sequence.length;
+      const at = (i) => mol.nucleotidePosition(i, st);
+      // demi-largeur ≈ 15–20 nt : 60 à 90 nt dans la zone libre de l'écran
+      if (last === 'polyA') return [at(n + Math.round(p.polyA / 2) - 10), 18 * M.NT_SPACING];
+      if (last === 'codon') return [at(cdsCodon(p.codon).mrnaStart), 15 * M.NT_SPACING];
+      if (last === 'dimUtr') return [at(MRNA.utr5.end - 6), 11 * M.NT_SPACING]; // 5′UTR atténuée à gauche, AUG à droite
+      if (last === 'cap') return [at(1), 4 * M.NT_SPACING]; // gros plan sur la coiffe
+      return [at(26), 17 * M.NT_SPACING]; // coiffe, 5′UTR et AUG
+    },
     state: (p, time) => ({
-      time, visible: p.visible, polyA: p.polyA, cap: p.cap, dim: p.dimUtr ? ['utr5', 'utr3'] : [],
-      highlight: { start: cdsCodon(p.codon).mrnaStart - 1, length: 3, amount: p.visible >= cdsCodon(p.codon).mrnaStart + 2 ? 1 : 0 },
+      time, polyA: p.polyA, cap: p.cap, dim: p.dimUtr ? ['utr5', 'utr3'] : [], codonK: p.codon,
+      highlight: { start: cdsCodon(p.codon).mrnaStart - 1, length: 3, amount: 1 },
     }),
   },
   {
-    id: 'preMrna', item: 'preMrna', size: null, place: 'nucleus',
-    params: [P('branch', 0, 1, 0.01, 0.6), P('ligate', 0, 1, 0.01, 0), P('gone', 0, 1, 0.01, 0)],
+    // Épissage : une seule phase ordonnée (approche → branchement → ligature → départ du lasso)
+    id: 'preMrna', item: 'preMrna', size: null, place: 'nucleus', cheats: ['intronsShortened', 'lariatBranchPoint', 'rnaStretched', 'rnaFolded'],
+    params: [P('splicing', 0, M.SPLICING_STEPS.length, 0.01, 1.5, { stepName: (p) => stepText('splicing', M.splicingPhase(p.splicing)) }), P('intron', 1, 2, 1, 1)],
     build: (s) => {
       const m = M.preMrnaModel({ intronScale: 0.12 });
-      const rna = M.createRna(s, { sequence: m.sequence, segments: m.segments, cap: true, pickKey: 'molecules.items.preMrna', path: coilPath(m.sequence.length * M.NT_SPACING, 4.6, 2.4) });
+      const rna = M.createRna(s, { sequence: m.sequence, segments: m.segments, cap: true, pickKey: 'molecules.items.preMrna', path: M.wavyPath({ length: m.sequence.length * M.NT_SPACING, amplitude: 1.1, wavelength: 9, seed: 6 }) });
+      rna.model = m;
       rna.labels = (st) => {
         const out = [];
         for (const id of ['exon1', 'exon2', 'exon3']) {
           const r = rna.segmentRange(id, st);
-          out.push([r.start.clone().lerp(r.end, 0.5), t(`data.gene.${id}`)]);
+          out.push([r.start.clone().lerp(r.end, 0.5).add(v3(0, 0.6, 0)), t(`data.gene.${id}`)]);
         }
         const a = rna.anchors(st);
         out.push([a.fivePrime, '5′'], [a.threePrime, '3′']);
-        if ((st.splice?.[0]?.branch ?? 0) > 0.05 && (st.splice?.[0]?.gone ?? 0) < 0.5) {
-          out.push([rna.nucleotidePosition(rna.branchPoint('intron1'), st).clone().add(v3(0, 0.35, 0)), t('molecules.items.branchPoint.name')]);
+        const sp = st.splice[0];
+        if (sp.branch > 0.05 && sp.gone < 0.5) {
+          for (const id of ['intron1', 'intron2']) out.push([rna.nucleotidePosition(rna.branchPoint(id), st).clone().add(v3(0, 0.45, 0)), t('molecules.items.branchPoint.name')]);
         }
         return out;
       };
       return rna;
     },
-    state: (p, time) => ({ time, splice: ['intron1', 'intron2'].map((segment) => ({ segment, branch: p.branch, ligate: p.ligate, gone: p.gone })) }),
+    focus: (p, last, mol, st) => {
+      const seg = mol.model.segments.find((x) => x.id === `intron${p.intron}`);
+      // centre : entre les bords d'exons et le milieu de l'intron (arc ou lasso) ; rayon selon la longueur affichée
+      const at = (i) => mol.nucleotidePosition(i, st);
+      const c = at(seg.from - 2).add(at(seg.to)).multiplyScalar(0.5).lerp(at(Math.round((seg.from + seg.to) / 2)), 0.5);
+      return [c, Math.max(19, 0.42 * (seg.to - seg.from + 1)) * M.NT_SPACING];
+    },
+    state: (p, time) => {
+      const r = M.splicingPhase(p.splicing);
+      return { time, splice: ['intron1', 'intron2'].map((segment) => ({ segment, branch: r.branch, ligate: r.ligate, gone: r.gone })) };
+    },
   },
   {
-    id: 'polII', item: 'rnaPolII', size: 'polII', place: 'nucleus', view: [0.25, 0.45, 1],
-    params: [P('clamp', 0, 1, 0.01, 1), P('transcribed', POL_CENTER + 1, 60, 1, 40)],
+    id: 'polII', item: 'rnaPolII', size: 'polII', place: 'nucleus', view: [0.25, 0.45, 1], cheats: ['rnaDnaHybrid', 'bubbleWidth', 'nucleotideBeads', 'capBead'],
+    params: [P('clamp', 0, 1, 0.01, 1), P('transcribed', 0, 60, 1, 12)],
     build: (s) => {
       const pol = M.createPolII(s);
       const L = pol.layout;
-      const dna = M.createDna(s, { sequence: MRNA_DNA.slice(0, 110), path: POL_PATH });
+      const dna = M.createDna(s, { sequence: PROMOTER + MRNA_DNA.slice(0, 80), path: POL_PATH });
       // ARN naissant : commence au +1 (début de la 5′UTR) ; coiffe posée vers 20–30 nt
       const rna = M.createRna(s, { sequence: SEQUENCES.mrna.seq.slice(0, 60), cap: true, segments: [{ id: 'utr5', type: 'utr5', from: MRNA.utr5.start, to: MRNA.utr5.end }, { id: 'cds', type: 'cds', from: MRNA.cds.start, to: 60 }], pickKey: 'molecules.items.preMrna' });
       const group = new THREE.Group();
@@ -130,7 +162,7 @@ const ENTRIES = [
       const [c0, c1] = M.CAP_AT_NT.range;
       const parts = (st) => {
         const n = st.transcribed;
-        const active = n - 1; // pb du dernier nucléotide transcrit, sous le site actif
+        const active = UPSTREAM + n - 1; // pb du dernier nucléotide transcrit (ou juste avant le +1), sous le site actif
         const dnaState = { time: st.time, motion: 0, shift: POL_CENTER - active, bubble: { center: active - 2, width: 14, open: 1 } };
         const path = M.transcriptPath({ dna, active, dnaState, layout: L });
         return { n, active, dnaState, rnaState: { time: st.time, motion: 0, visible: n, anchor: 'threePrime', path, wiggle: 0, cap: smooth((n - c0) / (c1 - c0)) } };
@@ -147,26 +179,44 @@ const ENTRIES = [
         dispose: () => { pol.dispose(); dna.dispose(); rna.dispose(); },
         labels: (st) => {
           const q = parts(st);
-          const a = rna.anchors(q.rnaState);
-          const mid = dna.templateBaseTip(q.active - 4, q.dnaState, new THREE.Vector3());
           const d = dna.anchors(q.dnaState);
-          return [[a.fivePrime, q.rnaState.cap > 0.5 ? `5′ · ${t('molecules.items.cap.name')}` : '5′ (+1)'], [mid.clone().add(v3(0, -0.5, 0.2)), t('molecules.items.hybrid.name')],
+          const box = GENE.tataBox;
+          const out = [[dna.codingBaseTip(UPSTREAM + Math.round((box.from + box.to) / 2), q.dnaState, new THREE.Vector3()).add(v3(0, 0.5, 0)), t('molecules.sheet.tata', { from: box.from, to: box.to })],
+            [dna.codingBaseTip(UPSTREAM, q.dnaState, new THREE.Vector3()).add(v3(0, 0.5, 0)), '+1'],
             [d.template5.clone().add(v3(0, -0.4, 0)), t('molecules.items.templateStrand.name')], [d.coding3.clone().add(v3(0, 0.4, 0)), t('molecules.items.codingStrand.name')]];
+          if (q.n > 0) {
+            const a = rna.anchors(q.rnaState);
+            const mid = dna.templateBaseTip(q.active - 4, q.dnaState, new THREE.Vector3());
+            out.push([a.fivePrime, q.rnaState.cap > 0.5 ? `5′ · ${t('molecules.items.cap.name')}` : '5′'], [mid.clone().add(v3(0, -0.5, 0.2)), t('molecules.items.hybrid.name')]);
+          }
+          return out;
         },
         measureOf: pol.group,
+        // cadre : la polymérase et l'extrémité 5′ du transcrit (on voit la coiffe se poser vers 20–30 nt)
+        frameBox: (st) => {
+          const inv = group.matrixWorld.clone().invert();
+          const box = new THREE.Box3().setFromObject(pol.group, true).applyMatrix4(inv);
+          const q = parts(st);
+          if (q.n > 0) box.expandByPoint(rna.anchors(q.rnaState).fivePrime.clone().addScalar(0)).expandByScalar(0.3);
+          return box;
+        },
       };
     },
+    reframe: true,
     state: (p, time) => ({ time, clamp: p.clamp, transcribed: p.transcribed }),
   },
   {
+    // Élongation : un curseur de phase ordonné (elongationCycle) ; option de rejet d'un ARNt non apparié avant le bon
     id: 'ribosome', item: 'ribosome', size: 'ribosome80S', place: 'cytoplasm', view: [-0.65, 0.35, 0.75], rebuild: ['pCodon'],
-    params: [P('pCodon', 2, PREPRO_LENGTH - 1, 1, 70), P('assembly', 0, 1, 0.01, 1), P('ratchet', -0.15, 0.15, 0.005, 0),
-      P('arrive', 0, 1, 0.01, 1), P('accommodate', 0, 1, 0.01, 1), P('reject', 0, 1, 0.01, 0), P('transfer', 0, 1, 0.01, 0), P('translocate', 0, 3, 0.01, 0)],
+    cheats: ['abcSitesOneCodon', 'ribosomeRatchet', 'hybridStates', 'smallSubunitStylized', 'tunnelShortened', 'aminoAcidBeads', 'trnaEqualArms', 'wobble', 'noPolysome', 'factorsStylized'],
+    params: [P('pCodon', 2, PREPRO_LENGTH - 1, 1, 70), P('assembly', 0, 1, 0.01, 1),
+      P('reject', 0, 1, 1, 0, { active: (p) => p.assembly >= 0.98 }),
+      P('cycle', 0, 1, 0.002, 0.2, { active: (p) => p.assembly >= 0.98, stepName: (p) => stepText('elongation', elongationOf(p)) })],
     build: (s, p) => buildRibosomeEntry(s, p.pCodon),
-    state: (p, time) => ({ time, assembly: p.assembly, ratchet: p.ratchet, arrive: p.arrive, accommodate: p.accommodate, reject: p.reject, transfer: p.transfer, translocate: p.translocate }),
+    state: (p, time) => ({ time, assembly: p.assembly, el: elongationOf(p) }),
   },
   {
-    id: 'trna', item: 'trna', size: 'trna', place: 'cytoplasm',
+    id: 'trna', item: 'trna', size: 'trna', place: 'cytoplasm', cheats: ['trnaEqualArms', 'nucleotideBeads', 'wobble'],
     params: [P('charged', 0, 1, 0.01, 1), P('eef1a', 0, 1, 0.01, 0), P('peptidyl', 0, 1, 1, 0)], view: [1, 0.25, 0.2],
     build: (s) => {
       const c = cdsCodon(2);
@@ -181,7 +231,7 @@ const ENTRIES = [
     state: (p, time) => ({ time, charged: p.charged, eef1a: p.eef1a, peptidyl: p.peptidyl }),
   },
   {
-    id: 'synthetase', item: 'synthetase', size: null, place: 'cytoplasm',
+    id: 'synthetase', item: 'synthetase', size: null, place: 'cytoplasm', cheats: ['factorsStylized'], view: [0.9, 0.35, 0.6],
     params: [P('charged', 0, 1, 0.01, 0.5)],
     build: (s) => {
       const c = cdsCodon(2);
@@ -189,57 +239,80 @@ const ENTRIES = [
       const tr = M.createTrna(s, { codon: c.rnaCodon });
       const group = new THREE.Group();
       group.add(rs.group, tr.group);
-      return { group, update: (st) => { rs.update(st); tr.update(st); }, pickables: [...rs.pickables, ...tr.pickables], dispose: () => { rs.dispose(); tr.dispose(); } };
+      return {
+        group, update: (st) => { rs.update(st); tr.update(st); }, pickables: [...rs.pickables, ...tr.pickables], dispose: () => { rs.dispose(); tr.dispose(); },
+        labels: (st) => ((st.charged ?? 0) > 0.5 ? [[tr.anchors.aminoAcid.clone().add(v3(0, 0.35, 0)), `${c.aa3} · ${t('molecules.sheet.charged')}`]] : [[tr.anchors.cca.clone().add(v3(0, 0.35, 0)), `CCA · ${t('molecules.sheet.uncharged')}`]]),
+      };
     },
     state: (p, time) => ({ time, charged: p.charged }),
   },
   {
-    id: 'polypeptide', item: 'polypeptide', size: null, place: (p) => (p.fold > 0 ? 'erLumen' : 'cytoplasm'), reframe: true,
-    params: [P('visible', 1, 110, 1, 110), P('fold', 0, 1, 0.01, 0), P('bridges', 0, 1, 0.01, 0), P('lens', 0, 1, 1, 0),
-      P('signalCut', 0, 1, 0.01, 0), P('cMove', 0, 1, 0.01, 0), P('trim', 0, 1, 0.01, 0)],
+    // Maturation : une seule phase ordonnée (maturationPhase) ; le lieu suit la sous-étape
+    id: 'polypeptide', item: 'polypeptide', size: null, place: (p) => (p.maturation > 0 ? M.maturationPhase(p.maturation).place : 'cytoplasm'), reframe: true,
+    cheats: ['aminoAcidBeads', 'proinsulinFold'], credit: true,
+    params: [P('visible', 1, 110, 1, 110, { active: (p) => p.maturation === 0 }),
+      P('maturation', 0, M.MATURATION_STEPS.length, 0.01, 0, { active: (p) => p.visible === PREPRO_LENGTH, stepName: (p) => stepText('maturation', M.maturationPhase(p.maturation)) }),
+      P('lens', 0, 1, 1, 0)],
     build: (s) => {
       const pp = M.createPolypeptide(s, { folded: M.foldedProinsulin({ firstPrepro: 1 }), path: M.wavyPath({ length: 110 * M.AA_SPACING, amplitude: 1.4, wavelength: 7, seed: 3 }) });
-      pp.labels = (st) => { const a = pp.anchors(st); return [[a.nTerminus, 'N'], [a.cTerminus, 'C']]; };
+      pp.labels = (st) => {
+        const a = pp.anchors(st);
+        const out = [[a.nTerminus, 'N'], [a.cTerminus, 'C']];
+        // après les coupures : nommer les chaînes B et A et le peptide C qui s'en va
+        if ((st.cut ?? []).length >= 3) {
+          for (const id of ['bChain', 'cPeptide', 'aChain']) {
+            const r = REGIONS.find((x) => x.id === id).prepro;
+            out.push([pp.residuePosition(Math.round((r.start + r.end) / 2) - 1, st).add(v3(0, 0.12, 0)), t(`molecules.items.region.${id}.name`)]);
+          }
+        }
+        return out;
+      };
       return pp;
     },
+    // après la coupure, cadrer les chaînes B et A (pas le peptide C qui s'éloigne)
+    box: (p, mol, st) => {
+      if (M.maturationPhase(p.maturation).cuts.length < 2) return null;
+      const box = new THREE.Box3();
+      for (const id of ['bChain', 'aChain']) {
+        const r = REGIONS.find((x) => x.id === id).prepro;
+        for (let i = r.start - 1; i < r.end; i++) box.expandByPoint(mol.residuePosition(i, st));
+      }
+      return box.expandByScalar(M.AA_RADIUS * 2);
+    },
     state: (p, time) => {
-      const bc = REGIONS.find((r) => r.id === 'bcJunction').prepro, ca = REGIONS.find((r) => r.id === 'caJunction').prepro;
-      return {
-        time, visible: p.visible, fold: p.fold, bridges: p.bridges, colorBy: p.lens ? 'class' : 'region',
-        // le repliement se fait dans la lumière du RE, après la coupure du peptide signal
-        hide: [{ from: 1, to: PRO_OFFSET, amount: Math.max(p.signalCut, Math.min(1, p.fold * 3)) },
-          // CPE : les doublets basiques ne partent qu'une fois le peptide C libéré par PC1/3
-          { from: bc.start, to: bc.end, amount: Math.min(p.trim, p.cMove) }, { from: ca.start, to: ca.end, amount: Math.min(p.trim, p.cMove) }],
-        // PC1/3 coupe après chaque doublet : RR reste au bout de la chaîne B, KR au bout du peptide C qui s'en va
-        move: [{ from: bc.end + 1, to: ca.end, offset: [0, 3, 2.5], amount: p.cMove }],
-      };
+      const m = M.maturationState(M.maturationPhase(p.maturation));
+      return { time, visible: p.maturation > 0 ? PREPRO_LENGTH : p.visible, colorBy: p.lens ? 'class' : 'region', fold: m.fold, bridges: m.bridges, cut: m.cut, hide: m.hide, move: m.move };
     },
   },
   ...['capComplex', 'initiationFactors', 'eef1a', 'eef2', 'erf1', 'erf3', 'spliceosome', 'nxf1', 'srp', 'srpReceptor', 'sec61', 'signalPeptidase', 'pdi', 'pc13', 'cpe'].map((kind) => ({
     id: kind, item: kind, size: M.MOLECULE_SIZE_FACT[kind] === 'trna' ? 'trna' : null, likeTrna: kind === 'erf1',
     place: { sec61: 'erLumen', signalPeptidase: 'erLumen', pdi: 'erLumen', pc13: 'granule', cpe: 'granule', spliceosome: 'nucleus', nxf1: 'nucleus' }[kind] ?? 'cytoplasm',
+    cheats: ['factorsStylized', ...(kind === 'initiationFactors' ? ['eif3Small'] : []), ...(kind === 'capComplex' ? ['capBead'] : [])],
+    view: FACTOR_VIEW[kind],
     params: [],
     build: (s) => M.createFactor(s, kind),
     state: (p, time) => ({ time }),
   })),
-  { id: 'nuclearPore', item: 'nuclearPore', size: 'nuclearPore', place: 'pore', params: [], build: (s) => M.createNuclearPore(s), state: (p, time) => ({ time }), view: [0.55, 0.65, 1] },
-  { id: 'nuclearEnvelope', item: 'nuclearEnvelope', size: null, place: 'pore', params: [], build: (s) => M.createNuclearEnvelope(s), state: (p, time) => ({ time }), view: [0.4, 0.45, 1] },
-  { id: 'erMembrane', item: 'erMembrane', size: null, place: 'erLumen', params: [], build: (s) => M.createErMembrane(s, { stack: 1 }), state: (p, time) => ({ time }), view: [0.3, 0.4, 1] },
-  { id: 'golgi', item: 'golgi', size: null, place: 'golgi', params: [], build: (s) => M.createGolgi(s), state: (p, time) => ({ time }), view: [0.15, 0.3, 1] },
-  { id: 'granule', item: 'granule', size: 'granule', place: 'granule', params: [P('maturity', 0, 1, 0.01, 1)], build: (s) => M.createGranule(s), state: (p, time) => ({ time, maturity: p.maturity }) },
-  { id: 'betaCell', item: 'betaCell', size: 'betaCell', place: 'cytoplasm', params: [], build: (s) => M.createBetaCell(s), state: (p, time) => ({ time }), ownScale: true, view: [0.25, 0.15, 1] },
-  { id: 'insulinMonomer', item: 'insulinMonomer', size: 'insulinMonomer', place: 'cytoplasm', params: [P('bridges', 0, 1, 0.01, 1), P('beads', 0, 1, 0.01, 0)], build: (s) => M.createInsulin(s, { form: 'monomer' }), state: (p, time) => ({ time, bridges: p.bridges, beads: p.beads }) },
-  // vue le long de l'axe d'ordre 3 (+y) : symétrie lisible
-  { id: 'insulinHexamer', item: 'insulinHexamer', size: 'insulinHexamer', place: 'granule', reframe: true, params: [P('dissociate', 0, 1, 0.01, 0), P('beads', 0, 1, 0.01, 0)], build: (s) => M.createInsulin(s, { form: 'hexamer' }), state: (p, time) => ({ time, dissociate: p.dissociate, beads: p.beads }), view: [0.12, 1, 0.3] },
+  { id: 'nuclearPore', item: 'nuclearPore', size: 'nuclearPore', place: 'pore', cheats: ['membranesStylized'], params: [], build: (s) => M.createNuclearPore(s), state: (p, time) => ({ time }), view: [0, 1, 0.47], pad: 1.1 },
+  { id: 'nuclearEnvelope', item: 'nuclearEnvelope', size: null, place: 'pore', cheats: ['membranesStylized'], params: [], build: (s) => M.createNuclearEnvelope(s), state: (p, time) => ({ time }), view: [0.4, 0.45, 1] },
+  { id: 'erMembrane', item: 'erMembrane', size: null, place: 'erLumen', cheats: ['membranesStylized', 'erRibosomeCount', 'noPolysome'], params: [], build: (s) => M.createErMembrane(s, { stack: 1, ribosomes: 10 }), state: (p, time) => ({ time }), view: [0.3, 0.4, 1] },
+  { id: 'golgi', item: 'golgi', size: null, place: 'golgi', cheats: ['golgiScale', 'membranesStylized'], params: [], build: (s) => M.createGolgi(s), state: (p, time) => ({ time }), view: [0.15, 0.3, 1] },
+  { id: 'granule', item: 'granule', size: 'granule', place: 'granule', cheats: ['granuleCore', 'immatureGranule'], params: [P('maturity', 0, 1, 0.01, 1)], build: (s) => M.createGranule(s), state: (p, time) => ({ time, maturity: p.maturity }) },
+  { id: 'betaCell', item: 'betaCell', size: 'betaCell', place: 'cytoplasm', cheats: ['betaCellOwnScale', 'betaCellDetails', 'membranesStylized'], params: [], build: (s) => M.createBetaCell(s), state: (p, time) => ({ time }), ownScale: true, view: [0.2, 0.62, 1] },
+  // monomère : forme circulante (sang) ; hexamère : forme de stockage (granule)
+  { id: 'insulinMonomer', item: 'insulinMonomer', size: 'insulinMonomer', place: 'blood', cheats: ['insulinTrace'], credit: true, params: [P('bridges', 0, 1, 0.01, 1), P('beads', 0, 1, 0.01, 0)], build: (s) => M.createInsulin(s, { form: 'monomer' }), state: (p, time) => ({ time, bridges: p.bridges, beads: p.beads }) },
+  // vue le long de l'axe d'ordre 3 (+y) : symétrie lisible ; dissocié : hors de la cellule
+  { id: 'insulinHexamer', item: 'insulinHexamer', size: 'insulinHexamer', place: (p) => (p.dissociate > 0.5 ? 'blood' : 'granule'), reframe: true, cheats: ['insulinTrace', 'zincSphere'], credit: true, params: [P('dissociate', 0, 1, 0.01, 0), P('beads', 0, 1, 0.01, 0)], build: (s) => M.createInsulin(s, { form: 'hexamer' }), state: (p, time) => ({ time, dissociate: p.dissociate, beads: p.beads }), view: [0.12, 1, 0.3] },
 ];
 
 /**
- * Ribosome en élongation au codon k (site P) : ARNm, ARNt du site P (peptidyl-ARNt), aminoacyl-ARNt qui arrive
- * au site A avec eEF1A, chaîne naissante (résidus 1…k, puis k + 1 après le transfert) dans le tunnel, eEF2.
+ * Ribosome en élongation au codon k (site P), piloté par elongationCycle : ARNm, peptidyl-ARNt du site P (puis
+ * ARNt désacylé qui passe en E et s'en va), aminoacyl-ARNt qui arrive au site A avec eEF1A, ARNt non apparié
+ * rejeté (option), chaîne naissante (résidus 1…k, puis k + 1 après le transfert) dans le tunnel, eEF2.
  * ARNm et ARNt suivent la petite sous-unité ; la chaîne suit le CCA de l'ARNt qui la porte puis le tunnel (60S).
  */
 function buildRibosomeEntry(s, k) {
-  const ribo = M.createRibosome(s, { largeOpacity: 0.16 });
+  const ribo = M.createRibosome(s, { largeOpacity: 0.16, largeRimAlpha: 0.1, cutaway: true }); // 60S en coupe au-dessus des sites
   const L = ribo.layout;
   const pCodon = cdsCodon(k), aCodon = cdsCodon(k + 1);
   const mid = pCodon.mrnaStart; // nt du milieu du codon P (index 0-based = mrnaStart)
@@ -248,62 +321,83 @@ function buildRibosomeEntry(s, k) {
   const rna = M.createRna(s, { sequence: SEQUENCES.mrna.seq.slice(from, from + window), path: M.straightPath([-(mid - from) * M.NT_SPACING, 0, 0], [1, 0, 0], window * M.NT_SPACING) });
   const tP = M.createTrna(s, { codon: pCodon.rnaCodon, seed: 3 });
   const tA = M.createTrna(s, { codon: aCodon.rnaCodon, withEef1a: true, seed: 4 });
+  // ARNt rejeté : anticodon non apparié à la base 2 du codon du site A, autre acide aminé
+  const wrongCodon = M.nonCognateCodon(aCodon.rnaCodon);
+  const tW = M.createTrna(s, { codon: wrongCodon, withEef1a: true, seed: 6 });
   const ef2 = M.createEef2(s);
   const chain = M.createPolypeptide(s, { sequence: SEQUENCES.preproinsulin.seq.slice(0, k + 1), path: [L.ptc, ...L.tunnel] });
   const small = new THREE.Group(); // repère de la 40S (suit l'assemblage et la rotation)
-  small.add(rna.group, tP.group, tA.group, ef2.group);
+  small.add(rna.group, tP.group, tA.group, tW.group, ef2.group);
   const group = new THREE.Group();
   group.add(ribo.group, small, chain.group);
+  // ARNt et facteurs dessinés APRÈS les deux sous-unités translucides (classe shell, ordre 1) : lisibles au
+  // travers de la 60S à l'interface (E2-B06) ; la profondeur reste testée contre les acteurs opaques
+  for (const m of [tP, tA, tW, ef2]) m.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
   const q = new THREE.Quaternion();
   const toEntry = (v) => v.clone().applyQuaternion(small.quaternion).add(small.position);
+  const AXIS = v3(1, 0, 0), DOWN = v3(0, -1, 0);
+  const E_EXIT = v3(-1.4, 1.5, 2.4); // l'ARNt désacylé quitte le site E vers le cytosol
 
   function pose(st) {
-    ribo.update(st);
+    const el = st.el;
+    ribo.update({ time: st.time, motion: st.motion, assembly: st.assembly, ratchet: el.ratchet });
     const body = ribo.small.parent;
     small.quaternion.copy(body.quaternion).multiply(ribo.small.quaternion);
     small.position.copy(ribo.small.position).applyQuaternion(body.quaternion).add(body.position);
     const assembled = (st.assembly ?? 1) > 0.98;
-    const sh = assembled ? st.translocate : 0;
+    const sh = assembled ? el.translocate : 0;
     const u = sh / 3;
-    const transferred = assembled && st.transfer >= 0.5;
-    // ARNt du site P (porte la chaîne jusqu'au transfert) → site E
-    const acP = L.anticodon.P.clone().lerp(L.anticodon.E, u);
-    const ccaP = L.cca.P.clone().lerp(L.cca.E, u);
-    // aminoacyl-ARNt : arrivée, accommodation ou rejet, puis A → P à la translocation
-    const d = M.aSiteDelivery({ arrive: st.arrive, accommodate: st.accommodate, reject: st.reject }, L);
+    const transferred = assembled && el.transfer >= 0.5;
+    // ARNt du site P (porte la chaîne jusqu'au transfert) → site E → départ
+    const ccaP0 = L.cca.P.clone().lerp(L.cca.E, u);
+    const exit = E_EXIT.clone().multiplyScalar(assembled ? el.eExit : 0);
+    const acP = L.anticodon.P.clone().lerp(L.anticodon.E, u).add(exit);
+    const ccaP = ccaP0.clone().add(exit);
+    // aminoacyl-ARNt : arrivée, état A/T, accommodation, puis A → P à la translocation
+    const d = M.aSiteDelivery({ arrive: el.arrive, accommodate: el.accommodate }, L);
     const acA = d.anticodon.lerp(L.anticodon.P, u);
     const ccaA = d.cca.lerp(L.cca.P, u);
-    return { assembled, sh, u, transferred, acP, ccaP, acA, ccaA, d };
+    const w = el.wrong ? M.aSiteDelivery({ arrive: el.wrong.arrive, accommodate: 0, reject: el.wrong.reject }, L) : null;
+    return { el, assembled, sh, u, transferred, acP, ccaP, ccaP0, acA, ccaA, d, w };
   }
 
   function update(st) {
     const o = pose(st);
+    const el = o.el;
     rna.update({ ...st, shift: o.sh, still: [0, window], wiggle: 0 });
+    // sans 80S assemblé, pas d'ARNt ni de chaîne (pas de peptidyl-ARNt sur une 40S libre)
+    // (la visibilité est posée APRÈS update, qui règle lui-même group.visible)
     tP.group.position.copy(o.acP);
     tP.group.quaternion.copy(M.trnaPose(o.acP, o.ccaP, L.elbowDir, q));
-    tP.update({ time: st.time, charged: o.transferred ? 0 : 1, peptidyl: o.transferred ? 0 : 1 });
-    tA.group.visible = o.assembled && o.d.visible > 0;
+    tP.update({ time: st.time, charged: o.transferred ? 0 : 1, peptidyl: o.transferred ? 0 : 1, visible: 1 - smooth((el.eExit - 0.6) / 0.4), ...(el.eExit > 0 ? {} : { anticodonAxis: AXIS, anticodonDown: DOWN }) });
+    tP.group.visible = o.assembled && el.eExit < 1;
     tA.group.position.copy(o.acA);
     tA.group.quaternion.copy(M.trnaPose(o.acA, o.ccaA, o.d.elbowHint, q));
-    tA.update({ time: st.time, charged: 1, peptidyl: o.transferred ? 1 : 0, eef1a: o.d.eef1a });
+    tA.update({ time: st.time, charged: 1, peptidyl: o.transferred ? 1 : 0, eef1a: o.d.eef1a, visible: smooth(el.arrive / 0.15), anticodonAxis: AXIS, anticodonDown: DOWN });
+    tA.group.visible = o.assembled && el.arrive > 0.001;
+    if (o.w) {
+      tW.group.position.copy(o.w.anticodon);
+      tW.group.quaternion.copy(M.trnaPose(o.w.anticodon, o.w.cca, o.w.elbowHint, q));
+      tW.update({ time: st.time, charged: 1, eef1a: 1, visible: Math.min(smooth(el.wrong.arrive / 0.15), 1 - smooth((el.wrong.reject - 0.6) / 0.4)), anticodonAxis: AXIS, anticodonDown: DOWN });
+    }
+    tW.group.visible = o.assembled && !!o.w && el.wrong.arrive > 0.001 && el.wrong.reject < 1;
     // eEF2 : entre au site A pendant la translocation (après le transfert), puis repart
-    const e2 = o.transferred ? smooth(o.sh / 0.5) * (1 - smooth((o.sh - 2.4) / 0.6)) : 0;
-    ef2.group.visible = e2 > 0.01;
-    ef2.group.position.copy(L.anticodon.A).add(v3(0.15, 0.1, 0.35)).addScaledVector(v3(1.6, 0.9, 2.4), 1 - e2);
-    ef2.update({ time: st.time });
+    ef2.group.position.copy(L.anticodon.A).add(v3(0.15, 0.1, 0.35)).addScaledVector(v3(1.6, 0.9, 2.4), 1 - el.eef2);
+    ef2.update({ time: st.time, visible: el.eef2 });
+    ef2.group.visible = o.assembled && el.eef2 > 0.01;
     // chaîne : extrémité C sur le CCA de l'ARNt porteur, puis PTC et tunnel (60S), sortie courbe
     const k1 = o.transferred ? 1 : 0;
-    const attach = toEntry(o.ccaP.clone().lerp(o.ccaA, smooth(st.transfer)));
+    const attach = toEntry(o.ccaP0.clone().lerp(o.ccaA, smooth(el.transfer)));
     const tun = L.tunnel.map((_, i) => ribo.anchor(`tunnel.${i}`, st));
-    const exit = tun[tun.length - 1];
-    const nrm = exit.clone().sub(tun[tun.length - 2]).normalize();
+    const exitPt = tun[tun.length - 1];
+    const nrm = exitPt.clone().sub(tun[tun.length - 2]).normalize();
     const side = v3(-1, 0, 0).addScaledVector(nrm, nrm.x).normalize();
     const bin = new THREE.Vector3().crossVectors(nrm, side);
     // chaîne sortie : pelote lâche (hélice de rayon 0,55) près de la sortie, qui reste dans le cadre
-    const outside = [exit.clone().addScaledVector(nrm, 0.5)];
+    const outside = [exitPt.clone().addScaledVector(nrm, 0.5)];
     for (let j = 1; j <= 40; j++) {
       const a = j * 0.45;
-      const axis = exit.clone().addScaledVector(nrm, 0.5 + a * 0.12).addScaledVector(side, a * 0.08);
+      const axis = exitPt.clone().addScaledVector(nrm, 0.5 + a * 0.12).addScaledVector(side, a * 0.08);
       outside.push(axis.addScaledVector(side, Math.sin(a) * 0.55).addScaledVector(bin, (Math.cos(a) - 1) * 0.55));
     }
     const path = [attach, ...tun, ...outside];
@@ -317,8 +411,8 @@ function buildRibosomeEntry(s, k) {
 
   return {
     group, update,
-    pickables: [...ribo.pickables, ...rna.pickables, ...tP.pickables, ...tA.pickables, ...ef2.pickables, ...chain.pickables],
-    dispose: () => { ribo.dispose(); rna.dispose(); tP.dispose(); tA.dispose(); ef2.dispose(); chain.dispose(); },
+    pickables: [...ribo.pickables, ...rna.pickables, ...tP.pickables, ...tA.pickables, ...tW.pickables, ...ef2.pickables, ...chain.pickables],
+    dispose: () => { ribo.dispose(); rna.dispose(); tP.dispose(); tA.dispose(); tW.dispose(); ef2.dispose(); chain.dispose(); },
     labels: (st) => {
       const o = pose(st);
       const above = (site) => toEntry(v3(L.sites[site].x, L.ptc.y + 0.75, 0.45));
@@ -329,10 +423,11 @@ function buildRibosomeEntry(s, k) {
         const e = M.emergedResidues(k + (o.transferred ? 1 : 0));
         out.push([ribo.anchor('tunnelExit', st).add(v3(0.3, 0.4, 0)), e.value > 0 ? t('molecules.sheet.emerged', { n: e.value }) : t('molecules.sheet.inTunnel')]);
         if (e.value > 0) out.push([chain.anchors(chainState).nTerminus, 'N']);
+        if (o.w && st.el.wrong.arrive > 0.3 && st.el.wrong.reject < 0.7) out.push([toEntry(o.w.anticodon.clone().add(v3(0.6, -0.55, 0.3))), t('molecules.sheet.wrongTrna', { anticodon: tW.anticodon })]);
       }
       return out;
     },
-    measureOf: group, // ribosome et pelote de la chaîne sortie dans le cadre
+    measureOf: ribo.group, // cadrage sur le ribosome (l'ARNm et la pelote sortie débordent un peu)
   };
 }
 
@@ -369,8 +464,12 @@ let time = 0;
 
 const placeOf = (entry, p) => (typeof entry.place === 'function' ? entry.place(p) : entry.place);
 
+// Lieux absents de la palette (milieu extracellulaire : sang, liquide interstitiel) : mélange neutre en attendant
+// que src/style/ ajoute le lieu « extracellular » (la forme circulante ne doit pas baigner dans le cytoplasme).
+const PLACE_FALLBACK = { blood: { extracellular: 1 } };
 function setPlace(place, dist) {
-  engine.ambience.apply({ [place]: 1 });
+  const w = PLACE_FALLBACK[place] ?? { [place]: 1 };
+  engine.ambience.apply(engine.ambience.places[Object.keys(w)[0]] ? w : { pore: 0.5, cytoplasm: 0.5 });
   // Même aspect de brouillard quelle que soit la taille de l'objet : densité ∝ 1 / distance de vue
   engine.ambience.fog.density *= Math.min(1, 14 / dist);
 }
@@ -436,12 +535,27 @@ function frame(box, view = [0.35, 0.35, 1], pad = 1.0) {
 }
 
 /** Recadre sur la géométrie visible en gardant la direction de vue (après un changement de paramètre). */
-function reframe() {
+/** Boîte à cadrer : zone suivie (focus), boîte propre de l'entrée, sinon géométrie visible. */
+function entryBox(entry, mol, p, last) {
+  const st = { ...entry.state(p, time), motion: 0 };
+  mol.update(st);
+  mol.group.updateMatrixWorld(true);
+  if (entry.focus) {
+    const [c, r] = entry.focus(p, last, mol, st);
+    const w = c.clone().applyMatrix4(mol.group.matrixWorld);
+    return new THREE.Box3(w.clone().subScalar(r), w.clone().addScalar(r));
+  }
+  const own = entry.box?.(p, mol, st) ?? mol.frameBox?.(st);
+  if (own) return own.applyMatrix4(mol.group.matrixWorld);
+  return visibleBox(mol.measureOf ?? mol.group);
+}
+
+function reframe(last) {
   if (!current?.entry) return;
-  const box = visibleBox(current.mol.measureOf ?? current.mol.group);
+  const box = entryBox(current.entry, current.mol, params[current.entry.id], last);
   if (box.isEmpty()) return;
   const dir = engine.camera.position.clone().sub(controls.target).normalize();
-  Object.assign(current, frame(box, dir.toArray()), { box });
+  Object.assign(current, frame(box, dir.toArray()), current.entry.focus ? {} : { box: visibleBox(current.mol.measureOf ?? current.mol.group) });
   setPlace(placeOf(current.entry, params[current.entry.id]), current.dist);
   renderPanel();
 }
@@ -462,14 +576,16 @@ function show(i) {
   const entry = ENTRIES[index];
   const p = (params[entry.id] ??= Object.fromEntries(entry.params.map((x) => [x.id, x.value])));
   const mol = mount(entry, p);
-  const box = visibleBox(mol.measureOf ?? mol.group);
-  // centrer la molécule sur l'origine
-  const c = box.getCenter(new THREE.Vector3());
+  const all = visibleBox(mol.measureOf ?? mol.group);
+  // centrer la molécule sur l'origine, puis cadrer la zone suivie (ou toute la molécule)
+  const c = all.getCenter(new THREE.Vector3());
   mol.group.position.sub(c);
-  box.translate(c.clone().negate());
-  const f = frame(box, entry.view);
+  all.translate(c.clone().negate());
+  const box = entryBox(entry, mol, p, null);
+  applyViewOffset();
+  const f = frame(box, entry.view, entry.pad);
   setPlace(placeOf(entry, p), f.dist);
-  current = { entry, mol, ...f, box };
+  current = { entry, mol, ...f, box: all }; // box : taille affichée (molécule entière), pas la zone suivie
   if (location.hash.slice(1) !== entry.id) location.hash = entry.id;
   renderPanel();
   buildParams();
@@ -490,6 +606,7 @@ function showScale() {
   clearScene();
   scaleMode = true;
   $('scale').setAttribute('aria-pressed', 'true');
+  applyViewOffset();
   const mols = [];
   let x = 0;
   const row = new THREE.Group();
@@ -581,8 +698,13 @@ function renderPanel() {
     }
     $('params-box').hidden = false;
   }
+  // tricheries de l'entrée affichée seulement (toutes dans la vue à l'échelle) ; crédit de la structure 1MSO
   const ul = $('cheats');
-  ul.replaceChildren(...M.SCALE_CHEATS.map((c) => {
+  const ids = scaleMode ? null : new Set(current.entry.cheats ?? []);
+  const credit = $('credit');
+  credit.hidden = scaleMode || !current.entry.credit;
+  credit.textContent = t('molecules.sheet.credit1mso');
+  ul.replaceChildren(...M.SCALE_CHEATS.filter((c) => !ids || ids.has(c.id)).map((c) => {
     const li = document.createElement('li');
     const p = Object.fromEntries(Object.entries(c.params).map(([k, v]) => [k, formatNumber(v)]));
     li.textContent = t(c.key, p);
@@ -602,6 +724,9 @@ function buildParams() {
     return;
   }
   const values = params[e.id];
+  const refresh = [];
+  // curseurs sans effet dans l'état courant : grisés ; sous-étape du cycle sous son curseur
+  const refreshAll = () => refresh.forEach((f) => f());
   for (const def of e.params) {
     const id = `param-${def.id}`;
     const wrap = document.createElement('div');
@@ -614,24 +739,35 @@ function buildParams() {
     const input = document.createElement('input');
     Object.assign(input, { type: 'range', id, min: def.min, max: def.max, step: def.step, value: values[def.id] });
     const fmt = () => { out.textContent = formatNumber(values[def.id], { maximumFractionDigits: 2 }); };
+    const step = document.createElement('span');
+    step.className = 'step';
+    step.setAttribute('aria-live', 'polite');
+    refresh.push(() => {
+      const on = def.active ? def.active(values) : true;
+      input.disabled = !on;
+      wrap.classList.toggle('off', !on);
+      wrap.title = on ? '' : t('molecules.sheet.inactive');
+      if (def.stepName) step.textContent = def.stepName(values);
+    });
     input.addEventListener('input', () => {
       values[def.id] = Number(input.value);
       fmt();
-      // lieu dépendant d'un paramètre (repliement → lumière du RE)
+      refreshAll();
+      // paramètre structurel (codon du ribosome) : reconstruction pendant le glissement
+      if (e.rebuild?.includes(def.id)) rebuild();
+      // lieu dépendant d'un paramètre (étape de maturation → lumière du RE, Golgi, granule)
       if (typeof e.place === 'function') setPlace(placeOf(e, values), current.dist);
     });
-    // fin du glissement : reconstruction (paramètre structurel) ou recadrage sur la géométrie visible
+    // fin du glissement : recadrage sur la zone suivie ou sur la géométrie visible
     input.addEventListener('change', () => {
-      if (e.rebuild?.includes(def.id)) rebuild();
-      if (e.reframe) {
-        current.mol.update({ ...e.state(values, time), motion: 0 });
-        reframe();
-      }
+      if (e.reframe || e.focus) reframe(def.id);
     });
     fmt();
     wrap.append(label, out, input);
+    if (def.stepName) wrap.append(step);
     box.append(wrap);
   }
+  refreshAll();
 }
 
 // Étiquettes 3D en DOM (jamais floutées ni dans le bloom, §7.5)
@@ -640,13 +776,16 @@ const toScreen = (pos) => {
   _p.copy(pos).project(engine.camera);
   return { x: ((_p.x + 1) / 2) * canvas.clientWidth, y: ((1 - _p.y) / 2) * canvas.clientHeight, behind: _p.z > 1 };
 };
+let sideRect = { right: 0, bottom: 0 };
 function renderLabels(list) {
+  sideRect = $('side').getBoundingClientRect();
   while (labelsEl.children.length < list.length) labelsEl.append(document.createElement('span'));
   while (labelsEl.children.length > list.length) labelsEl.lastChild.remove();
   list.forEach(([pos, text, cls], i) => {
     const el = labelsEl.children[i];
     const s = toScreen(pos);
-    el.hidden = s.behind;
+    // jamais sous le panneau latéral (zone d'exclusion)
+    el.hidden = s.behind || (s.x < sideRect.right + 12 && s.y < sideRect.bottom + 8);
     el.style.left = `${s.x}px`;
     el.style.top = `${s.y}px`;
     el.className = cls ?? '';
@@ -673,11 +812,28 @@ function renderLeaders(lines, circles = []) {
   });
 }
 
+/** Barre d'échelle à la distance de la cible : longueur ronde (1, 2, 5 × 10ⁿ) de 60 à 150 px. */
+const scaleBarEl = $('scalebar');
+function renderScaleBar() {
+  const dist = engine.camera.position.distanceTo(controls.target);
+  const pxPerUnit = canvas.clientHeight / (2 * dist * Math.tan((engine.camera.fov * Math.PI) / 360));
+  const own = current?.entry?.ownScale ? current.mol.scale : null;
+  const unitsPer = own ? own.unitsPerUm : M.SCENE_UNITS_PER_NM; // unités par µm (cellule) ou par nm
+  const pxPer = pxPerUnit * unitsPer;
+  let v = 10 ** Math.floor(Math.log10(90 / pxPer));
+  for (const k of [1, 2, 5, 10]) if (k * v * pxPer >= 60) { v *= k; break; }
+  const unit = own ? 'µm' : v >= 1000 ? 'µm' : 'nm';
+  const shown = !own && v >= 1000 ? v / 1000 : v;
+  scaleBarEl.firstChild.style.width = `${Math.round(v * pxPer)}px`;
+  scaleBarEl.lastChild.textContent = `${formatNumber(shown)} ${unit}`;
+}
+
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fpsEl = $('fps');
+const debug = { freeze: false }; // mesures (captures comparées) : temps et mouvement figés
 engine.onFrame((dt) => {
-  time += dt;
-  const motion = reduced ? 0 : 1;
+  if (!debug.freeze) time += dt;
+  const motion = reduced || debug.freeze ? 0 : 1;
   if (current?.entry) {
     const st = { ...current.entry.state(params[current.entry.id], time), motion };
     current.mol.update(st);
@@ -688,13 +844,15 @@ engine.onFrame((dt) => {
   } else if (current?.mols) {
     for (const m of current.mols) m.update({ time, motion });
     // étiquettes en quinconce (au-dessus / au-dessous, deux hauteurs), reliées à leur molécule par un trait
-    const rows = [-1.0, 1.0, -2.1, 2.1];
+    // six hauteurs (trois au-dessus, trois au-dessous) : les étiquettes voisines ne se chevauchent plus
+    const rows = [-1.0, 1.2, -2.3, 2.6, -3.6, 4.0];
     const labels = [], lines = [];
     current.items.forEach((it, k) => {
-      const above = rows[k % 4] > 0;
+      const r = rows[k % rows.length];
+      const above = r > 0;
       const x = it.cx + current.row.position.x;
       const anchor = v3(x, above ? it.top : 0, 0);
-      const at = v3(x, above ? it.top + rows[k % 4] : rows[k % 4], 0);
+      const at = v3(x, above ? it.top + r : r, 0);
       labels.push([at, t(`molecules.items.${SCALE_ITEM[it.id] ?? it.id}.name`), 'scale']);
       lines.push([anchor, at]);
     });
@@ -706,6 +864,7 @@ engine.onFrame((dt) => {
     renderLeaders(lines, [[L.center, L.r]]);
   }
   controls.update();
+  renderScaleBar();
   engine.focusPoint.copy(controls.target);
   engine.grainTime = reduced ? 0 : time;
   engine.invalidate();
@@ -728,7 +887,14 @@ picking.on('select', (h) => {
   $('summary').textContent = `${t(`${h.key}.name`)} — ${t(`${h.key}.summary`)}`;
 });
 
-function resize() { engine.setSize(window.innerWidth, window.innerHeight); }
+/** Décalage de la projection : le centre de vue est celui de la zone libre à droite du panneau (sauf vue à l'échelle). */
+function applyViewOffset() {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const dx = scaleMode ? 0 : Math.min(W * 0.25, $('side').getBoundingClientRect().right / 2);
+  if (dx > 0) engine.camera.setViewOffset(W, H, -dx, 0, W, H); else engine.camera.clearViewOffset();
+  engine.camera.updateProjectionMatrix();
+}
+function resize() { engine.setSize(window.innerWidth, window.innerHeight); applyViewOffset(); }
 window.addEventListener('resize', resize);
 
 $('prev').addEventListener('click', () => show(scaleMode ? index : index - 1));
@@ -766,4 +932,4 @@ else show(Math.max(0, ENTRIES.findIndex((e) => e.id === start)));
 engine.start();
 
 // Accès pour les vérifications automatiques (console)
-window.__sheet = { engine, controls, ENTRIES, show, showScale, reframe, visibleBox, params, get current() { return current; } };
+window.__sheet = { engine, controls, ENTRIES, show, showScale, reframe, visibleBox, params, debug, get current() { return current; } };

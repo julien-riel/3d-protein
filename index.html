@@ -12,7 +12,7 @@
   <canvas id="stage" aria-hidden="true"></canvas>
 
   <header class="topbar">
-    <p class="brand"><span data-i18n="ui.site.title"></span><small data-i18n="ui.site.tagline"></small></p>
+    <p class="brand panel"><span data-i18n="ui.site.title"></span><small data-i18n="ui.site.tagline"></small></p>
     <div class="top-actions">
       <button type="button" class="icon-btn keys-btn" id="keys-btn" aria-expanded="false" aria-controls="keys-dialog" data-i18n-aria-label="ui.keys.button" data-i18n-title="ui.keys.button">?</button>
       <div class="lang panel" role="group" data-i18n-aria-label="ui.lang.label">
@@ -89,6 +89,9 @@
 
   <section class="keys-dialog panel" id="keys-dialog" aria-labelledby="keys-title" hidden>
     <h2 id="keys-title" data-i18n="ui.keys.title"></h2>
+    <button type="button" class="close" id="keys-close" data-i18n-aria-label="ui.info.close" data-i18n-title="ui.info.close">
+      <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>
+    </button>
     <dl>
       <dt><kbd data-i18n="ui.keys.keySpace"></kbd></dt><dd data-i18n="ui.keys.space"></dd>
       <dt><kbd class="arrows" data-i18n="ui.keys.keyArrows"></kbd></dt><dd data-i18n="ui.keys.arrows"></dd>

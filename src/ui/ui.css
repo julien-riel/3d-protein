@@ -58,12 +58,14 @@ button { cursor: pointer; }
   z-index: 3;
 }
 .topbar > * { pointer-events: auto; }
+/* marque sur fond de panneau : lisible sur n'importe quelle scène (un acteur clair flou derrière compris) */
 .brand {
   margin: 0;
+  padding: 6px 12px 7px;
+  background: rgba(6, 20, 30, 0.82); /* plus dense que --panel : sous-titre ≥ 4,5:1 même sur un fond blanc */
   font: 400 1.125rem/1.2 var(--serif);
   letter-spacing: -0.01em;
   color: var(--text);
-  text-shadow: 0 1px 12px rgba(2, 13, 26, 0.9);
 }
 .brand small {
   display: block;
@@ -121,7 +123,7 @@ button { cursor: pointer; }
   margin: 6px 0 0;
   font-size: 15px; color: var(--text-2);
 }
-.chapter .where .num { font-family: var(--mono); font-size: 13px; color: var(--text-2); }
+.chapter .where .num { font-family: var(--mono); font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .chapter .essential {
   margin: 16px 0 0;
   font-size: 17px; line-height: 1.55; max-width: 62ch;
@@ -279,11 +281,16 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 }
 .keys-dialog h2 { margin: 0 0 10px; font: 400 1.2rem/1.2 var(--serif); }
 .keys-dialog dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 15px; }
+.keys-dialog h2 { padding-right: 36px; }
+.keys-dialog .close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 0; background: transparent; color: var(--text-2); border-radius: 3px; cursor: pointer; }
+.keys-dialog .close:hover { color: var(--text); }
+.keys-dialog .close svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; }
 .keys-dialog dt { font: 13px/1.6 var(--mono); color: var(--text); white-space: nowrap; }
-.keys-dialog dt kbd { font: inherit; padding: 1px 6px; border: 1px solid var(--border); border-radius: 3px; background: rgba(234, 246, 250, 0.05); }
-.keys-dialog dt kbd.arrows { font-size: 16px; letter-spacing: 0.08em; padding: 0 7px; }
-/* gestes (glisser, molette) : pas des touches, donc pas de cadre de touche */
-.keys-dialog dt .gesture { font: italic 14px/1.6 var(--sans); color: var(--text-2); }
+/* une seule forme de capsule (touches et gestes), monospace 13 px */
+.keys-dialog dt kbd, .keys-dialog dt .gesture {
+  display: inline-block; font: 13px/1.6 var(--mono); padding: 0 6px; border: 1px solid var(--border);
+  border-radius: 3px; background: rgba(234, 246, 250, 0.05); color: var(--text);
+}
 .keys-dialog dd { margin: 0; color: var(--text-2); }
 
 /* Repli sans WebGL : le récit en texte */

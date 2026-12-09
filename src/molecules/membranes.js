@@ -29,7 +29,7 @@
  *     state.maturity 0..1 : 0 granule immature (manteau de clathrine, proinsuline diffuse) →
  *     1 granule mature (cœur dense cristallin, peptide C dans le halo). Cœur : 200 nm (facts granuleCoreDiameter).
  *
- *   createBetaCell(style, { diameter = 40, granules = 260, seed }) → { group, update(state), anchors, scale, pickables, dispose() }
+ *   createBetaCell(style, { diameter = 40, granules = 170, seed }) → { group, update(state), anchors, scale, pickables, dispose() }
  *     Vue d'ensemble à SON échelle propre (scale.unitsPerUm), membrane plasmique ouverte en façade (coupe) :
  *     noyau (nucléoplasme) et pores, RE rugueux en citernes doublées ponctuées de ribosomes, Golgi, granules
  *     (diamètre relatif réel ; nombre réduit, SCALE_CHEATS « betaCell »).
@@ -39,7 +39,8 @@
  */
 import * as THREE from 'three';
 import { fact } from '../data/facts.js';
-import { SIZES, nm, BETA_CELL_DRAW, GRANULE_PARTICLES } from './scale.js';
+import { SIZES, nm, BETA_CELL_DRAW, GRANULE_PARTICLES, GRANULE_PARTICLE_NM, GOLGI_DRAW_RADIUS } from './scale.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meshSdf, ellipsoid, torus, smoothUnion } from './sdf.js';
 import { sharedGeometry, disposeObject, bodyDrift, setInstance, smooth01, clamp01, bumpGrid } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
@@ -157,14 +158,14 @@ function poreParts() {
 }
 
 /** centers : Vector3[] ou [{ p, q }] (pore orienté selon la normale de la membrane). */
-function buildPores(style, centers, { seed = 91 } = {}) {
+function buildPores(style, centers, { seed = 91, rimAlpha } = {}) {
   const { parts, dims } = poreParts();
   const group = new THREE.Group();
   const P = new THREE.Vector3(), Q = new THREE.Quaternion();
   const poses = centers.map((c) => (c.isVector3 ? { p: c, q: new THREE.Quaternion() } : c));
   const meshes = parts.map((part) => {
     const n = part.poses.length * poses.length;
-    const m = style.instanced(part.geo, 'nuclearPore', n, part.opacity != null ? { opacity: part.opacity } : undefined);
+    const m = style.instanced(part.geo, 'nuclearPore', n, { ...(part.opacity != null && { opacity: part.opacity }), ...(rimAlpha != null && { rimAlpha }) });
     m.name = `npc:${part.key}`;
     m.userData.pickKey = part.pickKey ?? 'molecules.items.nuclearPore';
     let i = 0;
@@ -176,12 +177,13 @@ function buildPores(style, centers, { seed = 91 } = {}) {
   return { group, meshes, dims };
 }
 
-export function createNuclearPore(style, { seed = 91 } = {}) {
+export function createNuclearPore(style, { seed = 91, rimAlpha = 0.22 } = {}) {
   const group = new THREE.Group();
   group.name = 'nuclearPore';
   const body = new THREE.Group();
   group.add(body);
-  const pores = buildPores(style, [v3(0, 0, 0)], { seed });
+  // liseré réduit (option rimAlpha du style) : le pore seul ne vire pas au blanc
+  const pores = buildPores(style, [v3(0, 0, 0)], { seed, rimAlpha });
   body.add(pores.group);
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   const { gap } = pores.dims;
@@ -289,7 +291,8 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
   const shellGeo = sharedGeometry(`er:cisterna:${a}:${b}:${seed}`, () => cisternaShell(a, b, seed));
   const sheets = [];
   for (let k = 0; k <= stack; k++) {
-    const off = v3(k * size * 0.12, yc - k * (2 * b + 2.6), -k * size * 0.08);
+    // espace cytosolique entre citernes : assez pour un ribosome arrimé (≈ 1,5 × sa taille)
+    const off = v3(k * size * 0.12, yc - k * (2 * b + nm(SIZES.ribosome80S.nm) * 1.5), -k * size * 0.08);
     const top = style.mesh(shellGeo, 'erMembrane');
     const bottom = style.mesh(shellGeo, 'erMembrane');
     top.position.copy(off);
@@ -359,7 +362,7 @@ function cisternaSdf(radius, thick, bend) {
   return (x, y, z) => f(x, y + bend * (x * x + z * z), z); // courbure en coupe
 }
 
-export function createGolgi(style, { cisternae = 5, radius = 9, seed = 111 } = {}) {
+export function createGolgi(style, { cisternae = 5, radius = GOLGI_DRAW_RADIUS, seed = 111 } = {}) {
   const group = new THREE.Group();
   group.name = 'golgi';
   const thick = radius * 0.035, step = radius * 0.27, bend = 0.034 * (9 / radius);
@@ -386,7 +389,8 @@ export function createGolgi(style, { cisternae = 5, radius = 9, seed = 111 } = {
     const rk = radius * (1.06 - 0.09 * k);
     const rr = rk * R.range(1.02, 1.2);
     const y = (k - (cisternae - 1) / 2) * step - bend * rk * rk * 0.95 + R.range(-0.4, 0.4);
-    vesicles.push({ p: v3(Math.cos(a) * rr + k * radius * 0.04, y, Math.sin(a) * rr * 0.8), r: radius * R.range(0.05, 0.08), seed: hash32(seed, i) });
+    // vésicules réduites dans le même rapport que les citernes (SCALE_CHEATS golgiScale)
+    vesicles.push({ p: v3(Math.cos(a) * rr + k * radius * 0.04, y, Math.sin(a) * rr * 0.8), r: radius * R.range(0.07, 0.1), seed: hash32(seed, i) });
   }
   group.add(ves);
   const p = new THREE.Vector3();
@@ -427,20 +431,21 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
   body.add(outer, innerM);
 
   // Cœur dense : cristal d'hexamères insuline-zinc ; masse facettée à surface grenue (bruit multi-échelle)
-  const coreGeo = sharedGeometry(`granule:core:v2:${coreR.toFixed(2)}`, () => {
-    const g = new THREE.IcosahedronGeometry(coreR, 4); // non indexée : facettes
+  const coreGeo = sharedGeometry(`granule:core:v3:${coreR.toFixed(2)}`, () => {
+    // icosaèdre subdivisé, indexé (normales lissées) : masse dense à relief léger, sans facettes en paillettes
+    const g = mergeVertices(new THREE.IcosahedronGeometry(coreR, 12).deleteAttribute('normal').deleteAttribute('uv'));
     const p = g.attributes.position;
     const v = new THREE.Vector3(), u = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       u.copy(v).normalize();
       // grandes facettes (quantification douce de la direction) + grain fin : lecture cristalline
-      const facet = 0.07 * Math.abs(Math.sin(u.x * 3.1 + 0.4) + Math.sin(u.y * 2.7 - 1.1) + Math.sin(u.z * 3.4 + 2.2)) / 3;
-      const grain = 0.035 * Math.sin(u.x * 11 + 1.3) * Math.cos(u.y * 13 - 0.7) + 0.02 * Math.sin((u.x + u.z) * 23 + u.y * 17);
+      const facet = 0.05 * Math.abs(Math.sin(u.x * 3.1 + 0.4) + Math.sin(u.y * 2.7 - 1.1) + Math.sin(u.z * 3.4 + 2.2)) / 3;
+      const grain = 0.018 * Math.sin(u.x * 11 + 1.3) * Math.cos(u.y * 13 - 0.7) + 0.008 * Math.sin((u.x + u.z) * 23 + u.y * 17);
       const k = 1 + facet + grain;
       p.setXYZ(i, v.x * k, v.y * k * 0.92, v.z * k);
     }
-    g.computeVertexNormals(); // facettes : normales plates (aspect cristallin)
+    g.computeVertexNormals();
     return g;
   });
   const core = style.mesh(coreGeo, 'granuleCore', { class: 'glow' });
@@ -448,6 +453,7 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
   body.add(core);
 
   // Contenu : particules de proinsuline (partie insuline orange + peptide C lavande accroché)
+  const PR = nm(GRANULE_PARTICLE_NM) / 2; // rayon d'une particule de proinsuline (≈ 5–6 nm de diamètre)
   const ins = style.instanced(sharedGeometry('granule:particle', () => blobGeometry({ detail: 3, seed: 4, radii: [1, 0.85, 0.9], bumps: [{ freq: 2.4, amp: 0.12 }] })), 'chainB', content);
   const cpep = style.instanced(sharedGeometry('granule:cpep', () => blobGeometry({ detail: 2, seed: 5, radii: [0.7, 0.55, 0.6], bumps: [{ freq: 3, amp: 0.12 }] })), 'cPeptide', content);
   ins.name = 'granule:proinsulin';
@@ -489,9 +495,9 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
       drift3(time, it.seed, 0.25 * motion * (1 - cond * 0.7), 0.15, d);
       p.copy(it.start).lerp(it.coreTarget, cond).add(v3(d[0], d[1], d[2]));
       const sIns = (1 - smooth01((m - 0.6) / 0.35)) * it.size; // absorbés dans le cœur dense
-      setInstance(ins, i, p, undefined, Math.max(sIns, 1e-4));
-      p2.copy(p).addScaledVector(it.side, 1.1 * (1 - cond)).lerp(it.halo, cond).add(v3(d[1], d[2], d[0]));
-      setInstance(cpep, i, p2, undefined, it.size);
+      setInstance(ins, i, p, undefined, Math.max(sIns * PR, 1e-4));
+      p2.copy(p).addScaledVector(it.side, 1.3 * PR * (1 - cond)).lerp(it.halo, cond).add(v3(d[1], d[2], d[0]));
+      setInstance(cpep, i, p2, undefined, it.size * PR);
     });
     ins.instanceMatrix.needsUpdate = cpep.instanceMatrix.needsUpdate = true;
     const c = 1 - smooth01(m / 0.4);
@@ -512,7 +518,7 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
 }
 
 // ── Cellule β ─────────────────────────────────────────────────────────────────────────────────
-export function createBetaCell(style, { diameter = 40, granules = 260, seed = 131 } = {}) {
+export function createBetaCell(style, { diameter = 40, granules = 170, seed = 131 } = {}) {
   const cellUm = SIZES.betaCell.nm / 1000;
   const unitsPerUm = diameter / cellUm;
   const Rc = diameter / 2;
@@ -521,84 +527,86 @@ export function createBetaCell(style, { diameter = 40, granules = 260, seed = 13
   const R = createRng(seed);
   const group = new THREE.Group();
   group.name = 'betaCell';
-  const nucleusCenter = v3(-Rc * 0.18, -Rc * 0.05, 0);
+  // coupe : la moitié avant (z > 0) est retirée ; le contenu est dans la moitié arrière, vu par l'ouverture.
+  // Disposition lisible en < 5 s : noyau opaque à gauche, RE en feuillets autour, Golgi au centre, granules
+  // dorés regroupés au pôle de sécrétion (+x, vers le bas).
+  const CUT = v3(0, 0, 1);
+  const nucleusCenter = v3(-Rc * 0.3, Rc * 0.08, -Rc * 0.2);
+  const pole = v3(Rc * 0.62, -Rc * 0.38, -Rc * 0.12);
 
   const cellGeo = sharedGeometry(`cell:${Rc}`, () => blobGeometry({ detail: 48, seed: 13, radii: [Rc, Rc * 0.86, Rc * 0.92], lobes: [{ dir: [1, 0.3, 0.2], amp: Rc * 0.06, width: 0.3 }], bumps: [{ freq: 1.1, amp: 0.035 }, { freq: 2.6, amp: 0.012 }] }));
-  // membrane plasmique ouverte en façade (vue en coupe) : l'intérieur reste lisible
-  const cutGeo = sharedGeometry(`cell:cut:${Rc}`, () => cutaway(cellGeo.clone(), v3(0.25, 0.15, 1).normalize(), Rc * 0.42));
+  const cutGeo = sharedGeometry(`cell:half:${Rc}`, () => cutaway(cellGeo.clone(), CUT, 0));
   const membrane = roleMesh(style, cutGeo, 'plasmaMembrane');
   membrane.name = 'cell:membrane';
+  // noyau opaque (enveloppe nucléaire), pas un voile : premier repère de la scène
   const nucGeo = sharedGeometry(`cell:nucleus:${Rn}`, () => blobGeometry({ detail: 36, seed: 17, radii: [Rn, Rn * 0.9, Rn * 0.95], bumps: [{ freq: 1.3, amp: 0.025 }] }));
-  const nucleus = style.mesh(nucGeo, 'nuclearEnvelope');
+  const nucleus = style.mesh(nucGeo, 'nuclearEnvelope', { class: 'actor', dense: true });
   nucleus.position.copy(nucleusCenter);
-  const nucleusIn = roleMesh(style, nucGeo, 'nucleoplasm');
-  nucleusIn.position.copy(nucleusCenter);
-  nucleusIn.scale.setScalar(0.95);
   nucleus.name = 'cell:nucleus';
-  group.add(membrane, nucleus, nucleusIn);
+  group.add(membrane, nucleus);
 
-  // pores nucléaires en points
+  // pores nucléaires en points, sur la face visible du noyau
   const poreN = BETA_CELL_DRAW.poreCount;
-  const pores = style.instanced(sharedGeometry('cell:pore', () => new THREE.TorusGeometry(1, BETA_CELL_DRAW.poreTube, 6, 12)), 'nuclearPore', poreN);
+  const pores = style.instanced(sharedGeometry('cell:pore', () => new THREE.TorusGeometry(1, BETA_CELL_DRAW.poreTube, 6, 12)), 'nuclearPore', poreN, { dense: true });
   for (let i = 0; i < poreN; i++) {
-    const n = v3(R.range(-1, 1), R.range(-1, 1), R.range(-1, 1)).normalize();
-    setInstance(pores, i, n.clone().multiplyScalar(Rn * 0.99).add(nucleusCenter), new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), n), Rn * BETA_CELL_DRAW.poreOfNucleus);
+    const n = v3(R.range(-1, 1), R.range(-1, 1), R.range(-0.2, 1)).normalize();
+    setInstance(pores, i, n.clone().multiplyScalar(Rn * 1.0).add(nucleusCenter), new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), n), Rn * BETA_CELL_DRAW.poreOfNucleus);
   }
   pores.instanceMatrix.needsUpdate = true;
   group.add(pores);
 
-  // RE rugueux : feuillets concentriques autour du noyau, ponctués de ribosomes
-  const erGeo = sharedGeometry(`cell:er:v2:${Rn}`, () => {
+  // RE rugueux : quatre feuillets (citernes doubles) concentriques au noyau, côté Golgi, coupés comme la cellule
+  const erGeo = sharedGeometry(`cell:er:v6:${Rn}`, () => {
     const parts = [];
-    for (let k = 0; k < 6; k++) {
-      // chaque citerne : deux feuillets proches (lumière entre eux), portion de sphère autour du noyau
-      const rr = Rn * (1.16 + k * 0.1);
-      const phi0 = -0.5 + k * 0.55, dphi = 2.6 - k * 0.18, th0 = 0.55 + k * 0.08, dth = 1.7 - k * 0.12;
-      for (const dr of [0, Rn * 0.035]) {
-        const g = new THREE.SphereGeometry(rr + dr, 48, 24, phi0, dphi, th0, dth);
+    for (let k = 0; k < 4; k++) {
+      const rr = Rn * (1.22 + k * 0.16);
+      const phi0 = Math.PI - 0.9 + k * 0.08, dphi = 1.7 - k * 0.12, th0 = 1.25 + k * 0.04, dth = 1.15 - k * 0.08; // à droite du noyau, sous le Golgi
+      for (const dr of [0, Rn * 0.05]) {
+        const g = new THREE.SphereGeometry(rr + dr, 56, 28, phi0, dphi, th0, dth);
         g.deleteAttribute('uv');
         g.deleteAttribute('normal');
         parts.push(g);
       }
     }
-    return mergeGeos(parts);
+    const g = mergeGeos(parts);
+    g.translate(nucleusCenter.x, nucleusCenter.y, nucleusCenter.z);
+    return cutaway(g, CUT, 0);
   });
-  const er = style.mesh(erGeo, 'erMembrane');
-  er.position.copy(nucleusCenter);
-  er.rotation.y = 0.6;
+  const er = style.mesh(erGeo, 'erMembrane', { opacity: 0.55 });
   er.name = 'cell:er';
   group.add(er);
-  const riboN = BETA_CELL_DRAW.ribosomeCount;
-  const ribos = roleInstanced(style, sharedGeometry('cell:ribo', () => new THREE.IcosahedronGeometry(1, 0)), 'ribosomeMarker', riboN);
-  const pos = erGeo.attributes.position;
+  const riboN = Math.round(BETA_CELL_DRAW.ribosomeCount * 0.5);
+  const ribos = roleInstanced(style, sharedGeometry('cell:ribo', () => new THREE.IcosahedronGeometry(1, 1)), 'ribosomeMarker', riboN, { dense: true });
+  const pos = erGeo.attributes.position, eidx = erGeo.index.array;
   for (let i = 0; i < riboN; i++) {
-    const j = R.int(0, pos.count - 1);
-    const pnt = v3(pos.getX(j), pos.getY(j), pos.getZ(j)).applyEuler(er.rotation).add(nucleusCenter);
-    setInstance(ribos, i, pnt, undefined, Rc * BETA_CELL_DRAW.ribosomeOfCell);
+    const j = eidx[R.int(0, eidx.length - 1)];
+    setInstance(ribos, i, v3(pos.getX(j), pos.getY(j), pos.getZ(j)), undefined, Rc * BETA_CELL_DRAW.ribosomeOfCell);
   }
   ribos.instanceMatrix.needsUpdate = true;
   group.add(ribos);
 
-  // Golgi : petits saccules empilés, au-delà du RE
+  // Golgi : saccules empilés entre le RE et le pôle des granules
   const golgi = createGolgi(style, { cisternae: 5, radius: Rc * 0.17, seed: seed + 5 });
-  golgi.group.position.set(Rc * 0.42, Rc * 0.12, Rc * 0.1);
-  golgi.group.rotation.set(0.3, 0.5, -0.9);
+  golgi.group.position.set(Rc * 0.36, Rc * 0.45, -Rc * 0.3);
+  golgi.group.rotation.set(0.2, 0.3, -1.1);
   group.add(golgi.group);
 
-  // Granules : membrane + cœur dense (diamètre relatif réel), plutôt vers la périphérie
+  // Granules dorés : regroupés au pôle de sécrétion (diamètre relatif réel ; nombre réduit)
   const gMem = style.instanced(sharedGeometry('cell:granule', () => blobGeometry({ detail: 4, seed: 19, radii: [1, 1, 1], bumps: [{ freq: 2, amp: 0.04 }] })), 'granuleMembrane', granules);
-  const gCore = style.instanced(sharedGeometry('cell:granuleCore', () => new THREE.IcosahedronGeometry(1, 1)), 'granuleCore', granules);
+  const gCore = style.instanced(sharedGeometry('cell:granuleCore:v2', () => new THREE.IcosahedronGeometry(1, 3)), 'granuleCore', granules);
   gMem.name = 'cell:granules';
   gCore.name = 'cell:granuleCores';
   pores.name = 'cell:pores';
   ribos.name = 'cell:ribosomes';
   const gItems = [];
-  for (let tries = 0; gItems.length < granules && tries < granules * 40; tries++) {
-    const p = v3(R.range(-1, 1), R.range(-1, 1), R.range(-1, 1)).multiply(v3(Rc * 0.92, Rc * 0.8, Rc * 0.86));
-    const e = (p.x / (Rc * 0.92)) ** 2 + (p.y / (Rc * 0.8)) ** 2 + (p.z / (Rc * 0.86)) ** 2;
-    if (e > 0.85 || e < 0.25 * R.next()) continue;
-    if (p.distanceTo(nucleusCenter) < Rn * 1.12 + rg * 2) continue; // hors du noyau et de son enveloppe
-    if (p.distanceTo(golgi.group.position) < Rc * 0.2) continue;
+  for (let tries = 0; gItems.length < granules && tries < granules * 400; tries++) {
+    const p = v3(R.range(-1, 1), R.range(-1, 1), R.range(-1, 0.05)).multiply(v3(Rc * 0.9, Rc * 0.78, Rc * 0.86));
+    const e = (p.x / (Rc * 0.9)) ** 2 + (p.y / (Rc * 0.78)) ** 2 + (p.z / (Rc * 0.86)) ** 2;
+    if (e > 0.82) continue;
+    if (p.distanceTo(pole) > Rc * (0.35 + 0.4 * R.next())) continue; // densité décroissante depuis le pôle
+    if (p.distanceTo(nucleusCenter) < Rn * 1.55 + rg) continue;      // hors du noyau et du RE
+    if (p.distanceTo(golgi.group.position) < Rc * 0.18) continue;
+    if (gItems.some((q) => q.p.distanceTo(p) < rg * 2.2)) continue;
     gItems.push({ p, seed: hash32(seed, gItems.length) });
   }
   group.add(gMem, gCore);
@@ -607,7 +615,7 @@ export function createBetaCell(style, { diameter = 40, granules = 260, seed = 13
   function update(state = {}) {
     const time = state.time ?? 0, motion = state.motion ?? 1;
     gItems.forEach((g, i) => {
-      drift3(time, g.seed, rg * 0.6 * motion, 0.1, d);
+      drift3(time, g.seed, rg * 0.4 * motion, 0.1, d);
       tmp.copy(g.p).add(v3(d[0], d[1], d[2]));
       setInstance(gMem, i, tmp, undefined, rg);
       setInstance(gCore, i, tmp, undefined, rg * (SIZES.granuleCore.nm / SIZES.granule.nm));
@@ -620,11 +628,12 @@ export function createBetaCell(style, { diameter = 40, granules = 260, seed = 13
   return {
     group,
     scale: { unitsPerUm, nmPerUnit: 1000 / unitsPerUm },
-    anchors: { nucleus: nucleusCenter.clone(), golgi: golgi.group.position.clone(), radius: Rc },
+    anchors: { nucleus: nucleusCenter.clone(), golgi: golgi.group.position.clone(), pole: pole.clone(), er: nucleusCenter.clone().add(v3(Rn * 1.3, Rn * 0.3, Rn * 0.6)), radius: Rc },
+    granuleCount: gItems.length,
     update,
     pickKey: 'molecules.items.betaCell',
     pickables: [[membrane, 'molecules.items.betaCell'], [nucleus, 'molecules.items.nucleus'], [er, 'molecules.items.erMembrane'],
-      [gMem, 'molecules.items.granule'], [pores, 'molecules.items.nuclearPore'], ...golgi.pickables],
+      [gMem, 'molecules.items.granule'], [gCore, 'molecules.items.granule'], [pores, 'molecules.items.nuclearPore'], [ribos, 'molecules.items.erMembrane'], ...golgi.pickables],
     dispose() { disposeObject(group); },
   };
 }

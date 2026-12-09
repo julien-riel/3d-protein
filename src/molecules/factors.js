@@ -58,7 +58,7 @@ export const TRNA_ARM = (() => {
   const cross = new THREE.Vector3().crossVectors(along, out);
   return Object.freeze({ along: along.toArray(), out: out.toArray(), cross: cross.toArray(), grip: mid.toArray() });
 })();
-const PROTEIN_BUMPS = [{ freq: 3.2, amp: 0.035 }, { freq: 7.5, amp: 0.025, billow: true }];
+const PROTEIN_BUMPS = [{ freq: 3.2, amp: 0.035 }, { freq: 7.5, amp: 0.012, billow: true }];
 
 // Chaque forme : rôle logique, clé d'information, SDF, boîte englobante, ancres locales.
 const SHAPES = {
@@ -85,18 +85,19 @@ const SHAPES = {
     sdf: () => {
       // eIF3 : main à cinq doigts posée sur la 40S (silhouette en étoile, distincte du bâton d'eIF4F)
       const parts = [ellipsoid([0, 0, 0], [0.5, 0.22, 0.45])];
+      // doigts écartés sur ~220° : la main reste lisible de dessus comme de biais
       for (let k = 0; k < 5; k++) {
-        const a = -0.9 + k * 0.62;
-        const tip = [Math.cos(a) * 1.05, 0.1 + 0.1 * Math.sin(k * 2.1), Math.sin(a) * 0.95];
-        parts.push(capsule([Math.cos(a) * 0.35, 0.02, Math.sin(a) * 0.3], tip, 0.17, 0.13));
-        parts.push(sphere(tip, 0.17));
+        const a = -1.55 + k * 0.95;
+        const tip = [Math.cos(a) * 1.25, 0.12 + 0.1 * Math.sin(k * 2.1), Math.sin(a) * 1.15];
+        parts.push(capsule([Math.cos(a) * 0.35, 0.02, Math.sin(a) * 0.3], tip, 0.16, 0.11));
+        parts.push(sphere(tip, 0.16));
       }
       // eIF2 (complexe ternaire, haltère) et eIF1 / eIF1A (petites perles), sous la paume
       parts.push(capsule([-0.25, -0.42, -0.5], [0.25, -0.5, -0.55], 0.16), sphere([-0.25, -0.42, -0.5], 0.2), sphere([0.25, -0.5, -0.55], 0.18));
       parts.push(sphere([-0.15, -0.4, 0.45], 0.15), sphere([0.2, -0.42, 0.5], 0.13));
       return smoothUnion(0.07, ...parts);
     },
-    bounds: [[-0.85, -0.8, -1.2], [1.35, 0.45, 1.2]],
+    bounds: [[-1.45, -0.8, -1.45], [1.45, 0.45, 1.45]],
     anchors: { ribosomeFace: v3(0, -0.5, 0), eif2: v3(0, -0.5, -0.55) },
   },
 
@@ -138,15 +139,16 @@ const SHAPES = {
   srp: {
     role: 'srp', pickKey: 'molecules.items.srp',
     sdf: () => {
-      const alu = ellipsoid([-2.05, 0, 0], [0.36, 0.3, 0.3]);
-      const rna = chain([[-1.8, 0.05, 0], [-0.6, 0.2, 0.05], [0.3, 0.12, 0], [1.3, -0.38, 0.1], [1.95, -0.7, 0.1]], 0.13, 0.08);
-      const s6872 = ellipsoid([0.4, 0.17, 0], [0.38, 0.3, 0.3]);
-      const s19 = sphere([0.92, -0.08, 0.22], 0.18);
-      const ng = ellipsoid([1.6, -0.36, 0.36], [0.3, 0.25, 0.25]);
-      const m = subtract(ellipsoid([2.12, -0.78, 0], [0.3, 0.23, 0.25]), capsule([1.9, -1.0, 0.0], [2.4, -0.95, 0.0], 0.08), 0.04);
+      // épaissie (×1,4) : l'ARN 7SL et les protéines restent lisibles de loin
+      const alu = ellipsoid([-2.05, 0, 0], [0.48, 0.42, 0.42]);
+      const rna = chain([[-1.8, 0.05, 0], [-0.6, 0.2, 0.05], [0.3, 0.12, 0], [1.3, -0.38, 0.1], [1.95, -0.7, 0.1]], 0.19, 0.08);
+      const s6872 = ellipsoid([0.4, 0.17, 0], [0.5, 0.42, 0.42]);
+      const s19 = sphere([0.92, -0.08, 0.26], 0.25);
+      const ng = ellipsoid([1.6, -0.36, 0.42], [0.4, 0.34, 0.34]);
+      const m = subtract(ellipsoid([2.12, -0.78, 0], [0.4, 0.32, 0.34]), capsule([1.9, -1.05, 0.0], [2.45, -1.0, 0.0], 0.1), 0.04);
       return smoothUnion(0.1, alu, rna, s6872, s19, ng, m);
     },
-    bounds: [[-2.5, -1.15, -0.45], [2.5, 0.55, 0.7]],
+    bounds: [[-2.6, -1.25, -0.6], [2.6, 0.7, 0.9]],
     anchors: { alu: v3(-2.05, 0, 0), mDomain: v3(2.15, -0.95, 0) },
   },
   sec61: {
@@ -169,13 +171,16 @@ const SHAPES = {
   signalPeptidase: {
     role: 'signalPeptidase', pickKey: 'molecules.items.signalPeptidase',
     sdf: () => {
-      const tm = [capsule([-0.15, 0.45, 0], [-0.1, -0.45, 0.05], 0.1), capsule([0.15, 0.45, 0.12], [0.18, -0.45, 0.1], 0.1), capsule([0.02, 0.42, -0.2], [0.05, -0.45, -0.15], 0.09)];
-      const head = ellipsoid([0.2, -0.78, 0], [0.52, 0.26, 0.45]);
-      const lobe = ellipsoid([0.55, -0.6, 0.25], [0.22, 0.18, 0.2]);
-      return smoothUnion(0.1, ...tm, head, lobe);
+      // complexe SPC : faisceau d'hélices serrées dans la membrane (un seul bloc, pas d'« antennes »),
+      // domaine catalytique Sec11 en champignon côté lumière
+      const tm = ellipsoid([0.02, 0.05, 0], [0.32, 0.42, 0.3]);
+      const ridges = [capsule([-0.2, 0.38, 0.12], [-0.18, -0.3, 0.16], 0.12), capsule([0.22, 0.38, -0.1], [0.2, -0.3, -0.12], 0.12)];
+      const head = ellipsoid([0.15, -0.6, 0], [0.58, 0.3, 0.5]);
+      const lobe = ellipsoid([0.55, -0.48, 0.28], [0.24, 0.2, 0.22]);
+      return smoothUnion(0.14, tm, ...ridges, head, lobe);
     },
-    bounds: [[-0.4, -1.1, -0.55], [0.85, 0.6, 0.55]],
-    anchors: { activeSite: v3(0.45, -0.5, 0.3) },
+    bounds: [[-0.55, -1.0, -0.6], [0.9, 0.6, 0.6]],
+    anchors: { activeSite: v3(0.45, -0.42, 0.32) },
   },
   pdi: {
     role: 'pdi', pickKey: 'molecules.items.pdi',
@@ -197,14 +202,16 @@ const SHAPES = {
   pc13: {
     role: 'pc13', pickKey: 'molecules.items.pc13',
     sdf: () => {
-      const cat = ellipsoid([0, 0, 0], [0.62, 0.36, 0.42]);
-      const groove = capsule([-0.75, 0.28, 0.26], [0.75, 0.26, 0.3], 0.11);
-      const pDom = capsule([0.2, -0.52, -0.35], [0.28, -0.5, 0.3], 0.24);
-      const tail = capsule([-0.25, -0.5, -0.1], [-0.55, -0.85, -0.15], 0.06);
-      return smoothUnion(0.08, subtract(cat, groove, 0.05), pDom, tail);
+      // domaine catalytique (type subtilisine) en disque épais, sillon du site actif sur la face supérieure ;
+      // domaine P en tonneau β accolé sur le côté (silhouette en « 8 » couché) ; queue C-terminale courte
+      const cat = ellipsoid([-0.25, 0, 0], [0.55, 0.42, 0.5]);
+      const groove = capsule([-0.85, 0.36, 0.2], [0.3, 0.38, 0.25], 0.12);
+      const pDom = capsule([0.55, -0.32, -0.05], [0.72, 0.32, 0.05], 0.3);
+      const tail = capsule([0.75, -0.55, 0], [1.05, -0.8, 0.05], 0.07);
+      return smoothUnion(0.07, subtract(cat, groove, 0.05), pDom, tail);
     },
-    bounds: [[-0.75, -1.0, -0.65], [0.75, 0.45, 0.6]],
-    anchors: { activeSite: v3(0, 0.26, 0.3) },
+    bounds: [[-0.9, -0.95, -0.6], [1.2, 0.75, 0.6]],
+    anchors: { activeSite: v3(-0.25, 0.38, 0.22) },
   },
   cpe: {
     role: 'cpe', pickKey: 'molecules.items.cpe',
@@ -228,15 +235,16 @@ const SHAPES = {
     // eEF2 : cinq domaines ; le domaine IV, long doigt qui imite l'anticodon d'un ARNt, entre dans le site A
     // pendant la translocation (origine = pointe du domaine IV, au site A ; corps vers +y / +z)
     sdf: () => {
-      const g = ellipsoid([0.05, SPAN * 0.82, 0.25], [0.42, 0.32, 0.36]);            // domaine G
-      const d2 = ellipsoid([0.38, SPAN * 0.95, -0.1], [0.24, 0.22, 0.22]);
-      const d3 = ellipsoid([-0.25, SPAN * 0.55, 0.5], [0.22, 0.24, 0.22]);
-      const d5 = ellipsoid([0.25, SPAN * 0.58, 0.55], [0.2, 0.2, 0.2]);
-      const d4 = chain([[0, 0.05, 0], [0.02, SPAN * 0.25, 0.15], [0.02, SPAN * 0.45, 0.35]], [0.13, 0.16, 0.2], 0.06);
+      // domaine IV : long doigt (≥ 40 % de la longueur totale), corps (G, II, III, V) ramassé au-dessus
+      const g = ellipsoid([0.05, SPAN * 1.02, 0.3], [0.42, 0.3, 0.36]);             // domaine G
+      const d2 = ellipsoid([0.4, SPAN * 1.13, -0.05], [0.24, 0.2, 0.22]);
+      const d3 = ellipsoid([-0.28, SPAN * 0.8, 0.55], [0.22, 0.22, 0.22]);
+      const d5 = ellipsoid([0.28, SPAN * 0.8, 0.6], [0.2, 0.2, 0.2]);
+      const d4 = chain([[0, 0.05, 0], [0.02, SPAN * 0.3, 0.12], [0.03, SPAN * 0.55, 0.3], [0.04, SPAN * 0.72, 0.45]], [0.12, 0.14, 0.16, 0.19], 0.06);
       return smoothUnion(0.08, g, d2, d3, d5, d4);
     },
-    bounds: [[-0.55, -0.15, -0.45], [0.7, SPAN * 0.95 + 0.35, 0.85]],
-    anchors: { aSite: v3(0, 0, 0), gDomain: v3(0.05, SPAN * 0.82, 0.25) },
+    bounds: [[-0.55, -0.15, -0.45], [0.7, SPAN * 1.13 + 0.3, 0.9]],
+    anchors: { aSite: v3(0, 0, 0), gDomain: v3(0.05, SPAN * 1.02, 0.3) },
   },
   erf3: {
     role: 'erf3', pickKey: 'molecules.items.erf3',
@@ -319,7 +327,7 @@ export const FACTOR_INFO = Object.freeze(Object.fromEntries(Object.entries(SHAPE
 export function factorGeometry(kind) {
   const s = SHAPES[kind];
   if (!s) throw new Error(`createFactor : type inconnu « ${kind} »`);
-  return sharedGeometry(`factor:${kind}`, () => meshSdf(s.sdf(), { bounds: s.bounds, res: 52, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }));
+  return sharedGeometry(`factor:${kind}:v2`, () => meshSdf(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }));
 }
 
 export function createFactor(style, kind, { seed = 41, emphasis = 'actor' } = {}) {

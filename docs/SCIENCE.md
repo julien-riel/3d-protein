@@ -317,7 +317,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   - **Rôles** : protection contre la dégradation, export, reconnaissance par eIF4E pour la traduction.
 - **Épissage**
   - **Acteurs** : le splicéosome, formé des snRNP U1, U2, U4/U6 et U5 et de nombreuses protéines.
-  - **Ce qui se passe** : U1 reconnaît le site 5' (**GU**), U2 le point de branchement (un A). Deux transestérifications suivent. La 1re (le 2′-OH de l'adénosine de branchement attaque le site 5′) libère l'exon 5′ et forme le **lasso**, encore attaché à l'exon 3′ ; la 2e (le 3′-OH de l'exon 5′ attaque le site 3′) ligue les exons et libère le lasso [PMC6934263, PMC6450755, PMC5156311]. INS a **2 introns** (179 et 787 pb ; leurs extrémités GU…AG sont vérifiées). Après épissage, le complexe de jonction des exons (EJC) reste déposé en amont de chaque jonction (≈ 20–24 nt : **non vérifié**).
+  - **Ce qui se passe** : U1 reconnaît le site 5' (**GU**), U2 le point de branchement (un A). Le point de branchement se trouve en général dans les 40 derniers nucléotides de l'intron [Hallegger, Sobala & Smith 2010, *RNA*, PMC2844630 : « usually located within 40 nucleotides » du AG] ; dans 83 % des lassos séquencés de 52 introns humains, il est **21 à 34 nt** en amont de l'extrémité 3′ de l'intron, et c'est un A dans 92 % des cas [Gao et al. 2008, *Nucleic Acids Res*, PMID 18285363, PMC2367711 : résumé consulté]. L'intervalle « 18–40 nt » souvent cité n'a pas été retrouvé tel quel dans ces deux sources. Deux transestérifications suivent. La 1re (le 2′-OH de l'adénosine de branchement attaque le site 5′) libère l'exon 5′ et forme le **lasso**, encore attaché à l'exon 3′ ; la 2e (le 3′-OH de l'exon 5′ attaque le site 3′) ligue les exons et libère le lasso [PMC6934263, PMC6450755, PMC5156311]. INS a **2 introns** (179 et 787 pb ; leurs extrémités GU…AG sont vérifiées). Après épissage, le complexe de jonction des exons (EJC) reste déposé en amont de chaque jonction (≈ 20–24 nt : **non vérifié**).
 - **Extrémité 3' et poly(A)**
   - **Acteurs** : CPSF (reconnaît AAUAAA), CstF (reconnaît une région riche en GU en aval), poly(A) polymérase (PAP), PABPN1.
   - **Ce qui se passe** : l'ARN est coupé environ 10–30 nt après AAUAAA, puis une queue d'environ **250 A** est ajoutée chez les mammifères [Wikipedia « Polyadenylation », citant Wahle 1995 et Viphakone 2008 : source secondaire]. **Cette longueur est celle de la queue à son ajout** : elle raccourcit ensuite dans le cytoplasme, et les médianes mesurées à l'équilibre dans des cellules de mammifères vont de **67 à 96 nt** [Subtelny et al. 2014, PMID 24476825, texte intégral (PMC4086860) ; ajout de la relecture du 9 déc. 2026]. Pour INS, AAUAAA est en 446–451 et le site majeur de poly(A) en 465 [NM_000207.3].
@@ -373,6 +373,7 @@ Ces trois étapes sont **co-transcriptionnelles** : elles ont lieu pendant que l
   - La chaîne s'allonge de l'**extrémité N vers l'extrémité C** et sort par le **tunnel de sortie** de la grande sous-unité.
 - **Ordres de grandeur** : ≈ **5,6 acides aminés/s** dans les cellules de mammifère [Ingolia et al. 2011, PMID 22056041, texte intégral]. Le décodage chez l'humain est environ **10 fois plus lent** et plus fidèle que chez les bactéries [Holm et al. 2023, PMID 37020024]. La traduction de la préproinsuline prend **moins de 20 s** [PMID 30230185]. Tunnel de sortie ≈ 30–40 acides aminés en conformation étendue : **non vérifié** (valeur de manuel). Taux d'erreur de traduction ≈ 1/10⁴ par codon : **non vérifié**.
 - **Polysomes** : plusieurs ribosomes traduisent le même ARNm en même temps. Pour l'insuline, ce sont des **polysomes liés à la membrane** du RE [Itoh & Okamoto 1980, PMID 6985712].
+- **Appariement bancal (wobble)** : la 3e base du codon peut s'apparier de façon non Watson-Crick avec la 1re base de l'anticodon ; un même ARNt lit alors plusieurs codons. Exemple : le codon GCC (Ala) peut être lu par l'ARNt-Ala d'anticodon IGC (inosine en 34). Règle de Crick (1966), **non re-vérifiée en source primaire** ; la planche dessine un appariement strictement complémentaire (tricherie déclarée « wobble »).
 
 #### 5c. Terminaison
 - **Acteurs** : **eRF1** (UniProt P62495), qui imite un ARNt et reconnaît les 3 codons stop ; **eRF3** (GSPT1, P15170, une GTPase) ; ABCE1 pour le recyclage (**non vérifié** ici).
@@ -478,6 +479,8 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 
 ### 4.1 Insuline et proinsuline
 
+**Zinc dans 1MSO (vérifié sur le fichier, relecture du 9 déc. 2026)** : l'unité asymétrique de 1MSO.cif contient 2 Zn ; chacun, sur l'axe d'ordre 3, est lié au NE2 de l'His B10 (2,09 et 2,10 Å) et à l'oxygène d'une eau (2,20 et 2,23 Å). Par la symétrie d'ordre 3, **chaque Zn est hexacoordiné : 3 His B10 + 3 molécules d'eau** (octaèdre). Distance Zn–Zn le long de l'axe ≈ **16,4 Å** (calcul sur src/data/insulin-structure.js, tiré de 1MSO-assembly1.cif). La planche dessine les liaisons Zn–N en bâtonnets et ne montre pas les eaux.
+
 | Usage | PDB | Méthode / résolution | Contenu | Dimensions mesurées | Remarques |
 |---|---|---|---|---|---|
 | Hexamère **R6** (phénol), *pas pour le granule* | **1ZNJ** | Rayons X, 2,0 Å | Insuline **humaine**, 12 chaînes (6 A + 6 B) = **1 hexamère**, **2 Zn** dans l'unité asymétrique | ≈ 5,3 × 4,8 × 4,2 nm | **Correction (relecture du 8 déc. 2026)** : cristallisé avec **0,7 % de phénol** (conditions RCSB), sites de fixation du phénol (IPH) annotés, hélice B2–B22 dans les 6 chaînes B (distance Cα B1–B8 ≈ 11 Å, comme 1EV6, contre ≈ 21 Å dans 1MSO/3W7Y) : c'est un hexamère **R6**, conformation induite par les phénols dont la signification physiologique n'est pas établie [RCSB 1ZNJ ; PMID 30230185]. Même statut que 1EV6 : **ne pas l'utiliser pour le granule.** |
@@ -526,6 +529,12 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Pore nucléaire | ≈ 100–120 nm de diamètre ; canal ≈ 40–60 nm ; ≈ 125 MDa | PMID 20844488 ; PMID 41943216 |
 | Granule de sécrétion | ≈ 300 nm (cœur cristallin ≈ 200 nm) | PMID 12879249 ; PMID 37529283 |
 | Noyau / cellule β | ≈ 5–10 µm / ≈ 10–15 µm | **non vérifié** |
+| Citerne du Golgi (diamètre) | ≈ 0,5–1 µm (valeur utilisée : ≈ 0,7 µm) | **non vérifié** : la source proposée en relecture (PMC8579194, Pennauer et al. 2021) ne donne que des variations relatives ; aucune mesure absolue retrouvée en texte intégral |
+| Vésicules du Golgi (COPI, COPII) | ≈ 50–100 nm ; COPII ≈ 60–70 nm (plantes et algues, tomographie) | **non vérifié** pour les cellules de mammifère (résultat de recherche seulement) |
+| Espace périnucléaire (entre les deux membranes de l'enveloppe) | ≈ 30–50 nm | **non vérifié** (valeur de manuel) |
+| Lumière du RE (épaisseur d'une citerne) | ≈ 30–60 nm | **non vérifié** (valeur de manuel) |
+| Tunnel de sortie du ribosome | ≈ 8–10 nm de long, 1–2 nm de large ; 30–40 aa | longueur : **non vérifié** (valeur de manuel) ; capacité : facts exitTunnelCapacity |
+| Pore nucléaire : limite de diffusion passive | ≈ 40–60 kDa (barrière douce, pas un seuil net) | **non vérifié** (valeur de manuel) |
 
 **Rapports utiles pour l'animation** (dérivés des tailles ci-dessus) :
 
@@ -794,6 +803,8 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 - Yang et al. 2010, *J Biol Chem*, structure de la proinsuline : PMID 20106974
 - Khatter et al. 2015, *Nature* : PMID 25901680 ; Anger et al. 2013, *Nature* : PMID 23636399 ; Natchiar et al. 2017 : PMID 29143818
 - Mécanisme d'épissage (deux transestérifications, lasso) : PMC6934263, PMC6450755, PMC5156311
+- Gao, Masuda, Matsuura & Ohno 2008, *Nucleic Acids Res*, point de branchement humain yUnAy, 21–34 nt avant l'extrémité 3′ (83 %) : PMID 18285363 (PMC2367711, résumé consulté) ; Hallegger, Sobala & Smith 2010, *RNA*, points de branchement distants : PMC2844630 (texte intégral consulté)
+- Pennauer et al. 2021, *J Cell Biol*, knockouts des Arf au Golgi : PMC8579194 (consulté : aucune taille absolue de citerne ni de vésicule)
 - Sources secondaires : BioNumbers, *Cell Biology by the Numbers* (https://book.bionumbers.org/what-is-faster-transcription-or-translation/) ; Wikipédia « Polyadenylation » et « Transfer RNA » (pour des valeurs de manuel, signalées comme telles)
 
 ### Méthodes de vérification

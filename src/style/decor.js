@@ -15,9 +15,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 // Quatre familles de protéines cytoplasmiques anonymes (reprises du prototype).
 const KINDS = [
-  { id: 'globular', extent: 1.6, share: 0.32, geo: () => blobGeometry({ detail: 10, radii: [1, 0.85, 0.9], seed: 31, lobes: [{ dir: [1, 1, 0], amp: 0.25, width: 0.15 }, { dir: [-1, 0, 1], amp: 0.2, width: 0.12 }], bumps: [{ freq: 2.2, amp: 0.1 }, { freq: 6, amp: 0.07, billow: true }] }) },
-  { id: 'dimer', extent: 2.2, share: 0.19, geo: () => blobGeometry({ detail: 10, radii: [1.35, 0.62, 0.7], seed: 37, lobes: [{ dir: [1, 0, 0], amp: 0.35, width: 0.15 }, { dir: [-1, 0, 0], amp: 0.35, width: 0.15 }], bumps: [{ freq: 2.5, amp: 0.1 }, { freq: 7, amp: 0.06, billow: true }] }) },
-  { id: 'rod', extent: 2.5, share: 0.13, geo: () => blobGeometry({ detail: 9, radii: [0.36, 1.9, 0.36], seed: 41, bumps: [{ freq: 3.5, amp: 0.12 }, { freq: 8, amp: 0.08, billow: true }] }) },
+  { id: 'globular', extent: 1.6, share: 0.32, geo: () => blobGeometry({ detail: 10, radii: [1, 0.85, 0.9], seed: 31, lobes: [{ dir: [1, 1, 0], amp: 0.25, width: 0.15 }, { dir: [-1, 0, 1], amp: 0.2, width: 0.12 }], bumps: [{ freq: 2.2, amp: 0.1 }, { freq: 5, amp: 0.035 }] }) },
+  { id: 'dimer', extent: 2.2, share: 0.19, geo: () => blobGeometry({ detail: 10, radii: [1.35, 0.62, 0.7], seed: 37, lobes: [{ dir: [1, 0, 0], amp: 0.35, width: 0.15 }, { dir: [-1, 0, 0], amp: 0.35, width: 0.15 }], bumps: [{ freq: 2.5, amp: 0.1 }, { freq: 5.5, amp: 0.03 }] }) },
+  { id: 'rod', extent: 2.5, share: 0.13, geo: () => blobGeometry({ detail: 9, radii: [0.36, 1.9, 0.36], seed: 41, bumps: [{ freq: 3.5, amp: 0.1 }] }) },
   { id: 'small', extent: 0.75, share: 0.36, geo: () => blobGeometry({ detail: 6, radii: [0.45, 0.42, 0.4], seed: 43, bumps: [{ freq: 3, amp: 0.15 }] }) },
 ];
 
@@ -195,6 +195,14 @@ export function createDecor(style, {
     meshes.push({ mesh, items, count });
   });
 
+  // À moins de `margin` unités du segment caméra -> acteur net (devant l'acteur) : une particule floue y
+  // passerait devant l'acteur en disque clair.
+  const nearSightLine = (p, margin) => V.some((v) => {
+    const rel = p.clone().sub(v.real);
+    const t = rel.dot(v.axis);
+    if (t <= 0 || t >= v.axisLen) return false;
+    return rel.addScaledVector(v.axis, -t).length() < margin;
+  });
   // Neige marine : petites particules, plus denses au loin.
   const pItems = [];
   // Avec plans : jamais dans la tranche nette (sinon elles se lisent comme des bulles cerclées) :
@@ -213,7 +221,7 @@ export function createDecor(style, {
         const s = toScreen(w, pos);
         return s.d > 5 && s.d < Math.max(14, w.focusD + 3) && Math.abs(s.x) < 1.25 && Math.abs(s.y) < 1.25;
       });
-      if (!inSharpSlice && !blocksAView(pos, near ? 1.5 : 0.6) && !tooClose(pos, 0.6)) return pos;
+      if (!inSharpSlice && !blocksAView(pos, near ? 1.5 : 0.6) && !tooClose(pos, 0.6) && !nearSightLine(pos, 9)) return pos;
     }
     // aucune place valide : au fond, derrière tout
     return atScreen(v, R.range(30, 40), R.range(-1, 1), R.range(-1, 1));

@@ -19,9 +19,10 @@
  *   TUNNEL_CAPACITY { range: [30, 40], value } (facts exitTunnelCapacity) ;
  *   emergedResidues(chainLength) → { value, min, max } résidus sortis du tunnel ;
  *   aSiteDelivery({ arrive, accommodate, reject }) → { anticodon, cca, elbowHint, eef1a, visible } (pure) ;
- *   peptidylAttach(transfer) → { point, onA } : attache de l'extrémité C (P avant, A après le transfert).
+ *   peptidylAttach(transfer, L, { accommodate = 1 }) → { point, onA } : attache de l'extrémité C (P avant, A après le transfert).
  *
- *   createRibosome(style, { seed, emphasis, largeOpacity, smallOpacity }) → {
+ *   createRibosome(style, { seed, emphasis, largeOpacity, smallOpacity, largeRimAlpha, cutaway }) → {
+ *     cutaway : 60S ouverte en façade (+z) au-dessus des sites (vue en coupe : ARNt lisibles) ;
  *     group, small (40S, Mesh), large (60S, Mesh), layout,
  *     update(state), anchor(name, state?, out) (ex. 'sites.A', 'ptc', 'tunnelExit'), pickables, dispose()
  *   }
@@ -39,9 +40,10 @@
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
 import * as THREE from 'three';
+import { boundElongation } from './phases.js';
 import { CODON_SPACING, SIZES, nm } from './scale.js';
 import { meshSdf, ellipsoid, capsule, chain, box, smoothUnion, subtract } from './sdf.js';
-import { sharedGeometry, disposeObject, bodyDrift, smooth01, clamp01 } from './util.js';
+import { sharedGeometry, releaseGeometry, disposeObject, bodyDrift, smooth01, clamp01 } from './util.js';
 import { fact } from '../data/facts.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -97,9 +99,13 @@ export function ribosomeLayout() {
  *                      l'extrémité CCA reste tenue par eEF1A, hors du PTC)
  *   accommodate 0..1 : 0 → 0,3 hydrolyse du GTP, eEF1A part ; 0,3 → 1 l'ARNt pivote, CCA dans le PTC (A/A)
  *   reject 0..1      : mauvais ARNt (codon non apparié) : il repart par où il est venu, avec eEF1A
+ *   Paramètres bornés par boundElongation : accommodate n'agit qu'une fois arrive = 1 et sans rejet.
+ *   Pour un cycle complet ordonné, utiliser elongationCycle(phase) (phases.js).
  * @returns {{ anticodon, cca, elbowHint, eef1a, visible }}  eef1a : 1 accroché → 0 parti
  */
-export function aSiteDelivery({ arrive = 1, accommodate = 0, reject = 0 } = {}, L = ribosomeLayout()) {
+export function aSiteDelivery(params = {}, L = ribosomeLayout()) {
+  // ordre biologique (phases.js) : pas d'accommodation pendant l'approche ni après un rejet
+  const { arrive, accommodate, reject } = boundElongation({ arrive: params.arrive ?? 1, accommodate: params.accommodate, reject: params.reject });
   const ar = smooth01(arrive) * (1 - smooth01(reject));
   const acc = smooth01((clamp01(accommodate) - 0.3) / 0.7);
   // trajectoire courbe : du large (deliveryStart) vers le site A, en contournant la tige P
@@ -117,7 +123,9 @@ export function aSiteDelivery({ arrive = 1, accommodate = 0, reject = 0 } = {}, 
  * le transfert peptidyle, CCA de l'ARNt du site A après (transfer ≥ 0,5 : liaison peptidique formée par l'ARNr).
  * @returns {{ point: Vector3, onA: boolean }}
  */
-export function peptidylAttach(transfer = 0, L = ribosomeLayout()) {
+export function peptidylAttach(transfer = 0, L = ribosomeLayout(), { accommodate = 1 } = {}) {
+  // pas de transfert avant l'accommodation complète
+  if (accommodate < 1) transfer = 0;
   const onA = transfer >= 0.5;
   const k = smooth01(transfer);
   return { point: L.cca.P.clone().lerp(L.cca.A, k), onA };
@@ -142,7 +150,7 @@ function smallSubunitSdf() {
   return f;
 }
 
-function largeSubunitSdf(L) {
+function largeSubunitSdf(L, { cutaway = false } = {}) {
   const core = ellipsoid([0, 1.6, -0.2], [2.35, 1.5, 2.0]);
   const cp = ellipsoid([0.15, 2.92, -0.25], [0.72, 0.52, 0.72]);                // protubérance centrale
   const l1 = capsule([-1.85, 1.85, 0.2], [-2.55, 2.4, 0.7], 0.45, 0.3);         // tige L1
@@ -155,11 +163,14 @@ function largeSubunitSdf(L) {
   // ponts inter-sous-unités : piliers qui touchent la 40S hors du trajet des ARNt et de l'ARNm
   // (x, z, y du sommet de la 40S à cet endroit) : plateforme, épaule, deux ponts côté tête
   for (const [x, z, y] of [[-1.2, 0.8, -0.06], [1.4, 0.95, 0.04], [-0.95, -0.75, 0.3], [0.6, -0.8, 0.3]]) {
+    if (cutaway && z > 0) continue; // vue en coupe : les ponts avant tomberaient dans la fenêtre (détachés)
     f = smoothUnion(0.2, f, capsule([x, 0.45, z], [x, y, z], 0.3, 0.24));
   }
   const t = L.tunnel.map((p) => [p.x, p.y, p.z]);
   const out = L.tunnelExit.clone().addScaledVector(L.tunnelExitNormal, 0.6);
   f = subtract(f, chain([...t, [out.x, out.y, out.z]], 0.13), 0.06);           // tunnel de sortie
+  // vue en coupe : fenêtre ouverte dans la face avant (+z) au-dessus des sites A, P, E, pour voir les ARNt
+  if (cutaway) f = subtract(f, box([-0.1, 1.45, 1.95], [1.95, 1.25, 1.45]), 0.25);
   return f;
 }
 
@@ -170,6 +181,11 @@ export function ribosomeGeometries() {
     small: sharedGeometry('ribosome:40S:v2', () => meshSdf(smallSubunitSdf(), { bounds: [[-2.6, -1.9, -2.0], [2.3, 0.6, 2.0]], res: 72, bumps: BUMPS, seed: 23 })),
     large: sharedGeometry('ribosome:60S:v4', () => meshSdf(largeSubunitSdf(L), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11 })),
   };
+}
+
+/** 60S en coupe (fenêtre sur les sites, face +z) : géométrie partagée, option cutaway de createRibosome. */
+export function largeCutawayGeometry() {
+  return sharedGeometry('ribosome:60S:v4:cut', () => meshSdf(largeSubunitSdf(ribosomeLayout(), { cutaway: true }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11 }));
 }
 
 /** Pose de chaque sous-unité pour un état (fonction pure). */
@@ -189,7 +205,7 @@ export function subunitPose(state = {}, out = {}) {
 // Ancres liées à chaque sous-unité
 const LARGE_ANCHORS = new Set(['ptc', 'tunnelExit', 'cca.A', 'cca.P', 'cca.E', 'gtpaseCenter', 'ccaAT']);
 
-export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpacity, smallOpacity } = {}) {
+export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpacity, smallOpacity, largeRimAlpha, cutaway = false } = {}) {
   const L = ribosomeLayout();
   const geos = ribosomeGeometries();
   const group = new THREE.Group();
@@ -198,7 +214,9 @@ export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpac
   group.add(body);
   // opacités facultatives : 60S plus transparente pour voir les ARNt à l'interface (planche, gros plans)
   const small = style.mesh(geos.small, 'ribosome40S', { emphasis, ...(smallOpacity != null && { opacity: smallOpacity }) });
-  const large = style.mesh(geos.large, 'ribosome60S', { emphasis, ...(largeOpacity != null && { opacity: largeOpacity }) });
+  // largeRimAlpha : liseré de Fresnel réduit pour voir les ARNt au travers de la 60S (option rimAlpha du style)
+  if (cutaway) { releaseGeometry(geos.large); geos.large = largeCutawayGeometry(); }
+  const large = style.mesh(geos.large, 'ribosome60S', { emphasis, ...(largeOpacity != null && { opacity: largeOpacity }), ...(largeRimAlpha != null && { rimAlpha: largeRimAlpha }) });
   small.name = 'ribosome:40S';
   large.name = 'ribosome:60S';
   body.add(small, large);

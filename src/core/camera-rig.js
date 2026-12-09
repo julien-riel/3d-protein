@@ -23,6 +23,12 @@
 // Garde-fou de mise au point : tant que le point focal n'est pas dans la zone sûre (80 % de l'image),
 // la profondeur de mise au point ne va qu'à mi-chemin entre la cible du plan et ce point (focusPoint).
 // API côté application :
+//   setSubjects(fn)       fn() -> [{ center: Vector3, radius, role? }] : acteurs présents (monde). En visite
+//       guidée, la caméra se décale (puis recule si besoin) pour qu'aucun acteur ne passe sous une zone
+//       d'interface (colonne, barre de lecture…), raccords sans voile compris ; décalage calculé à chaque
+//       image depuis la scène (fonction de l'état, donc du temps : déterministe). En caméra libre, la caméra
+//       ne peut pas entrer dans un acteur (image vide).
+//   uiOverlap(subject, camera?) part de la boîte écran d'un acteur couverte par l'interface (0..1)
 //   update(time, realDt)  calcule la caméra réelle ; setFraming({ x, y }) ; setUiZones(rects) ;
 //   setFocusObject(objet | null) (la mise au point suit un objet sélectionné) ; resume() ; mode ; onMode(fn)
 import * as THREE from 'three';
@@ -139,6 +145,132 @@ export class CameraRig {
 
   /** Zones de l'écran couvertes par l'interface, en NDC : [[x0, y0, x1, y1], …]. */
   setUiZones(rects) { this.uiZones = rects.map((r) => r.slice()); }
+
+  /** Acteurs à garder hors de l'interface : fn() -> [{ center: Vector3, radius, role? }] (null : aucun). */
+  setSubjects(fn) { this._subjects = fn ?? null; }
+
+  /** Boîte écran (NDC) d'une sphère vue par `cam` : { x0, y0, x1, y1, ry, d } ou null derrière la caméra. */
+  _box(cam, center, radius) {
+    const fwd = cam.getWorldDirection(this._pb);
+    const rel = this._pa.copy(center).sub(cam.position);
+    const d = rel.dot(fwd);
+    if (d <= 0.5) return null;
+    const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    const n = this._ndc.copy(center).project(cam);
+    const ry = radius / (d * tv), rx = ry / cam.aspect;
+    return { x0: n.x - rx, x1: n.x + rx, y0: n.y - ry, y1: n.y + ry, ry, d };
+  }
+
+  /** Part de la boîte écran d'un acteur couverte par les zones d'interface (0..1). */
+  uiOverlap(subject, cam = this.camera) {
+    const b = this._box(cam, subject.center, subject.radius);
+    if (!b) return 0;
+    const area = Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
+    let cover = 0;
+    for (const z of this.uiZones) {
+      const ix = Math.max(0, Math.min(b.x1, z[2]) - Math.max(b.x0, z[0]));
+      const iy = Math.max(0, Math.min(b.y1, z[3]) - Math.max(b.y0, z[1]));
+      cover += ix * iy;
+    }
+    return Math.min(1, cover / area);
+  }
+
+  /**
+   * Visite guidée : décale la caméra (`out`, orientation de `v`) pour sortir les acteurs des zones
+   * d'interface ; recule (au plus ×1,8) si le décalage seul ne suffit pas sans couper l'autre bord.
+   * Les acteurs très grands à l'écran (> 60 % de la hauteur, masses de fond) ne sont pas composés.
+   */
+  _avoidUi(v, out, target) {
+    const list = this._subjects?.();
+    if (!list?.length || !this.uiZones.length) return;
+    const p = this._probeUi ??= new THREE.PerspectiveCamera();
+    p.fov = v.fov; p.aspect = v.aspect; p.near = v.near; p.far = v.far;
+    p.updateProjectionMatrix();
+    p.quaternion.copy(v.quaternion);
+    const M = 0.05, EDGE = 0.94;
+    const tv = Math.tan(THREE.MathUtils.degToRad(p.fov) / 2);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(p.quaternion);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(p.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(p.quaternion);
+    // poids de présence fixés sur la pose de départ : un recul ne doit pas faire entrer de nouveaux acteurs
+    // dans le calcul (sinon la caméra « chasse » un acteur qui sort par le bord)
+    const first = new Map();
+    // Besoins et marges en unités de déplacement de la caméra (monde) : un acteur à la profondeur d se
+    // déplace à l'écran de Δ / (d · tan(fov/2) · aspect) quand la caméra se déplace de Δ.
+    const measure = () => {
+      p.updateMatrixWorld();
+      const need = { px: 0, nx: 0, py: 0, ny: 0 };
+      let roomPx = 1e3, roomNx = 1e3, roomPy = 1e3, roomNy = 1e3;
+      for (const s of list) {
+        const b = this._box(p, s.center, s.radius);
+        if (!b || b.ry > 0.6) continue;
+        // poids de présence : part de la boîte dans l'image (un acteur à peine entré compte peu ; un acteur
+        // hors champ ne compte pas : on ne « chasse » pas ce qui sort)
+        const fin = (Math.max(0, Math.min(1, b.x1) - Math.max(-1, b.x0)) * Math.max(0, Math.min(1, b.y1) - Math.max(-1, b.y0)))
+          / Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
+        let vis = smoothstep(0.05, 0.35, fin);
+        if (first.has(s)) vis = Math.min(vis, first.get(s)); else first.set(s, vis);
+        if (vis <= 0) continue;
+        const ux = b.d * tv * p.aspect, uy = b.d * tv; // NDC -> déplacement caméra, à cette profondeur
+        // place disponible avant de couper un acteur à l'autre bord (seulement ceux dont le centre est
+        // dans l'image : un acteur déjà à moitié sorti ne bloque pas le recadrage)
+        const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+        if (Math.abs(cx) < EDGE && Math.abs(cy) < EDGE) {
+          roomPx = Math.min(roomPx, (EDGE - b.x1) * ux); roomNx = Math.min(roomNx, (b.x0 + EDGE) * ux);
+          roomPy = Math.min(roomPy, (EDGE - b.y1) * uy); roomNy = Math.min(roomNy, (b.y0 + EDGE) * uy);
+        }
+        for (const z of this.uiZones) {
+          const tall = z[2] - z[0] < z[3] - z[1];
+          if (tall) {
+            const w = vis * smoothstep(0, 0.08, Math.min(b.y1, z[3]) - Math.max(b.y0, z[1]));
+            if ((z[0] + z[2]) < 0) need.px = Math.max(need.px, w * Math.max(0, z[2] + M - b.x0) * ux);
+            else need.nx = Math.max(need.nx, w * Math.max(0, b.x1 - (z[0] - M)) * ux);
+          } else {
+            const w = vis * smoothstep(0, 0.08, Math.min(b.x1, z[2]) - Math.max(b.x0, z[0]));
+            if ((z[1] + z[3]) < 0) need.py = Math.max(need.py, w * Math.max(0, z[3] + M - b.y0) * uy);
+            else need.ny = Math.max(need.ny, w * Math.max(0, b.y1 - (z[1] - M)) * uy);
+          }
+        }
+      }
+      // déficit : ce que le décalage ne peut pas donner sans couper un acteur à l'autre bord
+      const sx = need.px - need.nx, sy = need.py - need.ny;
+      const defX = sx > 0 ? sx - Math.max(0, roomPx) : -sx - Math.max(0, roomNx);
+      const defY = sy > 0 ? sy - Math.max(0, roomPy) : -sy - Math.max(0, roomNy);
+      const conflict = Math.min(need.px, need.nx) + Math.min(need.py, need.ny);
+      const dT = Math.max(0.5, this._pa.copy(target).sub(p.position).dot(fwd));
+      this._lastAvoid = { need, room: [roomPx, roomNx, roomPy, roomNy], defX, defY, conflict };
+      return { sx: THREE.MathUtils.clamp(sx, -Math.max(0, roomNx), Math.max(0, roomPx)),
+        sy: THREE.MathUtils.clamp(sy, -Math.max(0, roomNy), Math.max(0, roomPy)),
+        // en part de la demi-largeur de l'image à la profondeur de la cible (pour doser le recul)
+        deficit: (Math.max(0, defX) + Math.max(0, defY) + conflict) / (dT * tv) };
+    };
+    p.position.copy(out);
+    let m = measure();
+    // recul continu le long de l'axe cible -> caméra (trois passes, au plus ×1,8 au total)
+    let K = 1;
+    for (let pass = 0; pass < 3 && m.deficit > 0; pass++) {
+      const k = Math.min(1.8 / K, 1 + m.deficit * 1.2);
+      K *= k;
+      out.sub(target).multiplyScalar(k).add(target);
+      p.position.copy(out);
+      m = measure();
+    }
+    if (m.sx === 0 && m.sy === 0) return;
+    // le contenu se déplace vers +x à l'écran quand la caméra se déplace vers -x
+    out.addScaledVector(right, -m.sx).addScaledVector(up, -m.sy);
+  }
+
+  /** Caméra libre : jamais à l'intérieur d'un acteur (l'image deviendrait vide). */
+  _keepOutside(v) {
+    const list = this._subjects?.();
+    if (!list) return;
+    for (const s of list) {
+      const r = s.radius * 1.05 + 0.4;
+      const dv = this._pa.copy(v.position).sub(s.center);
+      const d = dv.length();
+      if (d < r && d > 1e-6) v.position.copy(s.center).addScaledVector(dv, r / d);
+    }
+  }
 
   /** La mise au point suit cet objet (sélection) ; null rend la main au chapitre. Fondu de 1 s. */
   setFocusObject(object) { this._focusObj = object ?? null; }
@@ -266,6 +398,7 @@ export class CameraRig {
     let moving = false;
     if (this.mode === 'free') {
       moving = c.update(realDt);
+      this._keepOutside(v);
     } else {
       // pose guidée : plan du chapitre + recul sur écran étroit + dérive lente (§5.3)
       const fit = Math.max(1, 0.75 / Math.max(0.2, cam.aspect));
@@ -285,6 +418,8 @@ export class CameraRig {
 
     // cadrage : translation latérale pour amener la cible à (framing.x, framing.y) à l'écran
     this._applyFraming(v, v.position.distanceTo(c.target), this._v.copy(v.position));
+    // visite guidée : aucun acteur sous l'interface (colonne de texte, barre de lecture)
+    if (this.mode !== 'free') this._avoidUi(v, this._v, c.target);
 
     if (this.mode === 'returning' && this._ret) {
       const r = this._ret;

@@ -22,14 +22,19 @@ export {
 export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE } from './roles.js';
 export { Path, straightPath, wavyPath, releaseGeometry, TubeStrip } from './util.js';
 export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
-export { createRna, preMrnaModel, matureMrnaModel, rnaBonds } from './rna.js';
+export { createRna, preMrnaModel, matureMrnaModel, rnaBonds, branchIndex, BRANCH_MIN } from './rna.js';
 export { createPolII, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
 export {
   createRibosome, ribosomeLayout, ribosomeGeometries, subunitPose, ANTICODON_LIFT,
   TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach,
 } from './ribosome.js';
-export { createTrna, trnaLayout, trnaPose, createSynthetase } from './trna.js';
-export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole } from './protein.js';
+export { createTrna, trnaLayout, trnaPose, nonCognateCodon, createSynthetase } from './trna.js';
+export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole, maturationState } from './protein.js';
+export {
+  elongationCycle, boundElongation, ELONGATION_STEPS, REJECTION_STEPS,
+  splicingPhase, boundSplice, SPLICING_STEPS,
+  maturationPhase, boundMaturation, MATURATION_STEPS, CLEAVAGE_AFTER,
+} from './phases.js';
 export {
   createFactor, FACTOR_KINDS, FACTOR_INFO, factorGeometry,
   createCapComplex, createInitiationFactors, createEef1a, createErf1, createSrp, createSec61,

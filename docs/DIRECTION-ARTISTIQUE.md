@@ -56,7 +56,7 @@ la lumière interne et le liseré les éclaircissent à l'écran.
 |---|---|---|
 | ADN, brin matrice (lu par la polymérase) | `#8FA8F0` | Ruban de squelette plus épais (×1,3) que le brin codant, légèrement lumineux |
 | ADN, brin codant | `#6A80AA` | Ruban fin et mat |
-| ARNm, squelette | `#FFF1D6` | Ruban simple brin, ivoire ; coiffe 5′ marquée par une perle plus grosse, queue poly-A en chapelet régulier |
+| ARNm, squelette | `#EADCC2` | Ruban simple brin, ivoire ; coiffe 5′ marquée par une perle plus grosse, queue poly-A en chapelet régulier |
 | Adénine **A** | `#F2CF3B` | Purine : perle grande |
 | Guanine **G** | `#F2713A` | Purine : perle grande |
 | Uracile **U** (ARN) | `#6FD3FF` | Pyrimidine : perle petite (≈ 0,7 × une purine) |
@@ -77,8 +77,8 @@ ci-dessus prime.
 | ARN polymérase II | `#6A5AE0` | Grande masse indigo, vue surtout en coupe autour de la bulle de transcription |
 | Ribosome, petite sous-unité (40S) | `#2F9EE8` | Reprise du prototype 04 |
 | Ribosome, grande sous-unité (60S) | `#46E0C8` | Reprise du prototype 04 |
-| ARNt | `#D04A94` | Framboise. **Remplace le rose `#FF7AC8` du prototype**, qui se confondait avec l'aqua du ribosome en deutéranopie (distance 0,06 contre 0,20 maintenant) |
-| SRP (particule de reconnaissance du signal) | `#E0E0FF` | Blanc lavande ; forme allongée en bâtonnet coudé, très différente des autres |
+| ARNt | `#B7317E` | Framboise sombre. **Remplace le rose `#FF7AC8` du prototype**, qui se confondait avec l'aqua du ribosome en deutéranopie. Révision 3 : assombri depuis `#D04A94` (L 0,61 → 0,54, même teinte et même chroma) pour un contraste de luminance de 3,4:1 avec la 60S (2,6:1 avant) : l'ARNt se lit dans le ribosome sans s'appuyer sur la seule teinte |
+| SRP (particule de reconnaissance du signal) | `#D7D7F6` | Blanc lavande ; forme allongée en bâtonnet coudé, très différente des autres |
 | Translocon (Sec61) | `#5866F0` | Anneau dans la membrane du RE ; identifié par sa forme et sa position (dans la membrane) |
 | Pore nucléaire | `#B8C4D6` | Grand anneau argenté à symétrie d'ordre 8, toujours vu en partie |
 
@@ -89,7 +89,7 @@ ci-dessus prime.
 | Peptide signal (24 aa) | `#9AA0A8` | Gris : il est clivé à l'entrée du RE, puis s'estompe et disparaît |
 | Chaîne B (30 aa) | `#F59E2A` | Orange |
 | Peptide C (31 aa ; 35 avec les deux doublets basiques de clivage) | `#D0B0FF` | Lavande ; excisé dans les granules de sécrétion immatures |
-| Chaîne A (21 aa) | `#9DFF7A` | Vert clair, lumineux. Contraste fort avec B par la clarté et la teinte |
+| Chaîne A (21 aa) | `#89EA66` | Vert clair, lumineux. Contraste fort avec B par la clarté et la teinte |
 | Ponts disulfure (3 : A6–A11, A7–B7, A20–B19) | `#FFFFFF` | Liaisons courtes en bâtonnet, lueur blanche, plus un halo léger `#FFE27A`. Reconnaissables à leur forme, pas seulement à leur couleur |
 
 ### 2.5 Acides aminés par classe (lentille « chimie », sur demande)
@@ -103,11 +103,18 @@ propre légende et remplace la coloration par segments, sans jamais s'y ajouter.
 | Polaire non chargé (S T N Q Y) | `#7EE0B5` | Perle lisse |
 | Basique, + (K R H) | `#5AA9FF` | Signe « + » en étiquette au survol ou au focus |
 | Acide, − (D E) | `#FF5F5F` | Signe « − » en étiquette |
-| Cystéine (C) | `#FFE14D` | Petite sphère de soufre en surface : prépare la lecture des ponts disulfure |
+| Paire dibasique (RR, KR aux jonctions B–C et C–A de la proinsuline ; clé `dibasic`) | `#2A55B8` | Cobalt, famille du basique `#5AA9FF` mais plus sombre ; deux perles jointives, toujours entre deux segments |
+| Cystéine (C) | `#F2D43C` | Petite sphère de soufre en surface : prépare la lecture des ponts disulfure |
 
 Le bleu pour + et le rouge pour − suivent la convention électrostatique et restent distincts pour
 les daltoniens. La paire hydrophobe/polaire est faible en protanopie et deutéranopie : le rendu mat
 ou lisse est donc obligatoire.
+
+Révision 3 : les hex de l'ARNm (`#FFF1D6` → `#EADCC2`), du SRP (`#E0E0FF` → `#D7D7F6`), de la chaîne A
+(`#9DFF7A` → `#89EA66`) et de la cystéine (`#FFE14D` → `#F2D43C`, clarté OKLab 0,87, teinte et chroma
+gardées) sont abaissés au minimum pour s'afficher à leur hex sous le seuil du bloom (§3.6). Le rendu mat
+(hydrophobe : pas de reflet, liseré 0,6) et lisse (polaire : reflet, sans micro-relief) est porté par le
+style (`aaHydrophobic`, `aaPolar`).
 
 ### 2.6 Membranes et compartiments
 
@@ -197,6 +204,17 @@ forme et l'étiquette.
 | `cpe` / `signalPeptidase` ; `pdi` / `pc13` ; `pdi` / `cpe` | Maturation | Lieux différents (RE contre granule), étiquette |
 | pont S-S / zinc | Granule | Bâtonnet court contre ion ponctuel |
 
+Paires affaiblies par les hex de la révision 3 (`palette_check.py`, 45 paires sous 0,09 au total) :
+
+| Paire | Distance mini | Compensation |
+|---|---|---|
+| Chaîne B / chaîne A | D = 0,078 | Position (B et A ne se touchent qu'aux ponts S-S) ; étiquettes ; le peptide C lavande les sépare dans la proinsuline |
+| Chaîne A / adénine | D = 0,044 | Perle d'acide aminé ×1,5 sur la chaîne qui sort du tunnel, base sur l'ARNm à l'horizontale |
+| Chaîne A / eRF3 ; adénine / eRF3 ; ARNm / eRF3 | D = 0,027 ; 0,069 ; 0,071 | eRF3 est une masse globulaire collée à eRF1 au site A ; étiquette à la terminaison. **À surveiller** : si eRF3 et la chaîne A sont au foyer ensemble, revoir la teinte d'eRF3 |
+| SRP / U ; ARNm / SRP ; 60S / SRP | P = 0,042 ; 0,078 ; 0,063 | Forme en bâtonnet coudé du SRP, étiquette à son arrivée |
+| ARNm / 60S ; T / ARNm | P = 0,032 ; 0,058 | Fil simple brin contre grande masse ; T n'est jamais sur l'ARNm |
+| Paire dibasique / PC1/3 | P = 0,090 | Perles jointives sur la chaîne contre enzyme globulaire ; la convertase vient s'y poser |
+
 ---
 
 ## 3. Matériaux, lumière, atmosphère
@@ -255,7 +273,7 @@ la foule devient lisible et vole l'attention.
 
 | Effet | 04 | 09 | 10 | Règle |
 |---|---|---|---|---|
-| Bloom (intensité / rayon / seuil) | 0,75 / 0,7 / 0,55 | 0,7 / 0,7 / 0,55 | 0,5 / 0,6 / 0,7 | Seuls les reflets et les lueurs dépassent le seuil ; jamais une surface entière |
+| Bloom (intensité / rayon / seuil) | 0,75 / 0,7 / 0,55 | 0,8 / 0,7 / 0,75, genou doux 0,1 | 0,5 / 0,6 / 0,7 | Seuls les reflets et les lueurs dépassent le seuil ; jamais une surface entière. 09 : seuil relevé de 0,55 à 0,75 (revue 3) pour que les couleurs claires (ARNm, SRP, chaîne A) s'affichent à leur hex sans alimenter le halo |
 | Grain | 0,025 | 0,032 | 0,06 | Grain animé, jamais au-dessus de 0,06 |
 | Aberration chromatique | 0,25 | 0,25 | 0,15 | Uniquement en bord de cadre |
 | Vignette | 0,5 | 0,5 | 0,55 | Couleur `#010812` |
@@ -283,6 +301,7 @@ la foule devient lisible et vole l'attention.
 | **Lumière du RE** | `#0B3A35` → `#031512` | `#062A26`, 0,05 | Membrane du RE en voûte, ribosomes accrochés en arrière-plan, chaperons (BiP) en foule | Lagon vert-bleu, plus calme, plus confiné |
 | **Golgi** | `#2A1E48` → `#0B0718` | `#1A1230`, 0,045 | Citernes empilées en arcs lilas, vésicules qui bourgeonnent | Crépuscule lilas, structure en strates |
 | **Granule de sécrétion** | `#2E2108` → `#0C0803` | `#1E1505`, 0,055 | Membrane dorée, cœur dense d'hexamères insuline-zinc qui scintillent faiblement | Ambre chaud et dense : l'aboutissement, le trésor |
+| **Sang (milieu extracellulaire)** | `#441317` → `#130303` | `#2A090B`, 0,035 | Très clairsemée : quelques protéines plasmatiques floues, aucune membrane au premier plan ; insuline circulante, hexamères qui se dissocient | Bordeaux profond et ouvert : on est sorti de la cellule. Teinte OKLCH ≈ 20°, à environ 55-60° de l'ambre du granule (fondu permis), clarté du fond 0,27 |
 
 Attention au granule : l'orange de la chaîne B doit rester plus lumineux et plus saturé que le fond
 ambré. Vérifier sur capture le contraste minimal de 3:1.
@@ -438,7 +457,7 @@ Score total = somme des (poids × note / 4), sur 100.
 |---|---|---|---|
 | 1 | **Lisibilité pédagogique** | 20 | L'élément dont parle le texte est identifiable en moins de 2 s sans lire la légende. Les acteurs de l'étape se distinguent les uns des autres (formes, couleurs, étiquettes). Aucune information essentielle codée par la couleur seule (vérifié sur C4). Le geste biologique de l'étape est compréhensible sur C2 |
 | 2 | **Hiérarchie visuelle et plan focal** | 15 | Le plan net est sur l'élément du texte (3.5). Un seul plan net. L'élément net est l'objet le plus contrasté de l'image. La foule est floue, désaturée et plus sombre que les acteurs. Pas de contour d'encre sur un objet flou (09/10) |
-| 3 | **Cohérence de palette** | 15 | Chaque hex des acteurs correspond à la section 2 (pipette sur C1). Même couleur pour la même molécule d'un lieu à l'autre. Pas deux molécules différentes de même teinte à l'écran. Décor conforme au choix **[CHOIX 4/9/10]** |
+| 3 | **Cohérence de palette** | 15 | Chaque hex des acteurs correspond à la section 2 (pipette sur C1, lue au centre éclairé de l'objet au foyer : zone face à la caméra, côté lumière, hors reflet et hors liseré ; tolérance ΔE OKLab ≤ 0,03 et |ΔC| ≤ 0,02). Même couleur pour la même molécule d'un lieu à l'autre. Pas deux molécules différentes de même teinte à l'écran. Décor conforme au choix **[CHOIX 4/9/10]** |
 | 4 | **Qualité des matériaux et de la lumière** | 10 | Translucidité et lumière interne visibles. Surfaces bosselées, sans paillettes ni scintillement (C2). Bloom limité aux reflets. Pas d'aplat blanc brûlé. Lumière venant d'en haut à droite |
 | 5 | **Composition et cadrage** | 10 | Acteur principal à 35–60 % de la hauteur, côté opposé au panneau. Aucun élément de premier plan qui coupe l'acteur. Profondeur lisible en 3 plans (premier plan flou, sujet, fond). C3 reste cadré |
 | 6 | **Mouvement** | 10 | Agitation perceptible mais calme (C2). Rythme du cycle respecté (5.2). Transitions courbes et sans saut. Mouvement réduit conforme (C5 : rien ne bouge sans action) |

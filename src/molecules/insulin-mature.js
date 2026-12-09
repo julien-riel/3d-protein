@@ -85,7 +85,7 @@ export function createInsulin(style, { form = 'hexamer', seed = 71 } = {}) {
   group.add(body);
 
   const tubeR = nm(0.12);
-  const beadR = nm(0.15);
+  const beadR = nm(0.21); // perles nettement plus larges que le tube : billes, pas des disques posés dessus
   const beadGeo = aminoAcidGeometry('smooth');
   const rodGeo = sharedGeometry('rod:centered', () => new THREE.CylinderGeometry(1, 1, 1, 10, 1));
   const Y = new THREE.Vector3(0, 1, 0);
@@ -106,7 +106,7 @@ export function createInsulin(style, { form = 'hexamer', seed = 71 } = {}) {
     const loc = (v) => v.clone().multiplyScalar(U).sub(c);
     const A = m.A.map(loc), B = m.B.map(loc);
     const tubes = [['chainA', A], ['chainB', B]].map(([role, pts]) => {
-      const t = new TubeStrip(pts.length, { radial: 10, sub: 4, bump: 0.08, seed: seed + mi * 3 + role.length });
+      const t = new TubeStrip(pts.length, { radial: 10, sub: 4, bump: 0.16, seed: seed + mi * 3 + role.length });
       t.update(pts, pts.length, () => tubeR);
       t.geometry.computeBoundingSphere();
       const mesh = style.mesh(t.geometry, role, DENSE);
@@ -119,7 +119,7 @@ export function createInsulin(style, { form = 'hexamer', seed = 71 } = {}) {
     pickables.push([aB, 'molecules.items.chainA'], [bB, 'molecules.items.chainB']);
     // ponts : Cα–S, S–S, S–Cα (src/data/insulin.js donne les cystéines appariées)
     const rods = style.instanced(rodGeo, 'disulfide', DISULFIDES.length * 3);
-    const halos = style.instanced(rodGeo, 'disulfideHalo', DISULFIDES.length * 3, { opacity: 0.3 });
+    const halos = style.instanced(rodGeo, 'disulfideHalo', DISULFIDES.length * 3, { opacity: 0.15 });
     const segs = [];
     const caOf = (label) => (label[0] === 'A' ? A : B)[Number(label.slice(1)) - 1];
     for (const d of DISULFIDES) {
@@ -178,7 +178,8 @@ export function createInsulin(style, { form = 'hexamer', seed = 71 } = {}) {
         // halo seulement sur la liaison S–S (segment du milieu) : pas de grosse tache lumineuse (E-B01)
         m.segs.forEach(([p1, p2], i) => {
           rod(m.rods, i, p1, p2, nm(i % 3 === 1 ? 0.07 : 0.05) * br);
-          if (i % 3 === 1) rod(m.halos, i, p1, p2, nm(0.13) * br); else hideInstance(m.halos, i);
+          // halo ≤ 1,5 × le tube : discret
+          if (i % 3 === 1) rod(m.halos, i, p1, p2, nm(0.11) * br); else hideInstance(m.halos, i);
         });
         m.rods.instanceMatrix.needsUpdate = m.halos.instanceMatrix.needsUpdate = true;
         m.lastBr = br;

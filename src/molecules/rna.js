@@ -29,7 +29,7 @@
  *     cap = 1, polyA = 0,          // apparition de la coiffe (0..1) ; nombre de A de la queue. La queue n'apparaît
  *                                  // que sur un transcrit complet (visible = length) : elle suit le clivage en 3′.
  *     highlight: { start, length = 3, amount = 1 },   // mise en évidence d'un codon (indices 0-based)
- *     dim: ['utr5', 'utr3'],       // types de segments désaturés (emphasis 'known')
+ *     dim: ['utr5', 'utr3'],       // types de segments désaturés (emphasis 'known') et perles × 0,8
  *     splice: [{ segment, branch, ligate, gone }],    // épissage d'un intron (docs/SCIENCE.md §3, étape 2) :
  *        branch 0 → 0,5 : le splicéosome rapproche le point de branchement (un A) du site 5′ ;
  *               à 0,5 : 1re transestérification — le 2′-OH du A attaque le site 5′ : l'exon 5′ est libéré,
@@ -48,6 +48,7 @@
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
 import * as THREE from 'three';
+import { boundSplice } from './phases.js';
 import { MRNA, SEQUENCES, GENE, mrnaSegmentAt } from '../data/insulin.js';
 import { NT_SPACING, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, nm } from './scale.js';
 import { BASE_ROLE, roleMesh, roleInstanced, instanceColor, DENSE } from './roles.js';
@@ -90,9 +91,13 @@ export function preMrnaModel({ intronScale = 0.12 } = {}) {
       for (let p = s.mrna.start; p <= s.mrna.end; p++) mrnaPos.push(p);
       segments.push({ id: `exon${s.number}`, type: 'exon', from, to: seq.length });
     } else {
-      const shown = Math.max(s.donorRna.length + s.acceptorRna.length + 6, Math.round(s.length * intronScale));
+      // assez de place pour un point de branchement ≥ BRANCH_MIN nt avant le AG, dans la zone intérieure (N)
+      const shown = Math.max(s.donorRna.length + BRANCH_MIN + 10, Math.round(s.length * intronScale));
       const inner = shown - s.donorRna.length - s.acceptorRna.length;
-      seq += s.donorRna + 'N'.repeat(inner) + s.acceptorRna;
+      const body = 'N'.repeat(inner).split('');
+      // le A de branchement (position stylisée) remplace un N, jamais un nucléotide réel
+      body[branchIndex(0, shown - 1) - s.donorRna.length] = 'A';
+      seq += s.donorRna + body.join('') + s.acceptorRna;
       for (let k = 0; k < shown; k++) mrnaPos.push(null);
       segments.push({ id: `intron${s.number}`, type: 'intron', from, to: seq.length, realLength: s.length });
     }
@@ -111,15 +116,21 @@ export function preMrnaModel({ intronScale = 0.12 } = {}) {
   return { sequence: seq, segments: [...segments.filter((s) => s.type === 'exon'), ...overlay, ...segments.filter((s) => s.type === 'intron')], mrnaPos };
 }
 
-/** Point de branchement stylisé d'un intron (indices 0-based a..b) : un A à ~20 % de la fin (SCALE_CHEATS). */
-const branchIndex = (a, b) => b - Math.max(4, Math.round((b - a + 1) * 0.2));
+/** Distance (nt) entre le point de branchement et la fin de l'intron : 21 à 34 nt dans 83 % des cas (PMID 18285363). */
+export const BRANCH_MIN = 24;
+/**
+ * Point de branchement d'un intron (indices 0-based a..b) : un A à BRANCH_MIN nt avant l'extrémité 3′, toujours dans la zone intérieure (N), jamais sur le donneur ni
+ * sur l'accepteur réels (SCALE_CHEATS lariatBranchPoint).
+ */
+export const branchIndex = (a, b) => b - Math.min(BRANCH_MIN, b - a - 8);
 
 function spliceParams(splice, segById) {
   return (splice ?? []).map((sp) => {
     const s = segById.get(sp.segment);
     if (!s) return null;
     const a = s.from - 1, b = s.to - 1;
-    return { a, b, bp: branchIndex(a, b), branch: clamp01(sp.branch ?? sp.loop ?? 0), ligate: clamp01(sp.ligate ?? sp.excise ?? 0), gone: clamp01(sp.gone ?? 0) };
+    // ordre biologique imposé (phases.js) : ligature après le branchement, départ du lasso après la ligature
+    return { a, b, bp: branchIndex(a, b), ...boundSplice(sp) };
   }).filter(Boolean).sort((x, y) => x.a - y.a);
 }
 
@@ -400,7 +411,8 @@ export function createRna(style, {
       const b = branchAt.has(i) ? 'A' : seq[i];
       const inHl = hl && i >= hl.start && i < hl.start + (hl.length ?? 3);
       const isBranch = branchAt.has(i);
-      const k = (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO) * v * (inHl ? 1 + 0.3 * hlA : 1) * (isBranch ? 1.3 : 1);
+      // segments atténués (UTR) : couleur désaturée et perles un peu plus petites (lisible sans la couleur)
+      const k = (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO) * v * (inHl ? 1 + 0.3 * hlA : 1) * (isBranch ? 1.3 : 1) * (dim.has(type[i]) ? 0.8 : 1);
       c.copy(pos[i]).addScaledVector(nrm[i], R * 1.35 * k + (inHl ? 0.25 * R * hlA : 0));
       setInstance(bases, i, c, q, sc.set(R * k, R * k, R * k));
       tmpCol.copy(dim.has(type[i]) ? dimColor[i] : baseColor[i]);
@@ -415,14 +427,14 @@ export function createRna(style, {
       d.subVectors(pos[0], pos[Math.min(1, total - 1)]);
       if (d.lengthSq() < 1e-8) (state.path ? new Path(state.path) : P0).tangent(0, d).negate();
       d.normalize();
-      capMesh.position.copy(pos[0]).addScaledVector(d, R * 2.2);
-      capMesh.scale.setScalar(R * 1.9 * Math.max(k, 1e-4));
+      capMesh.position.copy(pos[0]).addScaledVector(d, R * 3.3);
+      capMesh.scale.setScalar(R * 3 * Math.max(k, 1e-4)); // perle grossie (SCALE_CHEATS capBead)
     }
   }
 
   function nucleotidePosition(i, state = cur, outV = new THREE.Vector3()) {
     layout(state);
-    return outV.copy(pos[Math.max(0, Math.min(total - 1, i))]).applyQuaternion(body.quaternion).add(body.position);
+    return outV.copy(pos[Math.max(0, Math.min(total - 1, Math.round(i)))]).applyQuaternion(body.quaternion).add(body.position);
   }
 
   update({});

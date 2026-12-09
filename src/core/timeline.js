@@ -26,8 +26,8 @@ export const MAX_SPEED = 2;
 
 const DEFAULTS = {
   placeBlend: 1.8, // fondu d'ambiance entre deux lieux (s)
-  veilIn: 0.8,     // fondu d'entrée d'un chapitre (s)
-  veilOut: 0.5,    // fondu de sortie d'un chapitre (s)
+  veilIn: 1.0,     // fondu d'entrée d'un chapitre (s)
+  veilOut: 0.8,    // fondu de sortie d'un chapitre (s)
   prevThreshold: 2, // « précédent » revient au début du chapitre courant si on y est depuis plus de 2 s
   overlap: 0,      // raccord sans voile entre deux chapitres du même lieu (s) ; 0 = toujours un voile
 };

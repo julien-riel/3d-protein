@@ -59,7 +59,9 @@ export function blobGeometry({ detail = 8, radii = [1, 1, 1], lobes = [], bumps 
     bumps.forEach((bm, k) => {
       const o = k * 17.31;
       const v = noise.noise3d(d.x * bm.freq + o, d.y * bm.freq - o, d.z * bm.freq + 2 * o);
-      n += bm.amp * (bm.billow ? Math.abs(v) * 2 - 0.6 : v);
+      // « billow » : valeur absolue adoucie (sqrt(v² + 0,04)) : des bosses rondes, jamais de pli vif
+      // (un pli d'une arête donne l'aspect de cellophane froissée une fois éclairé)
+      n += bm.amp * (bm.billow ? Math.sqrt(v * v + 0.04) * 2 - 0.75 : v);
     });
     r *= 1 + n;
     let x = d.x * r, y = d.y * r, z = d.z * r;

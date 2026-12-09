@@ -57,7 +57,7 @@ const RAW = [
   ['polIISingleGeneRates', { range: [1, 4] }, 'kbPerMin', 'approx', '§3 étape 1', 'PMID 24843027', true, null],
   ['insTranscriptionTime', { range: [40, 180] }, 's', 'approx', '§3 étape 1 ; §5.3', 'PMID 24843027 (calcul)', true, null],
   ['polIISize', { range: [15, 16] }, 'nm', 'approx', '§3 étape 1 ; §5.1', 'PDB 1I50 ; 5FLM (mesure)', true, null],
-  ['rnaDnaHybridLength', { range: [8, 9] }, 'bp', 'approx', '§3 étape 1', null, false, null],
+  ['rnaDnaHybridLength', { range: [8, 9] }, 'bp', 'approx', '§3 étape 1', 'PMID 11313499', true, null],
 
   // Maturation du pré-ARNm (§3 étape 2)
   ['capAddedAtLength', { range: [20, 30] }, 'nt', 'approx', '§3 étape 2', null, false, null],

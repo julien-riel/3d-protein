@@ -16,21 +16,27 @@ THRESHOLD = 0.09  # OKLab distance; ~0.02 is barely perceptible, >0.1 reads as a
 PALETTE = {
     # nucleic acids
     'A': '#F2CF3B', 'U': '#6FD3FF', 'G': '#F2713A', 'C': '#B57BFF', 'T': '#2BD9A6',
-    'ADN matrice': '#8FA8F0', 'ADN codant': '#6A80AA', 'ARNm squelette': '#FFF1D6',
+    'ADN matrice': '#8FA8F0', 'ADN codant': '#6A80AA', 'ARNm squelette': '#EADCC2',
     # machines
     'ARN pol II': '#6A5AE0', 'ribosome 60S': '#46E0C8', 'ribosome 40S': '#2F9EE8',
-    'ARNt': '#D04A94', 'SRP': '#E0E0FF', 'translocon': '#5866F0',
+    'ARNt': '#B7317E', 'SRP': '#D7D7F6', 'translocon': '#5866F0',
     # insulin
     'peptide signal': '#9AA0A8', 'chaine B': '#F59E2A', 'peptide C': '#D0B0FF',
-    'chaine A': '#9DFF7A', 'pont S-S': '#FFFFFF',
+    'chaine A': '#89EA66', 'pont S-S': '#FFFFFF', 'paire dibasique': '#2A55B8',
+    # facteurs et enzymes (bibliotheque de molecules, section 2.9)
+    'eIF': '#D48490', 'eEF1A': '#CCB987', 'eEF2': '#9179BB', 'eRF1': '#9E6D57', 'eRF3': '#D1D486',
+    'aaRS': '#ADC1A9', 'recepteur SRP': '#80AAD7', 'signal peptidase': '#C2673B', 'PDI': '#8A6E97',
+    'PC1/3': '#736DC3', 'CPE': '#D15264', 'zinc': '#BFE6F0',
 }
 
 # Roles that appear together on screen.
 CHAPTERS = {
     'Transcription (noyau)': ['A', 'U', 'G', 'C', 'T', 'ADN matrice', 'ADN codant', 'ARNm squelette', 'ARN pol II'],
     'Traduction (cytoplasme, RE)': ['A', 'U', 'G', 'C', 'ARNm squelette', 'ribosome 60S', 'ribosome 40S', 'ARNt',
-                                    'SRP', 'translocon', 'peptide signal', 'chaine B', 'peptide C', 'chaine A'],
-    'Maturation (RE, Golgi, granule)': ['peptide signal', 'chaine B', 'peptide C', 'chaine A', 'pont S-S'],
+                                    'SRP', 'translocon', 'peptide signal', 'chaine B', 'peptide C', 'chaine A',
+                                    'eIF', 'eEF1A', 'eEF2', 'eRF1', 'eRF3', 'aaRS', 'recepteur SRP', 'signal peptidase'],
+    'Maturation (RE, Golgi, granule)': ['peptide signal', 'chaine B', 'peptide C', 'chaine A', 'pont S-S',
+                                        'paire dibasique', 'PDI', 'PC1/3', 'CPE', 'zinc'],
 }
 
 MACHADO = {

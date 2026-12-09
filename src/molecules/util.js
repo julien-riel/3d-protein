@@ -180,18 +180,19 @@ export function beadGeometry({ radius = 1, elong = 1, seed = 3, detail = 3, roug
 
 /** Perle de nucléotide partagée (ARN, anticodon) : allongée selon y. */
 export function nucleotideGeometry() {
-  return sharedGeometry('bead:nucleotide', () => blobGeometry({ detail: 2, seed: 13, radii: [1, 1.45, 1], bumps: [{ freq: 2.2, amp: 0.1 }] }));
+  return sharedGeometry('bead:nucleotide:v2', () => blobGeometry({ detail: 5, seed: 13, radii: [1, 1.45, 1], bumps: [{ freq: 2.2, amp: 0.06 }] }));
 }
 
 /** Perle d'acide aminé partagée, par forme : 'knobbly' (hydrophobe, mate), 'smooth' (polaire), 'long' (basique),
  *  'flat' (acide), 'sulfur' (cystéine, avec petite sphère de soufre en surface). */
 export function aminoAcidGeometry(kind = 'knobbly') {
-  return sharedGeometry(`bead:aa:${kind}`, () => {
-    if (kind === 'smooth') return blobGeometry({ detail: 3, seed: 6, radii: [1, 0.95, 1], bumps: [{ freq: 1.8, amp: 0.05 }] });
-    if (kind === 'long') return blobGeometry({ detail: 3, seed: 7, radii: [0.88, 1.2, 0.88], lobes: [{ dir: [0, 1, 0], amp: 0.18, width: 0.15 }], bumps: [{ freq: 2.4, amp: 0.07 }] });
-    if (kind === 'flat') return blobGeometry({ detail: 3, seed: 8, radii: [1.1, 0.78, 1.05], bumps: [{ freq: 2.4, amp: 0.07 }] });
-    if (kind === 'sulfur') return blobGeometry({ detail: 3, seed: 9, radii: [0.95, 0.95, 0.95], lobes: [{ dir: [0.3, 1, 0.4], amp: 0.45, width: 0.05 }], bumps: [{ freq: 2.2, amp: 0.06 }] });
-    return blobGeometry({ detail: 3, seed: 5, radii: [1, 1, 1], bumps: [{ freq: 2.5, amp: 0.13 }, { freq: 6, amp: 0.08, billow: true }] });
+  return sharedGeometry(`bead:aa:${kind}:v2`, () => {
+    if (kind === 'smooth') return blobGeometry({ detail: 5, seed: 6, radii: [1, 0.95, 1], bumps: [{ freq: 1.8, amp: 0.05 }] });
+    if (kind === 'long') return blobGeometry({ detail: 5, seed: 7, radii: [0.88, 1.2, 0.88], lobes: [{ dir: [0, 1, 0], amp: 0.18, width: 0.15 }], bumps: [{ freq: 2.4, amp: 0.07 }] });
+    if (kind === 'flat') return blobGeometry({ detail: 5, seed: 8, radii: [1.1, 0.78, 1.05], bumps: [{ freq: 2.4, amp: 0.07 }] });
+    if (kind === 'sulfur') return blobGeometry({ detail: 5, seed: 9, radii: [0.95, 0.95, 0.95], lobes: [{ dir: [0.3, 1, 0.4], amp: 0.45, width: 0.05 }], bumps: [{ freq: 2.2, amp: 0.06 }] });
+    // hydrophobe : bosselé (mat), mais silhouette ronde à 1:1
+    return blobGeometry({ detail: 5, seed: 5, radii: [1, 1, 1], bumps: [{ freq: 2.5, amp: 0.08 }, { freq: 6, amp: 0.035, billow: true }] });
   });
 }
 

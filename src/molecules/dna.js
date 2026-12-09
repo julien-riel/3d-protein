@@ -3,7 +3,8 @@
  *
  * ─── API ──────────────────────────────────────────────────────────────────────────────────────
  *   createDna(style, {
- *     sequence,          // brin CODANT, 5'→3' (A, C, G, T) — séquence réelle lue dans src/data/
+ *     sequence,          // brin CODANT, 5'→3' (A, C, G, T) — séquence réelle lue dans src/data/ ; N : paire dont la
+ *                        // séquence n'est pas dans les données (barreau neutre, ex. promoteur autour de la boîte TATA)
  *     path,              // Path | THREE.Curve | points ; défaut : droite le long de +x. s = 0 au 1er pb.
  *     up = [0, 1, 0],    // orientation de référence du repère le long du chemin
  *     phase = 0,         // angle (rad) du squelette codant au 1er pb
@@ -49,8 +50,11 @@ const TEMPLATE_THICKNESS = 1.3;
  * Le brin matrice est écrit ici 3'→5' (aligné sous le brin codant).
  */
 export function dnaLayout(sequence) {
-  if (!isDna(sequence) || !sequence.length) throw new Error('createDna : séquence d\'ADN (A, C, G, T) attendue');
-  return { coding: sequence, template: complement(sequence), n: sequence.length };
+  // N : paire de bases dont la séquence n'est pas dans les données (promoteur hors TATA) ; jamais inventée
+  const known = typeof sequence === 'string' ? sequence.replace(/N/g, 'A') : sequence;
+  if (!isDna(known) || !sequence.length) throw new Error('createDna : séquence d\'ADN (A, C, G, T, N) attendue');
+  const template = complement(known).split('').map((b, i) => (sequence[i] === 'N' ? 'N' : b)).join('');
+  return { coding: sequence, template, n: sequence.length };
 }
 
 /** Profil d'ouverture de la bulle au pb i (0 fermé, 1 ouvert). */
@@ -123,15 +127,17 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
   const end5 = (u, i5) => 1 + 0.35 * smooth01(1 - Math.abs(u - i5) / 1.2);
 
   // Bases : perles allongées le long de la paire, couleur par base.
-  const baseGeo = sharedGeometry('dna:base', () => blobGeometry({ detail: 2, seed: 9, radii: [0.5, 0.5, 0.5], bumps: [{ freq: 2.4, amp: 0.08 }] }));
+  const baseGeo = sharedGeometry('dna:base:v2', () => blobGeometry({ detail: 5, seed: 9, radii: [0.5, 0.5, 0.5], bumps: [{ freq: 2.4, amp: 0.05 }] }));
   const bases = style.instanced(baseGeo, 'baseA', 2 * n, { instanceColors: true, ...DENSE });
   bases.name = 'dna:bases';
   const baseKeys = [];
   for (let i = 0; i < n; i++) {
     const cb = layout.coding[i], tb = layout.template[i];
-    bases.setColorAt(2 * i, instanceColor(style, BASE_ROLE[cb]));
-    bases.setColorAt(2 * i + 1, instanceColor(style, BASE_ROLE[tb]));
-    baseKeys.push(`molecules.items.base${cb}`, `molecules.items.base${tb}`);
+    // N : barreau neutre (couleur du squelette, atténuée) : paire réelle dont la séquence n'est pas montrée
+    const unknownColor = () => instanceColor(style, 'dnaCoding', { emphasis: 'known' });
+    bases.setColorAt(2 * i, cb === 'N' ? unknownColor() : instanceColor(style, BASE_ROLE[cb]));
+    bases.setColorAt(2 * i + 1, tb === 'N' ? unknownColor() : instanceColor(style, BASE_ROLE[tb]));
+    baseKeys.push(...(cb === 'N' ? ['molecules.items.unknownBase', 'molecules.items.unknownBase'] : [`molecules.items.base${cb}`, `molecules.items.base${tb}`]));
   }
   bases.instanceColor.needsUpdate = true;
   body.add(coding, template, bases);
@@ -139,7 +145,7 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
   const chord0 = 2 * DNA.radius * Math.sin(DNA.grooveOffset / 2);
   const purineLen = 0.5 * chord0;
   const gap = 0.07 * chord0;
-  const baseLen = (b) => (PURINES.has(b) ? purineLen : purineLen * PYRIMIDINE_RATIO);
+  const baseLen = (b) => (PURINES.has(b) || b === 'N' ? purineLen * (b === 'N' ? 0.85 : 1) : purineLen * PYRIMIDINE_RATIO);
   const baseThick = DNA.radius * 0.36;
 
   const pa = new THREE.Vector3(), qa = new THREE.Vector3();

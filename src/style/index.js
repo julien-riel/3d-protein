@@ -15,13 +15,18 @@
  *   style.instanced(géométrie, rôle, nombre, options)  THREE.InstancedMesh prêt à l'emploi
  *   style.createDecor(options)         foule + neige marine du lieu ({ group, update(s, motion), dispose() })
  *   style.shapes                       { blobGeometry, membraneGeometry, ringGeometry } formes bosselées
- *   style.places                       ambiances par lieu (§4) : nucleus, pore, cytoplasm, erLumen, golgi, granule
+ *   style.places                       ambiances par lieu (§4) : nucleus, pore, cytoplasm, erLumen, golgi, granule, blood
  *   style.ui                           couleurs de l'interface (§7.2)
  *   style.lightDir                     direction de la lumière unique, en espace vue (§3.3)
  *   style.quality                      { decorScale } réglé par la qualité adaptative (lecture seule)
  *   style.setHighlight(objet, valeur)  repère #FFD166 (§7.2) sur un objet et ses enfants : 0 rien,
  *                                      ~0,5 survol, 1 sélection (appelé par l'application, pas par les chapitres)
  *   style.setPresence(objet, k)        fondu d'apparition (0..1) d'un objet et de ses enfants (application)
+ *
+ * Ajouts rétrocompatibles (revue 3) :
+ *   - Bloom : seuil 0,75 (genou 0,1), intensité 0,8 ; plafond des acteurs 0,62 ; reflet doux plafonné.
+ *   - Option relief ; rôle dibasic ; réglages propres à aaHydrophobic (mat) et aaPolar (lisse).
+ *   - setHighlight : survol (valeur < 0,75) contour de 1,5 px, sélection (valeur >= 0,75) 2,5 px, #FFD166 plein.
  *
  * Ajouts rétrocompatibles (revue 2) :
  *   - Couleurs claires : le centre éclairé s'affiche à l'hex du rôle (clarté OKLab ajustée à teinte et
@@ -56,8 +61,18 @@
  *   class: 'actor' | …      force la classe (ex. une perle de chaîne en 'glow' le temps d'un geste)
  *   dense: true             objet compact (perles serrées, petites molécules) : opacité 0,92, liseré réduit, ombre propre
  *                           marquée (wrap 0,25), écrit la profondeur
+ *   finish: 'matte'|'smooth' fini de surface quel que soit le rôle (lentille chimie sur des perles à couleur
+ *                           par instance : 'matte' = hydrophobe, sans reflet, liseré 0,6 ; 'smooth' = polaire)
+ *   relief: 0..1            facteur du micro-relief de la classe (0 : surface lisse, sans hachurage ;
+ *                           conseillé pour les perles de nucléotides et d'acides aminés)
  *   rimAlpha: nombre        opacité ajoutée par le liseré de Fresnel (défaut de la classe : 0,55, membranes
  *                           0,24) ; ~0,1 pour une grande masse qu'on doit voir au travers (60S à l'interface)
+ *   seeThrough: true        coque translucide qui laisse voir son contenu (mesh() seulement) : la passe de
+ *                           couleur n'écrit pas la profondeur ; une passe de profondeur seule (enfant
+ *                           « :depth », renderOrder + 0,5) l'écrit juste après. Le contenu dessiné AVANT la
+ *                           coque (acteurs, lueurs : ordre 0) se voit au travers ; le décor et les membranes
+ *                           (ordres 2, 3) restent cachés derrière elle ; le flou de profondeur suit la coque.
+ *                           Les plis d'une même coque se mélangent sans tri (forme convexe conseillée).
  *   bilayer: true           membranes : second liseré fin en retrait du contour (bicouche, §2.6) ;
  *                           l'épaisseur vient de membraneGeometry({ offset }) (deux voiles parallèles)
  *
@@ -80,7 +95,7 @@
  */
 import * as THREE from 'three';
 import { PALETTE, PLACES, UI_COLORS, roleClass } from './palette.js';
-import { CLASS_PARAMS, LIGHT_DIR, jellyMaterial, setMicroRelief } from './materials.js';
+import { CLASS_PARAMS, LIGHT_DIR, SHARED_UNIFORMS, jellyMaterial, setMicroRelief } from './materials.js';
 import { AMBIENT_UNIFORMS, Ambience } from './ambience.js';
 import { blobGeometry, membraneGeometry, ringGeometry, warmShapes } from './shapes.js';
 import { createDecor } from './decor.js';
@@ -105,7 +120,17 @@ function color(role, { emphasis = 'actor' } = {}) {
   return c;
 }
 
-function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rimAlpha } = {}) {
+/**
+ * Réglages propres à un rôle (s'ajoutent à ceux de sa classe) : la lentille « chimie » distingue
+ * hydrophobe mat (sans reflet, liseré 0,6) et polaire lisse (reflet net, sans micro-relief), §2.5.
+ */
+const FINISH = Object.freeze({
+  matte: { spec: 0, rim: 0.6, micro: 0, semEdge: 0 },
+  smooth: { spec: 0.85, micro: 0, specCap: 0.8 }, // reflet net d'une surface polaire, lisible contre le mat
+});
+const ROLE_PARAMS = Object.freeze({ aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth });
+
+function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rimAlpha, relief, finish, seeThrough = false } = {}) {
   if (!PALETTE[role]) throw new Error(`style : rôle inconnu « ${role} »`);
   const cls = forced ?? roleClass(role);
   const p = CLASS_PARAMS[cls];
@@ -113,7 +138,11 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   // dense : objet compact et opaque (perles d'une chaîne, petites molécules serrées) : ombrage lisible
   // (presque opaque : les perles et tubes serrés ne s'additionnent pas ; liseré plus discret, sinon il
   // domine sur un objet fin et éclaircit tout l'assemblage)
-  const q = dense ? { ...p, opacity: DENSE.opacity, wrap: DENSE.wrap, rim: DENSE.rim, rimAlpha: DENSE.rimAlpha, back: Math.max(0.5, p.back * 0.7) } : p;
+  let q = dense ? { ...p, opacity: DENSE.opacity, wrap: DENSE.wrap, rim: DENSE.rim, rimAlpha: DENSE.rimAlpha, back: Math.max(0.5, p.back * 0.7) } : p;
+  if (ROLE_PARAMS[role]) q = { ...q, ...ROLE_PARAMS[role] };
+  if (FINISH[finish]) q = { ...q, ...FINISH[finish] };
+  // relief : facteur du micro-relief (0 le coupe : perles, petits objets où il crée un hachurage qui aliase)
+  if (relief !== undefined) q = { ...q, micro: (q.micro ?? 0) * Math.max(0, relief), semEdge: relief > 0 ? q.semEdge : 0 };
   const m = jellyMaterial({ ...q, opacity: opacity ?? q.opacity, rimAlpha: rimAlpha ?? q.rimAlpha, bilayer: bilayer && cls === 'membrane' });
   if (role === 'crowd' || role === 'particle') {
     // teinte partagée avec l'ambiance : la foule change de couleur avec le lieu
@@ -124,9 +153,30 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
     m.uniforms.uColor.value.copy(color(role, { emphasis }));
   }
   if (dense) m.depthWrite = true;
+  // seeThrough : la coque n'écrit pas la profondeur pendant sa passe de couleur (son contenu, dessiné avant
+  // elle, reste visible à travers) ; mesh() lui ajoute une passe de profondeur seule, juste après.
+  if (seeThrough) m.depthWrite = false;
   m.name = `style:${role}`;
-  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense };
+  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough };
   return m;
+}
+
+/**
+ * Passe de profondeur seule d'une coque « seeThrough », dessinée juste après elle (renderOrder + 0,5) :
+ * le flou de profondeur lit la distance de la coque et les objets dessinés plus tard (décor, membranes)
+ * restent cachés derrière elle. Invisible au masque (liseré, plan net), au pointage et aux sujets du rig.
+ */
+function depthProxy(m) {
+  // transparent : rangé dans la liste transparente, donc trié par renderOrder (un matériau opaque serait
+  // dessiné avant tous les transparents et cacherait le contenu de la coque)
+  const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: m.material.side });
+  mat.userData = { styleClass: 'depthProxy', mask: -1 };
+  const proxy = new THREE.Mesh(m.geometry, mat);
+  proxy.name = `${m.material.name}:depth`;
+  proxy.renderOrder = m.renderOrder + 0.5;
+  proxy.raycast = () => {};
+  proxy.userData.depthProxy = true;
+  m.add(proxy);
 }
 
 function mesh(geometry, role, options) {
@@ -135,6 +185,7 @@ function mesh(geometry, role, options) {
   if (geometry.getAttribute?.('edgeFade')) { m.material.defines.USE_EDGE_FADE = ''; m.material.needsUpdate = true; }
   m.renderOrder = m.material.userData.order;
   m.userData.role = role;
+  if (m.material.userData.seeThrough) depthProxy(m);
   return m;
 }
 
@@ -162,6 +213,9 @@ export const style = {
   mesh,
   instanced,
   createDecor: (options) => createDecor(style, options),
+  /** Luminance (linéaire) de la couleur de base de l'acteur au foyer ; 0 : pas de limite relative. */
+  setFocusLuminance(lum) { SHARED_UNIFORMS.uFocusLum.value = lum || 0; },
+
   setHighlight(object, amount = 1) {
     object?.traverse?.((o) => {
       const u = o.material?.uniforms?.uHighlight;
@@ -178,9 +232,9 @@ export const style = {
       const u = o.material?.uniforms?.uFade;
       if (u) {
         u.value = k;
-        o.material.depthWrite = k >= 0.5;
+        o.material.depthWrite = k >= 0.5 && !o.material.userData?.seeThrough;
       }
-      if (o.isMesh) o.visible = k > 0.002;
+      if (o.isMesh) o.visible = o.userData.depthProxy ? k >= 0.5 : k > 0.002;
     });
   },
   shapes: { blobGeometry, membraneGeometry, ringGeometry },
