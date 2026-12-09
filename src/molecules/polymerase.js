@@ -7,7 +7,13 @@
  *     dnaAxis (+x : sens d'avancée, vers l'aval), activeSite, dnaPath[] (aval +x → amont, avec coude),
  *     rnaChannel[] (du site actif vers la sortie), rnaExit, rnaExitDir, clamp (pince mobile)
  *   createPolII(style, { seed }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
- *   state = { time, motion, clamp = 1 (0 pince ouverte, 1 fermée sur l'ADN : la pince pivote légèrement) }
+ *   state = { time, motion, clamp = 1 (0 pince ouverte de 20° : relevée vers l'arrière, le sillon apparaît ; 1 fermée) }
+ *
+ *   HYBRID_BP { range: [8, 9], value: 9 } (facts rnaDnaHybridLength ; 9 pb dans PDB 1I6H) ;
+ *   CAP_AT_NT { range: [20, 30] } (facts capAddedAtLength) : longueur du transcrit quand la coiffe est posée ;
+ *   transcriptPath({ dna, active, dnaState, layout, hybrid }) → Vector3[] : chemin de l'ARN naissant, de son
+ *     extrémité 3′ (site actif) vers la sortie : il longe d'abord le brin matrice sur `hybrid` pb (hybride
+ *     ARN-ADN, au bout des bases de la matrice), puis s'engage dans le canal de sortie (layout.rnaChannel).
  *
  * Usage : poser l'ADN (createDna) sur layout.dnaPath et centrer la bulle sur activeSite ; faire sortir
  * l'ARN (createRna, anchor: 'threePrime') le long de layout.rnaChannel.
@@ -17,8 +23,31 @@ import * as THREE from 'three';
 import { SIZES, nm } from './scale.js';
 import { meshSdf, ellipsoid, capsule, chain, smoothUnion, subtract, box } from './sdf.js';
 import { sharedGeometry, disposeObject, bodyDrift, smooth01 } from './util.js';
+import { fact } from '../data/facts.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+export const HYBRID_BP = Object.freeze({ range: fact('rnaDnaHybridLength').range, value: fact('rnaDnaHybridLength').range[1] });
+export const CAP_AT_NT = Object.freeze({ range: fact('capAddedAtLength').range });
+
+/**
+ * Chemin de l'ARN naissant (fonction pure de l'état de l'ADN) : extrémité 3′ au pb `active` (dernier
+ * nucléotide transcrit), puis le long des bases du brin matrice (pb active, active − 1, …) sur `hybrid` pb,
+ * puis canal de sortie et au-delà. Points dans le repère commun de l'ADN et de la Pol II.
+ */
+export function transcriptPath({ dna, active, dnaState, layout = polIILayout(), hybrid = HYBRID_BP.value }) {
+  const pts = [];
+  for (let k = 0; k < hybrid; k++) pts.push(dna.templateBaseTip(active - k, dnaState, new THREE.Vector3()));
+  const ch = layout.rnaChannel;
+  const end = pts[pts.length - 1];
+  // le canal reprend après le bout de l'hybride (points du canal plus éloignés que lui du site actif)
+  const dEnd = end.distanceTo(layout.activeSite);
+  for (const p of ch) if (p.distanceTo(layout.activeSite) > dEnd + 0.15) pts.push(p.clone());
+  const exit = layout.rnaExit.clone();
+  const dir = layout.rnaExitDir;
+  for (const k of [1.2, 2.4, 3.4]) pts.push(exit.clone().addScaledVector(dir, k).add(v3(0, 0.35 * k * k * 0.2, 0)));
+  return pts;
+}
 
 /** Ancres de la Pol II (repère local). */
 export function polIILayout() {
@@ -78,7 +107,7 @@ export function createPolII(style, { seed = 61, emphasis = 'actor' } = {}) {
   core.name = 'polII:core';
   clamp.name = 'polII:clamp';
   body.add(core, clamp);
-  const pivot = v3(-0.2, 0.1, -0.85);
+  const pivot = v3(-0.2, 0.05, -1.3); // charnière à l'arrière : la pince se relève et découvre le sillon
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   let cur = {};
 
@@ -87,9 +116,9 @@ export function createPolII(style, { seed = 61, emphasis = 'actor' } = {}) {
     bodyDrift(state, seed, drift, 0.015);
     body.position.copy(drift.p);
     body.quaternion.copy(drift.q);
-    // pince : rotation autour d'un axe parallèle à l'ADN (ouverte = relevée de 0,35 rad)
+    // pince : rotation autour d'un axe parallèle à l'ADN (ouverte = relevée de 20°)
     const open = 1 - smooth01(state.clamp ?? 1);
-    clamp.quaternion.setFromAxisAngle(L.dnaAxis, -0.35 * open);
+    clamp.quaternion.setFromAxisAngle(L.dnaAxis, -THREE.MathUtils.degToRad(20) * open);
     clamp.position.copy(pivot).sub(pivot.clone().applyQuaternion(clamp.quaternion));
   }
   update({});

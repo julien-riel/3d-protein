@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Timeline, SPEEDS, formatTime } from '../src/core/timeline.js';
 import { createRng, rand01, noise1, drift3, hash32 } from '../src/core/rng.js';
-import { track } from '../src/core/math.js';
+import { track, trackPose, angleBetween, moveDuration, CAMERA_MAX_RATE } from '../src/core/math.js';
 
 // Chapitre factice : l'« image » est une fonction pure de t, plus un journal des appels.
 function fakeChapter(id, duration, place, log) {
@@ -275,4 +275,54 @@ test('le fondu d\'ambiance commence sous le voile de sortie, pas après la coupe
   // un changement de lieu à l'intérieur d'un chapitre (d, t = 0,5) n'est pas avancé
   assert.deepEqual(tl.placeWeights(42.4), { cytoplasm: 1 });
   assert.ok(tl.placeWeights(42.6).erLumen > 0);
+});
+
+test('raccord sans voile entre deux chapitres du même lieu (overlap)', () => {
+  const log = [];
+  const chapters = [
+    fakeChapter('a', 10, 'nucleus', log),
+    fakeChapter('b', 20, 'nucleus', log),
+    fakeChapter('c', 5, 'pore', log),
+  ];
+  const tl = new Timeline(chapters, { overlap: 3 });
+  assert.equal(tl.isContinuous(1), true, 'noyau -> noyau');
+  assert.equal(tl.isContinuous(2), false, 'noyau -> pore');
+  assert.equal(tl.veilAt(10), 0, 'pas de voile sans changement de lieu');
+  assert.equal(tl.veilAt(30), 1, 'voile au changement de lieu');
+  const p = tl.presenceAt(11);
+  assert.deepEqual(p.map((x) => x.index), [0, 1]);
+  assert.ok(Math.abs(p[0].presence + p[1].presence - 1) < 1e-9);
+  assert.deepEqual(tl.presenceAt(14).map((x) => x.index), [1], 'après le raccord : un seul chapitre');
+  // pendant le raccord, le sortant reste en scène, figé sur sa dernière image
+  tl.seek(11);
+  tl.sync({});
+  assert.deepEqual(log, ['enter:a', 'enter:b']);
+  assert.equal(chapters[0].frame.t, 1);
+  tl.seek(14);
+  tl.sync({});
+  assert.deepEqual(log, ['enter:a', 'enter:b', 'exit:a']);
+  // aller au chapitre : après le raccord
+  assert.equal(tl.entryTime(1), 13);
+  // sans overlap (mouvement réduit) : comportement d'origine
+  assert.equal(new Timeline(chapters).isContinuous(1), false);
+});
+
+test('trackPose : direction sur la sphère, vitesse angulaire bornée', () => {
+  const keys = [
+    { at: 0, target: [0, 0, 0], dir: [0, 0.2, 1], dist: 10 },
+    { at: 5, target: [4, 0, 0], dir: [1, 0.1, -0.2], dist: 14 },
+    { at: 7, target: [0, 1, 0], dir: [-1, 0.3, 0.2], dist: 9 },
+  ];
+  let max = 0;
+  let prev = trackPose(keys, 0);
+  for (let t = 0.05; t < 16; t += 0.05) {
+    const cur = trackPose(keys, t);
+    max = Math.max(max, (angleBetween(prev.dir, cur.dir) * 180) / Math.PI / 0.05);
+    prev = cur;
+  }
+  assert.ok(max <= CAMERA_MAX_RATE * 1.02, `vitesse de pointe ${max.toFixed(1)} °/s`);
+  assert.ok(moveDuration(0) >= 2.2, 'au moins 2,2 s');
+  // pureté : même instant, même pose
+  assert.deepEqual(trackPose(keys, 6.3), trackPose(keys, 6.3));
+  assert.deepEqual(trackPose(keys, 9, { instant: true }).target, [0, 1, 0]);
 });

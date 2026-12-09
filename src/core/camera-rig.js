@@ -8,7 +8,15 @@
 //       shot = { position, target, fov? } ; subjects = [{ position, radius, role }] avec role
 //       'target' (acteur net du plan), 'next' (cible du plan suivant : doit déjà être dans la zone sûre
 //       de 80 %, pour que la mise au point qui précède la caméra tombe sur un objet visible) ou 'other'.
-//       Pénalise tout acteur sous l'interface (colonne, barre de lecture, boutons) ou à moins de 6 % du bord.
+//       Pénalise tout acteur sous l'interface (colonne, barre de lecture, boutons) ou à moins de 6 % du bord,
+//       et tout acteur autre que la cible dont la taille à l'écran dépasse 25 % de la hauteur.
+//       shot.previous = { position, target } (plan précédent) : pénalise un écart angulaire de plus de
+//       CAMERA_MAX_SHOT_ANGLE (60°) entre les deux directions de vue.
+//   follow(keys, seconds, { instant })  pose guidée d'une piste de plans [{ at, target, dir, dist }] :
+//       direction interpolée sur la sphère, durée de chaque mouvement allongée pour que la vitesse
+//       angulaire ne dépasse jamais CAMERA_MAX_RATE (25 °/s ; limite §5.3 : 30 °/s). Appelle setShot.
+//       À préférer à setShot + track() pour tout mouvement entre deux plans.
+//   shotKey(at, position, target)     clé de piste { at, target, dir, dist } pour follow()
 //   project(point, out?)              coordonnées écran (NDC) d'un point dans l'image réelle courante
 //   viewOf(shot)                      { position, target, fov, aspect, framing } pour style.createDecor({ views })
 //   framing, uiZones                  lecture seule : cadrage et zones d'interface (NDC)
@@ -19,7 +27,7 @@
 //   setFocusObject(objet | null) (la mise au point suit un objet sélectionné) ; resume() ; mode ; onMode(fn)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { easeInOut } from './math.js';
+import { easeInOut, smoothstep, angleBetween, moveDuration, mixPose, posePosition, trackPose, CAMERA_MAX_SHOT_ANGLE } from './math.js';
 
 const TAU = Math.PI * 2;
 const toVec = (v, out) => (Array.isArray(v) ? out.set(v[0], v[1], v[2]) : out.copy(v));
@@ -82,6 +90,40 @@ export class CameraRig {
     this._right = new THREE.Vector3();
     this._up = new THREE.Vector3();
     this._q = new THREE.Quaternion();
+
+    // Raccord sans voile entre deux chapitres du même lieu : le chapitre sortant pose sa caméra dans
+    // `_from` (via this.outgoing), puis la caméra glisse de ce plan au premier plan de l'entrant.
+    this._from = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 34, focus: new THREE.Vector3(), set: false };
+    this._bridge = null;
+    const from = this._from;
+    /** Vue de la caméra donnée au chapitre sortant (ctx.outgoing.camera) : ses poses ne sont qu'enregistrées. */
+    this.outgoing = Object.create(this, {
+      setShot: { value: (position, target, fov = 34) => { toVec(position, from.pos); toVec(target, from.target); from.fov = fov; from.set = true; } },
+      setFocus: { value: (point) => { toVec(point, from.focus); } },
+    });
+  }
+
+  /**
+   * Raccord en cours (réglé par l'application à chaque image, fonction pure du temps) :
+   * { elapsed: secondes depuis la frontière, window: durée du raccord } ou null.
+   */
+  setBridge(b) {
+    this._bridge = b && this._from.set ? b : null;
+    if (!b) this._from.set = false;
+  }
+
+  /** Clé de piste pour follow() : { at, target, dir, dist } à partir d'une position et d'une cible. */
+  shotKey(at, position, target) {
+    const p = toVec(position, new THREE.Vector3()), t = toVec(target, new THREE.Vector3());
+    const d = p.sub(t);
+    return { at, target: t.toArray(), dir: d.clone().normalize().toArray(), dist: d.length() };
+  }
+
+  /** Pose guidée d'une piste de plans (voir en-tête) ; appelle setShot et renvoie la pose. */
+  follow(keys, seconds, { instant = false, fov = 34 } = {}) {
+    const pose = trackPose(keys, seconds, { instant });
+    if (pose) this.setShot(pose.position, pose.target, fov);
+    return pose;
   }
 
   onMode(fn) { this._listeners.add(fn); return () => this._listeners.delete(fn); }
@@ -158,6 +200,12 @@ export class CameraRig {
     const ndc = new THREE.Vector3();
     const EDGE = 0.88; // 6 % de la largeur ou de la hauteur
     let score = 0;
+    if (shot.previous) { // pas plus de 60° entre deux plans consécutifs (vitesse angulaire bornée)
+      const a = toVec(shot.position, new THREE.Vector3()).sub(toVec(shot.target, new THREE.Vector3()));
+      const b = toVec(shot.previous.position, new THREE.Vector3()).sub(toVec(shot.previous.target, new THREE.Vector3()));
+      const over = THREE.MathUtils.radToDeg(angleBetween(a.toArray(), b.toArray())) - CAMERA_MAX_SHOT_ANGLE;
+      if (over > 0) score += 2 + over * 0.5;
+    }
     for (const s of subjects) {
       const role = s.role ?? 'other';
       const pos = toVec(s.position, new THREE.Vector3());
@@ -172,6 +220,8 @@ export class CameraRig {
         score += 10 * Math.max(0, m - 0.8);
       }
       if (outside && role === 'other') continue;
+      // un autre acteur (forcément flou) ne doit pas remplir l'image : au plus 25 % de la hauteur
+      if (role !== 'target' && !outside) score += 12 * Math.max(0, ry - 0.25);
       const w = role === 'other' ? 1 : 3;
       // coupé par le bord (marge de 6 %)
       score += w * (Math.max(0, x1 - EDGE) + Math.max(0, -EDGE - x0) + Math.max(0, y1 - EDGE) + Math.max(0, -EDGE - y0));
@@ -219,15 +269,16 @@ export class CameraRig {
     } else {
       // pose guidée : plan du chapitre + recul sur écran étroit + dérive lente (§5.3)
       const fit = Math.max(1, 0.75 / Math.max(0.2, cam.aspect));
-      v.position.copy(this.shotPos).sub(this.shotTarget).multiplyScalar(fit).add(this.shotTarget);
+      const g = this._bridgePose();
+      v.position.copy(g.pos).sub(g.target).multiplyScalar(fit).add(g.target);
       if (!this.reducedMotion) {
         v.position.x += 0.8 * Math.sin((TAU * time) / 150);
         v.position.y += 0.45 * Math.sin((TAU * time) / 170 + 1);
         v.position.z += 0.6 * Math.sin((TAU * time) / 130 + 2);
       }
-      v.fov = this.shotFov;
-      v.lookAt(this.shotTarget);
-      c.target.copy(this.shotTarget);
+      v.fov = g.fov;
+      v.lookAt(g.target);
+      c.target.copy(g.target);
     }
     v.updateProjectionMatrix();
     v.updateMatrixWorld();
@@ -260,8 +311,9 @@ export class CameraRig {
       this._focusObjW = this.reducedMotion ? wantObj : THREE.MathUtils.clamp(objW + Math.sign(wantObj - objW) * realDt, 0, 1);
       moving = true;
     }
-    const anchor = this.mode === 'free' ? c.target : this.shotTarget;
-    this._guarded(this.focus, anchor, this.focusPoint);
+    const gb = this._bridgePose();
+    const anchor = this.mode === 'free' ? c.target : gb.target;
+    this._guarded(gb.focus, anchor, this.focusPoint);
     if (this._focusObjW > 0 && this._focusObj) {
       const o = this._focusObj;
       if (!o.geometry?.boundingSphere) o.geometry?.computeBoundingSphere?.();
@@ -270,6 +322,29 @@ export class CameraRig {
       this.focusPoint.lerp(sel, easeInOut(this._focusObjW));
     }
     return moving;
+  }
+
+  /**
+   * Raccord sans voile : la mise au point rejoint d'abord la nouvelle cible (1 s), puis la caméra
+   * glisse 0,4 s plus tard du plan sortant au plan entrant (direction sur la sphère, vitesse bornée).
+   */
+  _bridgePose() {
+    const g = this._g ??= { pos: new THREE.Vector3(), target: new THREE.Vector3(), focus: new THREE.Vector3(), fov: 34 };
+    g.pos.copy(this.shotPos); g.target.copy(this.shotTarget); g.focus.copy(this.focus); g.fov = this.shotFov;
+    const b = this._bridge, f = this._from;
+    if (!b || !f.set) return g;
+    const lead = 0.4;
+    const a = { target: f.target.toArray(), dir: f.pos.clone().sub(f.target).toArray(), dist: f.pos.distanceTo(f.target) };
+    const z = { target: this.shotTarget.toArray(), dir: this.shotPos.clone().sub(this.shotTarget).toArray(), dist: this.shotPos.distanceTo(this.shotTarget) };
+    const D = Math.min(Math.max(1.5, b.window - lead), moveDuration(angleBetween(a.dir, z.dir), { minDuration: 1.5 }));
+    const k = smoothstep(lead, lead + D, b.elapsed);
+    g.focus.lerpVectors(f.focus, this.focus, smoothstep(0, 1, b.elapsed));
+    if (k >= 1) return g;
+    const p = mixPose(a, z, k);
+    toVec(posePosition(p), g.pos);
+    toVec(p.target, g.target);
+    g.fov = f.fov + (this.shotFov - f.fov) * k;
+    return g;
   }
 
   /** Garde-fou : point focal effectif pour `point`, ramené vers `anchor` s'il sort de la zone sûre. */

@@ -10,8 +10,12 @@
 //     update(t, frame, ctx) {},     // t de 0 à 1 ; l'état affiché ne dépend QUE de t
 //     exit(ctx) {},                 // libère tout ce que enter() a créé
 //   }
-// frame = { seconds, duration, time, index } : secondes écoulées dans le chapitre, durée,
-// temps global, rang du chapitre. Aucun dt : rien ne doit s'accumuler d'une image à l'autre.
+// frame = { seconds, duration, time, index, presence, outgoing } : secondes écoulées dans le chapitre,
+// durée, temps global, rang du chapitre, présence à l'écran (0..1, fondu d'un raccord sans voile) et
+// vrai pour le chapitre sortant d'un raccord. Aucun dt : rien ne doit s'accumuler d'une image à l'autre.
+// Raccord sans voile (option overlap > 0) : entre deux chapitres du même lieu, le sortant reste en
+// scène `overlap` secondes après la frontière, figé sur sa dernière image (update(1, { outgoing: true },
+// ctx.outgoing ?? ctx)), pendant que l'entrant apparaît en fondu et que la caméra passe d'un plan à l'autre.
 // ctx : contexte fourni par l'application (voir src/chapters/index.js).
 
 import { clamp, smoothstep } from './math.js';
@@ -25,6 +29,7 @@ const DEFAULTS = {
   veilIn: 0.8,     // fondu d'entrée d'un chapitre (s)
   veilOut: 0.5,    // fondu de sortie d'un chapitre (s)
   prevThreshold: 2, // « précédent » revient au début du chapitre courant si on y est depuis plus de 2 s
+  overlap: 0,      // raccord sans voile entre deux chapitres du même lieu (s) ; 0 = toujours un voile
 };
 
 export class Timeline {
@@ -49,7 +54,8 @@ export class Timeline {
     this.speed = 1;
     this._listeners = new Map();
     this._index = 0;
-    this._active = -1; // chapitre dont enter() a été appelé
+    this._active = -1; // chapitre courant dont enter() a été appelé
+    this._live = new Set(); // tous les chapitres en scène (deux pendant un raccord sans voile)
     this.placeSteps = this._buildPlaceSteps();
   }
 
@@ -132,7 +138,8 @@ export class Timeline {
   entryTime(i) {
     i = clamp(i, 0, this.chapters.length - 1);
     if (i === 0) return 0;
-    return Math.min(this.starts[i] + this.options.veilIn, this.starts[i] + this.chapters[i].duration * 0.5);
+    const lead = this.isContinuous(i) ? this.options.overlap : this.options.veilIn;
+    return Math.min(this.starts[i] + lead, this.starts[i] + this.chapters[i].duration * 0.5);
   }
 
   goTo(i) { this.seek(this.entryTime(i)); }
@@ -161,6 +168,42 @@ export class Timeline {
     const chapter = this.chapters[i];
     const seconds = Math.min(T - this.starts[i], chapter.duration);
     return { index: i, chapter, start: this.starts[i], seconds, local: seconds / chapter.duration };
+  }
+
+  _placeList(i) {
+    const c = this.chapters[i];
+    return (Array.isArray(c.place) ? c.place : [[0, c.place]]).filter(([, p]) => p);
+  }
+
+  /**
+   * Vrai si la frontière qui ouvre le chapitre i se fait sans voile : même lieu des deux côtés
+   * (fin du chapitre i - 1, début du chapitre i) et option overlap > 0.
+   */
+  isContinuous(i) {
+    if (!(this.options.overlap > 0) || i <= 0 || i >= this.chapters.length) return false;
+    const a = this._placeList(i - 1), b = this._placeList(i);
+    if (!a.length || !b.length) return false;
+    return a[a.length - 1][1] === b[0][1];
+  }
+
+  /**
+   * Chapitres en scène à un temps donné, le courant en dernier :
+   * [{ index, presence (0..1), outgoing, elapsed (s depuis la frontière) }]. Fonction pure.
+   * Pendant un raccord sans voile, le sortant s'efface et l'entrant apparaît en 1,8 s au plus (55 % de `overlap`) ;
+   * le sortant reste ensuite en scène, invisible, jusqu'à la fin du mouvement de caméra.
+   */
+  presenceAt(time) {
+    const { index: i } = this.locate(time);
+    const el = time - this.starts[i];
+    const W = this.options.overlap;
+    if (this.isContinuous(i) && el < W) {
+      const k = smoothstep(0, Math.min(W * 0.55, 1.8), el);
+      return [
+        { index: i - 1, presence: 1 - k, outgoing: true, elapsed: el },
+        { index: i, presence: k, outgoing: false, elapsed: el },
+      ];
+    }
+    return [{ index: i, presence: 1, outgoing: false, elapsed: el }];
   }
 
   _buildPlaceSteps() {
@@ -211,12 +254,14 @@ export class Timeline {
   }
 
   /**
-   * Voile (0 à 1) qui masque le changement de scène entre deux chapitres :
+   * Voile (0 à 1) qui masque le changement de scène entre deux chapitres de lieux différents :
    * montée sur les veilOut dernières secondes, descente sur les veilIn premières.
+   * Aucun voile aux frontières sans changement de lieu quand overlap > 0 (voir isContinuous).
    */
   veilAt(time, veilIn = this.options.veilIn, veilOut = this.options.veilOut) {
     let v = 0;
     for (let i = 1; i < this.starts.length; i++) {
+      if (this.isContinuous(i)) continue; // même lieu : raccord par mouvement de caméra, sans voile
       const s = this.starts[i];
       if (time >= s - veilOut && time < s && veilOut > 0) v = Math.max(v, smoothstep(s - veilOut, s, time));
       else if (time >= s && time <= s + veilIn) v = Math.max(v, veilIn > 0 ? 1 - smoothstep(s, s + veilIn, time) : 0);
@@ -227,32 +272,55 @@ export class Timeline {
   // --- Cycle de vie des chapitres ---
 
   /**
-   * Met la scène dans l'état exact du temps courant : sort du chapitre actif si besoin,
-   * entre dans celui du temps courant, puis appelle update(t). Appelé une fois par image.
+   * Met la scène dans l'état exact du temps courant : sort des chapitres qui ne sont plus en scène,
+   * entre dans ceux qui y arrivent (événement 'beforeenter' juste avant enter), puis appelle update.
+   * Appelé une fois par image.
    */
   sync(ctx) {
     const loc = this.locate(this.time);
-    if (this._active !== loc.index) {
-      if (this._active >= 0) {
-        const old = this.chapters[this._active];
-        old.exit?.(ctx);
-        this._emit('exit', this._active);
-      }
-      this._active = loc.index;
-      loc.chapter.enter?.(ctx);
-      this._emit('enter', loc.index);
+    const present = this.presenceAt(this.time);
+    const want = new Set(present.map((p) => p.index));
+    for (const i of [...this._live].sort((a, b) => a - b)) {
+      if (want.has(i)) continue;
+      this.chapters[i].exit?.(ctx);
+      this._live.delete(i);
+      this._emit('exit', i);
     }
-    loc.chapter.update?.(loc.local, {
-      seconds: loc.seconds, duration: loc.chapter.duration, time: this.time, index: loc.index,
-    }, ctx);
+    for (const p of present) {
+      if (this._live.has(p.index)) continue;
+      this._emit('beforeenter', p.index);
+      this.chapters[p.index].enter?.(ctx);
+      this._live.add(p.index);
+      this._emit('enter', p.index);
+    }
+    this._active = loc.index;
+    for (const p of present) {
+      const ch = this.chapters[p.index];
+      if (p.outgoing) {
+        ch.update?.(1, {
+          seconds: ch.duration, duration: ch.duration, time: this.time, index: p.index,
+          presence: p.presence, outgoing: true,
+        }, ctx?.outgoing ?? ctx);
+      } else {
+        ch.update?.(loc.local, {
+          seconds: loc.seconds, duration: ch.duration, time: this.time, index: p.index,
+          presence: p.presence, outgoing: false,
+        }, ctx);
+      }
+    }
     return loc;
   }
 
-  /** Sort du chapitre actif (fin de session). */
+  /** Chapitres actuellement en scène (rangs). */
+  get live() { return [...this._live]; }
+
+  /** Sort de tous les chapitres en scène (fin de session). */
   release(ctx) {
-    if (this._active < 0) return;
-    this.chapters[this._active].exit?.(ctx);
-    this._emit('exit', this._active);
+    for (const i of [...this._live]) {
+      this.chapters[i].exit?.(ctx);
+      this._emit('exit', i);
+    }
+    this._live.clear();
     this._active = -1;
   }
 }

@@ -8,7 +8,15 @@ import {
   backbonePoint, dnaLayout, strandDirection, straightPath, wavyPath, DNA, ribosomeLayout, subunitPose,
   foldedProinsulin, CODON_SPACING, NT_SPACING, SCALE_CHEATS, SIZES, SCENE_UNITS_PER_NM, nm, toNm,
   preMrnaModel, matureMrnaModel, trnaLayout, trnaPose, hexamerTrace, insulinTrace,
+  rnaBonds, TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach, TRNA_ARM, ribosomeGeometries,
+  createPolypeptide, createInsulin, createRna, HYBRID_BP, CAP_AT_NT,
 } from '../src/molecules/index.js';
+import { style } from '../src/style/index.js';
+import { PRO_OFFSET, PREPRO_LENGTH } from '../src/data/insulin.js';
+import { fact } from '../src/data/facts.js';
+import fr from '../src/i18n/fr/molecules.js';
+import en from '../src/i18n/en/molecules.js';
+import { readFile } from 'node:fs/promises';
 import { INSULIN_STRUCTURE } from '../src/data/insulin-structure.js';
 import { SEQUENCES, DISULFIDES } from '../src/data/insulin.js';
 import { complement, complementRna } from '../src/data/genetic-code.js';
@@ -227,5 +235,199 @@ test('les modules de src/molecules/ n’utilisent pas Math.random', async () => 
   for (const f of (await readdir(dir)).filter((x) => x.endsWith('.js'))) {
     const src = await readFile(new URL(f, dir), 'utf8');
     assert.ok(!/Math\.random/.test(src), f);
+  }
+});
+
+// ── Épissage : topologie du squelette (S-B1) ──────────────────────────────────────────────────
+test('épissage : 1re transestérification (lasso attaché à l’exon 3′), puis ligature (lasso libre)', () => {
+  const m = preMrnaModel({ intronScale: 0.12 });
+  const intron = m.segments.find((sg) => sg.id === 'intron1');
+  const a = intron.from - 1, b = intron.to - 1; // indices 0-based du 1er (G du GU) et du dernier nt de l'intron
+  const has = (bonds, i, j, kind) => bonds.some(([x, y, k]) => ((x === i && y === j) || (x === j && y === i)) && (!kind || k === kind));
+  const at = (branch, ligate) => rnaBonds(m.sequence.length, m.sequence.length, m.segments, [{ segment: 'intron1', branch, ligate }]);
+  const before = at(0, 0);
+  assert.ok(has(before, a - 1, a) && has(before, b, b + 1), 'avant : exon 5′–intron–exon 3′ continus');
+  const lariat = at(1, 0);
+  assert.ok(!has(lariat, a - 1, a), '1re étape : l’exon 5′ est libéré');
+  assert.ok(lariat.some(([x, y, k]) => k === 'branch' && (x === a || y === a)), '1re étape : liaison 2′-5′ G du GU ↔ point de branchement');
+  assert.ok(has(lariat, b, b + 1), '1re étape : le lasso reste attaché à l’exon 3′');
+  assert.ok(!lariat.some(([, , k]) => k === 'ligation'), '1re étape : pas encore de ligature');
+  const done = at(1, 1);
+  assert.ok(has(done, a - 1, b + 1, 'ligation'), '2e étape : exons ligués');
+  assert.ok(!has(done, b, b + 1), '2e étape : lasso libéré');
+  // anciens noms : loop = branch, excise = ligate
+  assert.deepEqual(rnaBonds(m.sequence.length, m.sequence.length, m.segments, [{ segment: 'intron1', loop: 1, excise: 1 }]), done);
+});
+
+test('épissage : aucune liaison du squelette plus longue que ~1,5 pas pendant le lasso et la ligature', () => {
+  const m = preMrnaModel({ intronScale: 0.12 });
+  const rna = createRna(style, { sequence: m.sequence, segments: m.segments });
+  for (const [branch, ligate] of [[0, 0], [0.3, 0], [0.6, 0], [1, 0], [1, 0.6], [1, 1]]) {
+    const st = { motion: 0, splice: ['intron1', 'intron2'].map((segment) => ({ segment, branch, ligate })) };
+    for (const [i, j] of rna.bonds(st)) {
+      const d = rna.nucleotidePosition(i, st).distanceTo(rna.nucleotidePosition(j, st));
+      assert.ok(d < 1.5 * NT_SPACING, `branch ${branch}, ligate ${ligate} : ${i}–${j} = ${(d / NT_SPACING).toFixed(2)} pas`);
+    }
+  }
+  rna.dispose();
+});
+
+// ── Tunnel, livraison au site A, transfert peptidyle ───────────────────────────────────────────
+test('tunnel : capacité lue dans facts.js, résidus sortis, peptide signal sorti au codon 70 par défaut', () => {
+  assert.deepEqual(TUNNEL_CAPACITY.range, fact('exitTunnelCapacity').range);
+  assert.deepEqual(emergedResidues(20), { value: 0, min: 0, max: 0 });
+  const e = emergedResidues(70);
+  assert.equal(e.value, 70 - TUNNEL_CAPACITY.value);
+  assert.ok(e.min >= PRO_OFFSET, 'au codon 70, le peptide signal (24 aa) est sorti même pour un tunnel de 40 aa');
+  const cheat = SCALE_CHEATS.find((c) => c.id === 'tunnelShortened');
+  assert.equal(cheat.params.signal, PRO_OFFSET);
+  assert.deepEqual([cheat.params.min, cheat.params.max], TUNNEL_CAPACITY.range.map((x) => x + PRO_OFFSET));
+});
+
+test('site A : état A/T (CCA tenu hors du PTC par eEF1A), accommodation, rejet ; fonction pure', () => {
+  const L = ribosomeLayout();
+  const at = aSiteDelivery({ arrive: 1, accommodate: 0 });
+  assert.ok(at.anticodon.distanceTo(L.anticodon.A) < 1e-9, 'anticodon sur le codon du site A');
+  assert.ok(at.cca.distanceTo(L.ptc) > 0.8, 'A/T : CCA loin du PTC');
+  assert.equal(at.eef1a, 1);
+  const aa = aSiteDelivery({ arrive: 1, accommodate: 1 });
+  assert.ok(aa.cca.distanceTo(L.cca.A) < 1e-9, 'A/A : CCA dans le PTC');
+  assert.equal(aa.eef1a, 0, 'eEF1A est parti');
+  const far = aSiteDelivery({ arrive: 0 });
+  assert.ok(far.anticodon.distanceTo(L.deliveryStart) < 1e-9, 'arrive = 0 : au large, côté A');
+  assert.ok(far.anticodon.x > L.sites.A.x, 'arrivée par le côté A');
+  const rej = aSiteDelivery({ arrive: 1, accommodate: 0, reject: 1 });
+  assert.ok(rej.anticodon.distanceTo(L.deliveryStart) < 1e-9 && rej.visible === 0 && rej.eef1a === 1, 'rejet : repart avec eEF1A');
+  assert.deepEqual(aSiteDelivery({ arrive: 0.4, accommodate: 0.2 }).cca.toArray(), aSiteDelivery({ arrive: 0.4, accommodate: 0.2 }).cca.toArray());
+  assert.ok(peptidylAttach(0).point.distanceTo(L.cca.P) < 1e-9 && !peptidylAttach(0).onA);
+  assert.ok(peptidylAttach(1).point.distanceTo(L.cca.A) < 1e-9 && peptidylAttach(1).onA);
+});
+
+test('ribosome : sous-unités en contact (ponts) et canal de l’ARNm libre au cou de la 40S', () => {
+  const { small, large } = ribosomeGeometries();
+  const ps = small.attributes.position, pl = large.attributes.position;
+  const cell = 0.15, grid = new Map();
+  const key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+  for (let i = 0; i < pl.count; i++) {
+    const k = key(pl.getX(i), pl.getY(i), pl.getZ(i));
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(i);
+  }
+  let contacts = 0, min = Infinity;
+  const v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (let i = 0; i < ps.count; i++) {
+    v.fromBufferAttribute(ps, i);
+    const [cx, cy, cz] = [v.x, v.y, v.z].map((c) => Math.floor(c / cell));
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const j of grid.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+        const d = v.distanceTo(w.fromBufferAttribute(pl, j));
+        min = Math.min(min, d);
+        if (d < nm(0.5)) contacts++;
+      }
+    }
+  }
+  assert.ok(min < nm(0.5), `écart minimal 40S–60S : ${toNm(min).toFixed(2)} nm`);
+  assert.ok(contacts > 20, 'plusieurs points de contact');
+  // canal de l'ARNm : aucun sommet de la 40S à moins de 0,12 unité (≈ 0,7 nm) de l'axe (y = 0, z = 0) dans la zone des sites
+  for (let i = 0; i < ps.count; i++) {
+    v.fromBufferAttribute(ps, i);
+    if (Math.abs(v.x) < 1.2) assert.ok(Math.hypot(v.y, v.z) > 0.12, `sommet ${i} dans le canal de l'ARNm`);
+  }
+  // tête derrière et au-dessus de l'ARNm, corps dessous : l'ARNm passe au cou
+  let head = false;
+  for (let i = 0; i < ps.count && !head; i++) { v.fromBufferAttribute(ps, i); head = v.z < -0.5 && v.y > 0.2 && Math.abs(v.x) < 1; }
+  assert.ok(head, 'tête de la 40S au-dessus du plan de l’ARNm, derrière lui');
+});
+
+test('eEF1A : axe du bras accepteur en accord avec trnaLayout()', () => {
+  const L = trnaLayout();
+  const along = new THREE.Vector3(...TRNA_ARM.along);
+  const ref = L.acceptorEnd.clone().sub(L.elbow).normalize();
+  assert.ok(along.angleTo(ref) < 1e-6);
+  const grip = new THREE.Vector3(...TRNA_ARM.grip);
+  assert.ok(grip.distanceTo(L.elbow.clone().add(L.acceptorEnd).multiplyScalar(0.5)) < 1e-9, 'prise au milieu du bras accepteur / tige T');
+});
+
+// ── Chaîne : ponts et extrémités ──────────────────────────────────────────────────────────────
+test('chaîne : pas de pont disulfure sur une chaîne dépliée ; extrémités = résidus visibles', () => {
+  const pp = createPolypeptide(style, { folded: foldedProinsulin({ firstPrepro: 1 }) });
+  const rods = pp.group.getObjectByName('polypeptide:disulfides');
+  const shown = () => {
+    let k = 0;
+    const m = new THREE.Matrix4(), sc = new THREE.Vector3();
+    for (let i = 0; i < rods.count; i++) { rods.getMatrixAt(i, m); if (sc.setFromMatrixScale(m).lengthSq() > 1e-12) k++; }
+    return rods.visible ? k : 0;
+  };
+  pp.update({ motion: 0, fold: 0, bridges: 1 });
+  assert.equal(shown(), 0, 'fold = 0 : aucun pont');
+  pp.update({ motion: 0, fold: 1, bridges: 1 });
+  assert.equal(shown(), DISULFIDES.length, 'fold = 1 : les trois ponts');
+  pp.update({ motion: 0, fold: 0.3, bridges: 1 });
+  for (let i = 0; i < rods.count; i++) {
+    const m = new THREE.Matrix4(); rods.getMatrixAt(i, m);
+    const sc = new THREE.Vector3().setFromMatrixScale(m);
+    assert.ok(sc.y <= 2 * nm(1.5) + 1e-6 || sc.lengthSq() < 1e-12, 'aucun pont plus long que ~2 pas de perles');
+  }
+  const st = { motion: 0, hide: [{ from: 1, to: PRO_OFFSET, amount: 1 }], visible: 100 };
+  const a = pp.anchors(st);
+  assert.ok(a.nTerminus.distanceTo(pp.residuePosition(PRO_OFFSET, st)) < 1e-9, 'N = 1er résidu visible (après le peptide signal)');
+  assert.ok(a.cTerminus.distanceTo(pp.residuePosition(99, st)) < 1e-9, 'C = dernier résidu visible');
+  pp.dispose();
+});
+
+// ── Insuline : zinc et dissociation ───────────────────────────────────────────────────────────
+test('1MSO : chaque zinc est coordonné par trois His B10 (Zn–NE2 1,9–2,3 Å)', () => {
+  assert.equal(INSULIN_STRUCTURE.zincHis.length, 2);
+  for (const list of INSULIN_STRUCTURE.zincHis) {
+    assert.equal(list.length, 3);
+    for (const h of list) {
+      assert.equal(h.residue, 10);
+      assert.ok(h.distance > 1.9 && h.distance < 2.3, `${h.chain} : ${h.distance}`);
+      assert.equal(INSULIN_STRUCTURE.chains.find((c) => c.id === h.chain).type, 'B');
+    }
+  }
+});
+
+test('hexamère : la dissociation reste dans 1,5 × le rayon de l’assemblage', () => {
+  const hex = createInsulin(style, { form: 'hexamer' });
+  const radius = (k) => {
+    hex.update({ motion: 0, dissociate: k });
+    hex.group.updateMatrixWorld(true);
+    let r = 0;
+    const p = new THREE.Vector3();
+    hex.group.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.name.startsWith('insulin:chain')) return;
+      const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 7) r = Math.max(r, Math.hypot(...p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).toArray().filter((_, j) => j !== 1)));
+    });
+    return r;
+  };
+  const r0 = radius(0), r1 = radius(1);
+  assert.ok(r1 > r0 * 1.1, 'les monomères s’écartent');
+  assert.ok(r1 <= r0 * 1.5, `écart ${(r1 / r0).toFixed(2)} × le rayon`);
+  hex.dispose();
+});
+
+// ── Pol II, i18n ──────────────────────────────────────────────────────────────────────────────
+test('Pol II : hybride ARN-ADN et coiffe lus dans facts.js', () => {
+  assert.deepEqual(HYBRID_BP.range, fact('rnaDnaHybridLength').range);
+  assert.deepEqual(CAP_AT_NT.range, fact('capAddedAtLength').range);
+  assert.ok(PREPRO_LENGTH > 0);
+});
+
+test('i18n : toute clé molecules.* citée dans le code existe en fr et en en', async () => {
+  const files = [...(await readdir('src/molecules')).map((f) => `src/molecules/${f}`), 'src/molecules-sheet.js'];
+  const keys = new Set();
+  for (const f of files) {
+    const src = await readFile(f, 'utf8');
+    for (const m of src.matchAll(/'molecules\.(items|param|sheet|cheat|entry)\.([A-Za-z0-9_.]+)'/g)) keys.add(`${m[1]}.${m[2]}`);
+  }
+  const get = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
+  for (const k of keys) {
+    for (const [lang, dict] of [['fr', fr], ['en', en]]) {
+      const v = get(dict.molecules, k);
+      assert.ok(v !== undefined, `${lang} : molecules.${k} manquant`);
+      if (k.startsWith('items.') && typeof v === 'object' && !k.split('.').slice(1).includes('region')) assert.ok(v.name && v.summary, `${lang} : molecules.${k} sans name/summary`);
+    }
   }
 });

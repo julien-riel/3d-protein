@@ -3,7 +3,7 @@ export default {
   ui: {
     site: {
       title: 'From DNA to insulin',
-      tagline: 'How a beta cell makes human insulin',
+      tagline: 'How a β cell makes human insulin',
     },
     page: {
       title: 'From DNA to insulin — human insulin synthesis in 3D',

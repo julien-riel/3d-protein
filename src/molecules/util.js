@@ -210,3 +210,120 @@ export function bumpGrid(g, amp, seed = 1) {
   if (!g.attributes.normal) g.computeVertexNormals();
   return bumpify(g, { bumps: [{ freq: 1.4, amp }, { freq: 4, amp: amp * 0.5, billow: true }], seed });
 }
+
+// ── Tube continu déformable ───────────────────────────────────────────────────────────────────
+/**
+ * Tube lisse et bosselé passant par une suite de points, réécrit en place à chaque image (topologie fixe).
+ *   const tube = new TubeStrip(maxPoints, { radial, sub, bump, seed });
+ *   scene.add(style.mesh(tube.geometry, rôle));
+ *   tube.update(points, count, radiusAt)   // radiusAt(u) → rayon, u ∈ [0, count − 1] (indice réel du point)
+ * Interpolation Catmull-Rom (sub échantillons par intervalle), repère par transport parallèle
+ * recalculé depuis le début à chaque appel (fonction pure des points). Les bouts sont arrondis ;
+ * les anneaux au-delà de `count` sont repliés sur le dernier point.
+ */
+export class TubeStrip {
+  constructor(maxPoints, { radial = 8, sub = 3, bump = 0.12, seed = 1 } = {}) {
+    this.max = Math.max(2, maxPoints);
+    this.radial = radial;
+    this.sub = sub;
+    this.rings = (this.max - 1) * sub + 1;
+    const nv = this.rings * radial;
+    const g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(nv * 3);
+    this.nrm = new Float32Array(nv * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3).setUsage(THREE.DynamicDrawUsage));
+    const idx = [];
+    for (let r = 0; r < this.rings - 1; r++) {
+      for (let k = 0; k < radial; k++) {
+        const a = r * radial + k, b = r * radial + ((k + 1) % radial), c = a + radial, d = b + radial;
+        idx.push(a, b, c, b, d, c); // faces vers l'extérieur, en accord avec les normales
+      }
+    }
+    g.setIndex(idx);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); // déformable : pas de rejet
+    this.geometry = g;
+    // relief fixe par sommet (bosses douces, déterministes)
+    this.bumpK = new Float32Array(nv);
+    for (let r = 0; r < this.rings; r++) {
+      for (let k = 0; k < radial; k++) {
+        const u = r / sub;
+        this.bumpK[r * radial + k] = 1 + bump * (0.65 * noise1(u * 0.9 + k * 2.17, seed) + 0.35 * noise1(u * 2.3 + k * 5.1, seed ^ 0x51ed));
+      }
+    }
+    this._c = [];
+    this._t = [];
+    for (let r = 0; r < this.rings; r++) { this._c.push(new THREE.Vector3()); this._t.push(new THREE.Vector3()); }
+  }
+
+  update(points, count = points.length, radiusAt = () => 0.1) {
+    const n = Math.max(0, Math.min(count, this.max, points.length));
+    const { sub, radial, rings, pos, nrm, bumpK } = this;
+    const C = this._c, T = this._t;
+    const used = n >= 2 ? (n - 1) * sub + 1 : n;
+    const P = (i) => points[Math.max(0, Math.min(n - 1, i))];
+    for (let r = 0; r < used; r++) {
+      const i = Math.min(n - 2, Math.floor(r / sub));
+      const t = n >= 2 ? r / sub - i : 0;
+      if (n < 2) { C[r].copy(P(0)); continue; }
+      const p0 = i > 0 ? P(i - 1) : _v.copy(P(0)).multiplyScalar(2).sub(P(1)).clone();
+      const p1 = P(i), p2 = P(i + 1);
+      const p3 = i + 2 < n ? P(i + 2) : P(i + 1).clone().multiplyScalar(2).sub(P(i));
+      const t2 = t * t, t3 = t2 * t;
+      C[r].set(0, 0, 0)
+        .addScaledVector(p0, -0.5 * t3 + t2 - 0.5 * t)
+        .addScaledVector(p1, 1.5 * t3 - 2.5 * t2 + 1)
+        .addScaledVector(p2, -1.5 * t3 + 2 * t2 + 0.5 * t)
+        .addScaledVector(p3, 0.5 * t3 - 0.5 * t2);
+    }
+    for (let r = 0; r < used; r++) {
+      const a = C[Math.max(0, r - 1)], b = C[Math.min(used - 1, r + 1)];
+      T[r].subVectors(b, a);
+      if (T[r].lengthSq() < 1e-12) T[r].copy(r > 0 ? T[r - 1] : _tx);
+      T[r].normalize();
+    }
+    // transport parallèle depuis une normale de départ fixe
+    const N = _n.copy(Math.abs(T[0]?.y ?? 0) < 0.9 ? _ty : _tx);
+    if (used) N.addScaledVector(T[0], -N.dot(T[0])).normalize();
+    const B = _b;
+    const lastU = Math.max(0, n - 1);
+    for (let r = 0; r < rings; r++) {
+      const rr = Math.min(r, Math.max(0, used - 1));
+      if (r > 0 && r < used) {
+        // ramener N dans le plan normal à la nouvelle tangente
+        N.addScaledVector(T[r], -N.dot(T[r]));
+        if (N.lengthSq() < 1e-10) N.copy(Math.abs(T[r].y) < 0.9 ? _ty : _tx).addScaledVector(T[r], -T[r].dot(Math.abs(T[r].y) < 0.9 ? _ty : _tx));
+        N.normalize();
+      }
+      const u = used ? rr / sub : 0;
+      let rad = r < used ? radiusAt(u) : 0;
+      // bouts arrondis
+      const e0 = u * sub, e1 = (lastU - u) * sub;
+      if (e0 < 1.5) rad *= Math.sqrt(Math.max(0, e0 / 1.5)) * 0.6 + 0.4 * (e0 > 0 ? 1 : 0);
+      if (e1 < 1.5) rad *= Math.sqrt(Math.max(0, e1 / 1.5)) * 0.6 + 0.4 * (e1 > 0 ? 1 : 0);
+      if (r >= used) rad = 0;
+      B.crossVectors(T[rr] ?? _tx, N);
+      const c = C[rr] ?? _zero;
+      for (let k = 0; k < radial; k++) {
+        const ang = (k / radial) * Math.PI * 2;
+        const cx = Math.cos(ang), sx = Math.sin(ang);
+        const nx = N.x * cx + B.x * sx, ny = N.y * cx + B.y * sx, nz = N.z * cx + B.z * sx;
+        const j = (r * radial + k) * 3;
+        const rk = rad * bumpK[r * radial + k];
+        pos[j] = c.x + nx * rk; pos[j + 1] = c.y + ny * rk; pos[j + 2] = c.z + nz * rk;
+        nrm[j] = nx; nrm[j + 1] = ny; nrm[j + 2] = nz;
+      }
+    }
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.normal.needsUpdate = true;
+    return this;
+  }
+
+  /** Centres interpolés du dernier appel (lecture seule). */
+  center(r) { return this._c[r]; }
+}
+const _tx = new THREE.Vector3(1, 0, 0);
+const _ty = new THREE.Vector3(0, 1, 0);
+const _n = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _zero = new THREE.Vector3();

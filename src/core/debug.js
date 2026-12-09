@@ -1,5 +1,10 @@
 // Outils de vérification (développement, ou ?debug) : comptes de la foule, pipette, part d'un acteur
-// au-dessus du seuil du bloom. Chargé à la demande par src/main.js ; jamais utilisé par le rendu.
+// au-dessus du seuil du bloom, vitesse angulaire de la caméra (angularScan).
+// Chargé à la demande par src/main.js ; jamais utilisé par le rendu.
+import { linearToOklab, srgbToLinear, hexToSrgb } from '../style/color.js';
+
+const lab = (hex) => linearToOklab(srgbToLinear(hexToSrgb(hex)));
+
 export function installDebug(a) {
   const THREE_V = a.engine.camera.position.constructor;
   const H = {};
@@ -37,9 +42,14 @@ export function installDebug(a) {
     });
   };
   // part des pixels d'un acteur (masque) au-dessus du seuil du bloom, dans la boîte écran de l'objet
+  // Mesure AVANT l'ajout du bloom (intensité mise à 0 le temps d'une image), avec la luminance du filtre
+  // du bloom de three (Rec. 709) : part des pixels de l'acteur qui alimentent le halo.
   H.bloomFrac = (role) => {
     const e = a.engine, post = e.post, r = e.renderer;
+    const strength = post.bloom.strength;
+    post.bloom.strength = 0;
     e.render();
+    post.bloom.strength = strength;
     let mesh = null;
     e.root.traverse((o) => { if (!mesh && o.isMesh && !o.isInstancedMesh && o.userData.role === role) mesh = o; });
     if (!mesh) return 'no mesh';
@@ -63,7 +73,7 @@ export function installDebug(a) {
     for (let i = 0; i < w * h; i++) {
       if (mask[i * 4] < 128) continue;
       n++;
-      const L = 0.2126 * f(col[i * 4]) + 0.7152 * f(col[i * 4 + 1]) + 0.0722 * f(col[i * 4 + 2]);
+      const L = 0.2126729 * f(col[i * 4]) + 0.7151522 * f(col[i * 4 + 1]) + 0.072175 * f(col[i * 4 + 2]);
       if (L > post.bloom.threshold) over++;
     }
     return { role, pixels: n, over: +(over / Math.max(1, n)).toFixed(3), box: [X0, Y0, w, h] };
@@ -129,6 +139,101 @@ export function installDebug(a) {
       if (best > px) bad.push([+t.toFixed(2), best === Infinity ? 'aucun acteur' : +best.toFixed(2)]);
     }
     return bad;
+  };
+  /**
+   * Vitesse angulaire de la caméra guidée (°/s), mesurée au pas `step` par __app.seek sur [t0, t1].
+   * Les pas où le voile dépasse `veil` (changement de lieu) sont exclus. Renvoie le maximum, l'instant
+   * du maximum et la liste des pas au-dessus de `limit`.
+   */
+  H.angularScan = (t0 = 0, t1 = a.timeline.duration, step = 0.1, limit = 30, veil = 0.02) => {
+    const cam = a.engine.camera;
+    let prevQ = null, prevDir = null, prevVeil = 1;
+    let max = 0, at = null;
+    const over = [];
+    const fwd = new THREE_V();
+    for (let t = t0; t <= t1 + 1e-9; t += step) {
+      a.seek(t);
+      const q = cam.quaternion.clone();
+      const dir = cam.getWorldDirection(fwd).clone();
+      const v = a.engine.veil;
+      if (prevQ && v <= veil && prevVeil <= veil) {
+        const ang = (prevQ.angleTo(q) * 180) / Math.PI;
+        const rate = ang / step;
+        const view = (prevDir.angleTo(dir) * 180) / Math.PI / step;
+        if (rate > max) { max = rate; at = +t.toFixed(2); }
+        if (rate > limit) over.push([+t.toFixed(2), +rate.toFixed(1), +view.toFixed(1)]);
+      }
+      prevQ = q; prevDir = dir; prevVeil = v;
+    }
+    return { max: +max.toFixed(2), at, over };
+  };
+  /**
+   * Pipette au centre d'un acteur (moyenne d'un carré de 2r+1 px autour du centre projeté, ou du
+   * point [x, y] donné) comparée à l'hex de son rôle : distance OKLab et écart de teinte (°).
+   */
+  H.swatch = (role, r = 3, at = null) => {
+    const c = at ?? H.center(role);
+    if (!c) return null;
+    const pts = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) pts.push([c[0] + dx, c[1] + dy]);
+    const hexes = H.pick(pts);
+    const acc = [0, 0, 0];
+    for (const h of hexes) { const v = lab(h); acc[0] += v[0]; acc[1] += v[1]; acc[2] += v[2]; }
+    const m = acc.map((v) => v / hexes.length);
+    const ref = lab(a.style.palette[role]);
+    const dE = Math.hypot(m[0] - ref[0], m[1] - ref[1], m[2] - ref[2]);
+    const hue = (v) => (Math.atan2(v[2], v[1]) * 180) / Math.PI;
+    let dh = Math.abs(hue(m) - hue(ref)); if (dh > 180) dh = 360 - dh;
+    return { role, at: c, center: hexes[Math.floor(hexes.length / 2)], ref: a.style.palette[role], dE: +dE.toFixed(3), dHue: +dh.toFixed(1), L: +m[0].toFixed(3), C: +Math.hypot(m[1], m[2]).toFixed(3), refL: +ref[0].toFixed(3), refC: +Math.hypot(ref[1], ref[2]).toFixed(3) };
+  };
+  /**
+   * Pipette au « centre éclairé » : dans un carré de ±span px autour du centre projeté (pas de 4 px),
+   * le point au 80e centile de clarté (la zone éclairée, sans le cœur des reflets), moyenné sur 7 × 7 px.
+   */
+  H.swatchLit = (role, span = 40) => {
+    const c = H.center(role);
+    if (!c) return null;
+    const pts = [];
+    for (let dy = -span; dy <= span; dy += 4) for (let dx = -span; dx <= span; dx += 4) pts.push([c[0] + dx, c[1] + dy]);
+    const Ls = H.pick(pts).map((h, i) => [lab(h)[0], pts[i]]).sort((x, y) => x[0] - y[0]);
+    return H.swatch(role, 3, Ls[Math.floor(Ls.length * 0.8)][1]);
+  };
+  /** Rôle de l'acteur mis au point à l'instant courant (le plus proche du point focal). */
+  H.focused = () => {
+    let best = null, bd = Infinity;
+    const p = new THREE_V();
+    a.engine.root.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.material?.userData?.mask || o.material.userData.mask < 1) return;
+      const d = o.getWorldPosition(p).distanceTo(a.rig.focus);
+      if (d < bd) { bd = d; best = o.userData.role; }
+    });
+    return best;
+  };
+  /**
+   * Temps GPU moyen d'une image (ms), mesuré par EXT_disjoint_timer_query_webgl2 sur `frames` rendus
+   * successifs à l'instant courant (indépendant des autres onglets qui partagent le GPU pour la cadence).
+   */
+  H.gpuTime = async (frames = 30) => {
+    const gl = a.engine.renderer.getContext();
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (!ext) return 'extension absente';
+    const qs = [];
+    for (let i = 0; i < frames; i++) {
+      const q = gl.createQuery();
+      gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+      a.engine.render();
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      qs.push(q);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    const ms = [];
+    for (const q of qs) {
+      for (let k = 0; k < 60 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 16));
+      if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q);
+    }
+    ms.sort((x, y) => x - y);
+    return { frames: ms.length, median: +ms[ms.length >> 1]?.toFixed(2), p90: +ms[Math.floor(ms.length * 0.9)]?.toFixed(2), size: [gl.drawingBufferWidth, gl.drawingBufferHeight] };
   };
   a.debug = H;
   return H;

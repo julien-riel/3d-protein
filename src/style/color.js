@@ -48,9 +48,14 @@ export function oklchToOklab([L, C, h]) { return [L, C * Math.cos(h), C * Math.s
 
 export const hexToOklch = (hex) => oklabToOklch(linearToOklab(srgbToLinear(hexToSrgb(hex))));
 
+/** Écart de teinte au-delà duquel le fondu passe par un milieu désaturé (OKLab linéaire). */
+export const HUE_DETOUR_LIMIT = (100 * Math.PI) / 180;
+
 /**
  * Interpolation OKLCh, teinte par le plus court chemin : un fondu vert -> lilas tourne
- * autour du cercle des teintes au lieu de traverser le gris.
+ * autour du cercle des teintes au lieu de traverser le gris. Au-delà de 100° d'écart (Golgi lilas ->
+ * granule ambré), le plus court chemin traverserait une teinte étrangère aux deux lieux (le rouge) :
+ * on interpole alors en OKLab, par un milieu désaturé.
  */
 export function lerpOklch(a, b, t) {
   let ha = a[2], hb = b[2];
@@ -60,6 +65,12 @@ export function lerpOklch(a, b, t) {
   let dh = hb - ha;
   if (dh > Math.PI) dh -= 2 * Math.PI;
   if (dh < -Math.PI) dh += 2 * Math.PI;
+  if (Math.abs(dh) > HUE_DETOUR_LIMIT && a[1] > 0.01 && b[1] > 0.01) {
+    const A = oklchToOklab(a), B = oklchToOklab(b);
+    const m = oklabToOklch([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]);
+    m[1] *= 1 - 0.75 * Math.sin(Math.PI * t); // milieu presque gris : aucune teinte étrangère ne se lit
+    return m;
+  }
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, ha + dh * t];
 }
 

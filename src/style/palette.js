@@ -40,6 +40,30 @@ export const PALETTE = Object.freeze({
   golgiMembrane: '#A89BD0',
   granuleMembrane: '#D9C27A',
   granuleCore: '#FFD27A',
+  // Facteurs et enzymes (§2.3 bis) : teintes imposées par la bibliothèque de molécules
+  eif: '#D48490',             // facteurs d'initiation (eIF)
+  eef1a: '#CCB987',           // eEF1A (amène l'ARNt chargé)
+  eef2: '#9179BB',            // eEF2 (translocation)
+  erf1: '#9E6D57',            // eRF1 (terminaison)
+  erf3: '#D1D486',            // eRF3 (GTPase de terminaison, partenaire d'eRF1)
+  srpReceptor: '#80AAD7',     // récepteur du SRP (membrane du RE)
+  aars: '#ADC1A9',            // aminoacyl-ARNt synthétases
+  pdi: '#8A6E97',             // protéine disulfure isomérase
+  signalPeptidase: '#C2673B', // signal peptidase
+  pc13: '#736DC3',            // prohormone convertases PC1/3 et PC2
+  cpe: '#D15264',             // carboxypeptidase E
+  spliceosome: '#BD4334',     // splicéosome
+  nxf1: '#BD4049',            // récepteur d'export NXF1
+  // Acides nucléiques, compléments (§2.2 bis)
+  intron: '#78A380',          // intron (excisé), vert de sauge éteint
+  cap: '#8E51B6',             // coiffe 5' (m7G) : perle plus grosse en tête de l'ARNm
+  rrna: '#B0540E',            // ARNr, repère du centre peptidyl-transférase (lueur)
+  ribosomeMarker: '#298084',  // repère de position d'un ribosome (RE rugueux, polysomes)
+  zinc: '#BFE6F0',            // ions zinc des hexamères (lueur)
+  // Compartiments, compléments (§2.6 bis)
+  plasmaMembrane: '#A79564',  // membrane plasmique
+  nucleoplasm: '#547B6D',     // nucléoplasme (voile de volume)
+  clathrin: '#8C9AA8',        // manteau de clathrine (décor)
   // Décor (§2.7, variante 09)
   crowd: '#48606C',     // teinte moyenne de la foule ; la teinte réelle suit le lieu (PLACES.*.crowd)
   particle: '#B8D8E0',  // neige marine
@@ -55,10 +79,11 @@ export const PALETTE = Object.freeze({
  *  - particle : neige marine
  */
 export const ROLE_CLASS = Object.freeze({
-  rnaPolII: 'shell', ribosome40S: 'shell', ribosome60S: 'shell', nuclearPore: 'shell', sec61: 'shell',
+  rnaPolII: 'shell', ribosome40S: 'shell', ribosome60S: 'shell', nuclearPore: 'shell', sec61: 'shell', spliceosome: 'shell',
   disulfide: 'glow', disulfideHalo: 'glow', granuleCore: 'glow',
   nuclearEnvelope: 'membrane', erMembrane: 'membrane', golgiMembrane: 'membrane', granuleMembrane: 'membrane',
   crowd: 'decor', particle: 'particle',
+  zinc: 'glow', rrna: 'glow', clathrin: 'decor', plasmaMembrane: 'membrane', nucleoplasm: 'membrane',
 });
 
 export const roleClass = (role) => ROLE_CLASS[role] ?? 'actor';

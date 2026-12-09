@@ -21,6 +21,16 @@
  *   style.quality                      { decorScale } réglé par la qualité adaptative (lecture seule)
  *   style.setHighlight(objet, valeur)  repère #FFD166 (§7.2) sur un objet et ses enfants : 0 rien,
  *                                      ~0,5 survol, 1 sélection (appelé par l'application, pas par les chapitres)
+ *   style.setPresence(objet, k)        fondu d'apparition (0..1) d'un objet et de ses enfants (application)
+ *
+ * Ajouts rétrocompatibles (revue 2) :
+ *   - Couleurs claires : le centre éclairé s'affiche à l'hex du rôle (clarté OKLab ajustée à teinte et
+ *     chroma constantes, sous le seuil du bloom), calculé dans le shader : vaut aussi pour les couleurs
+ *     par instance (instanceColors + setColorAt), sans réglage.
+ *   - Options dense et bilayer (ci-dessous) ; style.setPresence(objet, k).
+ *   - setHighlight : contour #FFD166 en espace écran (l'objet garde sa couleur). LIMITE : pas de repère
+ *     par instance ; sur un InstancedMesh, le contour entoure toutes les instances.
+ *   - Membranes (membraneGeometry) : bords de calotte fondus.
  *
  * Ajouts rétrocompatibles (décembre) :
  *   - createDecor({ views, avoid, foreground }) : foule placée dans le champ des plans (voir decor.js) ;
@@ -33,8 +43,10 @@
  *   machines rnaPolII ribosome40S ribosome60S trna srp sec61 nuclearPore
  *   insuline signalPeptide chainB cPeptide chainA disulfide disulfideHalo
  *   chimie   aaHydrophobic aaPolar aaBasic aaAcidic aaCysteine
- *   membranes nuclearEnvelope erMembrane golgiMembrane granuleMembrane granuleCore
- *   décor    crowd particle
+ *   membranes nuclearEnvelope erMembrane golgiMembrane granuleMembrane granuleCore plasmaMembrane nucleoplasm
+ *   facteurs eif eef1a eef2 erf1 erf3 aars pdi signalPeptidase pc13 cpe spliceosome nxf1 srpReceptor
+ *   repères  intron cap rrna (lueur) ribosomeMarker zinc (lueur)
+ *   décor    crowd particle clathrin (classe décor, couleur propre)
  *   Un rôle inconnu lève une erreur : ajouter d'abord la couleur dans palette.js (après palette_check.py).
  *
  * Options de material / mesh / instanced :
@@ -42,6 +54,12 @@
  *   instanceColors: true   couleur de base blanche : la couleur vient de setColorAt(i, style.color(…))
  *   opacity: nombre         remplace l'opacité de la classe (à éviter : la classe suit la direction)
  *   class: 'actor' | …      force la classe (ex. une perle de chaîne en 'glow' le temps d'un geste)
+ *   dense: true             objet compact (perles serrées, petites molécules) : opacité 0,92, liseré réduit, ombre propre
+ *                           marquée (wrap 0,25), écrit la profondeur
+ *   rimAlpha: nombre        opacité ajoutée par le liseré de Fresnel (défaut de la classe : 0,55, membranes
+ *                           0,24) ; ~0,1 pour une grande masse qu'on doit voir au travers (60S à l'interface)
+ *   bilayer: true           membranes : second liseré fin en retrait du contour (bicouche, §2.6) ;
+ *                           l'épaisseur vient de membraneGeometry({ offset }) (deux voiles parallèles)
  *
  * Classes et ordre de dessin (corrige le prototype où le décor masquait l'ARNm) :
  *   actor (0) → shell (1, ribosome, Pol II, pore, translocon : dessinés APRÈS ce qu'ils enveloppent)
@@ -64,7 +82,7 @@ import * as THREE from 'three';
 import { PALETTE, PLACES, UI_COLORS, roleClass } from './palette.js';
 import { CLASS_PARAMS, LIGHT_DIR, jellyMaterial, setMicroRelief } from './materials.js';
 import { AMBIENT_UNIFORMS, Ambience } from './ambience.js';
-import { blobGeometry, membraneGeometry, ringGeometry } from './shapes.js';
+import { blobGeometry, membraneGeometry, ringGeometry, warmShapes } from './shapes.js';
 import { createDecor } from './decor.js';
 
 export { Ambience } from './ambience.js';
@@ -72,6 +90,8 @@ export { PostPipeline, POST_09 } from './post.js';
 export { PALETTE, PLACES, PLACE_IDS, UI_COLORS } from './palette.js';
 
 const _gray = new THREE.Color();
+/** Réglages de l'option dense (opacité ~0,85, ombre propre plus marquée). */
+const DENSE = Object.freeze({ opacity: 0.92, wrap: 0.25, rim: 0.9, rimAlpha: 0.3 });
 
 function color(role, { emphasis = 'actor' } = {}) {
   const hex = PALETTE[role];
@@ -85,49 +105,34 @@ function color(role, { emphasis = 'actor' } = {}) {
   return c;
 }
 
-/** Luminance (linéaire) au-delà de laquelle l'intensité lumineuse d'un acteur est modérée. */
-const BRIGHT_LUM = 0.3;
-
-// Couleur très claire : toute la lumière (diffuse, transmise, liseré de Fresnel, bords MEB) est
-// multipliée par un même gain, ce qui garde la teinte de l'hex et les rapports du §3.1 (back reste 0,9)
-// tout en laissant la surface sous le seuil du bloom (§3.6). Le reflet spéculaire n'est pas touché.
-function compensateBrightness(m, c, cls) {
-  if (cls === 'membrane') return;
-  const lum = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
-  if (cls === 'glow') { // les lueurs passent le seuil exprès : modération plus douce (cœur du granule)
-    const g = Math.min(1, Math.pow(0.45 / Math.max(lum, 1e-3), 0.8));
-    m.uniforms.uCore.value *= g;
-    m.uniforms.uBack.value *= Math.max(g, 0.6);
-    m.uniforms.uRim.value *= Math.max(g, 0.7);
-    return;
-  }
-  m.uniforms.uGain.value = Math.min(1, Math.pow(BRIGHT_LUM / Math.max(lum, 1e-3), 0.85));
-}
-
-function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced } = {}) {
+function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rimAlpha } = {}) {
   if (!PALETTE[role]) throw new Error(`style : rôle inconnu « ${role} »`);
   const cls = forced ?? roleClass(role);
   const p = CLASS_PARAMS[cls];
   if (!p) throw new Error(`style : classe inconnue « ${cls} »`);
-  const m = jellyMaterial({ ...p, opacity: opacity ?? p.opacity });
-  if (cls === 'decor' || cls === 'particle') {
+  // dense : objet compact et opaque (perles d'une chaîne, petites molécules serrées) : ombrage lisible
+  // (presque opaque : les perles et tubes serrés ne s'additionnent pas ; liseré plus discret, sinon il
+  // domine sur un objet fin et éclaircit tout l'assemblage)
+  const q = dense ? { ...p, opacity: DENSE.opacity, wrap: DENSE.wrap, rim: DENSE.rim, rimAlpha: DENSE.rimAlpha, back: Math.max(0.5, p.back * 0.7) } : p;
+  const m = jellyMaterial({ ...q, opacity: opacity ?? q.opacity, rimAlpha: rimAlpha ?? q.rimAlpha, bilayer: bilayer && cls === 'membrane' });
+  if (role === 'crowd' || role === 'particle') {
     // teinte partagée avec l'ambiance : la foule change de couleur avec le lieu
     m.uniforms.uColor = cls === 'decor' ? AMBIENT_UNIFORMS.crowdTint : AMBIENT_UNIFORMS.particleTint;
   } else if (!instanceColors) {
-    const c = color(role, { emphasis });
-    m.uniforms.uColor.value.copy(c);
-    // Couleurs très claires (ARNm ivoire, SRP, peptide C, chaîne A…) : la lumière diffuse et
-    // transmise est ramenée à celle d'une couleur de luminance BRIGHT_LUM, pour que la surface reste
-    // sous le seuil du bloom (§3.6) et garde sa teinte après ACES. Le liseré est intact.
-    compensateBrightness(m, c, cls);
+    // Couleurs claires : la compensation (centre éclairé à l'hex, sous le seuil du bloom, chroma gardée)
+    // est faite dans le shader (materials.js), donc aussi pour les couleurs par instance.
+    m.uniforms.uColor.value.copy(color(role, { emphasis }));
   }
+  if (dense) m.depthWrite = true;
   m.name = `style:${role}`;
-  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order };
+  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense };
   return m;
 }
 
 function mesh(geometry, role, options) {
   const m = new THREE.Mesh(geometry, material(role, options));
+  // calotte de membrane : bords fondus (attribut edgeFade de membraneGeometry)
+  if (geometry.getAttribute?.('edgeFade')) { m.material.defines.USE_EDGE_FADE = ''; m.material.needsUpdate = true; }
   m.renderOrder = m.material.userData.order;
   m.userData.role = role;
   return m;
@@ -163,12 +168,29 @@ export const style = {
       if (u && o.material.userData?.styleClass !== 'membrane') u.value = amount;
     });
   },
+  /**
+   * Présence (0..1) d'un objet et de ses enfants : fondu d'apparition ou de disparition (raccord sans
+   * voile entre deux chapitres). Appelé par l'application ; sous 0,5 l'objet n'écrit plus la profondeur
+   * et ne reçoit plus de liseré. À 0, il est masqué.
+   */
+  setPresence(object, k = 1) {
+    object?.traverse?.((o) => {
+      const u = o.material?.uniforms?.uFade;
+      if (u) {
+        u.value = k;
+        o.material.depthWrite = k >= 0.5;
+      }
+      if (o.isMesh) o.visible = k > 0.002;
+    });
+  },
   shapes: { blobGeometry, membraneGeometry, ringGeometry },
   /** Réservé au moteur (qualité adaptative, §6.2). */
   _setQuality({ decorScale, microRelief }) {
     if (decorScale !== undefined) style.quality.decorScale = decorScale;
     if (microRelief !== undefined) setMicroRelief(microRelief);
   },
+  /** Réservé à l'application : prépare les formes courantes au chargement (pas d'à-coup plus tard). */
+  _warm: () => warmShapes(),
   /** Réservé au moteur : crée l'ambiance (fond + brouillard) dans une scène. */
   _createAmbience: (scene) => new Ambience(scene),
 };

@@ -29,11 +29,13 @@ const KINDS = [
  * @param {number[]} [o.center=[0,0,0]]   centre de la scène
  * @param {number} [o.crowd=110]          nombre de molécules de foule
  * @param {number} [o.particles=650]      nombre de particules
- * @param {Array<object>} [o.views]       plans du chapitre : { position, target, fov?, aspect?, framing? }.
+ * @param {Array<object>} [o.views]       plans du chapitre : { position, target, fov?, aspect?, framing?, radius? }.
  *   Recommandé. La foule est placée DANS le champ de ces plans (comme le prototype) : la plupart
  *   entre 9 et 25 unités de la caméra, quelques molécules très floues de premier plan sur les bords,
  *   l'axe de visée dégagé jusqu'à ~13 unités et la neige marine hors de la tranche nette.
  *   framing = { x, y } : position écran de la cible (CameraRig.framing), pour viser l'image réelle.
+ *   radius : rayon de la cible (défaut 2) ; rien ne se place dans le cône caméra -> cible.
+ *   Hors premier plan, aucune molécule à moins de 10 unités d'une caméra dans son champ.
  * @param {Array<object>} [o.avoid]       volumes à laisser libres : { center: [x,y,z], radius }
  * @param {number} [o.foreground=4]       molécules de premier plan (avec views)
  * @param {number[]} [o.crowdRadius=[10, 42]] sans views : rayons min et max de la foule autour du centre
@@ -80,7 +82,12 @@ export function createDecor(style, {
     const fr = v.framing ?? { x: 0, y: 0 };
     // décalage latéral de la caméra réelle (voir CameraRig : cadrage par translation)
     const shiftX = fr.x * focusD * tv * aspect, shiftY = fr.y * focusD * tv;
-    return { cam, fwd, right, up, tv, aspect, focusD, shiftX, shiftY };
+    // caméra réelle (décalée par le cadrage) et axe de visée vers la cible
+    const real = cam.clone().addScaledVector(right, -shiftX).addScaledVector(up, -shiftY);
+    const axis = tgt.clone().sub(real);
+    const axisLen = axis.length();
+    axis.normalize();
+    return { cam, fwd, right, up, tv, aspect, focusD, shiftX, shiftY, real, axis, axisLen, radius: v.radius ?? 2 };
   });
   /** Point à la profondeur d, aux coordonnées écran (x, y) de l'image réelle du plan v. */
   const atScreen = (v, d, x, y) => v.cam.clone().addScaledVector(v.fwd, d)
@@ -99,6 +106,26 @@ export function createDecor(style, {
     const fx = (v.shiftX / (v.focusD * v.tv * v.aspect)), fy = v.shiftY / (v.focusD * v.tv);
     return Math.abs(s.x - fx) < 0.42 + margin / s.d && Math.abs(s.y - fy) < 0.5 + margin / s.d;
   });
+  // Cône de visée : la silhouette de la cible vue de la caméra réelle, plus une marge.
+  const inSightCone = (p, margin) => V.some((v) => {
+    const rel = p.clone().sub(v.real);
+    const t = rel.dot(v.axis);
+    if (t <= 0.3 || t > v.axisLen + v.radius) return false;
+    const lat = rel.addScaledVector(v.axis, -t).length();
+    return lat < (v.radius * 1.3 * t) / v.axisLen + margin;
+  });
+  // Trop près d'une caméra et dans son champ (< 10 unités : masse floue de premier plan).
+  const tooNearAView = (p, extent) => V.some((v) => {
+    const s = toScreen(v, p);
+    const m = extent / Math.max(s.d, 0.5);
+    return s.d > 0 && s.d < 10 && Math.abs(s.x) < 1.05 + m / (v.tv * v.aspect) && Math.abs(s.y) < 1.05 + m / v.tv;
+  });
+  // Jamais dans la tranche nette d'un plan (± 2,5 unités autour de la cible) : une molécule de décor nette
+  // montre ses facettes et vole l'attention à l'acteur.
+  const inSharpSliceOf = (p, extent) => V.some((v) => {
+    const s = toScreen(v, p);
+    return Math.abs(s.d - v.focusD) < 2.5 + extent * 0.5 && Math.abs(s.x) < 1.15 && Math.abs(s.y) < 1.15;
+  });
   const nearest = (p) => (V.length ? Math.min(1e3, ...V.map((v) => toScreen(v, p).d).filter((d) => d > 0)) : p.distanceTo(C));
 
   const crowdPos = (globalIndex, fg, extent) => {
@@ -116,7 +143,9 @@ export function createDecor(style, {
         const d = R.next() < 0.72 ? 9 + 16 * Math.pow(R.next(), 1.15) : R.range(25, 44);
         pos = atScreen(v, d, R.range(-1.15, 1.15), R.range(-1.1, 1.1));
       }
-      if (!tooClose(pos, extent + (fg ? 0.8 : 0.4)) && !blocksAView(pos, extent + 0.4)) return pos;
+      if (tooClose(pos, extent + (fg ? 0.8 : 0.4)) || blocksAView(pos, extent + 0.4) || inSightCone(pos, extent + 0.5)) continue;
+      if (!fg && (tooNearAView(pos, extent) || inSharpSliceOf(pos, extent))) continue;
+      return pos;
     }
     // aucune place valide : au fond, derrière tout
     return atScreen(v, R.range(28, 40), R.range(-1, 1), R.range(-1, 1));
@@ -144,11 +173,21 @@ export function createDecor(style, {
     for (const it of items) it.near = nearest(it.pos);
     items.sort((a, b) => a.near - b.near);
     const mesh = style.instanced(kind.geo(), 'crowd', count, { instanceColors: true });
+    // Variations autour de la teinte du lieu : surtout en clarté (rapport de luminance des couleurs
+    // CROWD_09), avec 15 % seulement de leur écart de teinte. Sinon, sur un lieu chaud (granule), les
+    // rapports par canal faits pour la foule bleutée de 09 donnent une foule multicolore.
     const mean = new THREE.Color(style.palette.crowd);
+    const lumOf = (c) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
     const col = new THREE.Color();
     items.forEach((it, i) => {
       col.set(CROWD_09[it.color]);
-      col.setRGB(col.r / mean.r * it.shade, col.g / mean.g * it.shade, col.b / mean.b * it.shade);
+      const k = (lumOf(col) / lumOf(mean)) * it.shade;
+      const hue = 0.15;
+      col.setRGB(
+        it.shade * (hue * col.r / mean.r + (1 - hue) * k / it.shade),
+        it.shade * (hue * col.g / mean.g + (1 - hue) * k / it.shade),
+        it.shade * (hue * col.b / mean.b + (1 - hue) * k / it.shade),
+      );
       mesh.setColorAt(i, col);
     });
     mesh.instanceColor.needsUpdate = true;

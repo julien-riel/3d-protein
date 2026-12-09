@@ -50,9 +50,12 @@ function start() {
   }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine.stop(); showFallback(); });
 
+  style._warm();
   const rig = new CameraRig(engine.camera, canvas, { reducedMotion: reduced });
   const picking = new Picking(engine.camera, canvas);
-  const veilOptions = (r) => (r ? { veilIn: 0.2, veilOut: 0.1, placeBlend: 0.2 } : { veilIn: 0.8, veilOut: 0.5, placeBlend: 1.8 });
+  // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
+  // mouvement de caméra) ; mouvement réduit : voile court à chaque frontière, aucun mouvement.
+  const veilOptions = (r) => (r ? { veilIn: 0.2, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 0.8, veilOut: 0.5, placeBlend: 1.8, overlap: 5.5 });
   const timeline = new Timeline(CHAPTERS, veilOptions(reduced));
 
   // Contexte donné aux chapitres (voir src/chapters/index.js).
@@ -60,6 +63,8 @@ function start() {
     root: engine.root, style, camera: rig, picking,
     motion: reduced ? 0 : 1, reducedMotion: reduced,
   };
+  // chapitre sortant d'un raccord sans voile : ses poses de caméra ne sont qu'enregistrées (départ du raccord)
+  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing } });
 
   // Interface
   const transport = createTransport({ timeline, chapters: CHAPTERS });
@@ -72,7 +77,9 @@ function start() {
     highlight(hovered.filter((o) => !selected.includes(o)), 0.5);
     engine.invalidate();
   }
+  let selectedKey = null;
   function setSelected(key) {
+    selectedKey = key;
     highlight(selected, 0);
     selected = key ? picking.objectsFor(key) : [];
     highlight(hovered, 0.5);
@@ -98,8 +105,10 @@ function start() {
   $('resume-btn').addEventListener('click', () => rig.resume());
   rig.onMode((m) => { resume.hidden = m !== 'free'; });
 
-  picking.on('hover', (h) => { info.hover(h); setHovered(h?.key ?? null); });
-  picking.on('select', (s) => (s ? openInfo(s.key, picking.roleOf(s.key)) : info.close()));
+  // l'info-bulle ne propose pas d'ouvrir la fiche déjà ouverte
+  picking.on('hover', (h) => { info.hover(h && info.isOpen && selectedKey === h.key ? null : h); setHovered(h?.key ?? null); });
+  // un clic ouvre la fiche : l'info-bulle « Cliquez pour en savoir plus » disparaît aussitôt
+  picking.on('select', (s) => { info.hover(null); if (s) openInfo(s.key, picking.roleOf(s.key)); else info.close(); });
 
   // La colonne : quand une fiche est ouverte, le chapitre se replie (« Aller plus loin », « Dans la scène »)
   // et un fondu en bas signale le texte qui dépasse.
@@ -116,19 +125,44 @@ function start() {
   }
   chapterEl.addEventListener('scroll', refreshColumn, { passive: true });
   $('info').addEventListener('scroll', refreshColumn, { passive: true });
-  for (const d of [$('chapter-more'), $('scene-items'), $('info-more')]) d.addEventListener('toggle', refreshColumn);
+  for (const d of [$('chapter-more'), $('scene-items'), $('info-more')]) {
+    d.addEventListener('toggle', () => {
+      refreshColumn();
+      // texte déplié : on remonte son titre en haut du panneau, pour que le plus de texte possible sorte du
+      // fondu du bas (le fondu ne reste que s'il y a encore à lire, et disparaît en fin de défilement)
+      if (d.open) requestAnimationFrame(() => {
+        const box = d.closest('.chapter, .info');
+        if (!box) return;
+        const top = d.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8;
+        box.scrollTo({ top: Math.min(top, box.scrollHeight - box.clientHeight), behavior: reduced ? 'auto' : 'smooth' });
+      });
+    });
+  }
 
   timeline.on('chapter', () => { chapterPanel.render(); refreshColumn(); });
-  timeline.on('exit', () => {
-    setHovered(null);
-    setSelected(null);
-    picking.clear();
-    info.close();
-    info.hover(null);
-    // sécurité : rien ne doit survivre à un chapitre
-    for (const child of [...engine.root.children]) engine.root.remove(child);
+  // Chaque objet posé dans la scène par un chapitre porte sa portée (rang du chapitre) : pendant un raccord
+  // sans voile, deux chapitres sont en scène et chacun ne retire que ce qui lui appartient.
+  let rootBefore = null;
+  timeline.on('beforeenter', (i) => { rootBefore = new Set(engine.root.children); picking.scope = i; });
+  timeline.on('enter', (i) => {
+    for (const o of engine.root.children) if (!rootBefore?.has(o)) o.userData.chapterScope = i;
+    rootBefore = null;
+    picking.scope = null;
+    chapterPanel.setItems(picking.items());
+    refreshColumn();
   });
-  timeline.on('enter', () => { chapterPanel.setItems(picking.items()); refreshColumn(); });
+  timeline.on('exit', (i) => {
+    const mine = (o) => picking.scopeOf(o) === i;
+    if (hovered.some(mine)) setHovered(null);
+    if (selected.some(mine) || !timeline.live.length) { setSelected(null); info.close(); }
+    info.hover(null);
+    picking.clear(i);
+    // sécurité : rien de ce chapitre ne doit lui survivre (ni rien du tout si plus aucun n'est en scène)
+    for (const child of [...engine.root.children]) {
+      if (!timeline.live.length || child.userData.chapterScope === i) engine.root.remove(child);
+    }
+    chapterPanel.setItems(picking.items());
+  });
   timeline.on('play', (p) => { if (p) motionNote.hidden = true; });
 
   onLangChange(() => {
@@ -167,7 +201,17 @@ function start() {
     refreshColumn();
     engine.invalidate();
   }
-  window.addEventListener('resize', updateLayout);
+  // Après un redimensionnement (stable 250 ms), les chapitres recalculent plans et décor pour l'image réelle.
+  let relayoutTimer = 0;
+  window.addEventListener('resize', () => {
+    updateLayout();
+    clearTimeout(relayoutTimer);
+    relayoutTimer = setTimeout(() => {
+      for (const i of timeline.live) CHAPTERS[i].relayout?.(i === timeline.index ? ctx : ctx.outgoing);
+      needsSync = true;
+      engine.invalidate();
+    }, 250);
+  });
 
   function applyMotion(r) {
     reduced = r;
@@ -179,6 +223,19 @@ function start() {
   }
   motionQuery.addEventListener('change', (e) => applyMotion(e.matches));
 
+  // Raccord sans voile : fondu des objets de chaque chapitre selon sa présence, et mouvement de caméra.
+  function applyPresence(present) {
+    const by = new Map(present.map((p) => [p.index, p.presence]));
+    for (const o of engine.root.children) {
+      const i = o.userData.chapterScope;
+      if (i === undefined) continue;
+      const k = by.get(i) ?? 1;
+      if (o.userData.presence !== k) { style.setPresence(o, k); o.userData.presence = k; }
+    }
+    const cur = present[present.length - 1];
+    rig.setBridge(present.length > 1 ? { elapsed: cur.elapsed, window: timeline.options.overlap } : null);
+  }
+
   // Boucle : l'image est une fonction du temps de la ligne de temps (sauf caméra libre).
   let needsSync = true;
   let lastSynced = -1;
@@ -186,6 +243,7 @@ function start() {
     if (!transport.scrubbing) timeline.tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
       timeline.sync(ctx);
+      applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       engine.veil = timeline.veilAt(timeline.time);
       engine.grainTime = reduced ? 0 : timeline.time;
@@ -193,6 +251,9 @@ function start() {
       needsSync = false;
       engine.invalidate();
     }
+    // le chapitre suivant construit ses géométries à l'avance, par tranches de 3 ms (pas d'à-coup à l'entrée)
+    const nx = timeline.index + 1;
+    if (nx < CHAPTERS.length && timeline.time > timeline.starts[nx] - 8) CHAPTERS[nx].prepare?.(ctx, 3);
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
     picking.update();

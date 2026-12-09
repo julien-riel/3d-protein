@@ -112,8 +112,8 @@ ou lisse est donc obligatoire.
 ### 2.6 Membranes et compartiments
 
 Les membranes sont des voiles translucides (bicouche suggérée par deux liserés parallèles). On les
-identifie par leur forme et leur position, pas par une teinte vive. Opacité de 0,15 à 0,3, liseré plus
-clair.
+identifie par leur forme et leur position, pas par une teinte vive. Opacité de 0,12 à 0,3, liseré plus
+clair (0,13 dans le site : au-delà, un grand voile grise le fond du lieu ; bords de calotte fondus).
 
 | Rôle | Hex (teinte de la membrane) |
 |---|---|
@@ -146,6 +146,56 @@ Toute nouvelle couleur doit repasser ce test.
 | U / SRP ; ARNm / SRP ; 60S / SRP | Traduction | Forme unique du SRP (bâtonnet coudé), étiquette à son arrivée |
 | U / peptide C ; 60S / peptide C | Traduction | Le peptide C est montré coloré surtout dans le RE et le Golgi ; pendant la traduction, il porte une étiquette |
 | ARNt / peptide signal | Traduction | Forme en L contre chapelet ; le peptide signal porte une étiquette quand il émerge |
+
+### 2.9 Rôles ajoutés pour la bibliothèque de molécules
+
+Teintes imposées par la bibliothèque (`src/molecules/`) ou choisies ici pour maximiser la distance
+OKLab minimale (vision normale, protanopie, deutéranopie) aux rôles qui partagent l'écran.
+Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
+
+| Rôle (clé) | Hex | Origine | Remarque |
+|---|---|---|---|
+| Facteurs d'initiation eIF (`eif`) | `#D48490` | imposée | |
+| eEF1A (`eef1a`) | `#CCB987` | imposée | |
+| eEF2 (`eef2`) | `#9179BB` | choisie | Lilas grisé, entre 40S et ARNt |
+| eRF1 (`erf1`) | `#9E6D57` | imposée | |
+| eRF3 (`erf3`) | `#D1D486` | choisie | Paille claire ; toujours collé à eRF1 |
+| Récepteur du SRP (`srpReceptor`) | `#80AAD7` | choisie | Bleu doux, dans la membrane du RE à côté du translocon |
+| Aminoacyl-ARNt synthétase (`aars`) | `#ADC1A9` | imposée | |
+| PDI (`pdi`) | `#8A6E97` | imposée | |
+| Signal peptidase (`signalPeptidase`) | `#C2673B` | imposée | |
+| PC1/3 et PC2 (`pc13`) | `#736DC3` | imposée | |
+| Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |
+| Splicéosome (`spliceosome`) | `#BD4334` | choisie | Brique ; seule masse chaude du noyau |
+| NXF1 (`nxf1`) | `#BD4049` | choisie | Rouge brique ; n'apparaît qu'au pore |
+| Intron (`intron`) | `#78A380` | choisie | Sauge éteinte : segment retiré, jamais saturé |
+| Coiffe 5′ (`cap`) | `#8E51B6` | choisie | Perle plus grosse en tête de l'ARNm (§2.2) |
+| ARNr, repère du centre peptidyl-transférase (`rrna`, lueur) | `#B0540E` | choisie | Petit point lumineux dans la 60S |
+| Repère de ribosome (`ribosomeMarker`) | `#298084` | choisie | Sarcelle sombre (polysomes, RE rugueux vus de loin) |
+| Zinc (`zinc`, lueur) | `#BFE6F0` | imposée | |
+| Clathrine (`clathrin`, décor) | `#8C9AA8` | imposée | Classe décor mais couleur propre (pas la teinte du lieu) |
+| Membrane plasmique (`plasmaMembrane`, membrane) | `#A79564` | choisie | Voile kaki clair |
+| Nucléoplasme (`nucleoplasm`, membrane) | `#547B6D` | choisie | Voile de volume, très transparent |
+
+Paires faibles (< 0,09) ajoutées par ces rôles, avec leur second indice. Les paires entre teintes imposées
+(`eef1a` / `aars`, `erf1` / `signalPeptidase`, `cpe` / `signalPeptidase`, `pdi` / `pc13`,
+`clathrin` / peptide signal, `clathrin` / Golgi) sont signalées à la bibliothèque : elles reposent sur la
+forme et l'étiquette.
+
+| Paire | Lieu | Compensation |
+|---|---|---|
+| `eef1a` / `aars` ; `eef1a` / 60S ; `aars` / 60S ; `aars` / RE | Traduction | Jamais ensemble au premier plan ; étiquette à l'arrivée ; taille (facteur ≪ ribosome) |
+| `eef2` / 40S ; `eef2` / ARNt ; `eef2` / coiffe | Traduction | Forme (facteur globulaire contre ARNt en L, perle de coiffe) et position (site A) |
+| `erf1` / ARNt ; `erf1` / `rrna` ; `erf1` / `signalPeptidase` | Traduction, terminaison | Forme en ARNt « mimé » mais sans acide aminé ; `rrna` est une lueur ponctuelle |
+| `eif` / peptide signal ; `eif` / membrane plasmique ; `eif` / `aars` | Traduction | Les eIF quittent la scène avant l'émergence du peptide signal |
+| `ribosomeMarker` / ARNt ; `ribosomeMarker` / eIF | Traduction | Repère vu de loin seulement, jamais au foyer |
+| `erf3` / A ; / chaîne A ; / `eef1a` ; / `aars` ; / 60S | Traduction, terminaison | Toujours lié à eRF1 au site A ; étiquette |
+| `srpReceptor` / RE ; / 40S ; / C ; / peptide C ; / peptide signal | Ciblage vers le RE | Position (enchâssé dans la membrane du RE), forme ; étiquette à l'arrimage du SRP |
+| coiffe / brin codant ; coiffe / Pol II | Noyau | Perle isolée en tête du fil ivoire |
+| nucléoplasme / brin codant ; nucléoplasme / splicéosome | Noyau | Le nucléoplasme est un voile (opacité < 0,15), jamais un objet |
+| membrane plasmique / G ; / peptide signal ; / signal peptidase ; / `cpe` | Traduction, sécrétion | Membrane : voile translucide, position (bord de cellule) |
+| `cpe` / `signalPeptidase` ; `pdi` / `pc13` ; `pdi` / `cpe` | Maturation | Lieux différents (RE contre granule), étiquette |
+| pont S-S / zinc | Granule | Bâtonnet court contre ion ponctuel |
 
 ---
 

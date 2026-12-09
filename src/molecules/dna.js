@@ -25,7 +25,9 @@
  *
  * Conventions (docs/SCIENCE.md §6 n° 5, AGENTS.md) :
  *   - brin codant : 5' en s = 0, 3' au bout ; brin matrice antiparallèle (3' en s = 0) ;
- *   - le brin matrice est le plus épais (×1,3) et légèrement lumineux (rôle dnaTemplate) ;
+ *   - un tube continu par brin ; le brin matrice est le plus épais (×1,3) et légèrement lumineux (rôle
+ *     dnaTemplate), le codant mat ; l'extrémité 5′ de chaque brin est légèrement renflée ;
+ *   - bulle : brins ouverts souples (écart bombé, ondulation), un reste d'enroulement ;
  *   - hélice droite : (n, b, t) est direct et l'angle croît avec s ;
  *   - appariement A–T / G–C calculé par complement() de src/data/genetic-code.js ;
  *   - purines (A, G) perles longues, pyrimidines (C, T) ≈ 0,7 × (DIRECTION-ARTISTIQUE §2.2).
@@ -34,9 +36,10 @@
 import * as THREE from 'three';
 import { complement, isDna } from '../data/genetic-code.js';
 import { DNA, PYRIMIDINE_RATIO } from './scale.js';
-import { BASE_ROLE } from './roles.js';
-import { Path, straightPath, frameAt, newFrame, setInstance, hideInstance, disposeObject, bodyDrift, smooth01, sharedGeometry } from './util.js';
+import { BASE_ROLE, instanceColor, DENSE } from './roles.js';
+import { Path, straightPath, frameAt, newFrame, setInstance, disposeObject, bodyDrift, smooth01, sharedGeometry, TubeStrip } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
+import { noise1 } from '../core/rng.js';
 
 const PURINES = new Set(['A', 'G']);
 const TEMPLATE_THICKNESS = 1.3;
@@ -77,9 +80,12 @@ export function backbonePoint(path, i, strand, state = {}, opts = {}, out = new 
     // bulle : les brins se séparent de part et d'autre de l'axe et cessent de s'enrouler
     const dir = _dir.copy(state.bubbleDirection ? _tmp.set(...state.bubbleDirection) : frame.b);
     dir.addScaledVector(frame.t, -dir.dot(frame.t)).normalize();
+    const side = _tmp.crossVectors(frame.t, dir);
     const sign = strand === 'coding' ? 1 : -1;
-    const open = _open.copy(frame.p).addScaledVector(dir, sign * radius * 2.6);
-    out.lerp(open, w);
+    // brins ouverts souples : écart bombé selon le profil, légère ondulation (pas des rails droits)
+    const wave = Math.sin(i * 0.55 + (strand === 'coding' ? 0 : 1.9)) * 0.45 + noise1(i * 0.3, strand === 'coding' ? 11 : 23) * 0.35;
+    const open = _open.copy(frame.p).addScaledVector(dir, sign * radius * (1.5 + 1.3 * w)).addScaledVector(side, radius * wave * w);
+    out.lerp(open, w * 0.92); // reste un peu d'enroulement
   }
   return out;
 }
@@ -90,14 +96,6 @@ const _open = new THREE.Vector3();
 
 /** Sens 5'→3' d'un brin par rapport au chemin : +1 (codant) ou −1 (matrice, antiparallèle). */
 export const strandDirection = (strand) => (strand === 'coding' ? 1 : -1);
-
-function backboneSegmentGeometry(radius) {
-  // segment de ruban légèrement effilé : plus large côté 5', indice visuel du sens du brin
-  const g = new THREE.CylinderGeometry(radius * 0.8, radius * 1.15, 1, 10, 1, false);
-  g.scale(1, 1, 0.55); // aplati : lecture de ruban
-  g.translate(0, 0.5, 0);
-  return g;
-}
 
 export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, seed = 5 } = {}) {
   const layout = dnaLayout(sequence);
@@ -110,23 +108,29 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
   const body = new THREE.Group();
   group.add(body);
 
-  // Squelettes : un segment par pas, matrice plus épais (×1,3).
-  const segR = DNA.radius * 0.17;
-  const segCoding = sharedGeometry('dna:seg', () => backboneSegmentGeometry(segR));
-  const coding = style.instanced(segCoding, 'dnaCoding', Math.max(1, n - 1));
-  const template = style.instanced(segCoding, 'dnaTemplate', Math.max(1, n - 1));
+  // Squelettes : un tube continu et bosselé par brin ; matrice plus épaisse (×1,3) et lumineuse (§2.2).
+  const segR = DNA.radius * 0.19;
+  const codingTube = new TubeStrip(n, { radial: 9, sub: 4, bump: 0.14, seed: seed + 1 });
+  const templateTube = new TubeStrip(n, { radial: 9, sub: 4, bump: 0.14, seed: seed + 2 });
+  const coding = style.mesh(codingTube.geometry, 'dnaCoding');
+  const template = style.mesh(templateTube.geometry, 'dnaTemplate');
+  coding.frustumCulled = template.frustumCulled = false;
   coding.name = 'dna:coding';
   template.name = 'dna:template';
+  const cPts = Array.from({ length: n }, () => new THREE.Vector3());
+  const tPts = Array.from({ length: n }, () => new THREE.Vector3());
+  // extrémité 5′ légèrement renflée (groupement phosphate) : sens du brin lisible
+  const end5 = (u, i5) => 1 + 0.35 * smooth01(1 - Math.abs(u - i5) / 1.2);
 
   // Bases : perles allongées le long de la paire, couleur par base.
   const baseGeo = sharedGeometry('dna:base', () => blobGeometry({ detail: 2, seed: 9, radii: [0.5, 0.5, 0.5], bumps: [{ freq: 2.4, amp: 0.08 }] }));
-  const bases = style.instanced(baseGeo, 'baseA', 2 * n, { instanceColors: true });
+  const bases = style.instanced(baseGeo, 'baseA', 2 * n, { instanceColors: true, ...DENSE });
   bases.name = 'dna:bases';
   const baseKeys = [];
   for (let i = 0; i < n; i++) {
     const cb = layout.coding[i], tb = layout.template[i];
-    bases.setColorAt(2 * i, style.color(BASE_ROLE[cb]));
-    bases.setColorAt(2 * i + 1, style.color(BASE_ROLE[tb]));
+    bases.setColorAt(2 * i, instanceColor(style, BASE_ROLE[cb]));
+    bases.setColorAt(2 * i + 1, instanceColor(style, BASE_ROLE[tb]));
     baseKeys.push(`molecules.items.base${cb}`, `molecules.items.base${tb}`);
   }
   bases.instanceColor.needsUpdate = true;
@@ -138,20 +142,13 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
   const baseLen = (b) => (PURINES.has(b) ? purineLen : purineLen * PYRIMIDINE_RATIO);
   const baseThick = DNA.radius * 0.36;
 
-  const pa = new THREE.Vector3(), pb = new THREE.Vector3(), qa = new THREE.Vector3(), qb = new THREE.Vector3();
+  const pa = new THREE.Vector3(), qa = new THREE.Vector3();
   const d = new THREE.Vector3(), c = new THREE.Vector3(), sc = new THREE.Vector3();
   const q = new THREE.Quaternion();
   const Y = new THREE.Vector3(0, 1, 0);
   const fr = newFrame();
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   const cur = { state: {} };
-
-  function placeSegment(mesh, k, a, b, thick) {
-    d.subVectors(b, a);
-    const len = d.length();
-    q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
-    setInstance(mesh, k, a, q, sc.set(thick, len, thick));
-  }
 
   function update(state = {}) {
     cur.state = state;
@@ -161,13 +158,8 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
     for (let i = 0; i < n; i++) {
       backbonePoint(P, i, 'coding', state, opts, pa, fr);
       backbonePoint(P, i, 'template', state, opts, qa, fr);
-      if (i + 1 < n) {
-        backbonePoint(P, i + 1, 'coding', state, opts, pb, fr);
-        backbonePoint(P, i + 1, 'template', state, opts, qb, fr);
-        // brin codant 5'→3' dans le sens du chemin ; matrice 5'→3' en sens inverse (côté large = 5')
-        placeSegment(coding, i, pa, pb, 1);
-        placeSegment(template, i, qb, qa, TEMPLATE_THICKNESS);
-      }
+      cPts[i].copy(pa);
+      tPts[i].copy(qa);
       // paire de bases : chaque base part de son squelette vers l'autre
       d.subVectors(qa, pa).normalize();
       q.setFromUnitVectors(Y, d);
@@ -177,9 +169,9 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
       c.copy(qa).addScaledVector(d, -(gap + lt / 2));
       setInstance(bases, 2 * i + 1, c, q, sc.set(baseThick, lt, baseThick));
     }
-    if (n === 1) { hideInstance(coding, 0); hideInstance(template, 0); }
-    coding.instanceMatrix.needsUpdate = true;
-    template.instanceMatrix.needsUpdate = true;
+    // brin codant : 5′ en i = 0 ; brin matrice : 5′ en i = n − 1 (antiparallèle)
+    codingTube.update(cPts, n, (u) => segR * end5(u, 0));
+    templateTube.update(tPts, n, (u) => segR * TEMPLATE_THICKNESS * end5(u, n - 1));
     bases.instanceMatrix.needsUpdate = true;
   }
 

@@ -124,6 +124,21 @@ export const DNA = Object.freeze({
 });
 
 /**
+ * Dessin de la cellule β (membranes.js, createBetaCell) : pores en tores de rayon
+ * poreOfNucleus × rayon du noyau (tube relatif poreTube), ribosomes en icosaèdres de rayon ribosomeOfCell ×
+ * rayon de la cellule. Grossis pour rester visibles : SCALE_CHEATS « betaCellDetails » en donne les facteurs.
+ */
+export const BETA_CELL_DRAW = Object.freeze({ poreOfNucleus: 0.035, poreTube: 0.45, poreCount: 70, ribosomeOfCell: 0.0075, ribosomeCount: 700 });
+/** Particules de proinsuline dessinées dans un granule immature (membranes.js, createGranule). */
+export const GRANULE_PARTICLES = 220;
+/** Rayon d'un ion zinc dessiné (nm) : insulin-mature.js. */
+export const ZINC_RADIUS_NM = 0.28;
+
+const round1 = (x) => Math.round(x * 10) / 10;
+const SIGNAL_AA = 24; // longueur du peptide signal : vérifiée contre src/data/insulin.js (PRO_OFFSET) par les tests
+const tunnelRange = fact('exitTunnelCapacity').range;
+
+/**
  * Tricheries d'échelle délibérées, pour le panneau « simplifications assumées ».
  * Chaque entrée : id ; key (texte i18n, molecules.cheat.<id>) ; params (valeurs insérées dans le texte).
  */
@@ -134,16 +149,28 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'abcSitesOneCodon', params: { codon: Math.round(3 * NT_SPACING_NM * 10) / 10 } },
   { id: 'grooves', params: {} },
   { id: 'bubbleWidth', params: {} },
+  { id: 'rnaDnaHybrid', params: { bp: fact('rnaDnaHybridLength').range[1], nt: NT_SPACING_NM } },
   { id: 'ribosomeRatchet', params: {} },
-  { id: 'exitTunnel', params: {} },
+  { id: 'smallSubunitStylized', params: {} },
+  { id: 'tunnelShortened', params: { capacity: Math.round((tunnelRange[0] + tunnelRange[1]) / 2), signal: SIGNAL_AA, min: SIGNAL_AA + tunnelRange[0], max: SIGNAL_AA + tunnelRange[1] } },
+  { id: 'noPolysome', params: {} },
+  { id: 'trnaEqualArms', params: {} },
   { id: 'factorsStylized', params: {} },
   { id: 'intronsShortened', params: {} },
   { id: 'lariatBranchPoint', params: {} },
-  { id: 'polyAShortened', params: { real: fact('polyATailLength').value } },
+  { id: 'polyAShortened', params: { real: fact('polyATailLength').value, min: fact('polyATailMedianSteadyState').range[0], max: fact('polyATailMedianSteadyState').range[1] } },
   { id: 'membranesStylized', params: {} },
   { id: 'erRibosomeCount', params: {} },
   { id: 'granuleCore', params: { min: fact('insulinPerGranule').range[0], max: fact('insulinPerGranule').range[1] } },
+  { id: 'immatureGranule', params: { drawn: GRANULE_PARTICLES, min: fact('insulinPerGranule').range[0], max: fact('insulinPerGranule').range[1] } },
   { id: 'betaCellOwnScale', params: {} },
+  { id: 'betaCellDetails', params: {
+    // diamètre dessiné / diamètre réel, à l'échelle propre de la cellule
+    pore: round1((2 * (1 + BETA_CELL_DRAW.poreTube) * BETA_CELL_DRAW.poreOfNucleus * SIZES.nucleus.nm / 2) / SIZES.nuclearPore.nm),
+    pores: BETA_CELL_DRAW.poreCount,
+    ribo: round1((2 * BETA_CELL_DRAW.ribosomeOfCell * SIZES.betaCell.nm / 2) / SIZES.ribosome80S.nm),
+  } },
+  { id: 'zincSphere', params: { d: 2 * ZINC_RADIUS_NM } },
   { id: 'insulinTrace', params: {} },
   { id: 'proinsulinFold', params: {} },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

@@ -29,6 +29,8 @@ const AA3 = {
 
 /** Distance S–S plausible pour un pont disulfure (Å). */
 export const SS_RANGE = [1.95, 2.15];
+/** Distance maximale Zn–NE2 (His B10) retenue pour la coordination (Å). */
+export const ZN_HIS_MAX = 2.3;
 
 /** Lit la boucle _atom_site d'un fichier mmCIF (sans valeurs entre guillemets dans cette boucle). */
 export function parseAtomSite(text) {
@@ -83,10 +85,11 @@ export function extract(text) {
     if (a.group !== 'ATOM' || !keepAlt(a)) continue;
     if (!chains.has(a.asym)) chains.set(a.asym, { id: a.asym, authId: a.authAsym, entityId: a.entity, residues: new Map() });
     const ch = chains.get(a.asym);
-    if (!ch.residues.has(a.seq)) ch.residues.set(a.seq, { n: a.seq, authN: a.authSeq, comp: a.comp, ca: null, sg: null });
+    if (!ch.residues.has(a.seq)) ch.residues.set(a.seq, { n: a.seq, authN: a.authSeq, comp: a.comp, ca: null, sg: null, ne2: null });
     const r = ch.residues.get(a.seq);
     if (a.atom === 'CA') r.ca = [r3(a.x), r3(a.y), r3(a.z)];
     if (a.atom === 'SG' && a.comp === 'CYS') r.sg = [r3(a.x), r3(a.y), r3(a.z)];
+    if (a.atom === 'NE2' && a.comp === 'HIS') r.ne2 = [r3(a.x), r3(a.y), r3(a.z)];
   }
 
   const seqA = SEQUENCES.aChain.seq;
@@ -107,7 +110,9 @@ export function extract(text) {
     });
     const sg = {};
     for (const r of res) if (r.sg) sg[r.n] = r.sg;
-    out.push({ id: ch.id, authId: ch.authId, type, sequence, ca: res.flatMap((r) => r.ca), sg });
+    const his = {};
+    for (const r of res) if (r.ne2) his[r.n] = r.ne2;
+    out.push({ id: ch.id, authId: ch.authId, type, sequence, ca: res.flatMap((r) => r.ca), sg, his });
   }
   const nA = out.filter((c) => c.type === 'A').length;
   const nB = out.filter((c) => c.type === 'B').length;
@@ -122,6 +127,17 @@ export function extract(text) {
   }
   if (zn.length !== 6 || distinct.length !== 2) throw new Error(`zinc : ${zn.length} enregistrements, ${distinct.length} positions distinctes (attendu 6 et 2)`);
   distinct.sort((p, q) => q[2] - p[2]);
+
+  // Coordination du zinc : chaque Zn doit avoir exactement trois NE2 d'His B10 à moins de ZN_HIS_MAX Å
+  const zincHis = distinct.map((z) => {
+    const near = [];
+    for (const c of out.filter((ch) => ch.type === 'B')) {
+      const ne2 = c.his[10];
+      if (ne2 && dist(z, ne2) < ZN_HIS_MAX) near.push({ chain: c.id, residue: 10, distance: Math.round(dist(z, ne2) * 1000) / 1000 });
+    }
+    if (near.length !== 3) throw new Error(`zinc ${z} : ${near.length} His B10 coordinantes (attendu 3)`);
+    return near;
+  });
 
   // Monomères : chaque chaîne A est associée à la chaîne B dont le SG de B7 est le plus proche de A7
   const byId = new Map(out.map((c) => [c.id, c]));
@@ -154,13 +170,14 @@ export function extract(text) {
       bridges.push({ id: d.id, a: m.a, b: m.b, length: Math.round(len * 1000) / 1000 });
     }
   }
-  return { title, chains: out, monomers, zinc: distinct, zincRecords: zn.length, bridges };
+  return { title, chains: out, monomers, zinc: distinct, zincRecords: zn.length, bridges, zincHis };
 }
 
 function render(data, sha256) {
   const chains = data.chains.map((c) => `  { id: ${JSON.stringify(c.id)}, authId: ${JSON.stringify(c.authId)}, type: ${JSON.stringify(c.type)}, sequence: ${JSON.stringify(c.sequence)},
     ca: [${c.ca.join(', ')}],
-    sg: ${JSON.stringify(c.sg)} },`).join('\n');
+    sg: ${JSON.stringify(c.sg)},
+    his: ${JSON.stringify(c.his)} },`).join('\n');
   const ss = data.bridges.map((b) => b.length);
   return `// FICHIER GÉNÉRÉ — NE PAS ÉDITER À LA MAIN.
 // Généré par tools/gen-insulin-structure.mjs à partir de 1MSO-assembly1.cif (sha256 ${sha256}).
@@ -182,8 +199,10 @@ function render(data, sha256) {
 //   chains[]  : id (label_asym_id), authId, type 'A' | 'B', sequence (code 1 lettre, vérifiée contre
 //               src/data/insulin.js), ca : x, y, z des carbones α du résidu 1 au dernier (altloc A),
 //               sg : { n° de résidu : [x, y, z] } soufres des cystéines ;
+//               his : { n° de résidu : [x, y, z] } azotes NE2 des histidines (B5, B10) ;
 //   monomers[]: paires { a, b } de chaînes formant une molécule d'insuline (appariées par le pont A7–B7) ;
 //   zinc      : positions distinctes des ions Zn²⁺ ;
+//   zincHis[] : pour chaque Zn, les trois His B10 qui le coordonnent (chaîne, distance Zn–NE2 en Å) ;
 //   bridges[] : distances S–S mesurées (Å), de ${Math.min(...ss).toFixed(3)} à ${Math.max(...ss).toFixed(3)} Å.
 
 function deepFreeze(o) {
@@ -203,6 +222,7 @@ ${chains}
   ],
   monomers: ${JSON.stringify(data.monomers)},
   zinc: ${JSON.stringify(data.zinc)},
+  zincHis: ${JSON.stringify(data.zincHis)},
   bridges: [
 ${data.bridges.map((b) => `    ${JSON.stringify(b)},`).join('\n')}
   ],

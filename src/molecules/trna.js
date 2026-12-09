@@ -16,7 +16,13 @@
  *   coude du L vers +z. anchors : { anticodon, cca, aminoAcid, elbow }.
  *   trnaPose(anticodonPos, ccaTarget, elbowHint, outQuat) : orientation qui place l'ARNt entre deux points.
  *
- *   state = { time, motion, charged = 1 (perle d'acide aminé 0..1), eef1a = 1 (accroché 0..1, sinon s'éloigne), visible = 1 }
+ *   state = {
+ *     time, motion, visible = 1,
+ *     charged = 1,    // perle d'acide aminé 0..1 (aminoacyl-ARNt)
+ *     peptidyl = 0,   // 1 : peptidyl-ARNt — l'acide aminé fait partie de la chaîne naissante, accrochée à l'ancre
+ *                     // 'cca' (placer l'extrémité C de createPolypeptide sur anchor('cca')) : la perle propre est masquée
+ *     eef1a = 1,      // eEF1A accroché (1) au bras accepteur et à la tige T, côté extérieur du L ; 0 : parti
+ *   }
  *
  *   createSynthetase(style, o) : aminoacyl-ARNt synthétase générique (voir factors.js) ;
  *   elle partage le repère de l'ARNt : placer l'ARNt avec la même position et la même orientation.
@@ -28,8 +34,8 @@ import { aminoAcidClass } from '../data/amino-acids.js';
 import { SIZES, NT_SPACING, AA_RADIUS, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, nm } from './scale.js';
 import { meshSdf, ellipsoid, sphere, capsule, smoothUnion } from './sdf.js';
 import { sharedGeometry, disposeObject, bodyDrift, setInstance, clamp01, smooth01, nucleotideGeometry, aminoAcidGeometry } from './util.js';
-import { BASE_ROLE, AA_CLASS_ROLE, AA_SHAPE } from './roles.js';
-import { createFactor, createSynthetase } from './factors.js';
+import { BASE_ROLE, AA_CLASS_ROLE, AA_SHAPE, instanceColor, roleMesh, DENSE } from './roles.js';
+import { createFactor, createSynthetase, TRNA_ARM } from './factors.js';
 
 export { createSynthetase };
 
@@ -80,7 +86,7 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   group.name = 'trna';
   const body = new THREE.Group();
   group.add(body);
-  const geo = sharedGeometry('trna:body', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 4.5, amp: 0.022 }, { freq: 10, amp: 0.012, billow: true }], seed: 7 }));
+  const geo = sharedGeometry('trna:body:v2', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 3.2, amp: 0.03 }, { freq: 7, amp: 0.026 }, { freq: 14, amp: 0.012, billow: true }], seed: 7 }));
   const mesh = style.mesh(geo, 'trna', { emphasis });
   mesh.name = 'trna:body';
   body.add(mesh);
@@ -88,21 +94,22 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   // Anticodon : trois bases tournées vers −y, alignées sur l'ARNm (+x)
   const R = nm(PURINE_RADIUS_NM) * 0.95;
   const beadGeo = nucleotideGeometry();
-  const ac = style.instanced(beadGeo, 'baseA', 6, { instanceColors: true });
+  const ac = style.instanced(beadGeo, 'baseA', 6, { instanceColors: true, ...DENSE });
   ac.name = 'trna:anticodon+cca';
   const q = new THREE.Quaternion();
   const down = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
   const p = new THREE.Vector3();
   for (let k = 0; k < 3; k++) {
+    // anticodon : perles de même taille que celles de l'ARNm, bien dégagées sous la boucle
     const b = anticodon[k];
     const r = R * (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO);
-    setInstance(ac, k, p.set((k - 1) * NT_SPACING, -r * 1.2, 0), down, r);
-    ac.setColorAt(k, style.color(BASE_ROLE[b]));
+    setInstance(ac, k, p.set((k - 1) * NT_SPACING, -r * 1.45, 0), down, r);
+    ac.setColorAt(k, instanceColor(style, BASE_ROLE[b]));
   }
-  // extrémité CCA (5'-C-C-A-3') : petites perles avant l'acide aminé
+  // extrémité CCA (5′-C-C-A-3′) : petites perles avant l'acide aminé
   'CCA'.split('').forEach((b, k) => {
     setInstance(ac, 3 + k, L.cca[k], q.identity(), R * 0.6 * (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO));
-    ac.setColorAt(3 + k, style.color(BASE_ROLE[b]));
+    ac.setColorAt(3 + k, instanceColor(style, BASE_ROLE[b]));
   });
   ac.instanceColor.needsUpdate = true;
   ac.instanceMatrix.needsUpdate = true;
@@ -111,7 +118,7 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   // Acide aminé porté
   const aaRole = aminoAcidRole ?? AA_CLASS_ROLE[aminoAcidClass(aa)];
   const aaGeo = aminoAcidGeometry(AA_SHAPE[aminoAcidClass(aa)]);
-  const aaMesh = style.mesh(aaGeo, aaRole);
+  const aaMesh = roleMesh(style, aaGeo, aaRole, DENSE);
   aaMesh.name = 'trna:aminoAcid';
   aaMesh.position.copy(L.aminoAcid);
   body.add(aaMesh);
@@ -123,7 +130,9 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   }
 
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-  const grip = new THREE.Vector3(0.05, SPAN - 0.45, 0.25); // point du bras accepteur tenu par eEF1A
+  // eEF1A : sur le bras accepteur / tige T (TRNA_ARM), côté extérieur du L ; il part le long de `out`
+  const grip = new THREE.Vector3(...TRNA_ARM.grip);
+  const outDir = new THREE.Vector3(...TRNA_ARM.out);
   let cur = {};
 
   function update(state = {}) {
@@ -134,14 +143,14 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
     const vis = clamp01(state.visible ?? 1);
     body.scale.setScalar(Math.max(vis, 1e-4));
     group.visible = vis > 0;
-    const k = clamp01(state.charged ?? 1);
+    const k = clamp01(state.charged ?? 1) * (1 - clamp01(state.peptidyl ?? 0));
     aaMesh.visible = k > 0;
     aaMesh.scale.setScalar(AA_RADIUS * Math.max(k, 1e-4));
     if (eef) {
       const bound = smooth01(state.eef1a ?? 1);
       const a = eef.anchors.trnaGrip;
       // accroché : le sillon d'eEF1A sur le bras accepteur ; décroché : il s'écarte et s'efface
-      eef.group.position.set(grip.x - a.x + (1 - bound) * 0.9, grip.y - a.y + (1 - bound) * 0.4, grip.z - a.z + (1 - bound) * 0.9);
+      eef.group.position.copy(grip).sub(a).addScaledVector(outDir, (1 - bound) * 1.1).add(p.set((1 - bound) * 0.5, 0, 0));
       eef.update({ time: state.time, motion: state.motion, visible: Math.min(1, bound * 1.5) });
     }
   }

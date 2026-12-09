@@ -10,18 +10,26 @@
  *   FACTOR_KINDS : liste des types ; FACTOR_INFO[kind] = { role (rôle logique), pickKey, anchors }
  *
  * Types (formes stylisées ; le dossier ne donne pas leurs tailles, SCALE_CHEATS « factorsStylized ») :
- *   capComplex         eIF4F sur la coiffe : eIF4E en « mitaine » (ancre capSite), long bâton eIF4G, haltère eIF4A
- *   initiationFactors  eIF3 et facteurs associés, regroupés (CONCEPTION §7.1 n° 8) : paume et cinq lobes
- *   eef1a              trois domaines en triangle, sillon qui prend le bras accepteur (ancre trnaGrip)
- *   erf1               trois globules (N, M, C) dans le gabarit d'un ARNt : N en bas (codon stop, origine),
- *                      M jusqu'au PTC (ancre ggq) ; protéine bosselée, jamais un tube lisse comme l'ARNt
+ *   capComplex         eIF4F sur la coiffe : eIF4E en « mitaine » autour d'une perle de coiffe (ancre capSite),
+ *                      long bâton eIF4G, haltère eIF4A
+ *   initiationFactors  eIF3 et facteurs associés, regroupés (CONCEPTION §7.1 n° 8) : main à cinq doigts (eIF3),
+ *                      haltère d'eIF2 et petites perles (eIF1, eIF1A) dessous
+ *   eef1a              trois domaines du côté extérieur du L ; sillon le long du bras accepteur et de la tige T
+ *                      (ancre trnaGrip à l'origine ; TRNA_ARM donne l'axe du bras dans le repère de l'ARNt)
+ *   erf1               domaines N, M, C disposés en L dans le gabarit d'un ARNt : N en bas (codon stop, origine),
+ *                      M jusqu'au PTC (ancre ggq), C au coude (ancre erf3Site) ; protéine bosselée, pas un tube lisse
  *   srp                bâtonnet coudé : domaine Alu (ancre alu) — ARN 7SL — SRP54 (ancre mDomain)
  *   sec61              tonneau d'hélices dans la membrane (membrane : y ∈ [−0,45 ; 0,45], cytosol +y),
  *                      canal central (ancres cytosolicMouth, lumenalMouth), porte latérale (lateralGate)
  *   signalPeptidase    hélices transmembranaires + tête catalytique côté lumière (ancre activeSite)
- *   pdi                U à quatre domaines a-b-b'-a' (ancres activeSiteA, activeSiteA2, cleft)
+ *   pdi                U continu à quatre domaines a-b-b′-a′ (ancres activeSiteA, activeSiteA2, cleft)
  *   pc13               domaine catalytique allongé avec sillon + domaine P en tonneau (ancre activeSite)
- *   cpe                globule rond creusé d'un entonnoir (ancre activeSite) + petit domaine aplati
+ *   cpe                deux lobes autour d'une crevasse (ancre activeSite), domaine en éventail, hélice C-terminale
+ *   eef2               eEF2 : cinq domaines, domaine IV en doigt qui entre au site A (ancre aSite = pointe)
+ *   erf3               eRF3 : GTPase de la famille d'eEF1A, queue N-terminale souple (ancre erf1Site)
+ *   spliceosome        splicéosome en un seul complexe lobé, cavité catalytique (ancre activeSite)
+ *   nxf1               NXF1–NXT1, récepteur d'export de l'ARNm (ancres rnaGrip, fgSite)
+ *   srpReceptor        récepteur de la SRP : SRβ dans la membrane (y ∈ ±0,45), SRα et son domaine NG (ancre ngDomain)
  *   synthetase         aminoacyl-ARNt synthétase générique : pince en C le long de l'ARNt (ancres
  *                      trnaAnticodon, trnaCca, atpSite ; même repère que l'ARNt, voir trna.js)
  * ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -31,9 +39,25 @@ import { SIZES, nm } from './scale.js';
 import { meshSdf, ellipsoid, sphere, capsule, chain, smoothUnion, subtract, union } from './sdf.js';
 import { sharedGeometry, disposeObject, bodyDrift, clamp01 } from './util.js';
 import { roleMesh } from './roles.js';
+import { blobGeometry } from '../style/shapes.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const SPAN = nm(SIZES.trnaAnticodonToAminoAcid.nm); // gabarit de l'ARNt (eRF1, synthétase)
+/**
+ * Bras accepteur / tige T de l'ARNt, dans le repère de l'ARNt (mêmes formules que trnaLayout, trna.js) :
+ * along = du coude vers l'extrémité acceptrice ; out = côté extérieur du L ; cross = along × out.
+ * Exporté pour placer eEF1A ; un test vérifie l'accord avec trnaLayout().
+ */
+export const TRNA_ARM = (() => {
+  const elbow = new THREE.Vector3(0, SPAN / 2, SPAN / 2);
+  const acc = new THREE.Vector3(0, SPAN - 0.32, 0.03);
+  const along = acc.clone().sub(elbow).normalize();
+  const mid = elbow.clone().add(acc).multiplyScalar(0.5);
+  const inside = new THREE.Vector3(0, SPAN / 2, 0).sub(mid);   // vers l'intérieur du L
+  const out = inside.addScaledVector(along, -inside.dot(along)).normalize().negate();
+  const cross = new THREE.Vector3().crossVectors(along, out);
+  return Object.freeze({ along: along.toArray(), out: out.toArray(), cross: cross.toArray(), grip: mid.toArray() });
+})();
 const PROTEIN_BUMPS = [{ freq: 3.2, amp: 0.035 }, { freq: 7.5, amp: 0.025, billow: true }];
 
 // Chaque forme : rôle logique, clé d'information, SDF, boîte englobante, ancres locales.
@@ -41,55 +65,76 @@ const SHAPES = {
   capComplex: {
     role: 'eif', pickKey: 'molecules.items.capComplex',
     sdf: () => {
-      const e4e = subtract(ellipsoid([0, 0, 0], [0.3, 0.24, 0.27]), sphere([-0.27, 0.02, 0], 0.15), 0.06);
-      const e4g = chain([[0.12, 0.14, 0], [0.75, 0.36, 0.1], [1.45, 0.34, 0.05], [2.15, 0.1, 0]], [0.12, 0.11, 0.11, 0.09], 0.1);
-      const heat1 = ellipsoid([1.15, 0.36, 0.06], [0.3, 0.19, 0.19]);
-      const heat2 = ellipsoid([1.85, 0.24, 0.02], [0.26, 0.2, 0.2]);
-      const e4a = union(sphere([1.2, -0.16, 0.22], 0.2), sphere([1.56, -0.26, 0.28], 0.19), capsule([1.2, -0.16, 0.22], [1.56, -0.26, 0.28], 0.09));
+      // eIF4E : mitaine qui enserre la coiffe (perle dorée à part, ancre capSite)
+      const e4e = subtract(ellipsoid([0, 0, 0], [0.32, 0.27, 0.3]), sphere([-0.3, 0.02, 0], 0.17), 0.05);
+      // eIF4G : long bâton à trois renflements HEAT
+      const e4g = chain([[0.14, 0.16, 0], [0.75, 0.4, 0.1], [1.45, 0.38, 0.05], [2.2, 0.12, 0]], [0.12, 0.11, 0.11, 0.09], 0.1);
+      const heat1 = ellipsoid([1.1, 0.4, 0.06], [0.3, 0.2, 0.2]);
+      const heat2 = ellipsoid([1.85, 0.28, 0.02], [0.27, 0.21, 0.2]);
+      // eIF4A : haltère (hélicase à deux lobes)
+      const e4a = union(sphere([1.2, -0.18, 0.24], 0.21), sphere([1.58, -0.28, 0.3], 0.2), capsule([1.2, -0.18, 0.24], [1.58, -0.28, 0.3], 0.09));
       return smoothUnion(0.08, e4e, e4g, heat1, heat2, e4a);
     },
-    bounds: [[-0.4, -0.5, -0.35], [2.3, 0.65, 0.55]],
-    anchors: { capSite: v3(-0.28, 0.02, 0), eif4g: v3(1.45, 0.34, 0.05) },
+    bounds: [[-0.45, -0.55, -0.4], [2.4, 0.7, 0.6]],
+    anchors: { capSite: v3(-0.3, 0.02, 0), eif4g: v3(1.45, 0.38, 0.05), eif4a: v3(1.4, -0.24, 0.27) },
+    parts: [{ role: 'cap', at: [-0.3, 0.02, 0], radius: 0.13, key: 'molecules.items.cap' }],
   },
+
   initiationFactors: {
     role: 'eif', pickKey: 'molecules.items.initiationFactors',
     sdf: () => {
-      const parts = [ellipsoid([0, 0, 0], [0.62, 0.34, 0.5])];
+      // eIF3 : main à cinq doigts posée sur la 40S (silhouette en étoile, distincte du bâton d'eIF4F)
+      const parts = [ellipsoid([0, 0, 0], [0.5, 0.22, 0.45])];
       for (let k = 0; k < 5; k++) {
-        const a = -0.5 + k * 0.78;
-        parts.push(ellipsoid([Math.cos(a) * 0.78, 0.12 + 0.06 * (k % 2), Math.sin(a) * 0.68], [0.3, 0.26, 0.27]));
+        const a = -0.9 + k * 0.62;
+        const tip = [Math.cos(a) * 1.05, 0.1 + 0.1 * Math.sin(k * 2.1), Math.sin(a) * 0.95];
+        parts.push(capsule([Math.cos(a) * 0.35, 0.02, Math.sin(a) * 0.3], tip, 0.17, 0.13));
+        parts.push(sphere(tip, 0.17));
       }
-      parts.push(sphere([-0.2, -0.42, 0.55], 0.2), sphere([0.25, -0.45, 0.62], 0.16)); // petits facteurs (eIF1, eIF1A)
-      return smoothUnion(0.12, ...parts);
+      // eIF2 (complexe ternaire, haltère) et eIF1 / eIF1A (petites perles), sous la paume
+      parts.push(capsule([-0.25, -0.42, -0.5], [0.25, -0.5, -0.55], 0.16), sphere([-0.25, -0.42, -0.5], 0.2), sphere([0.25, -0.5, -0.55], 0.18));
+      parts.push(sphere([-0.15, -0.4, 0.45], 0.15), sphere([0.2, -0.42, 0.5], 0.13));
+      return smoothUnion(0.07, ...parts);
     },
-    bounds: [[-1.15, -0.7, -1.0], [1.15, 0.5, 1.0]],
-    anchors: { ribosomeFace: v3(0, -0.4, 0) },
+    bounds: [[-0.85, -0.8, -1.2], [1.35, 0.45, 1.2]],
+    anchors: { ribosomeFace: v3(0, -0.5, 0), eif2: v3(0, -0.5, -0.55) },
   },
+
   eef1a: {
     role: 'eef1a', pickKey: 'molecules.items.eef1a',
+    // repère : ancre trnaGrip à l'origine, sur l'axe du bras accepteur / tige T de l'ARNt (TRNA_ARM) ;
+    // les trois domaines sont du côté EXTÉRIEUR du L et coiffent l'extrémité aminoacyl (PMC3239215)
     sdf: () => {
-      const d1 = ellipsoid([0, 0, 0], [0.38, 0.3, 0.32]);
-      const d2 = ellipsoid([0.45, -0.3, 0.04], [0.25, 0.23, 0.23]);
-      const d3 = ellipsoid([-0.06, -0.5, -0.1], [0.25, 0.22, 0.24]);
-      return subtract(smoothUnion(0.07, d1, d2, d3), capsule([0.22, 0.3, 0.32], [0.3, -0.25, 0.4], 0.12), 0.05);
+      const { along, out, cross } = TRNA_ARM;
+      const at = (u, o, x) => [along[0] * u + out[0] * o + cross[0] * x, along[1] * u + out[1] * o + cross[1] * x, along[2] * u + out[2] * o + cross[2] * x];
+      const d1 = ellipsoid(at(0.05, 0.36, 0.05), [0.36, 0.3, 0.33]);       // domaine G (GTPase)
+      const d2 = ellipsoid(at(0.42, 0.24, -0.22), [0.25, 0.23, 0.24]);     // domaine 2 : poche de l'acide aminé
+      const d3 = ellipsoid(at(-0.38, 0.26, 0.2), [0.25, 0.22, 0.24]);      // domaine 3 : tige T
+      const lip = ellipsoid(at(0.48, 0.02, 0.22), [0.16, 0.14, 0.16]);     // lèvre qui borde le sillon
+      const groove = capsule(at(-0.9, 0, 0), at(0.9, 0, 0), 0.2);            // sillon : le bras de l'ARNt y loge
+      return subtract(smoothUnion(0.08, d1, d2, d3, lip), groove, 0.05);
     },
-    bounds: [[-0.45, -0.8, -0.4], [0.75, 0.35, 0.4]],
-    anchors: { trnaGrip: v3(0.26, 0.02, 0.36) },
+    bounds: [[-0.75, -0.75, -0.75], [0.75, 0.75, 0.75]],
+    anchors: { trnaGrip: v3(0, 0, 0) },
   },
+
   erf1: {
     role: 'erf1', pickKey: 'molecules.items.erf1',
+    // même gabarit que l'ARNt (origine = codon, GGQ au PTC, coude vers +z) mais en domaines globulaires bosselés
     sdf: () => {
-      const nDom = ellipsoid([0, 0.17, 0.02], [0.27, 0.24, 0.23]);
-      const mDom = chain([[0, 0.5, 0.08], [0.02, 0.85, 0.1], [0, SPAN - 0.12, 0.02]], [0.2, 0.17, 0.12], 0.06);
-      const ggq = sphere([0, SPAN - 0.06, 0], 0.09);
-      const cDom = ellipsoid([0.06, 0.62, 0.55], [0.26, 0.25, 0.23]);
-      const link1 = capsule([0, 0.3, 0.05], [0, 0.5, 0.08], 0.08);
-      const link2 = capsule([0.02, 0.6, 0.15], [0.05, 0.62, 0.42], 0.07);
-      return smoothUnion(0.05, nDom, mDom, ggq, cDom, link1, link2);
+      const nDom = ellipsoid([0, 0.2, 0.05], [0.24, 0.3, 0.22]);                                   // N : lit le codon stop
+      const nKnob = sphere([0.12, 0.02, 0.02], 0.12);                                               // motifs NIKS / YxCxxxF
+      const mDom = chain([[0, SPAN / 2 + 0.1, SPAN / 2 - 0.1], [0, SPAN * 0.72, 0.32], [0, SPAN - 0.12, 0.05]], [0.22, 0.17, 0.12], 0.07); // M : bras vers le PTC
+      const ggq = sphere([0, SPAN - 0.05, 0], 0.1);
+      const corner = ellipsoid([0.04, SPAN / 2, SPAN / 2], [0.27, 0.25, 0.27]);                     // coude du L
+      const arm = chain([[0, 0.38, 0.12], [0.02, SPAN / 4 + 0.15, SPAN / 4 + 0.05], [0.04, SPAN / 2 - 0.1, SPAN / 2 - 0.12]], [0.17, 0.15, 0.17], 0.06);
+      const cDom = ellipsoid([0.3, SPAN / 2 - 0.05, SPAN / 2 + 0.32], [0.24, 0.22, 0.2]);           // C : lie eRF3
+      return smoothUnion(0.07, nDom, nKnob, mDom, ggq, corner, arm, cDom);
     },
-    bounds: [[-0.4, -0.15, -0.35], [0.4, SPAN + 0.1, 0.85]],
-    anchors: { codon: v3(0, 0, 0), ggq: v3(0, SPAN, 0) },
+    bounds: [[-0.4, -0.15, -0.35], [0.65, SPAN + 0.15, SPAN / 2 + 0.65]],
+    anchors: { codon: v3(0, 0, 0), ggq: v3(0, SPAN, 0), erf3Site: v3(0.4, SPAN / 2, SPAN / 2 + 0.45) },
   },
+
   srp: {
     role: 'srp', pickKey: 'molecules.items.srp',
     sdf: () => {
@@ -134,17 +179,21 @@ const SHAPES = {
   },
   pdi: {
     role: 'pdi', pickKey: 'molecules.items.pdi',
+    // U continu de quatre domaines thiorédoxine a — b — b′ — a′ ; sites actifs CGHC au bout des bras
     sdf: () => {
-      const a = ellipsoid([-0.56, 0.42, 0], [0.24, 0.28, 0.25]);
-      const b = ellipsoid([-0.36, -0.16, 0], [0.27, 0.25, 0.26]);
-      const b2 = ellipsoid([0.34, -0.16, 0.05], [0.27, 0.25, 0.26]);
-      const a2 = ellipsoid([0.6, 0.4, 0.1], [0.24, 0.28, 0.25]);
-      const tail = capsule([0.7, 0.62, 0.12], [0.82, 0.92, 0.18], 0.05);
-      return smoothUnion(0.06, a, b, b2, a2, tail);
+      const path = [[-0.58, 0.62, 0], [-0.55, 0.15, 0], [-0.3, -0.22, 0], [0.3, -0.22, 0.04], [0.56, 0.15, 0.06], [0.6, 0.62, 0.08]];
+      const spine = chain(path, [0.2, 0.22, 0.23, 0.23, 0.22, 0.2], 0.08);
+      const a = ellipsoid([-0.6, 0.52, 0], [0.25, 0.27, 0.26]);
+      const b = ellipsoid([-0.38, -0.08, 0], [0.28, 0.26, 0.27]);
+      const b2 = ellipsoid([0.38, -0.1, 0.04], [0.28, 0.26, 0.27]);
+      const a2 = ellipsoid([0.62, 0.5, 0.08], [0.25, 0.27, 0.26]);
+      const tail = capsule([0.7, 0.75, 0.1], [0.8, 1.02, 0.16], 0.05);
+      return smoothUnion(0.07, spine, a, b, b2, a2, tail);
     },
-    bounds: [[-0.9, -0.5, -0.35], [0.95, 1.05, 0.45]],
-    anchors: { activeSiteA: v3(-0.42, 0.62, 0), activeSiteA2: v3(0.46, 0.62, 0.1), cleft: v3(0, 0.3, 0.02) },
+    bounds: [[-0.95, -0.55, -0.4], [1.0, 1.12, 0.5]],
+    anchors: { activeSiteA: v3(-0.45, 0.75, 0), activeSiteA2: v3(0.48, 0.75, 0.08), cleft: v3(0, 0.35, 0.02) },
   },
+
   pc13: {
     role: 'pc13', pickKey: 'molecules.items.pc13',
     sdf: () => {
@@ -159,15 +208,95 @@ const SHAPES = {
   },
   cpe: {
     role: 'cpe', pickKey: 'molecules.items.cpe',
+    // domaine carboxypeptidase en deux lobes autour d'une crevasse (site actif à zinc), domaine en
+    // sandwich β (transthyrétine) aplati en éventail, hélice C-terminale amphipathique (ancrage membranaire)
     sdf: () => {
-      const glob = ellipsoid([0, 0, 0], [0.46, 0.44, 0.46]);
-      const funnel = capsule([0, 0.62, 0.2], [0, 0.05, 0.05], 0.26, 0.07);
-      const ttr = ellipsoid([0.05, -0.56, -0.12], [0.34, 0.17, 0.3]);
-      const tail = capsule([-0.28, -0.62, -0.2], [-0.62, -0.78, -0.12], 0.06);
-      return smoothUnion(0.06, subtract(glob, funnel, 0.06), ttr, tail);
+      const lobe1 = ellipsoid([-0.22, 0.05, 0], [0.34, 0.4, 0.42]);
+      const lobe2 = ellipsoid([0.26, 0.1, 0.05], [0.3, 0.36, 0.38]);
+      const crevice = capsule([0.02, 0.6, 0.35], [0.02, 0.05, 0.05], 0.18, 0.06);
+      const ttr = ellipsoid([0.15, -0.62, -0.2], [0.48, 0.13, 0.3]);
+      const neck = capsule([0.05, -0.25, -0.1], [0.12, -0.52, -0.18], 0.13);
+      const helix = capsule([0.55, -0.68, -0.3], [1.05, -0.9, -0.35], 0.07);
+      return smoothUnion(0.06, subtract(smoothUnion(0.12, lobe1, lobe2), crevice, 0.05), ttr, neck, helix);
     },
-    bounds: [[-0.75, -0.85, -0.55], [0.55, 0.55, 0.55]],
-    anchors: { activeSite: v3(0, 0.25, 0.1) },
+    bounds: [[-0.7, -1.1, -0.65], [1.2, 0.6, 0.6]],
+    anchors: { activeSite: v3(0.02, 0.28, 0.15) },
+  },
+
+  eef2: {
+    role: 'eef2', pickKey: 'molecules.items.eef2',
+    // eEF2 : cinq domaines ; le domaine IV, long doigt qui imite l'anticodon d'un ARNt, entre dans le site A
+    // pendant la translocation (origine = pointe du domaine IV, au site A ; corps vers +y / +z)
+    sdf: () => {
+      const g = ellipsoid([0.05, SPAN * 0.82, 0.25], [0.42, 0.32, 0.36]);            // domaine G
+      const d2 = ellipsoid([0.38, SPAN * 0.95, -0.1], [0.24, 0.22, 0.22]);
+      const d3 = ellipsoid([-0.25, SPAN * 0.55, 0.5], [0.22, 0.24, 0.22]);
+      const d5 = ellipsoid([0.25, SPAN * 0.58, 0.55], [0.2, 0.2, 0.2]);
+      const d4 = chain([[0, 0.05, 0], [0.02, SPAN * 0.25, 0.15], [0.02, SPAN * 0.45, 0.35]], [0.13, 0.16, 0.2], 0.06);
+      return smoothUnion(0.08, g, d2, d3, d5, d4);
+    },
+    bounds: [[-0.55, -0.15, -0.45], [0.7, SPAN * 0.95 + 0.35, 0.85]],
+    anchors: { aSite: v3(0, 0, 0), gDomain: v3(0.05, SPAN * 0.82, 0.25) },
+  },
+  erf3: {
+    role: 'erf3', pickKey: 'molecules.items.erf3',
+    // eRF3 : GTPase de la même famille qu'eEF1A (trois domaines) avec une queue N-terminale souple
+    sdf: () => {
+      const d1 = ellipsoid([0, 0, 0], [0.36, 0.3, 0.32]);
+      const d2 = ellipsoid([0.42, -0.28, 0.06], [0.24, 0.22, 0.22]);
+      const d3 = ellipsoid([-0.08, -0.48, -0.12], [0.24, 0.21, 0.23]);
+      const tail = chain([[-0.3, 0.18, 0.1], [-0.65, 0.35, 0.05], [-0.95, 0.3, 0.2], [-1.2, 0.45, 0.1]], [0.08, 0.06, 0.06, 0.05], 0.04);
+      return smoothUnion(0.07, d1, d2, d3, tail);
+    },
+    bounds: [[-1.35, -0.8, -0.45], [0.75, 0.65, 0.45]],
+    anchors: { erf1Site: v3(0.42, -0.28, 0.3) },
+  },
+  spliceosome: {
+    role: 'spliceosome', pickKey: 'molecules.items.spliceosome',
+    // splicéosome représenté par UN complexe (CONCEPTION §7.1 n° 6) : masse lobée de snRNP et protéines,
+    // creusée d'une cavité où se rejoignent site 5′, point de branchement et site 3′ (ancre activeSite)
+    sdf: () => {
+      const core = ellipsoid([0, 0, 0], [1.25, 0.95, 1.05]);
+      const u2 = ellipsoid([-1.0, 0.45, 0.35], [0.55, 0.5, 0.5]);
+      const u5 = ellipsoid([0.95, 0.55, -0.3], [0.6, 0.45, 0.5]);
+      const prp8 = ellipsoid([0.2, -0.85, -0.2], [0.75, 0.42, 0.6]);
+      const arm = chain([[0.8, -0.3, 0.7], [1.4, -0.1, 1.05], [1.75, 0.3, 1.0]], [0.28, 0.24, 0.22], 0.1);
+      const cavity = ellipsoid([0, 0.1, 0.75], [0.55, 0.45, 0.6]);
+      return subtract(smoothUnion(0.25, core, u2, u5, prp8, arm), cavity, 0.15);
+    },
+    bounds: [[-1.75, -1.45, -1.3], [2.15, 1.15, 1.45]],
+    anchors: { activeSite: v3(0, 0.1, 0.9) },
+  },
+  nxf1: {
+    role: 'nxf1', pickKey: 'molecules.items.nxf1',
+    // NXF1–NXT1 : récepteur d'export de l'ARNm ; domaines RRM–LRR qui tiennent l'ARN (ancre rnaGrip),
+    // domaine NTF2 associé à NXT1, domaine UBA qui s'accroche aux nucléoporines FG (ancre fgSite)
+    sdf: () => {
+      const rrm = ellipsoid([0, 0, 0], [0.24, 0.2, 0.22]);
+      const lrr = chain([[0.2, 0.08, 0], [0.45, 0.28, 0.05], [0.62, 0.52, 0.02]], [0.15, 0.17, 0.15], 0.06);
+      const ntf2 = ellipsoid([0.78, 0.82, 0.05], [0.24, 0.2, 0.22]);
+      const nxt1 = ellipsoid([1.05, 0.7, 0.28], [0.2, 0.18, 0.18]);
+      const uba = sphere([0.88, 1.2, -0.05], 0.13);
+      const link = capsule([0.8, 0.95, 0.03], [0.88, 1.12, -0.04], 0.05);
+      return smoothUnion(0.06, rrm, lrr, ntf2, nxt1, uba, link);
+    },
+    bounds: [[-0.35, -0.3, -0.35], [1.35, 1.45, 0.55]],
+    anchors: { rnaGrip: v3(0, -0.15, 0), fgSite: v3(0.88, 1.3, -0.05) },
+  },
+  srpReceptor: {
+    role: 'srpReceptor', pickKey: 'molecules.items.srpReceptor',
+    // récepteur de la SRP : SRβ ancré dans la membrane du RE (y ∈ [−0,45 ; 0,45]) et SRα périphérique
+    // dont le domaine NG s'apparie au domaine NG de SRP54 (ancre ngDomain)
+    sdf: () => {
+      const srb = capsule([0, -0.42, 0], [0.05, 0.42, 0.05], 0.11);
+      const srbHead = ellipsoid([0.1, 0.62, 0.05], [0.26, 0.2, 0.24]);
+      const srx = ellipsoid([-0.35, 0.82, -0.15], [0.24, 0.2, 0.22]);
+      const linker = chain([[-0.2, 0.95, -0.1], [0.15, 1.15, 0.0], [0.45, 1.2, 0.15]], 0.06, 0.04);
+      const ng = ellipsoid([0.72, 1.18, 0.2], [0.3, 0.25, 0.26]);
+      return smoothUnion(0.07, srb, srbHead, srx, linker, ng);
+    },
+    bounds: [[-0.7, -0.6, -0.5], [1.1, 1.5, 0.6]],
+    anchors: { ngDomain: v3(0.95, 1.2, 0.25), membrane: v3(0, 0, 0) },
   },
   synthetase: {
     role: 'aars', pickKey: 'molecules.items.synthetase',
@@ -203,6 +332,15 @@ export function createFactor(style, kind, { seed = 41, emphasis = 'actor' } = {}
   const mesh = roleMesh(style, factorGeometry(kind), s.role, { emphasis });
   mesh.name = kind;
   body.add(mesh);
+  const extra = (s.parts ?? []).map((pt) => {
+    const geo = sharedGeometry(`factor:part:${pt.role}`, () => blobGeometry({ detail: 4, seed: 17, radii: [1, 0.92, 0.96], bumps: [{ freq: 2.5, amp: 0.08 }] }));
+    const m = roleMesh(style, geo, pt.role, { emphasis });
+    m.position.set(...pt.at);
+    m.scale.setScalar(pt.radius);
+    m.name = `${kind}:${pt.role}`;
+    body.add(m);
+    return [m, pt.key ?? s.pickKey];
+  });
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   let cur = {};
 
@@ -227,7 +365,7 @@ export function createFactor(style, kind, { seed = 41, emphasis = 'actor' } = {}
       return out.copy(p).multiplyScalar(clamp01(state.visible ?? 1)).applyQuaternion(drift.q).add(drift.p);
     },
     pickKey: s.pickKey,
-    pickables: [[mesh, s.pickKey]],
+    pickables: [[mesh, s.pickKey], ...extra],
     dispose() { disposeObject(group); },
   };
 }
@@ -244,3 +382,8 @@ export const createPdi = (style, o) => createFactor(style, 'pdi', o);
 export const createPc13 = (style, o) => createFactor(style, 'pc13', o);
 export const createCpe = (style, o) => createFactor(style, 'cpe', o);
 export const createSynthetase = (style, o) => createFactor(style, 'synthetase', o);
+export const createEef2 = (style, o) => createFactor(style, 'eef2', o);
+export const createErf3 = (style, o) => createFactor(style, 'erf3', o);
+export const createSpliceosome = (style, o) => createFactor(style, 'spliceosome', o);
+export const createNxf1 = (style, o) => createFactor(style, 'nxf1', o);
+export const createSrpReceptor = (style, o) => createFactor(style, 'srpReceptor', o);

@@ -10,14 +10,24 @@
  *     duration: 30,             // secondes à 1× (le manifeste donne une valeur par défaut)
  *     place: 'nucleus',         // ou [[0, 'golgi'], [0.5, 'granule']] (t de 0 à 1) ; voir style.places
  *     enter(ctx) {},            // crée les objets (dans ctx.root), inscrit les objets cliquables
- *     update(t, frame, ctx) {}, // t ∈ [0, 1] ; frame = { seconds, duration, time, index }
+ *     update(t, frame, ctx) {}, // t ∈ [0, 1] ; frame = { seconds, duration, time, index, presence, outgoing }
  *     exit(ctx) {},             // retire et libère tout (géométries, matériaux, textures)
+ *     prepare(ctx, budgetMs) {}, // facultatif : prépare les géométries à l'avance (8 s avant), par tranches ;
+ *                               // renvoie true quand tout est prêt. Aucun effet visible.
+ *     relayout(ctx) {},         // facultatif : la taille ou le cadrage de l'image a changé (plans, décor)
  *   };
+ *
+ * Raccord sans voile : entre deux chapitres du même lieu, le sortant reste en scène 5,5 s après la
+ * frontière, figé (update(1, { outgoing: true }, ctx.outgoing)) ; ses objets s'effacent pendant que
+ * ceux de l'entrant apparaissent (l'application règle leur opacité) et la caméra glisse de son dernier
+ * plan au premier plan de l'entrant (vitesse angulaire bornée). Pour un raccord doux, le premier et le
+ * dernier plan d'un chapitre regardent de préférence dans l'axe commun (caméra du côté +z).
  *
  * ctx (fourni par src/main.js) :
  *   ctx.root            THREE.Group du chapitre courant (vidé après exit par sécurité)
  *   ctx.style           API de src/style/index.js (matériaux par rôle, décor, formes)
- *   ctx.camera          setShot(position, cible, fov?) et setFocus(point) : à appeler à CHAQUE update
+ *   ctx.camera          setShot(position, cible, fov?) et setFocus(point) : à appeler à CHAQUE update ;
+ *                       pour passer d'un plan à l'autre : follow(clés, secondes) (voir core/camera-rig.js)
  *   ctx.picking         register(objet, clé | (instanceId) => clé) ; effacé automatiquement à la sortie
  *   ctx.motion          1, ou 0 en mouvement réduit : multiplier toute agitation / dérive par ctx.motion
  *   ctx.reducedMotion   booléen : transitions instantanées (track(…, instant = true))

@@ -239,13 +239,14 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
   background: #07141c; border: 1px solid var(--border); border-radius: 4px; z-index: 2;
 }
 
-/* Reprendre la visite : centré sur la zone de scène (à droite de la colonne) */
+/* Reprendre la visite : en haut de la zone de scène (à droite de la colonne), loin du centre de l'image
+   où se trouvent les acteurs, même en caméra libre */
 .resume, .notice {
   left: calc(var(--col) + 2 * var(--gap)); right: var(--gap);
   width: fit-content; margin-inline: auto; transform: none;
 }
 .resume {
-  position: fixed; bottom: calc(var(--transport-h) + var(--band-h) + var(--gap) + 14px);
+  position: fixed; top: calc(var(--top) + 4px); bottom: auto;
   z-index: 3; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 16px;
   font-size: 14px; color: var(--text-2);
 }
@@ -280,6 +281,9 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .keys-dialog dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 15px; }
 .keys-dialog dt { font: 13px/1.6 var(--mono); color: var(--text); white-space: nowrap; }
 .keys-dialog dt kbd { font: inherit; padding: 1px 6px; border: 1px solid var(--border); border-radius: 3px; background: rgba(234, 246, 250, 0.05); }
+.keys-dialog dt kbd.arrows { font-size: 16px; letter-spacing: 0.08em; padding: 0 7px; }
+/* gestes (glisser, molette) : pas des touches, donc pas de cadre de touche */
+.keys-dialog dt .gesture { font: italic 14px/1.6 var(--sans); color: var(--text-2); }
 .keys-dialog dd { margin: 0; color: var(--text-2); }
 
 /* Repli sans WebGL : le récit en texte */
@@ -299,7 +303,7 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 
 /* ── Écrans étroits : texte en bas, scène en haut ─────────────── */
 @media (max-width: 760px) {
-  :root { --gap: 12px; --top: 56px; --transport-h: 48px; --col: auto; }
+  :root { --gap: 12px; --top: 56px; --transport-h: 86px; --col: auto; }
   .brand { font-size: 1rem; }
   .brand small { display: none; }
   .column {
@@ -310,10 +314,21 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
   .resume, .notice { left: var(--gap); right: var(--gap); }
   .chapter { padding: 16px 18px; }
   .chapter .essential { font-size: 16px; margin-top: 10px; }
-  .transport { padding: 0 6px; gap: 2px; }
+  /* barre de lecture sur deux rangs : la piste occupe toute la largeur (segments lisibles), puis les
+     boutons, le temps et la vitesse */
+  .transport {
+    height: auto; padding: 2px 8px 6px; gap: 0 2px;
+    display: grid; grid-template-columns: auto auto auto 1fr auto;
+    grid-template-areas: "track track track track track" "prev play next time speed";
+  }
+  .transport #prev { grid-area: prev; }
+  .transport #play { grid-area: play; }
+  .transport #next { grid-area: next; }
   .transport .tbtn { width: 40px; height: 40px; }
-  .track { margin: 0 6px; }
-  .time { display: none; }
+  .track { grid-area: track; margin: 0 6px; height: 34px; }
+  .scrub { height: 34px; }
+  .time { grid-area: time; min-width: 0; font-size: 12px; }
+  .speed { grid-area: speed; }
   .speed .label { display: none; }
   .resume, .notice { bottom: auto; top: calc(var(--top) + 4px); }
   .art-link { display: none; }

@@ -16,8 +16,10 @@
 
 /** Rôle logique manquant → rôle emprunté et classe imposée. */
 export const MISSING_ROLES = Object.freeze({
+  // noms exacts annoncés pour src/style/palette.js (bascule automatique dès qu'ils existent)
   eif: { fallback: 'granuleMembrane', class: 'actor' },     // initiation (eIF4F, eIF3) : or ; aucun granule dans ces scènes
   eef1a: { fallback: 'golgiMembrane', class: 'actor' },     // élongation : lavande, distinct de l'ARNt et du ribosome
+  eef2: { fallback: 'nuclearEnvelope', class: 'actor' },    // translocation : bleu acier
   erf1: { fallback: 'aaPolar', class: 'actor' },            // terminaison : menthe (la chaîne y est colorée par région)
   aars: { fallback: 'rnaPolII', class: 'actor' },           // cytosol : la Pol II n'y est jamais
   signalPeptidase: { fallback: 'nuclearEnvelope', class: 'actor' },
@@ -26,9 +28,17 @@ export const MISSING_ROLES = Object.freeze({
   cpe: { fallback: 'nuclearEnvelope', class: 'actor' },     // granule
   zinc: { fallback: 'nuclearPore', class: 'glow' },         // ion métallique : gris argent lumineux
   clathrin: { fallback: 'nuclearPore', class: 'actor' },    // manteau du granule immature
+  spliceosome: { fallback: 'golgiMembrane', class: 'shell' }, // noyau : masse translucide autour de l'intron
+  nxf1: { fallback: 'granuleMembrane', class: 'actor' },    // export : or (pas de granule dans le noyau)
+  intron: { fallback: 'signalPeptide', class: 'actor' },    // gris neutre : séquence intérieure non montrée
+  cap: { fallback: 'disulfideHalo', class: 'actor' },       // coiffe 5' : perle dorée distincte de l'ARNm ivoire
+  rrna: { fallback: 'ribosome60S', class: 'actor' },        // repère du centre peptidyl-transférase
   plasmaMembrane: { fallback: 'crowd', class: 'membrane' }, // membrane plasmique de la vue d'ensemble
   nucleoplasm: { fallback: 'nuclearEnvelope', class: 'membrane' },
   ribosomeMarker: { fallback: 'ribosome60S', class: 'actor' }, // ribosomes en points sur le RE de la vue d'ensemble
+  // sans rôle annoncé : emprunts durables
+  erf3: { fallback: 'eef1a', class: 'actor' },              // GTPase homologue d'eEF1A, jamais présente en même temps
+  srpReceptor: { fallback: 'nuclearPore', class: 'actor' }, // récepteur de la SRP (sur la membrane du RE)
 });
 
 /** Classe physico-chimique (src/data/amino-acids.js) → rôle de la lentille « chimie ». */
@@ -55,7 +65,9 @@ export function resolveRole(style, logical, options = {}) {
   if (style.palette[logical]) return { role: logical, options };
   const miss = MISSING_ROLES[logical];
   if (!miss) throw new Error(`molecules : rôle inconnu « ${logical} »`);
-  return { role: miss.fallback, options: { class: miss.class, ...options } };
+  // l'emprunt peut lui-même être un rôle logique en attente (erf3 → eef1a → …)
+  const r = resolveRole(style, miss.fallback, options);
+  return { role: r.role, options: { ...r.options, class: miss.class, ...options } };
 }
 
 export function roleMesh(style, geometry, logical, options) {
@@ -77,3 +89,15 @@ export function roleColor(style, logical, options) {
   const { role } = resolveRole(style, logical);
   return style.color(role, options);
 }
+
+/**
+ * Couleur d'instance d'un rôle logique (emprunts de MISSING_ROLES résolus). src/style/ compense désormais
+ * les couleurs claires dans le shader, y compris par instance : la couleur est rendue telle quelle.
+ */
+export function instanceColor(style, role, { emphasis = 'actor' } = {}, out) {
+  const c = style.color(resolveRole(style, role).role, { emphasis });
+  return out ? out.copy(c) : c;
+}
+
+/** Options communes des assemblages de perles serrées (variante « dense » annoncée par src/style/). */
+export const DENSE = Object.freeze({ dense: true });

@@ -4,7 +4,8 @@
 //   ctx.picking.register(mesh, 'chapters.actors.trna');
 //   ctx.picking.register(instanced, (instanceId) => keys[instanceId]);  // une clé par instance
 //   ctx.picking.unregister(mesh);
-// Les inscriptions d'un chapitre sont effacées automatiquement à sa sortie.
+// Les inscriptions d'un chapitre sont effacées automatiquement à sa sortie (portée = rang du chapitre :
+// pendant un raccord sans voile, deux chapitres sont inscrits en même temps).
 import * as THREE from 'three';
 
 export class Picking {
@@ -16,6 +17,8 @@ export class Picking {
     this.camera = camera;
     this.dom = dom;
     this.entries = new Map(); // objet -> clé ou fonction(instanceId)
+    this.scopes = new Map();  // objet -> portée (rang du chapitre qui l'a inscrit)
+    this.scope = null;        // portée des prochaines inscriptions (réglée par l'application)
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
     this.hoverKey = null;
@@ -43,9 +46,16 @@ export class Picking {
   on(type, fn) { this._listeners[type].add(fn); return () => this._listeners[type].delete(fn); }
   _emit(type, p) { for (const fn of this._listeners[type]) fn(p); }
 
-  register(object, key) { this.entries.set(object, key); }
-  unregister(object) { this.entries.delete(object); }
-  clear() { this.entries.clear(); this._setHover(null, null); }
+  register(object, key) { this.entries.set(object, key); this.scopes.set(object, this.scope); }
+  unregister(object) { this.entries.delete(object); this.scopes.delete(object); }
+  /** Efface tout, ou seulement les inscriptions d'une portée (chapitre sortant). */
+  clear(scope) {
+    if (scope === undefined) { this.entries.clear(); this.scopes.clear(); }
+    else for (const [o, s] of this.scopes) if (s === scope) this.unregister(o);
+    this._setHover(null, null);
+  }
+  /** Portée d'un objet inscrit (rang du chapitre), ou undefined. */
+  scopeOf(object) { return this.scopes.get(object); }
 
   /** Clés d'information distinctes inscrites, avec le rôle de l'objet (liste accessible au clavier). */
   items() {

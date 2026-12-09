@@ -49,12 +49,16 @@
     #labels { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
     #labels span { position: absolute; transform: translate(-50%, -50%); font: 13px/1.2 var(--mono); color: var(--text); background: rgba(6, 20, 30, 0.72); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
     #labels span.scale { font-family: var(--sans); font-size: 11px; color: var(--text-2); max-width: 9em; white-space: normal; text-align: center; }
+    #leaders { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+    #leaders line { stroke: var(--text-3); stroke-width: 1; }
+    #leaders circle { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
     #tip { position: fixed; pointer-events: none; padding: 4px 8px; font-size: 0.85rem; z-index: 3; }
     a { color: var(--accent); }
   </style>
 </head>
 <body>
   <canvas id="stage" aria-hidden="true"></canvas>
+  <svg id="leaders" aria-hidden="true"></svg>
   <div id="labels" aria-hidden="true"></div>
 
   <aside id="side" class="panel" aria-labelledby="name">

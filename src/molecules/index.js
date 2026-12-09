@@ -19,18 +19,22 @@ export {
   SCENE_UNITS_PER_NM, nm, toNm, SIZES, MOLECULE_SIZE_FACT, SCALE_CHEATS,
   NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA,
 } from './scale.js';
-export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole } from './roles.js';
-export { Path, straightPath, wavyPath, releaseGeometry } from './util.js';
+export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE } from './roles.js';
+export { Path, straightPath, wavyPath, releaseGeometry, TubeStrip } from './util.js';
 export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
-export { createRna, preMrnaModel, matureMrnaModel } from './rna.js';
-export { createPolII, polIILayout } from './polymerase.js';
-export { createRibosome, ribosomeLayout, ribosomeGeometries, subunitPose, ANTICODON_LIFT } from './ribosome.js';
+export { createRna, preMrnaModel, matureMrnaModel, rnaBonds } from './rna.js';
+export { createPolII, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
+export {
+  createRibosome, ribosomeLayout, ribosomeGeometries, subunitPose, ANTICODON_LIFT,
+  TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach,
+} from './ribosome.js';
 export { createTrna, trnaLayout, trnaPose, createSynthetase } from './trna.js';
 export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole } from './protein.js';
 export {
   createFactor, FACTOR_KINDS, FACTOR_INFO, factorGeometry,
   createCapComplex, createInitiationFactors, createEef1a, createErf1, createSrp, createSec61,
   createSignalPeptidase, createPdi, createPc13, createCpe,
+  createEef2, createErf3, createSpliceosome, createNxf1, createSrpReceptor, TRNA_ARM,
 } from './factors.js';
 export { createNuclearPore, createNuclearEnvelope, createErMembrane, createGolgi, createGranule, createBetaCell } from './membranes.js';
 export { createInsulin, insulinTrace, hexamerTrace } from './insulin-mature.js';

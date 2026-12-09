@@ -116,7 +116,8 @@ export class Engine {
     this._measure(now, dt);
   }
 
-  // Cadence et dégradation adaptative : sous 45 i/s pendant 2 s, palier suivant ; jamais de remontée.
+  // Cadence et dégradation adaptative : sous 55 i/s (palier 0) puis 45 i/s pendant 2 s, palier suivant ;
+  // jamais de remontée.
   _measure(now, dt) {
     const times = this._renderTimes;
     if (dt > 0.25) times.length = 0; // onglet en arrière-plan, chargement : on repart à zéro
@@ -124,7 +125,8 @@ export class Engine {
     while (times.length && now - times[0] > 1000) times.shift();
     this.fps = times.length;
     if (!this.adaptive || times.length < 10 || now - this._lastAdapt < 1500) return;
-    if (this.fps < 45) {
+    // palier 0 : on passe au palier 1 dès 55 i/s (cible 60, §6.1) ; ensuite seuil de 45 i/s
+    if (this.fps < (this.tier === 0 ? 55 : 45)) {
       if (this._slowSince < 0) this._slowSince = now;
       if (now - this._slowSince > 2000) {
         this._degrade();

@@ -23,22 +23,30 @@
  *     anchor = 'nTerminus',        // 'cTerminus' : le dernier résidu visible est en s = 0 (au PTC) et la chaîne
  *                                  // s'étend le long du chemin vers son extrémité N (sortie du tunnel)
  *     shift, path,                 // glissement (résidus) et chemin de remplacement
- *     fold = 0,                    // 0 étendue → 1 repliée (interpolation entre les deux jeux de positions)
+ *     tunnel: { length, capacity }, // avec anchor 'cTerminus' : les `capacity` derniers résidus tiennent dans les
+ *                                  // `length` premières unités du chemin (tunnel du ribosome, compactés et réduits) ;
+ *                                  // les autres suivent au pas normal (voir ribosome.js : tunnelLength, TUNNEL_CAPACITY)
+ *     fold = 0,                    // 0 étendue → 1 repliée (interpolation entre les deux jeux de positions ;
+ *                                  // les perles rétrécissent vers la taille d'un Cα si `folded` est à l'échelle réelle)
  *     colorBy = 'region',          // 'region' (lentille par défaut, §2.4) | 'class' (lentille « chimie », §2.5)
- *     bridges = 0,                 // ponts disulfure : nombre 0..1 (les trois) ou tableau [b1, b2, b3] dans l'ordre de DISULFIDES
+ *     bridges = 0,                 // ponts disulfure : nombre 0..1 (les trois) ou tableau [b1, b2, b3] dans l'ordre de DISULFIDES ;
+ *                                  // jamais plus que le repliement (min(bridges, fold)) et masqués tant que les deux
+ *                                  // cystéines sont à plus de ~2 perles l'une de l'autre (pas de pont sur chaîne dépliée)
  *     hide: [{ from, to, amount }],     // masquer un tronçon (numérotation préproinsuline) : peptide signal coupé…
  *     move: [{ from, to, offset: [x,y,z], amount }],  // déplacer un tronçon (peptide C qui s'éloigne)
  *     wiggle = 0.02,
  *   }
- *   foldedProinsulin({ firstPrepro }) → Vector3[] : chaînes B et A tirées de 1MSO (agrandies à l'échelle des
- *     perles), peptide C et doublets basiques en boucle STYLISÉE (aucune structure native : §4.1, §7.1 n° 13).
+ *   foldedProinsulin({ firstPrepro, scale = 'real' }) → Vector3[] (avec .beadScale) : chaînes B et A tirées de 1MSO,
+ *     à l'échelle réelle (scale 'beads' : agrandies au pas des perles, ancien comportement) ; peptide C et doublets
+ *     basiques en boucle STYLISÉE (structure de la proinsuline native non résolue : §4.1, §7.1 n° 13).
+ *   anchors(state) → { nTerminus, cTerminus } : premier et dernier résidus effectivement visibles (hide compris).
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
 import * as THREE from 'three';
 import { SEQUENCES, DISULFIDES, regionOf, PREPRO_LENGTH, REGIONS } from '../data/insulin.js';
 import { aminoAcidClass } from '../data/amino-acids.js';
-import { AA_SPACING, AA_RADIUS } from './scale.js';
-import { AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE } from './roles.js';
+import { AA_SPACING, AA_RADIUS, nm } from './scale.js';
+import { AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, instanceColor, DENSE } from './roles.js';
 import { Path, straightPath, frameAt, newFrame, setInstance, hideInstance, disposeObject, bodyDrift, clamp01, smooth01, aminoAcidGeometry, sharedGeometry } from './util.js';
 import { insulinTrace } from './insulin-mature.js';
 import { noise1 } from '../core/rng.js';
@@ -75,12 +83,14 @@ export function createAminoAcid(style, { code = 'G', role } = {}) {
  * Conformation repliée stylisée de la proinsuline (ou préproinsuline : le peptide signal pend en ligne droite).
  * Chaînes B et A : carbones α de 1MSO agrandis pour que les perles gardent leur pas (AA_SPACING).
  */
-export function foldedProinsulin({ firstPrepro = 25, count } = {}) {
-  const t = insulinTrace();
-  // agrandissement : le pas moyen des Cα mesuré sur 1MSO (nm) devient le pas des perles (unités)
+export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real' } = {}) {
+  const t = insulinTrace(); // nm, centré
   let sum = 0, cnt = 0;
   for (const ch of [t.A, t.B]) for (let i = 1; i < ch.length; i++) { sum += ch[i].distanceTo(ch[i - 1]); cnt++; }
-  const k = AA_SPACING / (sum / cnt);
+  const caNm = sum / cnt; // pas moyen des Cα mesuré sur 1MSO (≈ 0,38 nm)
+  // échelle réelle : 1 nm = nm(1) unités ; 'beads' : le pas des Cα devient le pas des perles
+  const k = scale === 'beads' ? AA_SPACING / caNm : nm(1);
+  const cs = caNm * k; // pas des Cα en unités
   const B = t.B.map((p) => p.clone().multiplyScalar(k));
   const A = t.A.map((p) => p.clone().multiplyScalar(k));
   const bReg = REGIONS.find((r) => r.id === 'bChain').prepro;
@@ -89,29 +99,31 @@ export function foldedProinsulin({ firstPrepro = 25, count } = {}) {
   const out = [];
   // boucle C (RR + peptide C + KR) : arc qui contourne le cœur, de B30 à A1
   const b30 = B[B.length - 1], a1 = A[0];
-  const centroid = [...A, ...B].reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / (A.length + B.length));
+  const centroid = [...A, ...B].reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / (A.length + B.length));
   const mid = b30.clone().add(a1).multiplyScalar(0.5);
   const outward = mid.clone().sub(centroid).normalize();
   const side = new THREE.Vector3().crossVectors(outward, a1.clone().sub(b30)).normalize();
   const loopLen = aReg.start - bReg.end - 1;
-  const ctrl1 = b30.clone().addScaledVector(outward, 2.2).addScaledVector(side, 1.4);
-  const ctrl2 = a1.clone().addScaledVector(outward, 2.2).addScaledVector(side, -1.4);
+  const ctrl1 = b30.clone().addScaledVector(outward, 5.8 * cs).addScaledVector(side, 3.7 * cs);
+  const ctrl2 = a1.clone().addScaledVector(outward, 5.8 * cs).addScaledVector(side, -3.7 * cs);
   const loop = new THREE.CubicBezierCurve3(b30, ctrl1, ctrl2, a1);
   for (let i = 0; i < n; i++) {
     const pos = firstPrepro + i;
     let p;
     if (pos < bReg.start) {
-      // peptide signal : prolonge la chaîne B en ligne droite
+      // peptide signal : prolonge la chaîne B (stylisé : il est coupé avant le repliement complet)
       const dir = B[0].clone().sub(B[1]).normalize();
-      p = B[0].clone().addScaledVector(dir, (bReg.start - pos) * AA_SPACING);
+      p = B[0].clone().addScaledVector(dir, (bReg.start - pos) * cs * 0.9);
     } else if (pos <= bReg.end) p = B[pos - bReg.start].clone();
     else if (pos < aReg.start) {
       const u = (pos - bReg.end) / (loopLen + 1);
       p = loop.getPointAt(u);
-      p.addScaledVector(side, 0.25 * noise1(u * 6, 5)).addScaledVector(outward, 0.25 * noise1(u * 6 + 9, 6));
+      p.addScaledVector(side, 0.65 * cs * noise1(u * 6, 5)).addScaledVector(outward, 0.65 * cs * noise1(u * 6 + 9, 6));
     } else p = A[pos - aReg.start].clone();
     out.push(p);
   }
+  // rayon d'une perle repliée relatif à AA_RADIUS : 0,42 × le pas des Cα (perles distinctes, cf. insulin-mature.js)
+  out.beadScale = scale === 'beads' ? 1 : (0.42 * cs) / AA_RADIUS;
   return out;
 }
 
@@ -135,7 +147,7 @@ export function createPolypeptide(style, {
   for (const sh of SHAPES) {
     const count = shapeOf.filter((s) => s === sh).length;
     if (!count) continue;
-    meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true });
+    meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true, ...DENSE });
     meshes[sh].name = `polypeptide:${sh}`;
     meshes[sh].userData.residues = [];
     body.add(meshes[sh]);
@@ -146,8 +158,8 @@ export function createPolypeptide(style, {
     m.userData.residues.push(i);
   });
   const colors = {
-    region: sequence.split('').map((c, i) => style.color(residueRole(c, prepro(i), 'region'))),
-    class: sequence.split('').map((c, i) => style.color(residueRole(c, prepro(i), 'class'))),
+    region: sequence.split('').map((c, i) => instanceColor(style, residueRole(c, prepro(i), 'region'))),
+    class: sequence.split('').map((c, i) => instanceColor(style, residueRole(c, prepro(i), 'class'))),
   };
 
   // Ponts disulfure (positions lues dans src/data/insulin.js)
@@ -165,12 +177,14 @@ export function createPolypeptide(style, {
   body.add(rods, halos);
 
   // Liaisons entre perles : fin bâtonnet de la couleur du squelette (perles « enfilées »)
-  const links = style.instanced(rodGeo, 'chainB', Math.max(1, n - 1), { instanceColors: true });
+  const links = style.instanced(rodGeo, 'chainB', Math.max(1, n - 1), { instanceColors: true, ...DENSE });
   links.name = 'polypeptide:links';
   body.add(links);
 
   const pos = Array.from({ length: n }, () => new THREE.Vector3());
-  const scale = new Float32Array(n);
+  const scale = new Float32Array(n);  // visibilité 0..1
+  const size = new Float32Array(n);   // rayon relatif (tunnel, repliement)
+  const foldedBead = folded?.beadScale ?? 1;
   const fr = newFrame();
   const tmp = new THREE.Vector3(), d = new THREE.Vector3(), sc = new THREE.Vector3();
   const q = new THREE.Quaternion(), qi = new THREE.Quaternion();
@@ -187,11 +201,19 @@ export function createPolypeptide(style, {
     const fold = folded ? smooth01(state.fold ?? 0) : 0;
     const amp = (state.wiggle ?? 0.02) * (state.motion ?? 1);
     const time = state.time ?? 0;
+    const tun = cAnchor ? state.tunnel : null;
+    const tStep = tun ? tun.length / Math.max(1, tun.capacity) : spacing;
     for (let i = 0; i < n; i++) {
-      const s = (cAnchor ? last - i + shift : i - shift) * spacing;
+      let s, k = 1;
+      if (tun) {
+        // compactage dans le tunnel : les `capacity` derniers résidus occupent `length` unités
+        const j = last - i + shift;
+        if (j <= tun.capacity) { s = j * tStep; k = Math.min(1, 0.35 + tStep / spacing); } else s = tun.length + (j - tun.capacity) * spacing;
+      } else s = (cAnchor ? last - i + shift : i - shift) * spacing;
       frameAt(P, s, upV, fr);
       pos[i].copy(fr.p);
-      if (fold > 0) pos[i].lerp(folded[i], fold);
+      size[i] = k;
+      if (fold > 0) { pos[i].lerp(folded[i], fold); size[i] = k + (foldedBead - k) * fold; }
       if (amp > 0) {
         const u = i * 0.5 + time * 0.15;
         pos[i].x += amp * noise1(u, seed); pos[i].y += amp * noise1(u + 17, seed); pos[i].z += amp * noise1(u + 33, seed);
@@ -220,7 +242,7 @@ export function createPolypeptide(style, {
     for (let i = 0; i < n; i++) {
       const m = meshes[shapeOf[i]];
       if (scale[i] <= 0) hideInstance(m, slot[i]);
-      else setInstance(m, slot[i], pos[i], qi.identity(), AA_RADIUS * scale[i]);
+      else setInstance(m, slot[i], pos[i], qi.identity(), AA_RADIUS * size[i] * scale[i]);
       m.setColorAt(slot[i], lens[i]);
       if (i + 1 < n) {
         const k = Math.min(scale[i], scale[i + 1]);
@@ -228,7 +250,8 @@ export function createPolypeptide(style, {
         d.subVectors(pos[i + 1], pos[i]);
         const len = d.length();
         q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
-        setInstance(links, i, pos[i], q, sc.set(AA_RADIUS * 0.28 * k, len, AA_RADIUS * 0.28 * k));
+        const lr = AA_RADIUS * 0.28 * k * Math.min(size[i], size[i + 1]);
+        setInstance(links, i, pos[i], q, sc.set(lr, len, lr));
         links.setColorAt(i, lens[i]);
       }
     }
@@ -237,14 +260,18 @@ export function createPolypeptide(style, {
     links.instanceColor.needsUpdate = true;
     // ponts disulfure
     const br = state.bridges ?? 0;
+    const fold = folded ? smooth01(state.fold ?? 0) : 0;
     bridgePairs.forEach((b, k) => {
-      const a = clamp01((Array.isArray(br) ? br[b.index] : br) ?? 0) * Math.min(scale[b.i], scale[b.j]);
-      if (a <= 0) { hideInstance(rods, k); hideInstance(halos, k); return; }
       d.subVectors(pos[b.j], pos[b.i]);
       const len = d.length();
+      // un pont ne se forme que sur la chaîne repliée, entre cystéines proches (≤ ~2 perles)
+      const bead = AA_RADIUS * Math.min(size[b.i], size[b.j]);
+      const near = 1 - smooth01((len - 4 * bead) / (4 * bead));
+      const a = Math.min(clamp01((Array.isArray(br) ? br[b.index] : br) ?? 0), fold) * near * Math.min(scale[b.i], scale[b.j]);
+      if (a <= 0.01 || len > 2 * AA_SPACING) { hideInstance(rods, k); hideInstance(halos, k); return; }
       q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
-      setInstance(rods, k, pos[b.i], q, sc.set(AA_RADIUS * 0.22 * a, len, AA_RADIUS * 0.22 * a));
-      setInstance(halos, k, pos[b.i], q, sc.set(AA_RADIUS * 0.5 * a, len, AA_RADIUS * 0.5 * a));
+      setInstance(rods, k, pos[b.i], q, sc.set(bead * 0.3 * a, len, bead * 0.3 * a));
+      setInstance(halos, k, pos[b.i], q, sc.set(bead * 0.62 * a, len, bead * 0.62 * a));
     });
     if (!bridgePairs.length) { hideInstance(rods, 0); hideInstance(halos, 0); }
     rods.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
@@ -266,8 +293,11 @@ export function createPolypeptide(style, {
     group, length: n, bridgePairs,
     update, residuePosition,
     anchors(state = cur) {
-      const v = Math.max(1, Math.ceil(Math.min(n, state.visible ?? n)));
-      return { nTerminus: residuePosition(0, state), cTerminus: residuePosition(v - 1, state) };
+      layout(state);
+      let first = 0, lastV = 0;
+      while (first < n - 1 && scale[first] <= 0) first++;
+      for (let i = 0; i < n; i++) if (scale[i] > 0) lastV = i;
+      return { nTerminus: residuePosition(first, state), cTerminus: residuePosition(Math.max(first, lastV), state), first, last: Math.max(first, lastV) };
     },
     pickKey: 'molecules.items.polypeptide',
     pickables: [...Object.values(meshes).map((m) => [m, keyFor(m)]), [rods, 'molecules.items.disulfide']],

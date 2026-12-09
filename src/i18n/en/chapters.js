@@ -3,10 +3,10 @@
 export default {
   chapters: {
     betaCell: {
-      title: 'The beta cell',
-      where: 'Overview of the beta cell',
-      essential: 'The beta cell senses high blood glucose. It releases the insulin it has already stored and restarts production to rebuild its stocks.',
-      more: 'In the short term, glucose mainly increases the translation of insulin mRNAs that are already present; the amount of mRNA only rises later (rodent data). In human beta cells, GLUT1 and GLUT3 appear more important than GLUT2, the main transporter in mice.',
+      title: 'The β cell',
+      where: 'Overview of the β cell',
+      essential: 'The β cell senses high blood glucose. It releases the insulin it has already stored and restarts production to rebuild its stocks.',
+      more: 'In the short term, glucose mainly increases the translation of insulin mRNAs that are already present; the amount of mRNA only rises later (rodent data). In human β cells, GLUT1 and GLUT3 appear more important than GLUT2, the main transporter in mice.',
     },
     transcription: {
       title: 'Transcription',

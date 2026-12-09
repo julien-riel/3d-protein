@@ -5,6 +5,33 @@ import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
 
+// Topologies soudées (mergeVertices est lent : ~50 ms pour une icosphère de détail 40) : calculées une
+// fois par page puis copiées. Même ordre de sommets qu'un appel direct : résultat identique.
+const topologies = new Map();
+function unitTopology(key, make) {
+  let t = topologies.get(key);
+  if (!t) {
+    let g = make();
+    g.deleteAttribute('uv');
+    g.deleteAttribute('normal');
+    g = mergeVertices(g);
+    t = { position: g.attributes.position.array, index: g.index.array };
+    g.dispose();
+    topologies.set(key, t);
+  }
+  return t;
+}
+/** Calcule d'avance les topologies courantes (au chargement, avant la première image). */
+export function warmShapes(details = [6, 9, 10, 18, 28, 40]) {
+  for (const d of details) unitTopology(`ico:${d}`, () => new THREE.IcosahedronGeometry(1, d));
+}
+function fromTopology(t) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(t.position.slice(), 3));
+  g.setIndex(new THREE.BufferAttribute(t.index.slice(), 1));
+  return g;
+}
+
 /**
  * Masse bosselée : icosphère déformée par un ellipsoïde, des lobes gaussiens et du bruit simplex
  * (le bruit « billow » évoque des amas d'atomes).
@@ -17,10 +44,7 @@ import { createRng } from '../core/rng.js';
  * @param {number} [o.seed=1]
  */
 export function blobGeometry({ detail = 8, radii = [1, 1, 1], lobes = [], bumps = [], squash = null, seed = 1 } = {}) {
-  let g = new THREE.IcosahedronGeometry(1, detail);
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  g = mergeVertices(g);
+  const g = fromTopology(unitTopology(`ico:${detail}`, () => new THREE.IcosahedronGeometry(1, detail)));
 
   const noise = new SimplexNoise({ random: createRng(seed).next });
   const lobeDirs = lobes.map((l) => ({ ...l, d: new THREE.Vector3(...l.dir).normalize() }));
@@ -58,6 +82,16 @@ export function blobGeometry({ detail = 8, radii = [1, 1, 1], lobes = [], bumps 
 export function membraneGeometry({ radius = 30, width = 1.2, height = 0.8, offset = 0, seed = 3, segments = 64, ripple = 0.25 } = {}) {
   const g = new THREE.SphereGeometry(radius + offset, segments, Math.max(8, Math.round(segments * height / width)),
     Math.PI / 2 - width / 2, width, Math.PI / 2 - height / 2, height);
+  // fondu des bords de la calotte (attribut edgeFade, 0 au bord -> 1 à l'intérieur) : jamais de bord droit
+  // visible à l'écran (le matériau l'utilise s'il est présent)
+  const uv = g.attributes.uv;
+  const fade = new Float32Array(uv.count);
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), w = uv.getY(i);
+    fade[i] = ss(0, 0.18, Math.min(u, 1 - u)) * ss(0, 0.22, Math.min(w, 1 - w));
+  }
+  g.setAttribute('edgeFade', new THREE.BufferAttribute(fade, 1));
   g.deleteAttribute('uv');
   const noise = new SimplexNoise({ random: createRng(seed).next });
   const p = g.attributes.position;
@@ -80,10 +114,8 @@ export function membraneGeometry({ radius = 30, width = 1.2, height = 0.8, offse
  * relief (0 par défaut, 1 recommandé) ajoute des amas à l'échelle du tube : évite l'aspect « bonbon ».
  */
 export function ringGeometry({ radius = 3, tube = 0.9, order = 8, seed = 5, radialSegments = 24, tubularSegments = 128, relief = 0 } = {}) {
-  let g = new THREE.TorusGeometry(radius, tube, radialSegments, tubularSegments);
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  g = mergeVertices(g);
+  const g = fromTopology(unitTopology(`torus:${radius}:${tube}:${radialSegments}:${tubularSegments}`,
+    () => new THREE.TorusGeometry(radius, tube, radialSegments, tubularSegments)));
   const noise = new SimplexNoise({ random: createRng(seed).next });
   const p = g.attributes.position;
   const v = new THREE.Vector3(), c = new THREE.Vector3();

@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { acesInverse, hexToSrgb, srgbToLinear } from './color.js';
+import { SHARED_UNIFORMS } from './materials.js';
 
 /** Réglages 09 (§3.5, §3.6). */
 export const POST_09 = Object.freeze({
@@ -16,7 +18,7 @@ export const POST_09 = Object.freeze({
   bloom: { strength: 0.7, radius: 0.7, threshold: 0.55 },
   grade: {
     outline: 0.7, outlineWidth: 1.5, outlineColor: '#03111b', outlineFocusW: 3.5,
-    chroma: 0.25, vignette: 0.5, vigColor: '#010812', grain: 0.032,
+    chroma: 0.25, vignette: 0.5, vigColor: '#010812', grain: 0.032, highlightColor: '#FFD166',
   },
 });
 
@@ -97,7 +99,8 @@ void main() {
 const GRADE_FRAG = /* glsl */`
 uniform sampler2D tColor, tDepth, tMask;
 uniform vec2 uRes;
-uniform float uTime, uOutlineFocusW, uOutlineOn, uCocScale;
+uniform float uTime, uOutlineFocusW, uOutlineOn, uCocScale, uHlOn, uHlWidth;
+uniform vec3 uHlColor;
 uniform float uChroma, uVignette, uGrain, uOutline, uOutlineWidth, uVeil;
 uniform vec3 uOutlineColor, uVigColor, uVeilColor;
 varying vec2 vUv;
@@ -142,6 +145,19 @@ void main() {
       col = mix(col, uOutlineColor, edge * uOutline * fade);
     }
   }
+  if (uHlOn > 0.5) { // repère de survol / sélection (§7.2) : contour #FFD166 de 2 px autour de l'objet, sans le recolorer
+    vec2 p2 = uHlWidth / uRes, p1 = 0.5 * p2; // 2 px CSS (× densité de l'écran)
+    float h0 = texture2D(tMask, uv).g;
+    float hn = 0.0;
+    hn = max(hn, max(texture2D(tMask, uv + vec2(p2.x, 0.0)).g, texture2D(tMask, uv - vec2(p2.x, 0.0)).g));
+    hn = max(hn, max(texture2D(tMask, uv + vec2(0.0, p2.y)).g, texture2D(tMask, uv - vec2(0.0, p2.y)).g));
+    hn = max(hn, max(texture2D(tMask, uv + p2 * vec2(0.7, 0.7)).g, texture2D(tMask, uv - p2 * vec2(0.7, 0.7)).g));
+    hn = max(hn, max(texture2D(tMask, uv + p2 * vec2(0.7, -0.7)).g, texture2D(tMask, uv + p2 * vec2(-0.7, 0.7)).g));
+    hn = max(hn, max(texture2D(tMask, uv + vec2(p1.x, 0.0)).g, texture2D(tMask, uv - vec2(p1.x, 0.0)).g));
+    hn = max(hn, max(texture2D(tMask, uv + vec2(0.0, p1.y)).g, texture2D(tMask, uv - vec2(0.0, p1.y)).g));
+    float ring = max(0.0, hn - h0); // hors de l'objet, à 2 px au plus de son bord
+    col = mix(col, uHlColor, clamp(ring * (0.55 + 0.45 * step(0.75, hn)), 0.0, 1.0));
+  }
   col = mix(col, uVeilColor, uVeil); // voile de transition entre chapitres
   vec2 dv = dc * vec2(aspect, 1.0);
   float r = length(dv);
@@ -163,8 +179,9 @@ void main() {
   #endif
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
-const maskMaterial = (v) => new THREE.ShaderMaterial({
-  vertexShader: MASK_VERT, fragmentShader: `void main(){ gl_FragColor = vec4(${v.toFixed(1)}, 0.0, 0.0, 1.0); }`,
+// r : 1 acteur (liseré possible), 0 décor ; g : repère de survol / sélection (§7.2), 0..1.
+const maskMaterial = (v, hl = 0) => new THREE.ShaderMaterial({
+  vertexShader: MASK_VERT, fragmentShader: `void main(){ gl_FragColor = vec4(${v.toFixed(1)}, ${hl.toFixed(3)}, 0.0, 1.0); }`,
 });
 
 export class PostPipeline {
@@ -205,6 +222,7 @@ export class PostPipeline {
       uOutlineFocusW: { value: g.outlineFocusW }, uOutlineOn: { value: 1 },
       uChroma: { value: g.chroma }, uVignette: { value: g.vignette }, uVigColor: { value: new THREE.Color(g.vigColor) },
       uGrain: { value: g.grain }, uVeil: { value: 0 }, uVeilColor: { value: new THREE.Color() },
+      uHlOn: { value: 0 }, uHlWidth: { value: 2 }, uHlColor: { value: new THREE.Color(...acesInverse(srgbToLinear(hexToSrgb(g.highlightColor)), settings.exposure)) },
     });
     this.quad = new FullScreenQuad(this.preMat);
     this.output = new OutputPass();
@@ -257,6 +275,8 @@ export class PostPipeline {
     s.uNear.value = camera.near;
     s.uFar.value = camera.far;
     s.uFocus.value = focus;
+    SHARED_UNIFORMS.uFocusDist.value = focus;
+    SHARED_UNIFORMS.uFocusRange.value = this.settings.dof.range;
     s.uMaxR.value = Math.min(18 / (this.dofScale / 2), Math.max(2, this.settings.dof.maxBlur * s.uHalfH.value));
 
     // 1. scène -> cible MSAA avec texture de profondeur
@@ -268,8 +288,11 @@ export class PostPipeline {
 
     // 1b. masque des acteurs (liseré d'encre)
     const outline = this.outlineOn && this.settings.grade.outline > 0;
-    if (outline) this._renderMask(scene, camera);
+    let highlight = false;
+    if (!outline) scene.traverseVisible((o) => { if (o.material?.uniforms?.uHighlight?.value > 0) highlight = true; });
+    if (outline || highlight) this._renderMask(scene, camera);
     this.gradeMat.uniforms.uOutlineOn.value = outline ? 1 : 0;
+    this.gradeMat.uniforms.uHlOn.value = outline || highlight ? 1 : 0;
 
     const depth = this.sceneRT.depthTexture;
     // 2. cercle de confusion, 3. bokeh
@@ -295,6 +318,7 @@ export class PostPipeline {
     gu.tDepth.value = depth;
     gu.tMask.value = this.maskRT.texture;
     gu.uTime.value = time;
+    gu.uHlWidth.value = 2 * r.getPixelRatio();
     gu.uVeil.value = veil;
     if (veilColor) gu.uVeilColor.value.copy(veilColor);
     q.material = this.gradeMat;
@@ -312,9 +336,11 @@ export class PostPipeline {
       if (!o.isMesh) return;
       const mask = o.material?.userData?.mask;
       // membranes (-1) et fond : invisibles ; matériau hors style : occultant sans liseré
-      if (o.userData.background || mask === -1) { hidden.push(o); return; }
+      const u = o.material?.uniforms;
+      if (o.userData.background || mask === -1 || (u?.uFade && u.uFade.value < 0.5)) { hidden.push(o); return; }
       swapped.push(o, o.material);
-      o.material = mask === 1 ? this.maskOn : this.maskOff;
+      const hl = u?.uHighlight?.value ?? 0;
+      o.material = hl > 0 ? this._hlMask(mask === 1 ? 1 : 0, hl) : mask === 1 ? this.maskOn : this.maskOff;
     });
     for (const o of hidden) o.visible = false;
     const fog = scene.fog;
@@ -330,7 +356,15 @@ export class PostPipeline {
     for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
   }
 
+  _hlMask(v, hl) {
+    const key = `${v}:${Math.round(hl * 100)}`;
+    this._hlMasks ??= new Map();
+    if (!this._hlMasks.has(key)) this._hlMasks.set(key, maskMaterial(v, Math.round(hl * 100) / 100));
+    return this._hlMasks.get(key);
+  }
+
   dispose() {
+    for (const m of this._hlMasks?.values() ?? []) m.dispose();
     for (const rt of [this.sceneRT, this.halfA, this.halfB, this.fullA, this.fullB, this.maskRT]) rt.dispose();
     this.bloom.dispose();
     this.output.dispose();
