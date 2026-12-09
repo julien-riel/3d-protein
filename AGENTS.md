@@ -29,7 +29,7 @@ Le serveur de développement tourne généralement déjà sur le port 5173. Ne l
 - Avant d'utiliser un addon ou une API de Three.js, vérifie son existence et sa signature dans `node_modules/three/` (version installée : voir `package.json`). Ne te fie pas à ta mémoire.
 - **Le temps commande tout** : un chapitre expose `enter()`, `update(t)` (`t` de 0 à 1) et `exit()`. L'état affiché est une fonction pure de `t`. Pas d'état accumulé d'une image à l'autre, pas de `Math.random()` dans `update` : utilise `src/core/rng.js`.
 - **Aucun fait biologique en dur** : séquences, codons, régions et positions viennent de `src/data/`. Tout fait nouveau doit d'abord être ajouté, avec sa source, à `docs/SCIENCE.md`.
-- **Aucun texte en dur** : tout texte affiché passe par `t('clé')` et doit exister dans `src/i18n/fr.js` et `src/i18n/en.js`. Les termes viennent du glossaire de `docs/SCIENCE.md`.
+- **Aucun texte en dur** : tout texte affiché passe par `t('clé')` et doit exister dans `src/i18n/fr/` et `src/i18n/en/`. Les termes viennent du glossaire de `docs/SCIENCE.md`.
 - **Aucune couleur ni matériau dans les chapitres** : demande-les à `src/style/` par rôle.
 - Objets répétés (nucléotides, acides aminés, décor) : `InstancedMesh`.
 - Libère les ressources dans `exit()` (géométries, matériaux, textures).

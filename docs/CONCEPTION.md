@@ -26,14 +26,14 @@ L'insuline est une protéine sécrétée. Son parcours dépasse donc le schéma 
 | 7 | Adressage au RE | Membrane du RE | Le peptide signal (24 acides aminés) sort, la SRP le reconnaît, le ribosome s'arrime au translocon Sec61 ; la chaîne entre dans le RE à mesure qu'elle s'allonge |
 | 8 | Terminaison | RE | Codon stop UAG, facteur de terminaison eRF1 (une protéine, pas un ARNt), fin de la synthèse ; une fois la chaîne passée côté lumière, la signal peptidase coupe le peptide signal : il reste la proinsuline (86 acides aminés) |
 | 9 | Repliement | Lumière du RE | La proinsuline se replie ; trois ponts disulfure se forment (B7–A7, B19–A20, A6–A11) avec l'aide de la PDI. Repliement stylisé : aucune structure de la proinsuline native n'existe |
-| 10 | Maturation finale | Golgi, granules | PC1/3 puis la carboxypeptidase E détachent le peptide C ; insuline mature (structure PDB réelle), hexamère avec zinc, stockage, exocytose |
+| 10 | Maturation finale | Golgi, granules | PC1/3 coupe aux deux jonctions et la carboxypeptidase E retire les résidus basiques après chaque coupure : le peptide C est détaché ; insuline mature (structure PDB réelle), hexamère avec zinc, stockage, exocytose |
 
 Points où `docs/SCIENCE.md` corrige la vision scolaire, et que le récit doit respecter :
 
 - **Le glucose ne déclenche pas « gène → insuline → sécrétion » en direct.** À court terme, il fait sécréter des granules fabriqués bien avant et accélère la traduction d'ARNm déjà présents. Le récit est donc « libération des stocks, puis reconstitution ».
 - **Le gène *INS* est sur le brin moins du chromosome 11.** L'orientation affichée est choisie pour que la transcription se lise de gauche à droite, et le brin matrice est étiqueté sans ambiguïté.
 - **L'adressage par la SRP n'est pas la seule voie.** Une partie des préproinsulines entre dans le RE après la traduction. On ne montre que la voie SRP ; l'autre figure au panneau « simplifications assumées » et dans « aller plus loin ».
-- **PC2 est contestée chez l'humain.** On montre PC1/3 aux deux jonctions (B/C d'abord, puis C/A), puis la carboxypeptidase E ; PC2, modèle des rongeurs, va dans « aller plus loin ».
+- **PC2 est contestée chez l'humain.** On montre PC1/3 aux deux jonctions (B/C d'abord, puis C/A), la carboxypeptidase E retirant les deux résidus basiques après chaque coupure ; PC2, modèle des rongeurs, va dans « aller plus loin ».
 - **Le peptide signal est coupé tard, côté lumière du RE, par la signal peptidase** (jamais par le ribosome, jamais pendant les premiers codons). Le moment exact n'a pas été mesuré pour la préproinsuline : c'est une déduction, signalée au panneau des simplifications.
 - **Trois numérotations coexistent** (préproinsuline 1–110, proinsuline 1–86, chaînes B1–B30 et A1–A21). Les données stockent les trois ; un affichage n'en utilise qu'une à la fois.
 - **Structures** : insuline humaine 1MSO, assemblage 1 (hexamère T6, 12 chaînes, 2 zinc, CC0). 1ZNJ est un hexamère R6 obtenu avec du phénol et 4INS est de l'insuline de porc : ni l'un ni l'autre ne doit être utilisé.
@@ -70,7 +70,7 @@ src/
     insulin.js         séquences et régions, générées depuis docs/SCIENCE.md
     genetic-code.js    table du code génétique
   i18n/
-    fr.js  en.js       tous les textes affichés
+    fr/  en/           tous les textes affichés (ui.js, chapters.js, data.js)
     index.js           t(clé), changement de langue
   ui/                  barre de temps, panneau d'information, bandeau de séquence, bascule de langue
 docs/                  conception, plan, science, direction artistique, revues
