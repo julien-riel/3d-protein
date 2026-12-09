@@ -3,6 +3,7 @@
 import { Engine, STYLES, START_TIME } from './engine.js';
 
 const grid = document.getElementById('grid');
+const gridSynth = document.getElementById('grid-synth');
 const pad = (n) => String(n).padStart(2, '0');
 
 const cards = STYLES.map((st, i) => {
@@ -25,7 +26,7 @@ const cards = STYLES.map((st, i) => {
         </div>
       </div>
     </a>`;
-  grid.appendChild(li);
+  (st.group === 'synthese' ? gridSynth : grid).appendChild(li);
   return li.querySelector('.card');
 });
 

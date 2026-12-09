@@ -213,6 +213,9 @@ export class MolecularScene {
       o.material = matFor(o.userData.role);
       o.castShadow = !!style.shadows && o.userData.shadow;
       o.receiveShadow = !!style.shadows && (o.userData.shadow || o.userData.role === 'bgMol');
+      // optional: draw the translucent crowd after the actors so it never hides them via depth
+      const decor = o.userData.role === 'bgMol' || o.userData.role === 'particle';
+      o.renderOrder = style.decorLast && decor ? 1 : 0;
     });
     style.lights?.(this.styleGroup, ctx);
 

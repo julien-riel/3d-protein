@@ -40,6 +40,9 @@
     .card:hover .open { border-color: var(--ink); }
     .cost { font: 12px/1 var(--mono); color: var(--ink-3); }
 
+    .synth { margin-top: 72px; padding-top: 40px; border-top: 1px solid var(--line); }
+    .synth-head { margin-bottom: 32px; }
+    .section-title { margin: 0; font: 400 clamp(28px, 3.4vw, 40px)/1.05 var(--serif); letter-spacing: -0.02em; }
     footer { padding: 0 clamp(20px, 5vw, 64px) 48px; color: var(--ink-3); font: 13px/1.7 var(--mono); }
     footer code { color: var(--ink-2); }
     @media (max-width: 760px) { header { grid-template-columns: 1fr; } .how { text-align: left; } }
@@ -48,7 +51,6 @@
 <body>
   <header>
     <div>
-      <p class="eyebrow">De l'ADN à l'insuline · direction artistique</p>
       <h1>Huit regards sur <em>un même ribosome</em></h1>
       <p class="lede">Chaque proposition montre exactement la même scène, animée en temps réel : un ribosome traduit l'ARNm de l'insuline humaine, les ARNt se relaient dans les sites A, P et E, la chaîne de préproinsuline sort du tunnel. Seul le traitement change.</p>
     </div>
@@ -56,6 +58,14 @@
   </header>
   <main>
     <ol class="grid" id="grid"></ol>
+    <section class="synth" aria-labelledby="synth-title">
+      <div class="synth-head">
+        <p class="eyebrow">Suite au choix : 4, puis 3, puis 2</p>
+        <h2 id="synth-title" class="section-title">Synthèses</h2>
+        <p class="lede">La gelée bioluminescente (04) sert de base. Elle reçoit, plus ou moins fort, la lisibilité de l'aquarelle (03) et le relief du MEB (02). Comparez 04, 09 et 10 avec les flèches en plein écran.</p>
+      </div>
+      <ol class="grid" id="grid-synth" start="9"></ol>
+    </section>
   </main>
   <footer>Intentions, forces et faiblesses, coûts et recommandation : <code>art-directions/README.md</code></footer>
   <script type="module" src="./js/gallery.js"></script>

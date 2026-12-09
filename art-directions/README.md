@@ -1,10 +1,15 @@
 # Directions artistiques : de l'ADN à l'insuline
 
-Galerie de 8 propositions visuelles à juger à l'œil, avant de construire le site.
+Galerie de 8 propositions visuelles, plus 2 synthèses faites après le choix du commanditaire.
 Ouvrir **http://localhost:5173/art-directions/** (serveur Vite du projet).
 
+> **Choix du commanditaire** : 4 (gelée bioluminescente), puis 3 (aquarelle Goodsell), puis
+> 2 (MEB colorisé). Les styles **9** et **10** combinent ces trois directions (section « Synthèses »
+> ci-dessous). Reste à trancher entre **4, 9 et 10**. La direction artistique du site final est rédigée
+> dans [`docs/DIRECTION-ARTISTIQUE.md`](../docs/DIRECTION-ARTISTIQUE.md).
+
 - **Galerie** (`index.html`) : vignettes rendues une à une par un seul contexte WebGL, puis figées. Au survol (ou au focus clavier), la vignette s'anime en direct.
-- **Plein écran** (`view.html?style=1` … `?style=8`) : `←` `→` ou `1`–`8` pour changer de proposition, `Espace` pour mettre en pause, `F` pour afficher les i/s, `Échap` pour revenir à la galerie.
+- **Plein écran** (`view.html?style=1` … `?style=10`) : `←` `→`, ou `1`–`9` et `0` (= 10), pour changer de proposition, `Espace` pour mettre en pause, `F` pour afficher les i/s, `Échap` pour revenir à la galerie.
 - **Mouvement réduit** : si `prefers-reduced-motion` est actif, l'animation démarre en pause (Espace pour la lancer) et les vignettes ne s'animent pas au survol.
 
 ## Même scène, 8 traitements
@@ -28,6 +33,7 @@ Code factorisé :
 | `js/post.js` | Post-traitement commun : bokeh à demi-résolution, bloom, étalonnage par style, sortie |
 | `js/styles.js` | **Les 8 directions** : palette, matériaux par rôle, lumières, brouillard, mouvement, post-traitement |
 | `js/engine.js` | Moteur : renderer, caméra, changement de style, boucle, résolution adaptative |
+| `tools/palette_check.py` | Vérification de la palette du site en vision déficiente (protan, deutan, tritan) |
 
 ## Les 8 directions
 
@@ -68,3 +74,37 @@ Le module `styles.js` permet de prototyper ce mélange rapidement.
 - L'ARNm affiché suit la vraie séquence codante de l'insuline humaine (vérifiée par traduction : elle donne bien les 110 acides aminés de la préproinsuline). Au-delà d'environ 6 minutes de lecture, la boucle continue sur des codons fictifs.
 - Les cartouches d'instrument (canaux confocaux, barre de données MEB, objectif 100×) sont des accessoires de mise en scène, pas des paramètres d'acquisition réels.
 - Profondeur de champ maison : bokeh « scatter-as-gather » en une passe à demi-résolution, calé sur la texture de profondeur. Les styles additifs (fluorescence) et multiplicatifs (histologie) passent par une prépasse de profondeur, pour que le flou suive bien les objets.
+
+## Synthèses (styles 9 et 10)
+
+Elles partent de la gelée (4) et y ajoutent ce que le commanditaire a probablement aimé dans 3 et 2.
+Les 8 propositions d'origine ne sont pas modifiées : les nouveaux effets du shader et du
+post-traitement ne s'activent que pour ces deux styles.
+
+| # | Variante | Ce qui change par rapport à 4 |
+|---|---|---|
+| 9 | **Synthèse douce** | **Apport de 3** : liseré d'encre fin sur les seuls acteurs de la traduction (pas sur le décor), et seulement s'ils sont nets (près du plan focal, cercle de confusion inférieur à ≈ 1 px). **Apport de 2** : micro-relief granuleux qui accroche la lumière et bords éclairés. **Colorisation sélective** : décor désaturé bleu-gris, acteurs saturés. Reflets atténués pour éviter l'effet « paillettes ». |
+| 10 | **Synthèse marquée** | Contours d'encre francs (2 px). Lumière en 3 aplats doux sur les acteurs, plus opaques. Relief granuleux et bords éclairés plus présents. Décor presque monochrome, grain plus présent, bloom réduit. Reste de la famille de 4 : translucidité, lumière interne, océan profond, profondeur de champ. |
+
+Fonctionnement technique :
+- Pour 9 et 10, une passe de masque supplémentaire distingue les acteurs du décor, en tenant compte des occultations.
+- Le contour est calculé sur les ruptures de profondeur, multiplié par ce masque et par la netteté.
+- Le décor translucide est dessiné après les acteurs (`decorLast`). Sans cela, une molécule de décor presque invisible peut masquer l'ARNm par la profondeur.
+- **Ce défaut existe aussi dans le style 4**, que je n'ai pas corrigé pour ne pas modifier les 8 propositions d'origine. Selon l'instant, un tronçon d'ARNm peut disparaître derrière une molécule de foule. À corriger dans le site final.
+
+Coût mesuré (Apple M5, Chrome, 3420 × 1902 px) : 4, 9 et 10 tiennent tous 60 i/s. La passe de masque
+coûte un rendu de scène sans éclairage.
+
+**Ma préférence : 9.** Elle garde intact ce qui a séduit dans 4 (on reconnaît la même image au premier
+coup d'œil) et elle corrige ses deux faiblesses de lisibilité : les silhouettes des acteurs nets et la
+concurrence d'un décor trop coloré. La 10 est plus lisible en image fixe et plairait à un public
+habitué aux schémas, mais ses aplats et ses contours francs la rapprochent de l'illustration, au
+détriment de la sensation « microscopie ». C'est une bonne réserve si les premiers tests montrent
+que les élèves peinent à suivre les acteurs.
+
+**Palette** : `docs/DIRECTION-ARTISTIQUE.md` (section 2) fixe une palette par rôle, vérifiée en
+vision déficiente. Elle remplace certaines couleurs du prototype :
+- l'ARNt passe de `#FF7AC8` à `#D04A94`, parce que l'ancien rose se confondait avec l'aqua du ribosome en deutéranopie ;
+- U et G changent, parce que le vert de U contre l'orange de G était illisible pour les daltoniens.
+
+Les prototypes 4/9/10 gardent leurs couleurs d'origine pour que la comparaison reste juste.

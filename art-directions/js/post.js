@@ -85,13 +85,15 @@ void main() {
 }`;
 
 const GRADE_FRAG = /* glsl */`
-uniform sampler2D tColor, tDepth;
+uniform sampler2D tColor, tDepth, tMask;
 uniform vec2 uRes;
 uniform float uTime;
+uniform float uOutlineMasked, uOutlineFocusW;
 uniform float uChroma, uVignette, uGrain, uOutline, uOutlineWidth, uPaper, uWobble, uFieldStop, uScan, uSat, uContrast;
 uniform vec3 uOutlineColor, uLift, uGain, uVigColor, uStopColor;
 varying vec2 vUv;
 ${DEPTH_FN}
+${COC_FN}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -118,13 +120,21 @@ void main() {
   if (uOutline > 0.0) { // ink contours from depth discontinuities
     vec2 px = uOutlineWidth / uRes;
     float zc = linZ(texture2D(tDepth, uv).x);
-    float e = 0.0;
-    e += abs(linZ(texture2D(tDepth, uv + vec2(px.x, 0.0)).x) - zc);
-    e += abs(linZ(texture2D(tDepth, uv - vec2(px.x, 0.0)).x) - zc);
-    e += abs(linZ(texture2D(tDepth, uv + vec2(0.0, px.y)).x) - zc);
-    e += abs(linZ(texture2D(tDepth, uv - vec2(0.0, px.y)).x) - zc);
+    float z1 = linZ(texture2D(tDepth, uv + vec2(px.x, 0.0)).x);
+    float z2 = linZ(texture2D(tDepth, uv - vec2(px.x, 0.0)).x);
+    float z3 = linZ(texture2D(tDepth, uv + vec2(0.0, px.y)).x);
+    float z4 = linZ(texture2D(tDepth, uv - vec2(0.0, px.y)).x);
+    float e = abs(z1 - zc) + abs(z2 - zc) + abs(z3 - zc) + abs(z4 - zc);
     float edge = smoothstep(0.035, 0.09, e / zc);
     float fade = 1.0 - smoothstep(14.0, 40.0, zc) * 0.75;
+    if (uOutlineMasked > 0.5) { // contours only on the actors, and only near the focal plane
+      float m = texture2D(tMask, uv).r;
+      m = max(m, max(texture2D(tMask, uv + vec2(px.x, 0.0)).r, texture2D(tMask, uv - vec2(px.x, 0.0)).r));
+      m = max(m, max(texture2D(tMask, uv + vec2(0.0, px.y)).r, texture2D(tMask, uv - vec2(0.0, px.y)).r));
+      float zmin = min(zc, min(min(z1, z2), min(z3, z4)));
+      fade = m * exp(-pow((zmin - uFocus) / uOutlineFocusW, 2.0));
+      fade *= 1.0 - smoothstep(0.5, 1.6, abs(cocAt(zmin))); // never ink a blurred object
+    }
     col = mix(col, uOutlineColor, edge * uOutline * fade);
   }
   if (uPaper > 0.0) { // paper fibres + pigment granulation
@@ -158,8 +168,23 @@ void main() {
 const GRADE_DEFAULTS = {
   chroma: 0, vignette: 0, grain: 0, outline: 0, outlineWidth: 1, paper: 0, wobble: 0,
   fieldStop: 0, scan: 0, sat: 1, contrast: 1, outlineColor: '#000000', lift: '#000000',
-  gain: '#ffffff', vigColor: '#000000', stopColor: '#000000',
+  gain: '#ffffff', vigColor: '#000000', stopColor: '#000000', outlineMasked: 0, outlineFocusW: 3,
 };
+
+// Actor mask (white = molecules of the translation machinery, black = crowd), with occlusion.
+const MASK_VERT = /* glsl */`
+#include <common>
+void main() {
+  vec3 p = position;
+  #ifdef USE_INSTANCING
+    p = (instanceMatrix * vec4(p, 1.0)).xyz;
+  #endif
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const maskMaterial = (v) => new THREE.ShaderMaterial({
+  vertexShader: MASK_VERT, fragmentShader: `void main(){ gl_FragColor = vec4(${v.toFixed(1)}, 0.0, 0.0, 1.0); }`,
+});
+const DECOR = new Set(['bgMol', 'particle']);
 
 export class PostPipeline {
   constructor(renderer) {
@@ -171,6 +196,10 @@ export class PostPipeline {
     this.fullA = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
     this.fullB = new THREE.WebGLRenderTarget(1, 1, { ...hf, depthBuffer: false });
     this.depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
+    this.maskRT = new THREE.WebGLRenderTarget(1, 1); // allocated lazily by setSize when a style needs it
+    this.maskOn = maskMaterial(1);
+    this.maskOff = maskMaterial(0);
+    this._clear = new THREE.Color();
 
     const shared = {
       uNear: { value: 0.1 }, uFar: { value: 100 }, uFocus: { value: 10 }, uRange: { value: 0 },
@@ -191,7 +220,7 @@ export class PostPipeline {
     for (const [k, v] of Object.entries(GRADE_DEFAULTS)) {
       g['u' + k[0].toUpperCase() + k.slice(1)] = { value: typeof v === 'string' ? new THREE.Color(v) : v };
     }
-    this.gradeMat = mat(GRADE_FRAG, { tColor: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, ...g });
+    this.gradeMat = mat(GRADE_FRAG, { tColor: { value: null }, tDepth: { value: null }, tMask: { value: null }, uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, ...g });
     this.quad = new FullScreenQuad(this.preMat);
     this.output = new OutputPass();
     this.bloom = null;
@@ -204,6 +233,7 @@ export class PostPipeline {
     this.sceneRT.setSize(w, h);
     this.fullA.setSize(w, h);
     this.fullB.setSize(w, h);
+    if (this.useMask) this.maskRT.setSize(w, h);
     const hw = Math.max(1, Math.round(w / 2)), hh = Math.max(1, Math.round(h / 2));
     this.halfA.setSize(hw, hh);
     this.halfB.setSize(hw, hh);
@@ -240,6 +270,8 @@ export class PostPipeline {
     }
     this.bloomOn = !!post.bloom;
     this.depthPrepass = !!post.depthPrepass;
+    this.useMask = !!grade.outlineMasked;
+    if (this.useMask) this.maskRT.setSize(this.size.x, this.size.y);
   }
 
   render(scene, camera, bg, { focus, time }) {
@@ -263,6 +295,25 @@ export class PostPipeline {
     }
     r.render(scene, camera);
     r.autoClear = true;
+
+    // 1b. actor mask (only styles that outline the actors)
+    if (this.useMask) {
+      const swapped = [];
+      scene.traverse((o) => {
+        if (!o.isInstancedMesh) return;
+        swapped.push([o, o.material]);
+        o.material = DECOR.has(o.userData.role) ? this.maskOff : this.maskOn;
+      });
+      bg.visible = false;
+      const cc = r.getClearColor(this._clear), ca = r.getClearAlpha();
+      r.setRenderTarget(this.maskRT);
+      r.setClearColor(0x000000, 1);
+      r.render(scene, camera);
+      r.setClearColor(cc, ca);
+      bg.visible = true;
+      for (const [o, m] of swapped) o.material = m;
+      this.gradeMat.uniforms.tMask.value = this.maskRT.texture;
+    }
 
     const depth = this.sceneRT.depthTexture;
     const dofOn = s.uAperture.value > 0;
@@ -300,7 +351,7 @@ export class PostPipeline {
   }
 
   dispose() {
-    for (const rt of [this.sceneRT, this.halfA, this.halfB, this.fullA, this.fullB]) rt.dispose();
+    for (const rt of [this.sceneRT, this.halfA, this.halfB, this.fullA, this.fullB, this.maskRT]) rt.dispose();
     this.bloom?.dispose();
     this.output.dispose();
     this.quad.dispose();

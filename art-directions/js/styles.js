@@ -277,4 +277,82 @@ export const STYLES = [
     },
     cost: 'Moyen',
   },
+  // ── Synthèses (suite au choix du commanditaire : 4 > 3 > 2) ─────────────────────
+  // 9 ──────────────────────────────────────────────────────────────────────────
+  {
+    id: 'synth-soft',
+    group: 'synthese',
+    name: 'Synthèse douce',
+    nameEn: 'Soft synthesis',
+    intent: "La gelée bioluminescente reste maîtresse : translucidité, lumière interne, océan profond. On y glisse un liseré d'encre fin sur les seuls acteurs du plan focal (3), un micro-relief granuleux qui accroche la lumière (2) et un décor désaturé qui laisse la couleur aux acteurs de la traduction.",
+    swatches: ['#03192a', '#46e0c8', '#2fa8e8', '#ff7ac8', '#ffe066', '#4b5d6e'],
+    palette: {
+      bgTop: '#0a4256', bgBottom: '#020d1a', bgGlow: '#0b3448', bgGlowSize: 0.55,
+      riboLarge: '#46e0c8', riboSmall: '#2f9ee8', trna: ['#ff7ac8', '#ff7ac8', '#ff7ac8'],
+      bases: ['#ffe066', '#7cff6b', '#ff8f5a', '#b48cff'],
+      aa: ['#ffb25a', '#9dff7a', '#6ab8ff', '#ff6a8a', '#fff27a'],
+      bgMol: ['#3e6472', '#4b5d6e', '#43665f', '#535a72'], particle: '#b8d8e0', particleGain: 1.1,
+      polysomeDim: 0.8,
+    },
+    decorLast: true,
+    fog: () => new THREE.FogExp2('#04263a', 0.05),
+    material: (role) => isMain(role)
+      ? opticalMaterial('JELLY', {
+        core: 0.75, rim: 1.6, rimPow: 2.4, opacity: role.startsWith('ribo') ? 0.46 : 0.64,
+        spec: 0.85, back: 0.9, wrap: 0.6, micro: 0.011, microFreq: 11, semEdge: 0.25,
+      })
+      : opticalMaterial('JELLY', {
+        core: role === 'particle' ? 0.2 : 0.7, rim: role === 'particle' ? 2.5 : 1.3, rimPow: 2.4,
+        opacity: role === 'bgMol' ? 0.33 : 0.6, spec: 0.45, back: 0.8, wrap: 0.6,
+      }),
+    toneMapping: THREE.ACESFilmicToneMapping, exposure: 1.25,
+    post: {
+      dof: { aperture: 0.045, range: 1, maxBlur: 0.02 },
+      bloom: { strength: 0.7, radius: 0.7, threshold: 0.55 },
+      grade: {
+        outline: 0.7, outlineWidth: 1.5, outlineColor: '#03111b', outlineMasked: 1, outlineFocusW: 3.5,
+        chroma: 0.25, vignette: 0.5, vigColor: '#010812', grain: 0.032,
+      },
+    },
+    cost: 'Moyen',
+  },
+
+  // 10 ─────────────────────────────────────────────────────────────────────────
+  {
+    id: 'synth-bold',
+    group: 'synthese',
+    name: 'Synthèse marquée',
+    nameEn: 'Bold synthesis',
+    intent: "Même base gelée, mais les apports sont assumés : contours d'encre francs et lumière en aplats sur les acteurs (3), grain de surface et bords éclairés façon MEB (2), décor presque monochrome. Plus graphique et plus lisible, toujours de la famille de la gelée.",
+    swatches: ['#020d1a', '#1d4656', '#46e0c8', '#2f9ee8', '#ff7ac8', '#ffe066'],
+    palette: {
+      bgTop: '#0b3e50', bgBottom: '#020b16', bgGlow: '#0a3040', bgGlowSize: 0.55,
+      riboLarge: '#46e0c8', riboSmall: '#2f9ee8', trna: ['#ff7ac8', '#ff7ac8', '#ff7ac8'],
+      bases: ['#ffe066', '#7cff6b', '#ff8f5a', '#b48cff'],
+      aa: ['#ffb25a', '#9dff7a', '#6ab8ff', '#ff6a8a', '#fff27a'],
+      bgMol: ['#1d4656', '#214d5e', '#1a4150', '#24505f'], particle: '#6fa3b3', particleGain: 0.9,
+      polysomeDim: 0.75,
+    },
+    decorLast: true,
+    fog: () => new THREE.FogExp2('#03202f', 0.055),
+    material: (role) => isMain(role)
+      ? opticalMaterial('JELLY', {
+        core: 0.95, rim: 1.05, rimPow: 2.8, opacity: role.startsWith('ribo') ? 0.64 : 0.82,
+        spec: 0.7, back: 0.55, wrap: 0.5, steps: 3, micro: 0.02, microFreq: 15, semEdge: 0.38,
+      })
+      : opticalMaterial('JELLY', {
+        core: role === 'particle' ? 0.2 : 0.6, rim: role === 'particle' ? 2.0 : 1.1, rimPow: 2.4,
+        opacity: role === 'bgMol' ? 0.3 : 0.55, spec: 0.2, back: 0.6, wrap: 0.6,
+      }),
+    toneMapping: THREE.ACESFilmicToneMapping, exposure: 1.2,
+    post: {
+      dof: { aperture: 0.04, range: 1.1, maxBlur: 0.02 },
+      bloom: { strength: 0.5, radius: 0.6, threshold: 0.7 },
+      grade: {
+        outline: 0.95, outlineWidth: 2.1, outlineColor: '#020a10', outlineMasked: 1, outlineFocusW: 4.5,
+        chroma: 0.15, vignette: 0.55, vigColor: '#010812', grain: 0.06, contrast: 1.06,
+      },
+    },
+    cost: 'Moyen',
+  },
 ];

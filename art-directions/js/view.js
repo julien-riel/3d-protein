@@ -1,4 +1,4 @@
-// Full-screen viewer: view.html?style=N (1..8), ←/→ to switch, Space to pause, F for fps, Esc for gallery.
+// Full-screen viewer: view.html?style=N (1..10), keys 1-9 and 0 (=10), ←/→ to switch, Space to pause, F for fps, Esc for gallery.
 import { Engine, STYLES } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,7 +42,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === ' ') { e.preventDefault(); togglePause(); }
   else if (e.key === 'f' || e.key === 'F') $('fps').classList.toggle('on');
   else if (e.key === 'Escape') location.href = './';
-  else if (/^[1-8]$/.test(e.key)) show(parseInt(e.key, 10) - 1);
+  else if (/^[0-9]$/.test(e.key)) show(e.key === '0' ? 9 : parseInt(e.key, 10) - 1); // 0 = style 10
 });
 document.addEventListener('visibilitychange', () => (document.hidden ? engine.stop() : engine.start()));
 
