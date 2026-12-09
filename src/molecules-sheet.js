@@ -13,6 +13,9 @@ import { SEQUENCES, CODONS, MRNA, PREPRO_LENGTH, REGIONS, GENE } from './data/in
 import * as M from './molecules/index.js';
 
 const $ = (id) => document.getElementById(id);
+// panneau latéral gardé au chargement : jamais null, même pendant un rechargement à chaud de la page
+const sideEl = $('side');
+const sideRight = () => (sideEl?.isConnected ? sideEl.getBoundingClientRect().right : 0);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ── Entrées de la planche ─────────────────────────────────────────────────────────────────────
@@ -649,7 +652,7 @@ function showScale() {
   mols.push(pore, granule);
   // cadrage sur la largeur : la rangée occupe ~85 % de la zone libre à droite du panneau
   const aspect = engine.camera.aspect;
-  const panel = Math.min(0.45, ($('side').getBoundingClientRect().right + 16) / canvas.clientWidth);
+  const panel = Math.min(0.45, (sideRight() + 16) / canvas.clientWidth);
   const viewW = x / (0.85 * (1 - panel));
   const dist = viewW / 2 / (Math.tan((engine.camera.fov * Math.PI) / 360) * aspect);
   const target = v3(-viewW * (panel / 2), 2.6, 0); // centre de la zone libre
@@ -778,7 +781,7 @@ const toScreen = (pos) => {
 };
 let sideRect = { right: 0, bottom: 0 };
 function renderLabels(list) {
-  sideRect = $('side').getBoundingClientRect();
+  if (sideEl?.isConnected) sideRect = sideEl.getBoundingClientRect();
   while (labelsEl.children.length < list.length) labelsEl.append(document.createElement('span'));
   while (labelsEl.children.length > list.length) labelsEl.lastChild.remove();
   list.forEach(([pos, text, cls], i) => {
@@ -908,7 +911,7 @@ picking.on('select', (h) => {
 /** Décalage de la projection : le centre de vue est celui de la zone libre à droite du panneau (sauf vue à l'échelle). */
 function applyViewOffset() {
   const W = canvas.clientWidth, H = canvas.clientHeight;
-  const dx = scaleMode ? 0 : Math.min(W * 0.25, $('side').getBoundingClientRect().right / 2);
+  const dx = scaleMode ? 0 : Math.min(W * 0.25, sideRight() / 2);
   if (dx > 0) engine.camera.setViewOffset(W, H, -dx, 0, W, H); else engine.camera.clearViewOffset();
   engine.camera.updateProjectionMatrix();
 }
