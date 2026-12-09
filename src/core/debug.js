@@ -391,7 +391,10 @@ export function installDebug(a) {
       const chroma = +(LB.reduce((p, l) => p + Math.hypot(l[1], l[2]), 0) / LB.length).toFixed(3);
       const hexC = (() => { const r = lab(a.style.palette[s.role] ?? '#808080'); return Math.hypot(r[1], r[2]); })();
       cocs.sort((p, q) => p - q);
-      list.push({ role: s.role, oof: s.object.material.uniforms.uOof?.value.x ?? 0, spread, cRel: +(chroma / Math.max(1e-3, hexC)).toFixed(2), coc: +cocs[cocs.length >> 1].toFixed(2), y: +(Y.reduce((p, q) => p + q, 0) / Y.length).toFixed(4), n: pts.length});
+      // uOof.x < 0 : flou décidé par instance (shader) ; ici, celui de l'instance médiane des points lus
+      const ux = s.object.material.uniforms.uOof?.value.x ?? 0, cm = cocs[cocs.length >> 1];
+      const sk = Math.min(1, Math.max(0, (cm - 0.5) / 1.1)), oof = ux >= 0 ? ux : sk * sk * (3 - 2 * sk);
+      list.push({ role: s.role, oof, spread, cRel: +(chroma / Math.max(1e-3, hexC)).toFixed(2), coc: +cocs[cocs.length >> 1].toFixed(2), y: +(Y.reduce((p, q) => p + q, 0) / Y.length).toFixed(4), n: pts.length});
     }
     if (!list.length) return null;
     list.sort((p, q) => p.oof - q.oof || p.coc - q.coc);

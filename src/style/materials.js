@@ -49,6 +49,11 @@ const VERT = /* glsl */`
 #include <fog_pars_vertex>
 uniform vec3 uColor;
 uniform float uComp, uCenterK, uCap, uLOffset, uChromaK;
+uniform vec2 uOof;
+// plan net (style.setFocus, partagé) : distance, demi-profondeur nette, gain du cercle de flou,
+// FOCUS_CAP × luminance de l'hex de l'acteur net (0 : pas de limite)
+uniform vec4 uFocus;
+varying vec2 vOof;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vBase;
@@ -89,6 +94,17 @@ void main() {
   // toutes les couleurs (sombres comprises : Pol II, ARNt) : le centre éclairé s'affiche à l'hex
   float w = uComp;
   vW = w;
+  // hors foyer : par objet (uOof), ou par instance (uOof.x < 0) d'après la profondeur du centre de
+  // l'instance, avec la formule de l'application (cercle de flou -> flou 0..1)
+  vOof = uOof;
+  #ifdef USE_INSTANCING
+    if (uOof.x < 0.0) {
+      float zi = max(0.1, -(modelViewMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0))).z);
+      float o = smoothstep(0.5, 1.6, uFocus.z * max(0.0, abs(zi - uFocus.x) - uFocus.y) / zi);
+      float k = uFocus.w > 0.0 ? min(1.0, uFocus.w / max(1e-4, lum)) : 1.0;
+      vOof = vec2(o, 1.0 + (k - 1.0) * o);
+    }
+  #endif
   #ifdef USE_GLOW
     vGlow = 1.0;
   #endif
@@ -139,7 +155,7 @@ const FRAG = /* glsl */`
 #include <fog_pars_fragment>
 uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain, uFade;
 uniform float uPeak;
-uniform vec2 uOof;
+varying vec2 vOof;
 uniform float uComp, uCap, uDesat, uBilayer;
 uniform vec3 uLightDir;
 varying vec3 vN;
@@ -226,14 +242,15 @@ void main() {
     float l = lumB(c), cap = uCap / max(alpha, 0.35), k0 = 0.7 * cap;
     if (l > k0) c *= (k0 + (cap - k0) * (1.0 - exp(-(l - k0) / (cap - k0)))) / l;
   }
-  // hors foyer, décidé PAR ACTEUR (style.setFocus, d'après la profondeur médiane de ses sommets) :
-  // uOof.x = flou 0..1 ; uOof.y = facteur de luminance (≤ 1) qui garde l'acteur flou sous FOCUS_CAP × la
+  // hors foyer, décidé par acteur (style.setFocus, d'après la profondeur de ses sommets) ou, pour un
+  // InstancedMesh, par instance (vertex shader) :
+  // vOof.x = flou 0..1 ; vOof.y = facteur de luminance (≤ 1) qui garde l'acteur flou sous FOCUS_CAP × la
   // luminance de l'hex de l'acteur net. Échelle uniforme sur tout l'acteur : le dégradé est gardé, pas de trou.
-  float oof = uOof.x;
+  float oof = vOof.x;
   float oofW = step(0.001, uDesat) * oof;
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDesat * oof);
   c += vec3(sp) * (1.0 - 0.6 * oofW);
-  c *= uOof.y;
+  c *= vOof.y;
   float aT = clamp(alpha + sp, 0.0, 1.0);
   if (uComp > 0.5) {
     // reflet compris : seul le cœur des reflets approche le seuil du bloom (§3.6), pas leur étendue
@@ -305,6 +322,8 @@ let microEnabled = true;
 // pour que le net domine, assez claire pour garder la matière (0,4 à 0,8 × le net mesuré à l'écran ; le
 // flou de profondeur étale déjà un objet flou, d'où une valeur haute).
 export const FOCUS_CAP = 0.7;
+/** Plan net partagé par tous les matériaux gelée (style.setFocus) : voir uFocus dans le vertex shader. */
+export const FOCUS_UNIFORM = { value: new THREE.Vector4(0, 0, 0, 0) };
 
 /** Coupe ou rétablit le micro-relief sur tous les matériaux vivants (qualité adaptative). */
 export function setMicroRelief(enabled) {
@@ -347,6 +366,7 @@ export function jellyMaterial(p) {
     uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
     uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) },
   }]);
+  uniforms.uFocus = FOCUS_UNIFORM; // partagé (merge copie les valeurs)
   const defines = {};
   const wantsMicro = (p.micro ?? 0) > 0;
   if (wantsMicro && microEnabled) defines.USE_MICRO = '';

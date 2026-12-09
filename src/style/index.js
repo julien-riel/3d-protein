@@ -106,7 +106,8 @@
  */
 import * as THREE from 'three';
 import { PALETTE, PLACES, UI_COLORS, roleClass } from './palette.js';
-import { CLASS_PARAMS, FOCUS_CAP, LIGHT_DIR, jellyMaterial, setMicroRelief } from './materials.js';
+import { CLASS_PARAMS, FOCUS_CAP, FOCUS_UNIFORM, LIGHT_DIR, jellyMaterial, setMicroRelief } from './materials.js';
+const _focusC = new THREE.Color(), _focusIc = new THREE.Color();
 import { AMBIENT_UNIFORMS, Ambience } from './ambience.js';
 import { blobGeometry, membraneGeometry, ringGeometry, warmShapes } from './shapes.js';
 import { createDecor } from './decor.js';
@@ -279,25 +280,35 @@ export const style = {
   createDecor: (options) => createDecor(style, options),
   /** Luminance (linéaire) de la couleur de base de l'acteur au foyer ; 0 : pas de limite relative. */
   /**
-   * Hors foyer, par acteur : entries = [{ object, oof }] (flou 0..1, calculé par l'application sur la
-   * profondeur médiane de l'acteur), sharp = l'acteur net. Un acteur flou est désaturé (classe) et ramené
-   * sous FOCUS_CAP × la luminance de l'hex de l'acteur net, par une échelle uniforme (le dégradé reste).
-   * Les acteurs absents de la liste reviennent à l'état net.
+   * Hors foyer, par acteur : entries = [{ object, oof, instance? }] (flou 0..1, calculé par l'application sur
+   * la profondeur de l'acteur ; instance : pour un InstancedMesh, l'instance la plus proche du plan net),
+   * sharp = l'acteur net. Un acteur flou est désaturé (classe) et ramené sous FOCUS_CAP × la luminance de
+   * l'hex de l'acteur net (de son instance la plus nette), par une échelle uniforme (le dégradé reste).
+   * plane = { distance, range, cocK } (plan net et gain du cercle de flou, comme post.js) : avec lui, un
+   * InstancedMesh est décidé PAR INSTANCE dans le vertex shader (profondeur du centre de chaque instance) ;
+   * sans lui, par objet. Les acteurs absents de la liste reviennent à l'état net.
    */
-  setFocus(entries, sharp) {
-    const hexLum = (o) => {
-      const c = o.material.uniforms.uColor.value.clone();
-      if (o.isInstancedMesh && o.instanceColor) { const ic = new THREE.Color(); o.getColorAt(0, ic); c.multiply(ic); }
+  setFocus(entries, sharp, plane = null) {
+    const hexLum = (o, i = -1) => {
+      const c = _focusC.copy(o.material.uniforms.uColor.value);
+      if (o.isInstancedMesh && o.instanceColor && i >= 0) c.multiply(o.getColorAt(i, _focusIc));
       return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
     };
-    const lf = sharp?.material?.uniforms?.uColor ? hexLum(sharp) : 0;
+    let lf = 0;
+    if (sharp?.material?.uniforms?.uColor) {
+      let si = -1;
+      for (const e of entries) if (e.object === sharp) si = e.instance ?? -1;
+      lf = hexLum(sharp, si);
+    }
+    if (plane) FOCUS_UNIFORM.value.set(plane.distance, plane.range, plane.cocK, FOCUS_CAP * lf);
     const next = new Set();
     for (const { object: o, oof } of entries) {
       const u = o.material?.uniforms?.uOof;
       if (!u) continue;
+      next.add(o);
+      if (plane && o.isInstancedMesh) { u.value.set(-1, 1); continue; } // par instance (vertex shader)
       const k = lf > 0 ? Math.min(1, FOCUS_CAP * lf / Math.max(1e-4, hexLum(o))) : 1;
       u.value.set(oof, 1 + (k - 1) * oof);
-      next.add(o);
     }
     for (const o of this._oofSet ?? []) if (!next.has(o)) o.material?.uniforms?.uOof?.value.set(0, 1);
     this._oofSet = next;

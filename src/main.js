@@ -97,30 +97,52 @@ function start() {
   // Hors foyer, par acteur : écart médian de ses sommets au plan net -> cercle de flou (formule du flou de
   // profondeur, post.js) -> flou 0..1. L'acteur net est celui au plus petit écart ; style.setFocus règle
   // la désaturation et la luminance des acteurs flous d'après lui. Fonction pure de l'état courant.
-  const _fwd = new THREE.Vector3(), _q = new THREE.Vector3();
+  const _fwd = new THREE.Vector3(), _q = new THREE.Vector3(), _p = new THREE.Vector3(), _im = new THREE.Matrix4();
   function focusState() {
     const cam = engine.camera, sh = engine.post.shared;
     cam.updateMatrixWorld(); // pose posée par rig.update à l'instant même
     cam.getWorldDirection(_fwd);
     const fz = _q.copy(rig.focusPoint).sub(cam.position).dot(_fwd);
     const range = engine.post.settings.dof.range, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
+    const cocOf = (p) => {
+      const z = Math.max(0.1, _q.copy(p).sub(cam.position).dot(_fwd));
+      return cocK * Math.max(0, Math.abs(z - fz) - range) / z;
+    };
     const entries = [];
     let sharp = null;
     for (const s of subjects()) {
+      if (s.object.isInstancedMesh) {
+        // InstancedMesh : centres des instances dans le champ ; le flou de chaque instance est décidé dans le
+        // shader (style.setFocus, plan transmis) ; ici, l'écart de l'objet (instance la plus nette) pour le
+        // choix de l'acteur net, et cette instance pour sa luminance de référence
+        const o = s.object;
+        let best = Infinity, bi = -1;
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, _im);
+          _p.setFromMatrixPosition(_im).applyMatrix4(o.matrixWorld);
+          _q.copy(_p).project(cam);
+          if (Math.abs(_q.x) > 1 || Math.abs(_q.y) > 1 || _q.z >= 1) continue;
+          const c = cocOf(_p);
+          if (c < best) { best = c; bi = i; }
+        }
+        if (bi < 0) { best = cocOf(s.center); bi = 0; }
+        // + 0,01 : à égalité, l'acteur net reste un maillage simple (sa teinte sert de référence)
+        const e = { object: o, gap: best + 0.01, oof: THREE.MathUtils.smoothstep(best, 0.5, 1.6), instance: bi };
+        entries.push(e);
+        if (!sharp || e.gap < sharp.gap) sharp = e;
+        continue;
+      }
       // sommets dans le champ seulement : c'est la partie visible qui est nette ou floue. Flou de l'acteur :
       // 1er quartile du cercle de flou de ses sommets (un acteur dont un quart est net reste net)
       const vis = (s.points ?? []).filter((p) => { _q.copy(p).project(cam); return Math.abs(_q.x) <= 1 && Math.abs(_q.y) <= 1 && _q.z < 1; });
-      const cocs = (vis.length >= 4 ? vis : [s.center]).map((p) => {
-        const z = Math.max(0.1, _q.copy(p).sub(cam.position).dot(_fwd));
-        return cocK * Math.max(0, Math.abs(z - fz) - range) / z;
-      }).sort((x, y) => x - y);
+      const cocs = (vis.length >= 4 ? vis : [s.center]).map(cocOf).sort((x, y) => x - y);
       const c25 = cocs[Math.floor(cocs.length / 4)], c50 = cocs[cocs.length >> 1];
       const e = { object: s.object, gap: c25 + c50 * 1e-3, oof: THREE.MathUtils.smoothstep(c25, 0.5, 1.6) };
       entries.push(e);
       if (!sharp || e.gap < sharp.gap) sharp = e;
     }
     if (sharp) sharp.oof = 0; // l'acteur net n'est jamais traité comme flou
-    return { entries, sharp: sharp?.object ?? null };
+    return { entries, sharp: sharp?.object ?? null, plane: { distance: fz, range, cocK } };
   }
   const picking = new Picking(engine.camera, canvas);
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
@@ -339,7 +361,7 @@ function start() {
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
     overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
-    { const f = focusState(); style.setFocus(f.entries, f.sharp); }
+    { const f = focusState(); style.setFocus(f.entries, f.sharp, f.plane); }
     picking.update();
     transport.update();
   }

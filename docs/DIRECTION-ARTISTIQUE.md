@@ -322,6 +322,8 @@ Règle : un rôle clair et saturé reçoit un hex dont l'aller-retour inverse d'
 - pour chaque acteur, l'application prend le 1er quartile du cercle de flou de ses sommets visibles ;
 - elle en tire `uOof.x` = smoothstep(0,5 px ; 1,6 px), le flou de 0 à 1 ;
 - `uOof.y` est une échelle de luminance uniforme qui garde l'acteur flou sous `FOCUS_CAP` (0,7) × la luminance de l'hex de l'acteur net. Le dégradé de l'acteur est conservé ;
+- un `InstancedMesh` est décidé **par instance**, dans le vertex shader. La même formule s'applique à la profondeur du centre de chaque instance, avec le plan net partagé (`uFocus` : distance, demi-profondeur nette, gain du cercle de flou, `FOCUS_CAP` × luminance de l'hex net). La teinte de référence est celle de chaque instance (`instanceColor`). Pour l'acteur net, la référence est son instance la plus proche du plan net, et non plus l'instance 0. Une réserve floue et le nucléotide net qui en sort, dans le même maillage, sont donc traités chacun selon sa profondeur. Un maillage simple reste décidé par objet : un facteur par sommet ferait des taches sombres dans les coques ;
+- à égalité d'écart, l'acteur net reste un maillage simple plutôt qu'un `InstancedMesh` (écart + 0,01) ;
 - les classes actor et shell sont en plus désaturées de `desat` 0,4 × flou ;
 - le brouillard, compensé au centre éclairé, couvre au plus 90 % de la couleur, et rien hors foyer.
 
