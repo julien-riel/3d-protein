@@ -145,6 +145,25 @@ details.more summary::before {
 details.more[open] summary::before { transform: rotate(45deg); }
 details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-width: 62ch; }
 
+/* Temps fort courant (étape du chapitre) : sous le texte essentiel, filet d'accent à gauche */
+.beat { margin: 16px 0 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--accent); }
+.beat-step { margin: 0; font-size: 14px; color: var(--text-2); }
+.beat-step .num { font-family: var(--mono); font-size: 13px; }
+.beat-text { margin: 6px 0 0; font-size: 16px; line-height: 1.5; max-width: 62ch; }
+/* Bandeau de séquence compact (§7.4) : brins alignés colonne à colonne, cadre sur la position en cours */
+.seq {
+  --cols: 15; position: relative; margin: 14px 0 0; padding: 8px 10px; background: #07141c; border: 1px solid var(--border); border-radius: 4px;
+  display: grid; grid-template-columns: max-content 1.4em repeat(var(--cols), 1.15em) 1.6em; grid-auto-rows: 1.35em;
+  align-items: center; column-gap: 1px; font: 600 15px/1 var(--mono); overflow-x: auto;
+}
+.seq-label { grid-column: 1; font: 400 12px/1.1 var(--sans); color: var(--text-2); padding: 0 8px 0 6px; border-left: 3px solid; white-space: nowrap; }
+.seq-end { grid-column: 2; font: 600 12px/1 var(--mono); color: var(--text-2); text-align: center; }
+.seq-base { text-align: center; }
+.seq-mark { grid-row: 1; font: 11px/1 var(--mono); color: var(--text-2); text-align: left; white-space: nowrap; }
+.seq-cursor { border: 1.5px solid var(--text); border-radius: 3px; align-self: stretch; margin: -1px -1px; pointer-events: none; }
+details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; max-width: 62ch; }
+details.cheats li + li { margin-top: 4px; }
+
 .scene-items { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); }
 .scene-items summary {
   display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
@@ -233,6 +252,26 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
   height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 3px;
   background: var(--panel-solid); color: var(--text); font: 13px/1 var(--mono);
 }
+
+/* Calque des étiquettes 3D (§7.5) : DOM, sous les panneaux, jamais flouté */
+.overlay { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.overlay-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.overlay-lines line { stroke: rgba(234, 246, 250, 0.6); stroke-width: 1; }
+.ov-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform;
+  background: rgba(6, 20, 30, 0.8); border: 1px solid var(--border); border-radius: 3px;
+  padding: 3px 8px; font: 13px/1.25 var(--sans); color: var(--text);
+}
+.ov-tag { font-family: var(--mono); padding: 2px 6px; }
+.ov-end { font: 600 13px/1.1 var(--mono); padding: 2px 5px; border-width: 2px; }
+.ov-base { font: 700 16px/1 var(--mono); padding: 3px 5px; min-width: 1.6em; text-align: center; }
+.scalebar {
+  position: fixed; right: var(--gap); bottom: calc(var(--gap) + var(--transport-h) + 10px); z-index: 2;
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+  font: 13px/1.2 var(--mono); color: var(--text); pointer-events: none;
+}
+.scalebar i { display: block; height: 6px; border: 1.5px solid var(--text); border-top: 0; }
+.scalebar-note { color: var(--text-2); font-family: var(--sans); }
 
 /* Bandeau de séquence (§7.4) : emplacement réservé au-dessus de la barre de lecture */
 .sequence-band {
@@ -339,6 +378,11 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
   .speed .label { display: none; }
   .resume, .notice { bottom: auto; top: calc(var(--top) + 4px); }
   .art-link { display: none; }
+  .scalebar { bottom: auto; top: calc(var(--top) + 4px); font-size: 12px; padding: 4px 8px; gap: 8px; }
+  .beat { margin-top: 10px; }
+  .beat-text { font-size: 15px; }
+  .seq { font-size: 13px; grid-template-columns: max-content 1.3em repeat(var(--cols), 1.05em) 1.5em; padding: 6px 8px; }
+  .seq-label { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

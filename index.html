@@ -28,6 +28,11 @@
         <h1 id="chapter-title" aria-live="polite"></h1>
         <p class="where" id="chapter-where"></p>
         <p class="essential" id="chapter-essential"></p>
+        <div class="beat" id="chapter-beat" hidden aria-live="polite">
+          <p class="beat-step" id="beat-step"></p>
+          <p class="beat-text" id="beat-text"></p>
+        </div>
+        <div class="seq" id="chapter-sequence" hidden aria-hidden="true"></div>
         <details class="more" id="chapter-more">
           <summary data-i18n="ui.chapter.more"></summary>
           <p id="chapter-more-text"></p>
@@ -35,6 +40,10 @@
         <details class="scene-items" id="scene-items" open hidden>
           <summary data-i18n="ui.chapter.inScene"></summary>
           <ul id="scene-list"></ul>
+        </details>
+        <details class="more cheats" id="chapter-cheats" hidden>
+          <summary data-i18n="ui.chapter.cheats"></summary>
+          <ul id="chapter-cheats-list"></ul>
         </details>
         <p class="note" id="chapter-provisional" data-i18n="ui.chapter.provisional" hidden></p>
       </section>

@@ -4,15 +4,35 @@ export default {
   chapters: {
     betaCell: {
       title: 'The β cell',
-      where: 'Overview of the β cell',
+      where: 'β cell, down to the nucleus',
       essential: 'The β cell senses high blood glucose. It releases the insulin it has already stored and restarts production to rebuild its stocks.',
-      more: 'In the short term, glucose mainly increases the translation of insulin mRNAs that are already present; the amount of mRNA only rises later (rodent data). In human β cells, GLUT1 and GLUT3 appear more important than GLUT2, the main transporter in mice.',
+      more: 'In the short term, glucose mainly increases the translation of insulin mRNAs that are already present; the amount of mRNA only rises later (rodent data). A β cell can make about 6,000 preproinsulin molecules per second, and the insulin released comes largely from old stocks. In human β cells, GLUT1 and GLUT3 appear more important than GLUT2, the main transporter in mice.',
+      beats: {
+        cell: { title: 'The β cell', text: 'A β cell from an islet of Langerhans, cut open: the nucleus, the endoplasmic reticulum, the Golgi apparatus and the secretory granules that store insulin.' },
+        release: { title: 'Blood glucose rises', text: 'When blood glucose rises, the β cell first releases the insulin it has already stored: granules fuse with the plasma membrane and empty their content (exocytosis).' },
+        restock: { title: 'Rebuilding the stocks', text: 'Then it rebuilds its stocks: within two hours it translates more of the insulin mRNAs already present; later, the amount of mRNA rises too. New granules form near the Golgi apparatus.' },
+        nucleus: { title: 'Into the nucleus', text: 'Production starts from a gene, in the nucleus. Let’s dive through the nuclear envelope: the DNA itself never leaves the nucleus.' },
+        chromatin: { title: 'Chromatin', text: 'In the nucleus, DNA is packaged with proteins: this is chromatin. Its beads, the nucleosomes, are about {d} nm across and each carries {bp} bp of DNA.' },
+        gene: { title: 'The INS gene', text: 'Here is the start of the INS gene, on the short arm of chromosome {chr} (band {band}). Just before it lie the promoter and its TATA box: this is where transcription will begin.' },
+      },
+      labels: {
+        gene: 'INS gene',
+        chromosome: 'Chromosome {chr} · {band}',
+      },
     },
     transcription: {
       title: 'Transcription',
       where: 'Nucleus',
       essential: 'Only one DNA strand serves as a template: the template strand. The RNA is built from 5′ to 3′ with A, U, G and C.',
-      more: 'The polymerase reads the template strand from 3′ to 5′ and synthesizes the RNA from 5′ to 3′, complementary and antiparallel to the template strand. The RNA therefore has the sequence of the coding strand, with U instead of T.',
+      more: 'The polymerase reads the template strand from 3′ to 5′ and synthesizes the RNA from 5′ to 3′, complementary and antiparallel to the template strand. The RNA therefore has the sequence of the coding strand, with U instead of T. In reality, general transcription factors (including TBP, bound to the TATA box, and TFIIH, which opens the DNA) set the polymerase on the promoter. It moves at about 8 to 40 nucleotides per second: the INS gene (1,431 bp) is transcribed in roughly 40 s to 3 min.',
+      beats: {
+        promoter: { title: 'The promoter', text: 'RNA polymerase II settles on the promoter, upstream of the gene: the TATA box lies near {tata}, and the RNA will start at +1.' },
+        open: { title: 'The DNA opens', text: 'The double helix opens over a few base pairs: this is the transcription bubble. Only one strand, the template strand, serves as a model.' },
+        pairing: { title: 'One base at a time', text: 'A free nucleotide (NTP) is added only if it is complementary to the template-strand base: U opposite A, A opposite T, G opposite C, C opposite G. The RNA grows at its 3′ end.' },
+        elongate: { title: 'Elongation', text: 'The polymerase moves toward the 5′ end of the template strand. Behind it, the DNA closes again: only a short RNA–DNA hybrid of {hybrid} bp remains in the active site, and the RNA leaves through a channel.' },
+        transcript: { title: 'The transcript', text: 'The nascent RNA has the sequence of the coding strand, with U instead of T: exon 1 ({exon} nt), then the start of intron 1, which begins with {donor}. It is a pre-mRNA, not yet the mature mRNA.' },
+      },
+      seq: { rna: 'Nascent RNA' },
     },
     processing: {
       title: 'Pre-mRNA processing',

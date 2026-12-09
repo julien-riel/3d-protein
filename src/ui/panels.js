@@ -1,14 +1,31 @@
 // Panneau du chapitre (titre, lieu, texte « essentiel », volet « aller plus loin », objets de la scène)
 // et fiche d'information (survol : info-bulle ; clic : fiche).
 import { $, el } from './dom.js';
-import { t, has } from '../i18n/index.js';
+import { t, has, formatNumber } from '../i18n/index.js';
 import { style } from '../style/index.js';
+import { SCALE_CHEATS } from '../molecules/scale.js';
+
+const CHEATS = new Map(SCALE_CHEATS.map((c) => [c.id, c]));
+/** Texte d'une tricherie déclarée (molecules.cheat.*), paramètres mis en forme. */
+const cheatText = (c) => t(c.key, Object.fromEntries(Object.entries(c.params).map(([k, v]) => [k, formatNumber(v)])));
+
+/** Temps fort d'un chapitre à la position t (0..1) : rang dans chapter.beats (triés par `at`), ou -1. */
+export function beatIndex(chapter, local) {
+  const b = chapter?.beats;
+  if (!b?.length) return -1;
+  let i = 0;
+  while (i + 1 < b.length && b[i + 1].at <= local) i++;
+  return i;
+}
 
 export function createChapterPanel({ timeline, chapters, onSelectItem }) {
   const title = $('chapter-title'), where = $('chapter-where'), essential = $('chapter-essential');
   const moreText = $('chapter-more-text'), more = $('chapter-more');
   const items = $('scene-items'), list = $('scene-list'), provisional = $('chapter-provisional');
+  const beatBox = $('chapter-beat'), beatStep = $('beat-step'), beatText = $('beat-text');
+  const cheats = $('chapter-cheats'), cheatList = $('chapter-cheats-list');
   let sceneItems = [];
+  let beat = -1;
 
   function render() {
     const i = timeline.index;
@@ -24,7 +41,24 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
     more.hidden = !hasMore;
     if (hasMore) moreText.textContent = t(`${k}.more`);
     provisional.hidden = !c.provisional;
+    // simplifications assumées du chapitre (SCALE_CHEATS de src/molecules/scale.js)
+    const ids = (c.cheats ?? []).filter((id) => CHEATS.has(id));
+    cheats.hidden = ids.length === 0;
+    cheatList.replaceChildren(...ids.map((id) => el('li', { text: cheatText(CHEATS.get(id)) })));
+    renderBeat();
     renderItems();
+  }
+
+  // Temps fort courant : « Étape n sur N · titre », puis son texte (chapters.<id>.beats.<beat>.*)
+  function renderBeat() {
+    const c = chapters[timeline.index];
+    const b = c?.beats?.[beat];
+    beatBox.hidden = !b;
+    if (!b) return;
+    const k = `chapters.${c.id}.beats.${b.id}`;
+    beatStep.replaceChildren(
+      el('span', { class: 'num', text: t('ui.chapter.beat', { n: beat + 1, total: c.beats.length }) }), ' · ', t(`${k}.title`, b.params));
+    beatText.textContent = t(`${k}.text`, b.params);
   }
 
   function renderItems() {
@@ -38,6 +72,8 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
   return {
     render,
     setItems(list) { sceneItems = list; renderItems(); },
+    /** Temps fort courant (rang dans chapter.beats) ; ne refait le texte que s'il change. */
+    setBeat(i) { if (i !== beat) { beat = i; renderBeat(); } },
   };
 }
 

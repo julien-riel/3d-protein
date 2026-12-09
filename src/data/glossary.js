@@ -13,7 +13,8 @@ const IDS = [
   'disulfideBond', 'pdi', 'molecularChaperone', 'golgi', 'tgn', 'secretoryGranule',
   'prohormoneConvertase', 'carboxypeptidaseE', 'immatureMatureGranule', 'des3132Proinsulin',
   'monomer', 'hexamer', 'exocytosis', 'betaCell', 'islet', 'glycemia', 'glut', 'glucokinase',
-  'katpChannel',
+  'katpChannel', 'chromatin', 'nucleosome', 'chromosome', 'ntp', 'basePairing', 'transcriptionBubble',
+  'rnaDnaHybrid',
 ];
 
 /** Entrées du glossaire : { id, termKey, definitionKey }. */

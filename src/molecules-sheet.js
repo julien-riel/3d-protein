@@ -25,31 +25,13 @@ const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const P = (id, min, max, step, value, o = {}) => ({ id, min, max, step, value, ...o });
 const cdsCodon = (k) => CODONS[k - 1];
 const RNA_MATURE = M.matureMrnaModel();
-// Pol II : le gène est transcrit, pas l'ARNm mature (après +42 vient le donneur GU de l'intron 1, l'AUG est à
-// +239) ; transcrit primaire depuis GENE.segments, intérieur inconnu des introns en N
-const geneCodingDna = (n) => M.nascentTranscript(n).sequence.replace(/U/g, 'T'); // brin codant (+1 = 1er nt)
 const signed = (x) => (x < 0 ? `−${formatNumber(-x)}` : formatNumber(x)); // vrai signe moins (U+2212)
 const STRAND_COLOR = { coding: style.palette.dnaCoding, template: style.palette.dnaTemplate };
 const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
-// Pol II : chemin de l'ADN recadré en amont (le promoteur n'est pas dans les données) et pb sous le site actif
-const POL_LAYOUT = M.polIILayout();
-const POL_PATH = (() => {
-  const pts = [...POL_LAYOUT.dnaPath].reverse(); // amont → aval : le 5′ du brin codant est en amont
-  pts.splice(0, 2, pts[1].clone().lerp(pts[2], 0.45));
-  return new M.Path(pts);
-})();
-const POL_CENTER = (() => {
-  let best = 0, bestD = Infinity;
-  for (let sArc = 0; sArc < 8; sArc += 0.005) {
-    const d = POL_PATH.point(sArc).distanceTo(POL_LAYOUT.activeSite);
-    if (d < bestD) { bestD = d; best = sArc; }
-  }
-  return Math.round(best / M.DNA.rise);
-})();
-
-// Pol II : ADN depuis l'amont du +1 (boîte TATA lue dans GENE.tataBox ; séquence du promoteur hors TATA
-// absente des données : paires N, barreaux neutres), puis le transcrit (brin codant = ARNm).
+// Pol II : ADN depuis 34 pb en amont du +1 (boîte TATA lue dans GENE.tataBox ; séquence du promoteur hors TATA
+// absente des données : paires N, barreaux neutres), puis le transcrit primaire (brin codant = ARNm, jamais l'ARNm
+// mature : après +42 vient le donneur GU de l'intron 1) : M.createTranscriptionComplex.
 const UPSTREAM = 34;
 // ARNt dans la coupe du ribosome : corps opaque, liseré clair réduit (fini mat) : sombre et net devant la 60S
 // sans liseré clair (rim 0, rimAlpha 0,1) : contraste local ≥ 3:1 entre l'ARNt du site P et ce qui l'entoure
@@ -58,11 +40,6 @@ const TRNA_IN_RIBO = { dense: true, finish: 'matte', rim: 0, rimAlpha: 0.1 };
 // vue par défaut de l'entrée ribosome (la 60S y est creusée pour dégager la ligne de vue vers le site P)
 const RIBO_VIEW = [-0.65, 0.35, 0.75];
 const NASCENT_MAX = 60; // longueur maximale du transcrit naissant montré (nt)
-const PROMOTER = Array.from({ length: UPSTREAM }, (_, j) => {
-  const pos = j - UPSTREAM; // −34 … −1
-  const box = GENE.tataBox;
-  return pos >= box.from && pos <= box.to ? box.motif[pos - box.from] : 'N';
-}).join('');
 
 // Sous-étape courante d'un cycle (texte sous le curseur de phase)
 const stepText = (cycle, r) => t(`molecules.step.${cycle}.${r.step}`);
@@ -169,32 +146,17 @@ const ENTRIES = [
     id: 'polII', item: 'rnaPolII', size: 'polII', place: 'nucleus', view: [0.25, 0.45, 1], cheats: ['rnaDnaHybrid', 'bubbleWidth', 'nucleotideBeads', 'capBead'],
     params: [P('clamp', 0, 1, 0.01, 1), P('transcribed', 0, NASCENT_MAX, 1, 30)],
     build: (s) => {
-      const pol = M.createPolII(s);
-      const L = pol.layout;
-      const dna = M.createDna(s, { sequence: PROMOTER + geneCodingDna(80), path: POL_PATH });
-      // ARN naissant : préfixe du transcrit primaire (exon 1, puis donneur GU et intérieur de l'intron 1) ;
+      // complexe de transcription de la bibliothèque (src/molecules/transcription.js) : ADN depuis l'amont du +1,
+      // ARN naissant = préfixe du transcrit primaire (exon 1, puis donneur GU et intérieur de l'intron 1) ;
       // coiffe posée vers 20–30 nt
-      const rna = M.createRna(s, { ...M.nascentTranscript(NASCENT_MAX), cap: true, pickKey: 'molecules.items.preMrna' });
-      const group = new THREE.Group();
-      group.add(pol.group, dna.group, rna.group);
-      const [c0, c1] = M.CAP_AT_NT.range;
-      const parts = (st) => {
-        const n = st.transcribed;
-        const active = UPSTREAM + n - 1; // pb du dernier nucléotide transcrit (ou juste avant le +1), sous le site actif
-        const dnaState = { time: st.time, motion: 0, shift: POL_CENTER - active, bubble: { center: active - 2, width: 14, open: 1 } };
-        const path = M.transcriptPath({ dna, active, dnaState, layout: L });
-        return { n, active, dnaState, rnaState: { time: st.time, motion: 0, visible: n, anchor: 'threePrime', path, wiggle: 0, cap: smooth((n - c0) / (c1 - c0)) } };
-      };
+      const cx = M.createTranscriptionComplex(s, { upstream: UPSTREAM, downstream: 80, maxTranscript: NASCENT_MAX, cap: true });
+      const { pol, dna, rna } = cx;
+      const parts = (st) => cx.parts(st);
       return {
-        group,
-        update: (st) => {
-          const q = parts(st);
-          pol.update({ ...st, motion: 0 });
-          dna.update(q.dnaState);
-          rna.update(q.rnaState);
-        },
-        pickables: [...pol.pickables, ...dna.pickables, ...rna.pickables],
-        dispose: () => { pol.dispose(); dna.dispose(); rna.dispose(); },
+        group: cx.group,
+        update: (st) => cx.update({ ...st, motion: 0 }),
+        pickables: cx.pickables,
+        dispose: () => cx.dispose(),
         labels: (st) => {
           const q = parts(st);
           const box = GENE.tataBox;
@@ -218,7 +180,7 @@ const ENTRIES = [
         measureOf: pol.group,
         // cadre : la polymérase et l'extrémité 5′ du transcrit (on voit la coiffe se poser vers 20–30 nt)
         frameBox: (st) => {
-          const inv = group.matrixWorld.clone().invert();
+          const inv = cx.group.matrixWorld.clone().invert();
           const box = new THREE.Box3().setFromObject(pol.group, true).applyMatrix4(inv);
           const q = parts(st);
           if (q.n > 0) box.expandByPoint(rna.anchors(q.rnaState).fivePrime.clone().addScalar(0)).expandByScalar(0.3);
@@ -342,7 +304,33 @@ const ENTRIES = [
   { id: 'erMembrane', item: 'erMembrane', size: null, place: 'erLumen', cheats: ['membranesStylized', 'erRibosomeCount', 'noPolysome'], params: [], build: (s) => M.createErMembrane(s, { stack: 1, ribosomes: 10 }), state: (p, time) => ({ time }), view: [0.3, 0.4, 1] },
   { id: 'golgi', item: 'golgi', size: null, place: 'golgi', cheats: ['golgiScale', 'membranesStylized'], params: [], build: (s) => M.createGolgi(s), state: (p, time) => ({ time }), view: [0.15, 0.3, 1] },
   { id: 'granule', item: 'granule', size: 'granule', place: 'granule', cheats: ['granuleCore', 'immatureGranule'], params: [P('maturity', 0, 1, 0.01, 1)], build: (s) => M.createGranule(s), state: (p, time) => ({ time, maturity: p.maturity }) },
-  { id: 'betaCell', item: 'betaCell', size: 'betaCell', place: 'cytoplasm', cheats: ['betaCellOwnScale', 'betaCellDetails', 'membranesStylized'], params: [], build: (s) => M.createBetaCell(s), state: (p, time) => ({ time }), ownScale: true, view: [0.2, 0.62, 1] },
+  { id: 'betaCell', item: 'betaCell', size: 'betaCell', place: 'cytoplasm', cheats: ['betaCellOwnScale', 'betaCellDetails', 'membranesStylized', 'exocytosisStylized'], params: [P('release', 0, 1, 0.01, 0), P('restock', 0, 1, 0.01, 0)], build: (s) => M.createBetaCell(s), state: (p, time) => ({ time, release: p.release, restock: p.restock }), ownScale: true, view: [0.2, 0.62, 1] },
+  // chromatine stylisée autour d'un court gène nu (comme au chapitre 0) : bras en collier de perles, fibres du noyau
+  {
+    id: 'chromatin', item: 'chromatin', size: null, place: 'nucleus', view: [0.2, 0.35, 1], cheats: ['chromatinStylized', 'nucleotideBeads'],
+    params: [P('territory', 0, 1, 1, 1)],
+    build: (s) => {
+      const seq = M.transcriptionDnaSequence({ upstream: 34, downstream: 80 });
+      const dna = M.createDna(s, { sequence: seq, path: M.TRANSCRIPTION_PATH });
+      const dnaState = M.dnaStateFor({ upstream: 34, transcribed: 0, bubbleOpen: 0 });
+      dna.update(dnaState);
+      const a = dna.anchors(dnaState);
+      const chromatin = M.createChromatin(s, {
+        ends: [{ point: a.coding5.toArray(), dir: [-1, 0.6, -0.8] }, { point: a.coding3.toArray(), dir: [1, -0.2, -0.3] }],
+        armLength: 60, territoryRadius: 90, fibers: 8, fiberRadius: 1.6, clear: { dir: [0.2, 0.35, 1], angle: 0.5, radius: 14 },
+      });
+      const group = new THREE.Group();
+      group.add(dna.group, chromatin.group);
+      return {
+        group,
+        update: (st) => { dna.update({ ...dnaState, time: st.time }); chromatin.update({ time: st.time, territory: st.territory > 0.5 }); },
+        pickables: [...dna.pickables, ...chromatin.pickables],
+        dispose: () => { dna.dispose(); chromatin.dispose(); },
+        frameBox: () => new THREE.Box3(new THREE.Vector3(-9, -5, -4), new THREE.Vector3(9, 5, 4)),
+      };
+    },
+    state: (p, time) => ({ time, territory: p.territory }),
+  },
   // monomère : forme circulante (sang) ; hexamère : forme de stockage (granule)
   { id: 'insulinMonomer', item: 'insulinMonomer', size: 'insulinMonomer', place: 'blood', cheats: ['insulinTrace'], credit: true, params: [P('bridges', 0, 1, 0.01, 1), P('beads', 0, 1, 0.01, 0)], build: (s) => M.createInsulin(s, { form: 'monomer' }), state: (p, time) => ({ time, bridges: p.bridges, beads: p.beads }) },
   // vue le long de l'axe d'ordre 3 (+y) : symétrie lisible ; dissocié : hors de la cellule

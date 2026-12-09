@@ -44,8 +44,22 @@ function makeApp() {
   });
   const chapters = [betaCell, transcription, processing];
   const timeline = new Timeline(chapters, { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
-  const ctx = { root, style, camera: rig, picking: { register() {} }, motion: 1, reducedMotion: false };
-  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing } });
+  // calque d'étiquettes : enregistre ce que les chapitres y écrivent (fait partie de l'empreinte)
+  let overlayLog = [];
+  const r = (v) => (v && typeof v === 'object' && 'x' in v ? [v.x, v.y, v.z] : v).map?.(f).join(',') ?? String(v);
+  const overlay = {
+    label(p, text, o = {}) { overlayLog.push(`label|${r(p)}|${text}|${JSON.stringify(o)}`); },
+    labelAmong(pts, text, o = {}) { overlayLog.push(`among|${pts.length}|${text}|${JSON.stringify(o)}`); },
+    scale(v) { overlayLog.push(`scale|${f(v)}`); },
+    note(text) { overlayLog.push(`note|${text}`); },
+    sequence(o) { overlayLog.push(`seq|${JSON.stringify(o)}`); },
+  };
+  const inert = { label() {}, labelAmong() {}, scale() {}, note() {}, sequence() {} };
+  const ctx = {
+    root, style, camera: rig, picking: { register() {} }, overlay, motion: 1, reducedMotion: false,
+    t: (k, p) => (p ? `${k}${JSON.stringify(p)}` : k), formatNumber: (n) => String(n),
+  };
+  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing }, overlay: { value: inert } });
   let before = null;
   timeline.on('beforeenter', () => { before = new Set(root.children); });
   timeline.on('enter', (i) => { for (const o of root.children) if (!before.has(o)) o.userData.chapterScope = i; });
@@ -53,6 +67,7 @@ function makeApp() {
 
   function step(dt) {
     timeline.tick(dt);
+    overlayLog = [];
     timeline.sync(ctx);
     const present = timeline.presenceAt(timeline.time);
     const by = new Map(present.map((p) => [p.index, p.presence]));
@@ -96,7 +111,7 @@ function makeApp() {
 
   /** Empreinte de l'image : caméra, point net, chaque maillage (pose, fondu, instances) et ordre de dessin. */
   function digest() {
-    const head = [`t=${f(timeline.time)}`, `cam=${[...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov].map(f)}`,
+    const head = [...overlayLog, `t=${f(timeline.time)}`, `cam=${[...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov].map(f)}`,
       `focus=${rig.focusPoint.toArray().map(f)}`, `order=${lastOrder.join(',')}`];
     // maillages par chapitre, triés : l'ordre des enfants dans le graphe (qui dépend de l'ordre d'entrée)
     // ne change pas l'image ; l'ordre de dessin réel est dans `order`
@@ -129,8 +144,9 @@ function makeApp() {
 test('même instant, même scène : lecture, saut depuis le début, depuis la fin ou depuis ailleurs', () => {
   const app = makeApp();
   const D = app.timeline.duration;
-  // dont ±0,5 s des frontières (24 et 54 ; 54 : raccord sans voile entre deux chapitres du noyau)
-  for (const t of [13.75, 23.5, 24.5, 40, 53.5, 54.5, 57, 70]) {
+  // autour des temps forts des chapitres 0 (38 s) et 1 (42 s), et à ±0,5 s des frontières 38 et 80 (raccords sans
+  // voile : la plongée du chapitre 0 finit dans le noyau, comme le chapitre 1 ; 1 → 2 dans le noyau)
+  for (const t of [3, 6.5, 13.5, 21, 24.5, 26, 31.5, 37.5, 38.5, 41, 45, 50.2, 55, 63, 71.5, 79.5, 80.5, 83]) {
     const played = app.play(Math.max(0, t - 6), t);
     const T = app.timeline.time;
     const fromStart = (app.seek(0), app.seek(T));

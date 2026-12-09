@@ -1,0 +1,43 @@
+// Mise en place commune aux chapitres 0 et 1 : le début du gène INS (promoteur puis transcrit), à l'origine de
+// la scène, dans le repère de la Pol II, et les bras de chromatine qui le prolongent. Le chapitre 0 finit sur
+// exactement cet ADN (sans polymérase) ; le chapitre 1 y fait arriver la Pol II : raccord sans voile.
+import * as THREE from 'three';
+import { createDna, createChromatin, transcriptionDnaSequence, dnaStateFor, TRANSCRIPTION_PATH } from '../molecules/index.js';
+
+/** pb montrés en amont du +1 (boîte TATA comprise) et nt du transcrit primaire portés par l'ADN. */
+export const GENE_UPSTREAM = 34;
+export const GENE_DOWNSTREAM = 80;
+
+/** État de l'ADN avant la transcription : fermé, +1 juste après le site actif de la future Pol II. */
+export const GENE_DNA_STATE = Object.freeze(dnaStateFor({ upstream: GENE_UPSTREAM, transcribed: 0, bubbleOpen: 0 }));
+
+/** Plan de raccord : fin du chapitre 0, début du chapitre 1 (cible, direction depuis la cible, distance). */
+export const GENE_SHOT = Object.freeze({ target: [0.4, 0.25, 0], dir: new THREE.Vector3(0.12, 0.3, 1).normalize().toArray(), dist: 15 });
+
+/** Cône laissé libre autour de la direction de vue (bras de chromatine, décor). */
+export const GENE_CLEAR = Object.freeze({ dir: [0.15, 0.45, 1], angle: 0.55 });
+
+/** ADN du gène seul (chapitre 0), dans l'état d'avant la transcription. */
+export function createGeneDna(style) {
+  const dna = createDna(style, { sequence: transcriptionDnaSequence({ upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM }), path: TRANSCRIPTION_PATH });
+  dna.update(GENE_DNA_STATE);
+  return dna;
+}
+
+/**
+ * Bras de chromatine (collier de perles) qui prolongent les deux bouts de l'ADN du gène.
+ * @param {object} dna  ADN du gène (createDna ou complexe.dna) ; ses bouts sont lus dans GENE_DNA_STATE
+ */
+export function createGeneArms(style, dna, { seed = 141 } = {}) {
+  const st = GENE_DNA_STATE;
+  const n = dna.length;
+  const p0 = dna.axisPoint(0, new THREE.Vector3(), st), p0b = dna.axisPoint(6, new THREE.Vector3(), st);
+  const p1 = dna.axisPoint(n - 1, new THREE.Vector3(), st), p1b = dna.axisPoint(n - 7, new THREE.Vector3(), st);
+  return createChromatin(style, {
+    ends: [
+      { point: p0.toArray(), dir: p0.clone().sub(p0b).normalize().toArray() },
+      { point: p1.toArray(), dir: p1.clone().sub(p1b).normalize().toArray() },
+    ],
+    armLength: 150, fibers: 0, clear: { ...GENE_CLEAR, radius: 10 }, seed,
+  });
+}

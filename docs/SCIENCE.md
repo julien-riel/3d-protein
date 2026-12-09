@@ -623,7 +623,14 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 13. La proinsuline est représentée à partir d'un **analogue RMN (2KQP)** ou d'une forme stylisée, et le domaine C est montré flexible.
 14. La sécrétion est montrée pour un seul granule ; en réalité, une petite fraction seulement des milliers de granules est libérée lors d'une stimulation (*pool* immédiatement libérable de l'ordre de 50–200 granules : **non vérifié**).
 15. Les couleurs sont conventionnelles (A/T/G/C/U, chaînes A/B/C) et n'ont pas de réalité physique.
-16. Les molécules d'eau, les ions (sauf Zn²⁺ et Ca²⁺ quand c'est pertinent) et la chromatine compacte sont omis.
+16. Les molécules d'eau, les ions (sauf Zn²⁺ et Ca²⁺ quand c'est pertinent) et la chromatine compacte sont omis ; autour du gène, la chromatine est stylisée (point 18).
+17. La plongée de la cellule au gène est continue : l'échelle change sans rupture d'environ 4 ordres de grandeur, et la barre d'échelle suit. Les détails de la cellule (pores, ribosomes) restent grossis comme à l'échelle propre de la cellule.
+18. La chromatine est stylisée : fibres floues pour le noyau, puis ADN « en collier de perles » (nucléosomes de ≈ 11 nm, 147 pb chacun [1KX5]) de part et d'autre du gène. La disposition des fibres, leur épaisseur, l'espacement des nucléosomes et la position du gène dans le noyau ne sont pas réels. Le gène lui-même est montré nu, sans nucléosome, pour la lisibilité.
+19. La sécrétion est montrée pour quelques granules seulement (voir point 14). La reconstitution des stocks (traduction accrue en moins de 2 h, puis plus d'ARNm sur 24 h, étape 0) est résumée par l'apparition de granules neufs près du Golgi, avec une ellipse de temps affichée.
+20. Les ribonucléosides triphosphates (ATP, GTP, CTP, UTP) sont des perles de la couleur de leur base, sans leurs trois phosphates ; le pyrophosphate libéré à chaque ajout et les ions Mg²⁺ du site actif ne sont pas montrés.
+21. Les facteurs généraux de transcription (TFIID avec la TBP sur la boîte TATA, TFIIB, TFIIH…), le Médiateur et les facteurs spécifiques de la cellule β ne sont pas dessinés au chapitre 1 : la Pol II paraît se poser seule sur le promoteur, puis ouvrir l'ADN (en réalité, TFIIH ouvre l'ADN).
+22. La coiffe 5′ est posée pendant la transcription, quand l'ARN atteint 20 à 30 nt ; elle n'est montrée qu'au chapitre suivant.
+23. La transcription n'est montrée que sur les 48 premiers nucléotides (exon 1, 42 nt, puis le début de l'intron 1) ; le reste du gène (1 431 pb au total) est une ellipse.
 
 ### 7.2 Simplifications inacceptables (erreurs factuelles, bloquantes)
 
@@ -718,6 +725,13 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Transporteur de glucose (GLUT) | Glucose transporter (GLUT) | Protéine membranaire qui fait entrer le glucose dans la cellule (surtout GLUT1 et GLUT3 dans la cellule β humaine). | Membrane protein that carries glucose into the cell (mainly GLUT1 and GLUT3 in human beta cells). |
 | Glucokinase | Glucokinase | Enzyme qui phosphoryle le glucose dans la cellule β ; elle règle la vitesse du métabolisme du glucose. | Enzyme that phosphorylates glucose in the beta cell, setting the rate of glucose metabolism. |
 | Canal K_ATP | K_ATP channel | Canal potassique fermé par l’ATP, qui couple le métabolisme à l’activité électrique. | ATP-inhibited potassium channel linking metabolism to electrical activity. |
+| Chromatine | Chromatin | ADN du noyau associé à des protéines, dont les histones des nucléosomes. | Nuclear DNA packaged with proteins, including the histones of nucleosomes. |
+| Nucléosome | Nucleosome | Unité de base de la chromatine : 147 pb d’ADN enroulées autour d’un cœur d’histones (≈ 11 nm). | Basic unit of chromatin: 147 bp of DNA wrapped around a histone core (about 11 nm). |
+| Chromosome | Chromosome | Une très longue molécule d’ADN et ses protéines ; le gène INS est sur le chromosome 11. | One very long DNA molecule with its proteins; the INS gene is on chromosome 11. |
+| Ribonucléoside triphosphate (NTP) | Ribonucleoside triphosphate (NTP) | Nucléotide libre (ATP, GTP, CTP, UTP) que l’ARN polymérase ajoute à l’ARN. | Free nucleotide (ATP, GTP, CTP, UTP) that RNA polymerase adds to RNA. |
+| Appariement des bases | Base pairing | Association de bases complémentaires : A avec T (ou U dans l’ARN), G avec C. | Association of complementary bases: A with T (or U in RNA), G with C. |
+| Bulle de transcription | Transcription bubble | Région où l’ADN est ouvert dans l’ARN polymérase ; elle avance avec elle. | Region where DNA is held open inside RNA polymerase; it moves with the enzyme. |
+| Hybride ARN-ADN | RNA–DNA hybrid | Court appariement (≈ 8–9 pb) entre l’ARN naissant et le brin matrice, dans le site actif. | Short pairing (about 8–9 bp) between the nascent RNA and the template strand, in the active site. |
 
 ---
 

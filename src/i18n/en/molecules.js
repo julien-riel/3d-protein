@@ -73,6 +73,8 @@ export default {
       clathrin: { name: 'Clathrin coat', summary: 'Covers the immature granule that has just budded from the TGN.' },
       betaCell: { name: 'β cell', summary: 'Pancreatic islet cell that produces insulin.' },
       nucleus: { name: 'Nucleus', summary: 'Compartment that holds the DNA. DNA never leaves it: a copy of the gene, the mRNA, exits through the nuclear pores (along with tRNAs and ribosomal subunits, among others).' },
+      chromatin: { name: 'Chromatin', summary: 'Nuclear DNA packaged with proteins, including the histones of nucleosomes (beads of about 11 nm, 147 bp of DNA each). Stylised here.' },
+      ntp: { name: 'Free nucleotide (NTP)', summary: 'Ribonucleoside triphosphate (ATP, GTP, CTP, UTP): RNA polymerase adds the one whose base is complementary to the template-strand base.' },
     },
 
     entry: {
@@ -105,11 +107,15 @@ export default {
       golgi: 'Golgi cisternae',
       granule: 'Secretory granule',
       betaCell: 'β cell (overview, cutaway)',
+      chromatin: 'Chromatin (nucleosomes and fibers)',
       insulinMonomer: 'Insulin: monomer (PDB 1MSO)',
       insulinHexamer: 'Insulin: T6 hexamer (PDB 1MSO)',
     },
 
     param: {
+      release: 'Granule exocytosis',
+      restock: 'New granules (restocking)',
+      territory: 'Nuclear fibers',
       bubbleOpen: 'Bubble opening',
       bubbleCenter: 'Bubble position (bp)',
       bubbleWidth: 'Bubble width (bp)',
@@ -254,6 +260,13 @@ export default {
       golgiScale: 'The Golgi on the sheet is drawn much smaller than in reality (about {factor} times, for cisternae on the order of {real} µm: unverified order of magnitude); its vesicles are scaled down too.',
       rnaFolded: 'The pre-mRNA and mRNA are folded (waves, loops) to fit the frame; the camera follows the region being studied.',
       proinsulinFold: 'Folded proinsulin: A and B chains from 1MSO, C-peptide as a stylised loop (the structure of native proinsulin has not been solved; only that of a modified analogue, 2KQP, exists).',
+      diveScale: 'Continuous dive from the cell to the gene: the scale changes by about four orders of magnitude without a break (the scale bar follows); cell details stay enlarged.',
+      chromatinStylized: 'Stylised chromatin: blurred fibers in the nucleus, then beads-on-a-string DNA (nucleosomes of {d} nm, {bp} bp each); fiber layout and thickness, nucleosome spacing and the gene’s place in the nucleus are not real; the gene is shown bare.',
+      exocytosisStylized: 'Only a few granules fuse with the membrane; restocking (more translation, then transcription) is summed up by new granules near the Golgi, after a time skip.',
+      ntpStylized: 'Free nucleotides (ATP, GTP, CTP, UTP) are beads in the colour of their base, without their three phosphates; the released pyrophosphate and the Mg²⁺ ions of the active site are not shown.',
+      transcriptionFactorsHidden: 'The general transcription factors (including TBP on the TATA box and TFIIH, which opens the DNA), Mediator and the beta-cell factors are not drawn: the polymerase seems to land on its own.',
+      capLater: 'The 5′ cap is added during transcription, when the RNA reaches {min} to {max} nucleotides; it is only shown in the next chapter.',
+      transcriptShort: 'Only the first {nt} nucleotides of the transcript are shown (exon 1, then the start of intron 1); the rest of the gene ({gene} bp in all) is skipped.',
     },
   },
 };

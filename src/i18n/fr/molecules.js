@@ -73,6 +73,8 @@ export default {
       clathrin: { name: 'Manteau de clathrine', summary: 'Recouvre le granule immature tout juste formé au TGN.' },
       betaCell: { name: 'Cellule β', summary: 'Cellule des îlots pancréatiques qui produit l’insuline.' },
       nucleus: { name: 'Noyau', summary: 'Compartiment qui contient l’ADN. L’ADN n’en sort jamais : c’est une copie du gène, l’ARNm, qui sort par les pores nucléaires (avec, entre autres, les ARNt et les sous-unités du ribosome).' },
+      chromatin: { name: 'Chromatine', summary: 'ADN du noyau associé à des protéines, dont les histones des nucléosomes (perles de ≈ 11 nm, 147 pb d’ADN chacune). Stylisée ici.' },
+      ntp: { name: 'Nucléotide libre (NTP)', summary: 'Ribonucléoside triphosphate (ATP, GTP, CTP, UTP) : l’ARN polymérase ajoute celui dont la base est complémentaire de la base du brin matrice.' },
     },
 
     entry: {
@@ -105,11 +107,15 @@ export default {
       golgi: 'Citernes du Golgi',
       granule: 'Granule de sécrétion',
       betaCell: 'Cellule β (vue d’ensemble, en coupe)',
+      chromatin: 'Chromatine (nucléosomes et fibres)',
       insulinMonomer: 'Insuline : monomère (PDB 1MSO)',
       insulinHexamer: 'Insuline : hexamère T6 (PDB 1MSO)',
     },
 
     param: {
+      release: 'Exocytose des granules',
+      restock: 'Granules neufs (stocks reconstitués)',
+      territory: 'Fibres du noyau',
       bubbleOpen: 'Ouverture de la bulle',
       bubbleCenter: 'Position de la bulle (pb)',
       bubbleWidth: 'Largeur de la bulle (pb)',
@@ -254,6 +260,13 @@ export default {
       golgiScale: 'L’appareil de Golgi de la planche est dessiné beaucoup plus petit qu’en réalité (environ {factor} fois, pour des citernes de l’ordre de {real} µm : ordre de grandeur non vérifié) ; ses vésicules sont aussi réduites.',
       rnaFolded: 'Le pré-ARNm et l’ARNm sont repliés (ondulations, lacets) pour tenir dans le cadre ; la caméra suit la zone étudiée.',
       proinsulinFold: 'Proinsuline repliée : chaînes A et B d’après 1MSO, peptide C en boucle stylisée (la structure de la proinsuline native n’a pas été résolue ; seule celle d’un analogue modifié, 2KQP, existe).',
+      diveScale: 'Plongée continue de la cellule au gène : l’échelle change d’environ quatre ordres de grandeur sans rupture (la barre d’échelle suit) ; les détails de la cellule restent grossis.',
+      chromatinStylized: 'Chromatine stylisée : fibres floues dans le noyau, puis ADN en collier de perles (nucléosomes de {d} nm, {bp} pb chacun) ; disposition, épaisseur des fibres, espacement des nucléosomes et place du gène dans le noyau ne sont pas réels ; le gène est montré nu.',
+      exocytosisStylized: 'Quelques granules seulement fusionnent avec la membrane ; la reconstitution des stocks (traduction accrue, puis transcription) est résumée par des granules neufs près du Golgi, après une ellipse de temps.',
+      ntpStylized: 'Les nucléotides libres (ATP, GTP, CTP, UTP) sont des perles de la couleur de leur base, sans leurs trois phosphates ; le pyrophosphate libéré et les ions Mg²⁺ du site actif ne sont pas montrés.',
+      transcriptionFactorsHidden: 'Les facteurs généraux de transcription (dont la TBP sur la boîte TATA et TFIIH, qui ouvre l’ADN), le Médiateur et les facteurs propres à la cellule β ne sont pas dessinés : la polymérase semble se poser seule.',
+      capLater: 'La coiffe 5′ est posée pendant la transcription, quand l’ARN atteint {min} à {max} nucléotides ; elle n’est montrée qu’au chapitre suivant.',
+      transcriptShort: 'Seuls les {nt} premiers nucléotides du transcrit sont montrés (exon 1, puis le début de l’intron 1) ; le reste du gène ({gene} pb en tout) est une ellipse.',
     },
   },
 };

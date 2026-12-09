@@ -6,7 +6,8 @@
  *   polIILayout() → ancres locales, pures :
  *     dnaAxis (+x : sens d'avancée, vers l'aval), activeSite, dnaPath[] (aval +x → amont, avec coude),
  *     rnaChannel[] (du site actif vers la sortie), rnaExit, rnaExitDir, clamp (pince mobile)
- *   createPolII(style, { seed }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
+ *   createPolII(style, { seed, emphasis, seeThrough }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
+ *   seeThrough : coque translucide (option du style, liseré atténué) qui laisse voir l'ADN et l'ARN dans le sillon
  *   state = { time, motion, clamp = 1 (0 pince ouverte de 20° : relevée vers l'arrière, le sillon apparaît ; 1 fermée) }
  *
  *   HYBRID_BP { range: [8, 9], value: 9 } (facts rnaDnaHybridLength ; 9 pb dans PDB 1I6H) ;
@@ -94,7 +95,7 @@ function clampSdf(L) {
   return f;
 }
 
-export function createPolII(style, { seed = 61, emphasis = 'actor' } = {}) {
+export function createPolII(style, { seed = 61, emphasis = 'actor', seeThrough = false } = {}) {
   const L = polIILayout();
   const coreGeo = sharedGeometry('polII:core', () => meshSdf(coreSdf(L), { bounds: [[-1.8, -1.75, -1.6], [1.6, 0.95, 1.45]], res: 64, bumps: BUMPS, seed: 61 }));
   const clampGeo = sharedGeometry('polII:clamp', () => meshSdf(clampSdf(L), { bounds: [[-1.6, -0.3, -1.3], [1.0, 1.15, 0.05]], res: 56, bumps: BUMPS, seed: 62 }));
@@ -102,8 +103,9 @@ export function createPolII(style, { seed = 61, emphasis = 'actor' } = {}) {
   group.name = 'polII';
   const body = new THREE.Group();
   group.add(body);
-  const core = style.mesh(coreGeo, 'rnaPolII', { emphasis });
-  const clamp = style.mesh(clampGeo, 'rnaPolII', { emphasis });
+  const shell = seeThrough ? { emphasis, seeThrough: true, rimAlpha: 0.12 } : { emphasis };
+  const core = style.mesh(coreGeo, 'rnaPolII', shell);
+  const clamp = style.mesh(clampGeo, 'rnaPolII', shell);
   core.name = 'polII:core';
   clamp.name = 'polII:clamp';
   body.add(core, clamp);

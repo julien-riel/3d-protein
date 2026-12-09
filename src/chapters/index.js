@@ -15,6 +15,9 @@
  *     prepare(ctx, budgetMs) {}, // facultatif : prépare les géométries à l'avance (8 s avant), par tranches ;
  *                               // renvoie true quand tout est prêt. Aucun effet visible.
  *     relayout(ctx) {},         // facultatif : la taille ou le cadrage de l'image a changé (plans, décor)
+ *     beats: [{ id, at, params }], // facultatif : temps forts (at : t de début) ; le panneau affiche
+ *                               // chapters.<id>.beats.<beat>.title | text (params insérés)
+ *     cheats: ['id', …],        // facultatif : simplifications assumées (SCALE_CHEATS de src/molecules/scale.js)
  *   };
  *
  * Raccord sans voile : entre deux chapitres du même lieu, le sortant reste en scène 5,5 s après la
@@ -29,6 +32,9 @@
  *   ctx.camera          setShot(position, cible, fov?) et setFocus(point) : à appeler à CHAQUE update ;
  *                       pour passer d'un plan à l'autre : follow(clés, secondes) (voir core/camera-rig.js)
  *   ctx.picking         register(objet, clé | (instanceId) => clé) ; effacé automatiquement à la sortie
+ *   ctx.overlay         étiquettes 3D en DOM, barre d'échelle, mention de temps, bandeau de séquence (src/ui/overlay.js) :
+ *                       à appeler à chaque update pour chaque élément voulu ; inerte pour le chapitre sortant
+ *   ctx.t, ctx.formatNumber   traduction (clé, paramètres) et nombres dans la langue courante (src/i18n)
  *   ctx.motion          1, ou 0 en mouvement réduit : multiplier toute agitation / dérive par ctx.motion
  *   ctx.reducedMotion   booléen : transitions instantanées (track(…, instant = true))
  *

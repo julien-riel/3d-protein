@@ -1,7 +1,7 @@
 // Point d'entrée : assemble le moteur, la ligne de temps, les chapitres et l'interface.
 import * as THREE from 'three';
 import './ui/ui.css';
-import { t, getLang, setLang, onLangChange, applyDom } from './i18n/index.js';
+import { t, getLang, setLang, onLangChange, applyDom, formatNumber } from './i18n/index.js';
 import { CHAPTERS } from './chapters/index.js';
 import { Timeline } from './core/timeline.js';
 import { Engine } from './core/engine.js';
@@ -10,7 +10,8 @@ import { Picking } from './core/picking.js';
 import { style } from './style/index.js';
 import { $ } from './ui/dom.js';
 import { createTransport } from './ui/transport.js';
-import { createChapterPanel, createInfoPanel } from './ui/panels.js';
+import { createChapterPanel, createInfoPanel, beatIndex } from './ui/panels.js';
+import { createOverlay } from './ui/overlay.js';
 import { createKeyboard } from './ui/keyboard.js';
 import { hasWebGL2, renderFallback } from './ui/fallback.js';
 
@@ -128,13 +129,16 @@ function start() {
   const veilOptions = (r) => (r ? { veilIn: 0.2, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
   const timeline = new Timeline(CHAPTERS, veilOptions(reduced));
 
+  // Calque des étiquettes 3D, de la barre d'échelle et de la mention de temps (src/ui/overlay.js)
+  const overlay = createOverlay(document.body, { sequenceEl: $('chapter-sequence') });
   // Contexte donné aux chapitres (voir src/chapters/index.js).
   const ctx = {
-    root: engine.root, style, camera: rig, picking,
+    root: engine.root, style, camera: rig, picking, overlay: overlay.api, t, formatNumber,
     motion: reduced ? 0 : 1, reducedMotion: reduced,
   };
-  // chapitre sortant d'un raccord sans voile : ses poses de caméra ne sont qu'enregistrées (départ du raccord)
-  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing } });
+  // chapitre sortant d'un raccord sans voile : ses poses de caméra ne sont qu'enregistrées (départ du raccord),
+  // ses étiquettes ne s'affichent pas
+  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing }, overlay: { value: overlay.inert } });
 
   // Interface
   const transport = createTransport({ timeline, chapters: CHAPTERS });
@@ -239,6 +243,7 @@ function start() {
   timeline.on('play', (p) => { if (p) motionNote.hidden = true; });
 
   onLangChange(() => {
+    needsSync = true; // étiquettes 3D écrites par les chapitres dans la nouvelle langue
     chapterPanel.render();
     info.render();
     info.hover(null);
@@ -315,7 +320,9 @@ function start() {
   function step(dt) {
     if (!transport.scrubbing) timeline.tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
-      timeline.sync(ctx);
+      overlay.begin();
+      const loc = timeline.sync(ctx);
+      chapterPanel.setBeat(beatIndex(loc.chapter, loc.local));
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque
@@ -331,6 +338,7 @@ function start() {
     engine.scene.updateMatrixWorld(); // sujets à jour avant le cadrage : une seule passe après un saut
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
+    overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
     { const f = focusState(); style.setFocus(f.entries, f.sharp); }
     picking.update();
     transport.update();

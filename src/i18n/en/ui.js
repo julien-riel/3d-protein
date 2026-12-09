@@ -21,6 +21,10 @@ export default {
       time: '{time} / {total}',
     },
     chapter: {
+      beat: 'Step {n} of {total}',
+      cheats: 'Deliberate simplifications',
+      slowed: 'Slowed down: ×{min} to ×{max}',
+      timeSkip: 'Time skip: a few hours later',
       position: 'Chapter {n} of {total}',
       more: 'Go further',
       inScene: 'In this scene',

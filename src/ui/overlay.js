@@ -1,0 +1,224 @@
+// Calque 2D au-dessus de la scène : étiquettes ancrées en 3D, barre d'échelle et mention de temps
+// (DIRECTION-ARTISTIQUE §7.5 ; SCIENCE.md §5.2 et §5.3). Rendu en DOM : jamais flouté ni dans le bloom.
+//
+// API côté chapitre (ctx.overlay), à appeler dans update(t) à chaque image où l'on veut l'élément :
+//   label(position, text, { kind, color, alpha, dx, dy })
+//       position : point monde (Vector3 ou [x, y, z]) ; text : texte déjà traduit (t()).
+//       kind : 'name' (nom d'un acteur, pastille ; au plus 3 à la fois, §7.5), 'end' (5′ / 3′ d'un brin,
+//       petite marque bordée de la couleur du brin), 'base' (lettre d'une base, colorée), 'tag' (repère court :
+//       boîte TATA, +1) ; color : hex (bordure ou lettre) ; alpha : 0..1 (fondu) ;
+//       dx, dy : décalage écran en px (une ligne de rappel relie alors l'étiquette à son point).
+//   labelAmong(points, text, { scale, offset, prefer, maxDepth, … })  étiquette ancrée sur celui des points
+//       candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
+//       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre)
+//   scale(nmPerUnit)   barre d'échelle à la profondeur du point net (nm par unité de scène)
+//   note(text)         mention courte à côté de la barre (facteur de temps, « ralenti ×N »)
+//   sequence({ rows, cursor, mark })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
+//       rows = [{ label, five, three, color, letters: ['A', 'T', …] }] (lettres alignées colonne à colonne ;
+//       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée, mark : colonne du +1
+// L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
+// étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit rien (inert).
+import * as THREE from 'three';
+import { formatNumber } from '../i18n/index.js';
+import { style } from '../style/index.js';
+
+const BASE_HEX = { A: 'baseA', T: 'baseT', G: 'baseG', C: 'baseC', U: 'baseU' };
+
+const SVG = 'http://www.w3.org/2000/svg';
+const _v = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _zero = new THREE.Vector3();
+
+export function createOverlay(root, { sequenceEl = null } = {}) {
+  const layer = document.createElement('div');
+  layer.className = 'overlay';
+  layer.setAttribute('aria-hidden', 'true');
+  const lines = document.createElementNS(SVG, 'svg');
+  lines.setAttribute('class', 'overlay-lines');
+  layer.append(lines);
+  const scaleEl = document.createElement('div');
+  scaleEl.className = 'scalebar panel';
+  scaleEl.hidden = true;
+  const bar = document.createElement('i');
+  const scaleText = document.createElement('span');
+  const noteEl = document.createElement('span');
+  noteEl.className = 'scalebar-note';
+  scaleEl.append(noteEl, bar, scaleText);
+  root.append(layer, scaleEl);
+
+  const items = []; // { p: Vector3, text, kind, color, alpha, dx, dy }
+  let count = 0;
+  let nmPerUnit = null;
+  let note = null;
+  let seq = null, seqKey = '';
+  const spans = [];
+  const leaders = [];
+
+  const api = {
+    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0 } = {}) {
+      if (!(alpha > 0.01) || !text) return;
+      const it = items[count] ??= { p: new THREE.Vector3() };
+      if (Array.isArray(position)) it.p.set(position[0], position[1], position[2]); else it.p.copy(position);
+      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null });
+      count++;
+    },
+    /** Étiquette posée sur celui des `points` (Vector3, × scale + offset) qui tombe le plus près de `prefer` (NDC)
+     *  dans l'image réelle, hors interface et à moins de `maxDepth` de la caméra ; rien si aucun ne convient. */
+    labelAmong(points, text, { scale = 1, offset = null, prefer = [0.3, 0.2], maxDepth = 30, ...o } = {}) {
+      if (!points?.length) return;
+      const before = count;
+      api.label(_zero, text, o);
+      if (count > before) Object.assign(items[count - 1], { among: points, amScale: scale, amOffset: offset, prefer, maxDepth });
+    },
+    scale(v) { nmPerUnit = v > 0 ? v : null; },
+    note(text) { note = text || null; },
+    sequence(o) { seq = o ?? null; },
+  };
+
+  /** Vue inerte (chapitre sortant d'un raccord) : n'écrit rien. */
+  const inert = { label() {}, labelAmong() {}, scale() {}, note() {}, sequence() {} };
+
+  function begin() { count = 0; nmPerUnit = null; note = null; seq = null; }
+
+  // Bandeau de séquence : reconstruit seulement quand son contenu change
+  function renderSequence() {
+    if (!sequenceEl) return;
+    const key = seq ? JSON.stringify(seq) : '';
+    if (key === seqKey) return;
+    seqKey = key;
+    sequenceEl.hidden = !seq;
+    if (!seq) { sequenceEl.replaceChildren(); return; }
+    const pal = style.palette;
+    const n = Math.max(...seq.rows.map((r) => r.letters.length));
+    sequenceEl.style.setProperty('--cols', String(n));
+    const out = [];
+    if (seq.mark >= 0) {
+      const m = document.createElement('span');
+      m.className = 'seq-mark';
+      m.style.gridColumn = String(seq.mark + 3);
+      m.textContent = '+1';
+      out.push(m);
+    }
+    seq.rows.forEach((r, ri) => {
+      const row = ri + 2;
+      const lab = document.createElement('span');
+      lab.className = 'seq-label';
+      lab.style.gridRow = String(row);
+      lab.style.borderColor = r.color ?? '';
+      lab.textContent = r.label;
+      const five = document.createElement('span');
+      five.className = 'seq-end';
+      five.style.gridRow = String(row);
+      five.textContent = r.five ?? '';
+      out.push(lab, five);
+      r.letters.forEach((ch, c) => {
+        const e = document.createElement('span');
+        e.className = `seq-base${c === seq.cursor ? ' cur' : ''}`;
+        e.style.gridRow = String(row);
+        e.style.gridColumn = String(c + 3);
+        const role = BASE_HEX[ch];
+        e.textContent = ch === 'N' ? '·' : ch;
+        if (role) e.style.color = pal[role];
+        out.push(e);
+      });
+      const three = document.createElement('span');
+      three.className = 'seq-end';
+      three.style.gridRow = String(row);
+      three.style.gridColumn = String(n + 3);
+      three.textContent = r.three ?? '';
+      out.push(three);
+    });
+    if (seq.cursor >= 0) {
+      const f = document.createElement('span');
+      f.className = 'seq-cursor';
+      f.style.gridColumn = String(seq.cursor + 3);
+      f.style.gridRow = `2 / ${seq.rows.length + 2}`;
+      out.push(f);
+    }
+    sequenceEl.replaceChildren(...out);
+  }
+
+  // choisit le point d'ancrage d'une étiquette « parmi » (écrit it.p) ; faux si aucun ne convient
+  function pickAmong(it, camera, zones) {
+    let best = Infinity;
+    for (const q of it.among) {
+      _w.copy(q).multiplyScalar(it.amScale);
+      if (it.amOffset) _w.add(it.amOffset);
+      const depth = _v.copy(_w).sub(camera.position).dot(_fwd);
+      if (depth <= 0.3 || depth > it.maxDepth) continue;
+      _v.copy(_w).project(camera);
+      if (Math.abs(_v.x) > 0.85 || Math.abs(_v.y) > 0.8 || inZones(_v.x, _v.y, zones)) continue;
+      const e = (_v.x - it.prefer[0]) ** 2 + (_v.y - it.prefer[1]) ** 2;
+      if (e < best) { best = e; it.p.copy(_w); }
+    }
+    return best < Infinity;
+  }
+  const inZones = (x, y, zones) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
+
+  /**
+   * Place les éléments pour la caméra courante.
+   * @param {THREE.PerspectiveCamera} camera
+   * @param {THREE.Vector3} focus     point net (profondeur de la barre d'échelle)
+   * @param {number[][]} zones        zones d'interface en NDC (étiquettes masquées dessous)
+   */
+  function render(camera, focus, zones = []) {
+    const W = layer.clientWidth || window.innerWidth, H = layer.clientHeight || window.innerHeight;
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(_fwd);
+    let used = 0, usedLines = 0;
+    for (let i = 0; i < count; i++) {
+      const it = items[i];
+      if (it.among && !pickAmong(it, camera, zones)) continue;
+      if (_v.copy(it.p).sub(camera.position).dot(_fwd) <= 0.05) continue; // derrière la caméra
+      _v.copy(it.p).project(camera);
+      if (Math.abs(_v.x) > 1.02 || Math.abs(_v.y) > 1.02) continue;
+      const ax = (_v.x + 1) / 2 * W, ay = (1 - _v.y) / 2 * H;
+      let x = ax + it.dx, y = ay + it.dy;
+      // jamais sous l'interface (colonne de texte, barre de lecture)
+      if (inZones(x / W * 2 - 1, 1 - y / H * 2, zones) || inZones(_v.x, _v.y, zones)) continue;
+      const el = spans[used] ??= layer.appendChild(document.createElement('span'));
+      used++;
+      el.hidden = false;
+      const cls = `ov-label ov-${it.kind}`;
+      if (el.className !== cls) el.className = cls;
+      // largeur relue seulement quand le texte change : l'étiquette reste entière dans l'image (écran étroit)
+      if (el.textContent !== it.text || el._cls !== cls) { el.textContent = it.text; el._cls = cls; el._w = el.offsetWidth; }
+      const hw = el._w / 2 + 4;
+      if (hw * 2 < W) x = Math.min(W - hw, Math.max(hw, x));
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      el.style.opacity = it.alpha.toFixed(3);
+      if (it.kind === 'base') { el.style.color = it.color ?? ''; el.style.borderColor = ''; } else { el.style.color = ''; el.style.borderColor = it.color ?? ''; }
+      if (it.dx || it.dy) {
+        const ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));
+        usedLines++;
+        ln.setAttribute('x1', ax.toFixed(1)); ln.setAttribute('y1', ay.toFixed(1));
+        ln.setAttribute('x2', x.toFixed(1)); ln.setAttribute('y2', y.toFixed(1));
+        ln.style.opacity = it.alpha.toFixed(3);
+        ln.style.display = '';
+      }
+    }
+    for (let i = used; i < spans.length; i++) spans[i].hidden = true;
+    for (let i = usedLines; i < leaders.length; i++) leaders[i].style.display = 'none';
+
+    // barre d'échelle : longueur ronde (1, 2, 5 × 10ⁿ) de 60 à 150 px à la profondeur du point net
+    scaleEl.hidden = !nmPerUnit && !note;
+    bar.hidden = scaleText.hidden = !nmPerUnit;
+    if (nmPerUnit) {
+      const d = Math.max(1e-3, _v.copy(focus).sub(camera.position).dot(_fwd));
+      const pxPerUnit = H / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      const pxPerNm = pxPerUnit / nmPerUnit;
+      let v = 10 ** Math.floor(Math.log10(90 / pxPerNm));
+      for (const k of [1, 2, 5, 10]) if (k * v * pxPerNm >= 60) { v *= k; break; }
+      const um = v >= 1000;
+      bar.style.width = `${Math.round(v * pxPerNm)}px`;
+      const txt = `${formatNumber(um ? v / 1000 : v)} ${um ? 'µm' : 'nm'}`;
+      if (scaleText.textContent !== txt) scaleText.textContent = txt;
+    }
+    noteEl.hidden = !note;
+    if (note && noteEl.textContent !== note) noteEl.textContent = note;
+    renderSequence();
+  }
+
+  return { api, inert, begin, render, get count() { return count; } };
+}

@@ -518,7 +518,7 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
 }
 
 // ── Cellule β ─────────────────────────────────────────────────────────────────────────────────
-export function createBetaCell(style, { diameter = 40, granules = 170, seed = 131 } = {}) {
+export function createBetaCell(style, { diameter = 40, granules = 170, seed = 131, exocytosis = 5 } = {}) {
   const cellUm = SIZES.betaCell.nm / 1000;
   const unitsPerUm = diameter / cellUm;
   const Rc = diameter / 2;
@@ -592,8 +592,10 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   group.add(golgi.group);
 
   // Granules dorés : regroupés au pôle de sécrétion (diamètre relatif réel ; nombre réduit)
-  const gMem = style.instanced(sharedGeometry('cell:granule', () => blobGeometry({ detail: 4, seed: 19, radii: [1, 1, 1], bumps: [{ freq: 2, amp: 0.04 }] })), 'granuleMembrane', granules);
-  const gCore = style.instanced(sharedGeometry('cell:granuleCore:v2', () => new THREE.IcosahedronGeometry(1, 3)), 'granuleCore', granules);
+  // instances : granules stockés, puis `exocytosis` granules neufs (reconstitution des stocks)
+  const slots = granules + exocytosis;
+  const gMem = style.instanced(sharedGeometry('cell:granule', () => blobGeometry({ detail: 4, seed: 19, radii: [1, 1, 1], bumps: [{ freq: 2, amp: 0.04 }] })), 'granuleMembrane', slots);
+  const gCore = style.instanced(sharedGeometry('cell:granuleCore:v2', () => new THREE.IcosahedronGeometry(1, 3)), 'granuleCore', slots);
   gMem.name = 'cell:granules';
   gCore.name = 'cell:granuleCores';
   pores.name = 'cell:pores';
@@ -610,15 +612,62 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
     gItems.push({ p, seed: hash32(seed, gItems.length) });
   }
   group.add(gMem, gCore);
-  const tmp = new THREE.Vector3();
+  // Exocytose : les granules les plus proches de la membrane, côté pôle, s'y arriment puis fusionnent (le cœur
+  // sort et se disperse) ; reconstitution : autant de granules neufs naissent près du Golgi, côté pôle.
+  const cellR = v3(Rc, Rc * 0.86, Rc * 0.92);
+  const surf = (p, out) => { // point de la membrane (ellipsoïde approché) dans la direction de p
+    const k = 1 / Math.sqrt((p.x / cellR.x) ** 2 + (p.y / cellR.y) ** 2 + (p.z / cellR.z) ** 2);
+    return out.copy(p).multiplyScalar(k * 0.97);
+  };
+  // granules libérés : près de la membrane et du pôle de sécrétion
+  // (sur le pourtour vu de face : la fusion se lit de profil, pas sur la paroi du fond)
+  const released = gItems.map((g, i) => ({ i, d: surf(g.p, new THREE.Vector3()).distanceTo(g.p) + 0.3 * g.p.distanceTo(pole) + 0.4 * Rc * Math.abs(g.p.clone().normalize().z) }))
+    .sort((a, b) => a.d - b.d).slice(0, Math.min(exocytosis, gItems.length))
+    .map((r, j) => {
+      const p = gItems[r.i].p, n = p.clone().normalize(), m = surf(p, new THREE.Vector3());
+      return { i: r.i, j, surf: m, dock: m.clone().addScaledVector(n, -rg * 0.9), out: m.clone().addScaledVector(n, rg * 5) };
+    });
+  const releaseOf = new Map(released.map((r) => [r.i, r]));
+  const fresh = [];
+  {
+    const toPole = pole.clone().sub(golgi.group.position).normalize();
+    for (let j = 0; j < exocytosis; j++) {
+      const a = (j / Math.max(1, exocytosis)) * Math.PI * 2;
+      const side = v3(Math.cos(a), Math.sin(a), 0.4 * Math.sin(2 * a)).multiplyScalar(Rc * 0.07);
+      fresh.push({ p: golgi.group.position.clone().addScaledVector(toPole, Rc * (0.2 + 0.03 * (j % 2))).add(side), seed: hash32(seed, 900 + j) });
+    }
+  }
+  const coreRatio = SIZES.granuleCore.nm / SIZES.granule.nm;
+  const tmp = new THREE.Vector3(), out = new THREE.Vector3();
   const d = [0, 0, 0];
+  const stagger = (k, j, n) => smooth01(k * (1 + 0.5) - (j / Math.max(1, n)) * 0.5); // départs échelonnés
   function update(state = {}) {
     const time = state.time ?? 0, motion = state.motion ?? 1;
+    const rel = state.release ?? 0, re = state.restock ?? 0;
     gItems.forEach((g, i) => {
       drift3(time, g.seed, rg * 0.4 * motion, 0.1, d);
-      tmp.copy(g.p).add(v3(d[0], d[1], d[2]));
+      tmp.set(g.p.x + d[0], g.p.y + d[1], g.p.z + d[2]);
+      const r = releaseOf.get(i);
+      if (r && rel > 0) {
+        const u = stagger(rel, r.j, released.length);
+        const dock = smooth01(u / 0.55), fuse = smooth01((u - 0.55) / 0.45);
+        tmp.lerp(r.dock, dock).lerp(r.surf, fuse); // s'arrime, puis se fond dans la membrane plasmique
+        setInstance(gMem, i, tmp, undefined, rg * (1 - fuse));
+        // le cœur sort de la cellule, puis se dissout (les hexamères se dispersent dans le milieu)
+        const away = smooth01((u - 0.55) / 0.35), gone = smooth01((u - 0.85) / 0.15);
+        out.copy(tmp).lerp(r.out, away);
+        setInstance(gCore, i, out, undefined, rg * coreRatio * (1 - 0.35 * away) * (1 - gone));
+        return;
+      }
       setInstance(gMem, i, tmp, undefined, rg);
-      setInstance(gCore, i, tmp, undefined, rg * (SIZES.granuleCore.nm / SIZES.granule.nm));
+      setInstance(gCore, i, tmp, undefined, rg * coreRatio);
+    });
+    fresh.forEach((g, j) => {
+      const k = stagger(re, j, fresh.length);
+      drift3(time, g.seed, rg * 0.4 * motion, 0.1, d);
+      tmp.set(g.p.x + d[0], g.p.y + d[1], g.p.z + d[2]);
+      setInstance(gMem, granules + j, tmp, undefined, rg * k);
+      setInstance(gCore, granules + j, tmp, undefined, rg * coreRatio * k);
     });
     for (let i = gItems.length; i < granules; i++) { setInstance(gMem, i, tmp.set(0, 0, 0), undefined, 0); setInstance(gCore, i, tmp, undefined, 0); }
     gMem.instanceMatrix.needsUpdate = gCore.instanceMatrix.needsUpdate = true;
@@ -628,7 +677,14 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   return {
     group,
     scale: { unitsPerUm, nmPerUnit: 1000 / unitsPerUm },
-    anchors: { nucleus: nucleusCenter.clone(), golgi: golgi.group.position.clone(), pole: pole.clone(), er: nucleusCenter.clone().add(v3(Rn * 1.3, Rn * 0.3, Rn * 0.6)), radius: Rc },
+    anchors: {
+      nucleus: nucleusCenter.clone(), nucleusRadius: Rn, golgi: golgi.group.position.clone(), pole: pole.clone(),
+      er: nucleusCenter.clone().add(v3(Rn * 1.3, Rn * 0.3, Rn * 0.6)), radius: Rc,
+      // exocytose : centre des points d'arrimage ; reconstitution : centre des granules neufs
+      release: released.reduce((a, r) => a.add(r.dock), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, released.length)),
+      releaseOut: released.reduce((a, r) => a.add(r.out), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, released.length)),
+      restock: fresh.reduce((a, r) => a.add(r.p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, fresh.length)),
+    },
     granuleCount: gItems.length,
     update,
     pickKey: 'molecules.items.betaCell',

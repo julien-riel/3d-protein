@@ -17,6 +17,7 @@
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
 import { fact } from '../data/facts.js';
+import { GENE } from '../data/insulin.js';
 
 /** Unités de scène par nm. Le prototype (art-directions/) dessine un ribosome d'environ 5 unités. */
 export const SCENE_UNITS_PER_NM = 0.18;
@@ -59,6 +60,9 @@ export const SIZES = Object.freeze({
   betaCell: size('betaCellDiameter'),
   nucleus: size('nucleusDiameter'),
 });
+
+/** Longueur du transcrit naissant montré au chapitre 1 (nt) : exon 1 et début de l'intron 1 (donneur GU…). */
+export const TRANSCRIPT_SHOWN_NT = 48;
 
 /** Nombre de paires de bases par tour (fait du dossier, valeur de manuel). */
 const BP_PER_TURN = fact('dnaBpPerTurn').value;
@@ -190,4 +194,12 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'wobble', params: {} },
   { id: 'golgiScale', params: { factor: Math.round(GOLGI_CISTERNA_NM / toNm(2 * GOLGI_DRAW_RADIUS * 1.06)), real: GOLGI_CISTERNA_NM / 1000 } },
   { id: 'rnaFolded', params: {} },
+  // chapitres 0 et 1 (jalon C1)
+  { id: 'diveScale', params: {} },
+  { id: 'chromatinStylized', params: { d: fact('nucleosomeDiameter').value, bp: fact('nucleosomeBp').value } },
+  { id: 'exocytosisStylized', params: {} },
+  { id: 'ntpStylized', params: {} },
+  { id: 'transcriptionFactorsHidden', params: {} },
+  { id: 'capLater', params: { min: fact('capAddedAtLength').range[0], max: fact('capAddedAtLength').range[1] } },
+  { id: 'transcriptShort', params: { nt: TRANSCRIPT_SHOWN_NT, gene: GENE.primaryTranscriptLength } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

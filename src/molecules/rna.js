@@ -210,7 +210,10 @@ export function createRna(style, {
     pc.mesh.frustumCulled = false;
     pc.mesh.name = pc.intron ? 'rna:intron' : 'rna:backbone';
     pc.pts = [];
-    body.add(pc.mesh);
+    // visibilité portée par un groupe : l'application règle celle des maillages (fondus de raccord)
+    pc.holder = new THREE.Group();
+    pc.holder.add(pc.mesh);
+    body.add(pc.holder);
   }
   const linkGeo = sharedGeometry('rna:link', () => new THREE.CylinderGeometry(1, 1, 1, 8, 1, true));
   const nLinks = Math.max(1, pieces.length + introns.length * 2);
@@ -237,12 +240,14 @@ export function createRna(style, {
   }
   body.add(bases, neutral);
 
-  let capMesh = null;
+  let capMesh = null, capHolder = null;
   if (cap) {
     const capGeo = sharedGeometry('rna:cap', () => blobGeometry({ detail: 4, seed: 17, radii: [1, 0.9, 0.95], lobes: [{ dir: [0, 1, 0], amp: 0.25, width: 0.2 }], bumps: [{ freq: 2.5, amp: 0.1 }, { freq: 6, amp: 0.05, billow: true }] }));
     capMesh = roleMesh(style, capGeo, 'cap');
     capMesh.name = 'rna:cap';
-    body.add(capMesh);
+    capHolder = new THREE.Group(); // visibilité portée par un groupe (voir les tronçons)
+    capHolder.add(capMesh);
+    body.add(capHolder);
   }
 
   const tmpCol = new THREE.Color();
@@ -391,7 +396,7 @@ export function createRna(style, {
         const i0 = pc.from + Math.floor(u), i1 = Math.min(pc.to, i0 + 1), f = u - Math.floor(u);
         return radiusOf(i0) * (1 - f) + radiusOf(i1) * f;
       });
-      pc.mesh.visible = cnt >= 2;
+      pc.holder.visible = cnt >= 2;
     }
     // liaisons entre tronçons et liaisons de l'épissage
     let li = 0, ii = 0;
@@ -435,7 +440,7 @@ export function createRna(style, {
     bases.instanceColor.needsUpdate = true;
     if (capMesh) {
       const k = clamp01(state.cap ?? 1) * (visibleScale[0] > 0 ? 1 : 0);
-      capMesh.visible = k > 0;
+      capHolder.visible = k > 0;
       d.subVectors(pos[0], pos[Math.min(1, total - 1)]);
       if (d.lengthSq() < 1e-8) (state.path ? new Path(state.path) : P0).tangent(0, d).negate();
       d.normalize();

@@ -6,15 +6,35 @@ export default {
   chapters: {
     betaCell: {
       title: 'La cellule β',
-      where: 'Vue d’ensemble de la cellule β',
+      where: 'Cellule β, jusqu’au noyau',
       essential: 'La cellule β détecte une glycémie élevée. Elle libère l’insuline déjà stockée et relance la fabrication pour reconstituer ses stocks.',
-      more: 'À court terme, le glucose augmente surtout la traduction des ARNm d’insuline déjà présents ; la quantité d’ARNm n’augmente qu’à plus long terme (données de rongeurs). Dans la cellule β humaine, GLUT1 et GLUT3 semblent plus importants que GLUT2, le transporteur principal chez la souris.',
+      more: 'À court terme, le glucose augmente surtout la traduction des ARNm d’insuline déjà présents ; la quantité d’ARNm n’augmente qu’à plus long terme (données de rongeurs). Une cellule β peut fabriquer environ 6 000 molécules de préproinsuline par seconde, et l’insuline libérée vient en grande partie de stocks anciens. Dans la cellule β humaine, GLUT1 et GLUT3 semblent plus importants que GLUT2, le transporteur principal chez la souris.',
+      beats: {
+        cell: { title: 'La cellule β', text: 'Une cellule β d’un îlot de Langerhans, vue en coupe : le noyau, le réticulum endoplasmique, l’appareil de Golgi et les granules de sécrétion qui stockent l’insuline.' },
+        release: { title: 'La glycémie s’élève', text: 'Quand la glycémie s’élève, la cellule β libère d’abord l’insuline déjà stockée : des granules fusionnent avec la membrane plasmique et déversent leur contenu (exocytose).' },
+        restock: { title: 'Reconstituer les stocks', text: 'Puis elle reconstitue ses stocks : en moins de deux heures, elle traduit davantage les ARNm d’insuline déjà présents ; plus tard, la quantité d’ARNm augmente aussi. De nouveaux granules se forment près de l’appareil de Golgi.' },
+        nucleus: { title: 'Vers le noyau', text: 'La fabrication commence par un gène, dans le noyau. Plongeons à travers l’enveloppe nucléaire : l’ADN, lui, ne quitte jamais le noyau.' },
+        chromatin: { title: 'La chromatine', text: 'Dans le noyau, l’ADN est associé à des protéines : c’est la chromatine. Ses perles, les nucléosomes, mesurent environ {d} nm et portent chacune {bp} pb d’ADN.' },
+        gene: { title: 'Le gène INS', text: 'Voici le début du gène INS, sur le bras court du chromosome {chr} (bande {band}). Juste avant lui, le promoteur et sa boîte TATA : c’est là que la transcription va commencer.' },
+      },
+      labels: {
+        gene: 'Gène INS',
+        chromosome: 'Chromosome {chr} · {band}',
+      },
     },
     transcription: {
       title: 'Transcription',
       where: 'Noyau',
       essential: 'Un seul brin d’ADN sert de modèle, le brin matrice. L’ARN est construit de 5′ vers 3′ avec A, U, G et C.',
-      more: 'La polymérase lit le brin matrice de 3′ vers 5′ et synthétise l’ARN de 5′ vers 3′, complémentaire et antiparallèle au brin matrice. L’ARN a donc la séquence du brin codant, avec U à la place de T.',
+      more: 'La polymérase lit le brin matrice de 3′ vers 5′ et synthétise l’ARN de 5′ vers 3′, complémentaire et antiparallèle au brin matrice. L’ARN a donc la séquence du brin codant, avec U à la place de T. En réalité, des facteurs généraux de transcription (dont la TBP, fixée sur la boîte TATA, et TFIIH, qui ouvre l’ADN) installent la polymérase sur le promoteur. Elle avance d’environ 8 à 40 nucléotides par seconde : le gène INS (1 431 pb) est transcrit en 40 s à 3 min environ.',
+      beats: {
+        promoter: { title: 'Le promoteur', text: 'L’ARN polymérase II se place sur le promoteur, en amont du gène : la boîte TATA est vers {tata}, et l’ARN commencera au +1.' },
+        open: { title: 'L’ADN s’ouvre', text: 'La double hélice s’ouvre sur quelques paires de bases : c’est la bulle de transcription. Un seul brin, le brin matrice, sert de modèle.' },
+        pairing: { title: 'Une base à la fois', text: 'Un nucléotide libre (NTP) n’est ajouté que s’il est complémentaire de la base du brin matrice : U en face de A, A en face de T, G en face de C, C en face de G. L’ARN s’allonge par son extrémité 3′.' },
+        elongate: { title: 'L’élongation', text: 'La polymérase avance vers l’extrémité 5′ du brin matrice. Derrière elle, l’ADN se referme : seul un court hybride ARN-ADN de {hybrid} pb reste dans le site actif, et l’ARN sort par un canal.' },
+        transcript: { title: 'Le transcrit', text: 'L’ARN naissant a la séquence du brin codant, avec U à la place de T : l’exon 1 ({exon} nt), puis le début de l’intron 1, qui commence par {donor}. C’est un pré-ARNm, pas encore l’ARNm mature.' },
+      },
+      seq: { rna: 'ARN naissant' },
     },
     processing: {
       title: 'Maturation du pré-ARNm',
