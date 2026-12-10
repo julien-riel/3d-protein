@@ -33,7 +33,7 @@ const _fwd = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _zero = new THREE.Vector3();
 
-export function createOverlay(root, { sequenceEl = null } = {}) {
+export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) {
   const layer = document.createElement('div');
   layer.className = 'overlay';
   layer.setAttribute('aria-hidden', 'true');
@@ -185,10 +185,32 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
    * @param {THREE.Vector3} focus     point net (profondeur de la barre d'échelle)
    * @param {number[][]} zones        zones d'interface en NDC (étiquettes masquées dessous)
    */
-  function render(camera, focus, zones = []) {
+  function render(camera, focus, uiZones = []) {
     const W = layer.clientWidth || window.innerWidth, H = layer.clientHeight || window.innerHeight;
     camera.updateMatrixWorld();
     camera.getWorldDirection(_fwd);
+    // barre d'échelle : longueur ronde (1, 2, 5 × 10ⁿ) de 60 à 150 px à la profondeur du point net
+    scaleEl.hidden = !nmPerUnit && !note;
+    bar.hidden = scaleText.hidden = !nmPerUnit;
+    if (nmPerUnit) {
+      const d = Math.max(1e-3, _v.copy(focus).sub(camera.position).dot(_fwd));
+      const pxPerUnit = H / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      const pxPerNm = pxPerUnit / nmPerUnit;
+      let v = 10 ** Math.floor(Math.log10(90 / pxPerNm));
+      for (const k of [1, 2, 5, 10]) if (k * v * pxPerNm >= 60) { v *= k; break; }
+      const um = v >= 1000;
+      bar.style.width = `${Math.round(v * pxPerNm)}px`;
+      const txt = `${formatNumber(um ? v / 1000 : v)} ${um ? 'µm' : 'nm'}`;
+      if (scaleText.textContent !== txt) scaleText.textContent = txt;
+    }
+    noteEl.hidden = !note;
+    if (note && noteEl.textContent !== note) noteEl.textContent = note;
+    // le panneau de texte, mesuré à chaque image (sa hauteur suit le texte de l'étape), s'ajoute aux zones ;
+    // l'encadré de la barre d'échelle, aux zones dont les étiquettes sont écartées (jamais dessous)
+    const lr = layer.getBoundingClientRect();
+    const toNdc = (r) => [((r.left - lr.left) / W) * 2 - 1, 1 - ((r.bottom - lr.top) / H) * 2, ((r.right - lr.left) / W) * 2 - 1, 1 - ((r.top - lr.top) / H) * 2];
+    const zones = panelEl && !panelEl.hidden ? [...uiZones, toNdc(panelEl.getBoundingClientRect())] : uiZones;
+    const pushZones = scaleEl.hidden ? zones : [...zones, toNdc(scaleEl.getBoundingClientRect())];
     let used = 0, usedLines = 0;
     for (let i = 0; i < count; i++) {
       const it = items[i];
@@ -216,10 +238,12 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
       const hw = el._w / 2 + 4;
       if (hw * 2 < W) x = Math.min(W - hw, Math.max(hw, x));
       // jamais à cheval sur l'interface : poussée hors de la zone, du côté de son ancre
-      for (const z of zones) {
+      for (const z of pushZones) {
         const zl = (z[0] + 1) / 2 * W, zr = (z[2] + 1) / 2 * W, zt = (1 - z[3]) / 2 * H, zb = (1 - z[1]) / 2 * H;
         if (y < zt - 10 || y > zb + 10 || x + hw <= zl || x - hw >= zr) continue;
-        x = ax >= (zl + zr) / 2 ? Math.max(x, zr + hw) : Math.min(x, zl - hw);
+        const px = ax >= (zl + zr) / 2 ? Math.max(x, zr + hw) : Math.min(x, zl - hw);
+        // zone trop large (panneau en bas d'un écran étroit) : poussée au-dessus plutôt que hors de l'image
+        if (px - hw < 0 || px + hw > W) y = Math.min(y, zt - 16); else x = px;
       }
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       el.style.opacity = it.alpha.toFixed(3);
@@ -240,22 +264,6 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
     for (let i = used; i < spans.length; i++) spans[i].hidden = true;
     for (let i = usedLines; i < leaders.length; i++) leaders[i].style.display = 'none';
 
-    // barre d'échelle : longueur ronde (1, 2, 5 × 10ⁿ) de 60 à 150 px à la profondeur du point net
-    scaleEl.hidden = !nmPerUnit && !note;
-    bar.hidden = scaleText.hidden = !nmPerUnit;
-    if (nmPerUnit) {
-      const d = Math.max(1e-3, _v.copy(focus).sub(camera.position).dot(_fwd));
-      const pxPerUnit = H / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-      const pxPerNm = pxPerUnit / nmPerUnit;
-      let v = 10 ** Math.floor(Math.log10(90 / pxPerNm));
-      for (const k of [1, 2, 5, 10]) if (k * v * pxPerNm >= 60) { v *= k; break; }
-      const um = v >= 1000;
-      bar.style.width = `${Math.round(v * pxPerNm)}px`;
-      const txt = `${formatNumber(um ? v / 1000 : v)} ${um ? 'µm' : 'nm'}`;
-      if (scaleText.textContent !== txt) scaleText.textContent = txt;
-    }
-    noteEl.hidden = !note;
-    if (note && noteEl.textContent !== note) noteEl.textContent = note;
     renderSequence();
   }
 

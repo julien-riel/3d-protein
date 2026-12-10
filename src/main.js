@@ -154,7 +154,7 @@ function start() {
   const timeline = new Timeline(CHAPTERS, veilOptions(reduced));
 
   // Calque des étiquettes 3D, de la barre d'échelle et de la mention de temps (src/ui/overlay.js)
-  const overlay = createOverlay(document.body, { sequenceEl: $('chapter-sequence') });
+  const overlay = createOverlay(document.body, { sequenceEl: $('chapter-sequence'), panelEl: $('column') });
   // Contexte donné aux chapitres (voir src/chapters/index.js).
   const ctx = {
     root: engine.root, style, camera: rig, picking, overlay: overlay.api, t, formatNumber,

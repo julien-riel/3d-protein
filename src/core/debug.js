@@ -266,12 +266,27 @@ export function installDebug(a) {
    *   - move : déplacement de la caméra rapporté à sa distance au point focal (limite `move`, 3 %) ;
    *   - rate : vitesse angulaire (°/s, limite `rate`, 30) ;
    *   - scale : variation relative des nm par pixel de la barre d'échelle (limite `scale`, 5 %) ;
-   *   - labels : nombre d'étiquettes visibles (opacité ≥ 0,2 ; limite `labels`, 3).
+   *   - labels : nombre d'étiquettes visibles (opacité ≥ 0,2 ; limite `labels`, 3) ;
+   *   - luma (si `luma` > 0, image rendue à chaque pas) : écart moyen de luminance (0–255) entre deux images
+   *     consécutives, sur 24 lignes de l'image (un pixel sur 8) ; limite `luma`.
    * Voile au-dessus de `veil` exclu (changement de lieu). Asynchrone (rend la main toutes les 240 images).
    * Renvoie { frames, max: { move, rate, scale, labels } (valeur et instant), over: { move: [[t, valeur]…], … } }.
    */
-  H.cameraScan = async ({ t0 = 0, t1 = 80, dt = 1 / 60, move = 0.03, rate = 30, scale = 0.05, labels = 3, veil = 0.02 } = {}) => {
+  H.cameraScan = async ({ t0 = 0, t1 = 80, dt = 1 / 60, move = 0.03, rate = 30, scale = 0.05, labels = 3, veil = 0.02, luma = 0 } = {}) => {
     const cam = a.engine.camera;
+    const gl = a.engine.renderer.getContext();
+    let row = null;
+    // luminance échantillonnée de l'image rendue (24 lignes, un pixel sur 8)
+    const lumaOf = () => {
+      a.engine.render();
+      const W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, out = [];
+      row ??= new Uint8Array(W * 4);
+      for (let r = 0; r < 24; r++) {
+        gl.readPixels(0, Math.round(((r + 0.5) / 24) * (Hh - 1)), W, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+        for (let x = 0; x < W; x += 8) out.push(0.2126 * row[x * 4] + 0.7152 * row[x * 4 + 1] + 0.0722 * row[x * 4 + 2]);
+      }
+      return out;
+    };
     const nmPerPx = () => {
       const el = document.querySelector('.scalebar');
       if (!el || el.hidden) return null;
@@ -283,8 +298,8 @@ export function installDebug(a) {
       return parseFloat(m[1].replace(',', '.')) * (m[2] === 'µm' ? 1000 : 1) / w;
     };
     const countLabels = () => [...document.querySelectorAll('.ov-label')].filter((el) => !el.hidden && +el.style.opacity >= 0.2).length;
-    const max = { move: [0, null], rate: [0, null], scale: [0, null], labels: [0, null] };
-    const over = { move: [], rate: [], scale: [], labels: [] };
+    const max = { move: [0, null], rate: [0, null], scale: [0, null], labels: [0, null], luma: [0, null] };
+    const over = { move: [], rate: [], scale: [], labels: [], luma: [] };
     let prev = null, n = 0;
     const steps = Math.round((t1 - t0) / dt);
     for (let k = 0; k <= steps; k++) {
@@ -295,7 +310,14 @@ export function installDebug(a) {
       const inv = world ? world.matrixWorld.clone().invert() : null;
       const p = cam.position.clone(), f = a.rig.focusPoint.clone();
       if (inv) { p.applyMatrix4(inv); f.applyMatrix4(inv); }
-      const cur = { p, q: cam.quaternion.clone(), d: p.distanceTo(f), s: nmPerPx(), v: a.engine.veil, w: world };
+      const cur = { p, q: cam.quaternion.clone(), d: p.distanceTo(f), s: nmPerPx(), v: a.engine.veil, w: world, l: luma > 0 ? lumaOf() : null };
+      if (prev && cur.l && prev.l && cur.v <= veil && prev.v <= veil) {
+        let sum = 0;
+        for (let i = 0; i < cur.l.length; i++) sum += Math.abs(cur.l[i] - prev.l[i]);
+        const ml = sum / cur.l.length, tl = +t.toFixed(3);
+        if (ml > max.luma[0]) max.luma = [+ml.toFixed(2), tl];
+        if (ml > luma) over.luma.push([tl, +ml.toFixed(2)]);
+      }
       if (prev && prev.w !== world) prev = null; // changement de repère (raccord) : pas de comparaison
       const L = countLabels();
       const tt = +t.toFixed(3);
@@ -312,7 +334,7 @@ export function installDebug(a) {
       }
       prev = cur;
       n++;
-      if (n % 240 === 0) await new Promise((r) => setTimeout(r, 0));
+      if (n % (luma > 0 ? 30 : 240) === 0) await new Promise((r) => setTimeout(r, 0));
     }
     // instants consécutifs regroupés en plages [début, fin, pire valeur]
     const runs = (list) => list.reduce((acc, [t, v]) => {

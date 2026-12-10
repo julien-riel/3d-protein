@@ -716,21 +716,25 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
     const t = v3(RC.range(-1, 1), RC.range(-1, 1), RC.range(-1, 1)).projectOnPlane(lead.n).normalize();
     return { dir: lead.n.clone().multiplyScalar(RC.range(0.6, 1)).addScaledVector(t, RC.range(0.1, 0.9)).normalize(), reach: RC.range(1.6, 3.2), size: RC.range(0.7, 1.2), lag: RC.range(0, 0.25) };
   }) : [];
-  const cloud = style.instanced(sharedGeometry('cell:cloud', () => new THREE.IcosahedronGeometry(1, 1)), 'granuleCore', Math.max(1, cloudItems.length));
+  // grains du nuage : couleur du cœur, sans la lueur de sa classe (beaucoup de petits points lumineux = halo de
+  // bloom sur une grande part de l'image)
+  const cloud = style.instanced(sharedGeometry('cell:cloud', () => new THREE.IcosahedronGeometry(1, 1)), 'granuleCore', Math.max(1, cloudItems.length), { class: 'actor', relief: 0 });
   cloud.name = 'cell:exocytosisCloud';
   const coreRatio = SIZES.granuleCore.nm / SIZES.granule.nm;
   const tmp = new THREE.Vector3(), _core = new THREE.Vector3();
   const d = [0, 0, 0];
   const stagger = (k, j, n) => smooth01(k * (1 + 0.5) - (j / Math.max(1, n)) * 0.5); // départs échelonnés
-  // phases du granule de tête (u de 0 à 1) : arrimage, ouverture du pore (Ω), sortie du cœur, dissolution,
-  // nuage, aplatissement de sa membrane dans la membrane plasmique
+  // phases du granule de tête (u de 0 à 1) : arrimage, ouverture du pore (Ω), dissolution du cœur DANS la poche
+  // pendant que le pore s'ouvre, sortie du contenu dissous (nuage) par le col, aplatissement de la poche dans la
+  // membrane plasmique
   const phases = (u) => ({
-    dock: smooth01(u / 0.25), open: smooth01((u - 0.25) / 0.2), out: smooth01((u - 0.4) / 0.25),
-    dissolve: smooth01((u - 0.55) / 0.2), spread: smooth01((u - 0.5) / 0.5), flat: smooth01((u - 0.72) / 0.28),
+    dock: smooth01(u / 0.25), open: smooth01((u - 0.25) / 0.2),
+    dissolve: smooth01((u - 0.3) / 0.3), spread: smooth01((u - 0.38) / 0.62), flat: smooth01((u - 0.72) / 0.28),
   });
-  // Ω à l'avancement u : la poche s'ouvre (h : rho → 0,72 rho), puis s'aplatit à aire constante (rho · H = 2 rg²)
+  // Ω à l'avancement u : la poche s'ouvre (h : rho → 0,55 rho, col large ≈ 0,84 rho), puis s'aplatit à aire
+  // constante (rho · H = 2 rg²)
   const omegaAt = (ph) => {
-    const h0 = rg * (1 - 0.28 * ph.open);
+    const h0 = rg * (1 - 0.45 * ph.open);
     if (ph.flat <= 0) return [rg, h0];
     const H = (rg + h0) + (0.22 * rg - (rg + h0)) * ph.flat; // profondeur de la poche
     const rho = (2 * rg * rg) / H;
@@ -750,9 +754,8 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
         tmp.copy(g.p).lerp(lead.dock, ph.dock);
         setInstance(gMem, i, tmp, undefined, ph.open > 0 ? 0 : rg);
         const [rho, h] = omegaAt(ph);
-        // cœur : au centre du granule, puis au-dehors par le pore, où il se dissout (pH neutre)
-        _core.copy(tmp).addScaledVector(lead.n, (rg + rg * 0.9) * ph.out);
-        setInstance(gCore, i, _core, undefined, Math.max(1e-4, rg * coreRatio * (1 - 0.25 * ph.out) * (1 - ph.dissolve)));
+        // cœur : il se dissout dans la poche dès l'ouverture du pore (le pH y remonte) ; il ne passe pas le col
+        setInstance(gCore, i, tmp, undefined, Math.max(1e-4, rg * coreRatio * (1 - ph.dissolve)));
         const key = `${rho.toFixed(4)}:${h.toFixed(4)}`;
         if (key !== lastOmega) { shapeOmega(rho, h); lastOmega = key; }
         pocketGroup.visible = ph.open > 0;
@@ -779,13 +782,13 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       setInstance(gCore, granules + j, tmp, undefined, rg * coreRatio * k);
     });
     for (let i = gItems.length; i < granules; i++) { setInstance(gMem, i, tmp.set(0, 0, 0), undefined, 0); setInstance(gCore, i, tmp, undefined, 0); }
-    // nuage : les grains sortent du pore vers l'extérieur et s'estompent
+    // nuage (contenu dissous) : les grains partent de la poche, passent le col puis s'écartent dehors et s'estompent
     const sp0 = lead ? phases(rel).spread : 0;
     cloudItems.forEach((c, k) => {
       const sp = smooth01((sp0 - c.lag) / (1 - c.lag));
-      tmp.copy(lead.surf).addScaledVector(c.dir, rg * (0.3 + c.reach * sp));
+      tmp.copy(lead.surf).addScaledVector(lead.n, -rg * 0.6 * (1 - smooth01(sp / 0.3))).addScaledVector(c.dir, rg * c.reach * Math.max(0, sp - 0.15));
       const on = sp > 0 && sp < 1 ? Math.sin(Math.PI * Math.min(1, sp * 2)) ** 0.5 * (1 - sp) : 0;
-      setInstance(cloud, k, tmp, undefined, Math.max(1e-4, rg * 0.17 * c.size * on));
+      setInstance(cloud, k, tmp, undefined, Math.max(1e-4, rg * 0.12 * c.size * on));
     });
     gMem.instanceMatrix.needsUpdate = gCore.instanceMatrix.needsUpdate = cloud.instanceMatrix.needsUpdate = true;
     golgi.update(state);
@@ -798,6 +801,15 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   // repères : membrane plasmique sur la nappe, le long de sa trace dans la coupe (côté +x) ; dehors devant le pore
   const side = lead ? lead.n.clone().cross(v3(0, 0, 1)).normalize() : v3(1, 0, 0);
   if (side.x < 0) side.negate();
+  // ancres de la membrane plasmique : sur la nappe (plane), de part et d'autre du pore ; la caméra la voit à 10°
+  // (00-beta-cell, aimExo) ; l'étiquette prend celle qui est dans l'image
+  const along = (lead?.n ?? v3(0, 0, 1)).clone().cross(side).normalize();
+  const plasmaAll = [];
+  for (const [a, b] of [[0.7, 0], [-0.7, 0], [0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]])
+    plasmaAll.push((lead?.surf ?? relC).clone().addScaledVector(side, PATCH * a).addScaledVector(along, PATCH * b));
+  // espace extracellulaire : plusieurs places devant le pore (l'étiquette prend celle qui est dans l'image)
+  const outs = [];
+  for (const k of [2, 1.3]) for (const j of [1.4, 0, -1.4]) outs.push((lead?.surf ?? relC).clone().addScaledVector(lead?.n ?? v3(0, 0, 1), rg * k).addScaledVector(side, rg * j));
   return {
     group,
     scale: { unitsPerUm, nmPerUnit: 1000 / unitsPerUm },
@@ -871,8 +883,8 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       // (sur la nappe, de côté) et espace extracellulaire (devant le pore)
       fusion: (lead?.surf ?? relC).clone(), fusionNormal: (lead?.n ?? v3(0, 0, 1)).clone(),
       leadGranule: lead ? gItems[lead.i].p.clone() : relC.clone(),
-      plasmaMembrane: (lead?.surf ?? relC).clone().addScaledVector(side, PATCH * 0.6),
-      extracellular: (lead?.surf ?? relC).clone().addScaledVector(lead?.n ?? v3(0, 0, 1), rg * 2).addScaledVector(side, rg * 1.4),
+      plasmaMembraneAll: plasmaAll,
+      extracellular: outs[0], extracellularAll: outs,
     },
     granuleCount: gItems.length,
     update,

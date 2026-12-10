@@ -24,7 +24,7 @@ export default {
       beat: 'Étape {n} sur {total}',
       cheats: 'Simplifications assumées',
       slowed: 'Ralenti : ×{min} à ×{max}',
-      timeSkip: 'Ellipse : quelques heures plus tard',
+      timeSkip: 'Quelques heures plus tard',
       position: 'Chapitre {n} sur {total}',
       more: 'Aller plus loin',
       inScene: 'Dans la scène',

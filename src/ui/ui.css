@@ -281,6 +281,7 @@ details.cheats li + li { margin-top: 4px; }
 }
 .scalebar i { display: block; height: 6px; border: 1.5px solid var(--text); border-top: 0; }
 .scalebar-note { color: var(--text-2); font-family: var(--sans); }
+.scalebar span { white-space: nowrap; } /* « 200 nm » jamais coupé entre le nombre et l'unité */
 
 /* Bandeau de séquence (§7.4) : emplacement réservé au-dessus de la barre de lecture */
 .sequence-band {

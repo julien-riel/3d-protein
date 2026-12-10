@@ -91,9 +91,10 @@ function poseAt(s, P, reduced) {
 
 /**
  * Plan de l'exocytose : la caméra réelle est décalée par le cadrage (colonne de texte), donc le rayon qui va au point
- * de fusion n'est pas l'axe du plan. On corrige la direction pour que ce rayon soit dans le plan de la membrane
- * (membrane vue par la tranche : une ligne, et l'Ω en profil).
+ * de fusion n'est pas l'axe du plan. On corrige la direction pour que ce rayon fasse 10° avec le plan de la membrane,
+ * côté extérieur (membrane presque par la tranche, l'Ω de profil, et le col du pore ouvert vers la caméra).
  */
+const EXO_TILT = Math.sin(THREE.MathUtils.degToRad(10)); // vue 10° côté extérieur : le col du pore se lit en ellipse
 function aimExo(ctx) {
   const P = b.P.exo, n = b.fusionN, G = D0 / P.dist;
   const tgt = v3(...P.target).multiplyScalar(G), F = b.fusionMol.clone().multiplyScalar(G);
@@ -102,7 +103,7 @@ function aimExo(ctx) {
   for (let k = 0; k < 4; k++) {
     const pos = ctx.camera.guidedPosition(dir.clone().multiplyScalar(D0).add(tgt), tgt, at);
     const ray = F.clone().sub(pos).normalize();
-    dir.addScaledVector(n, ray.dot(n)).normalize();
+    dir.addScaledVector(n, ray.dot(n) + EXO_TILT).normalize();
   }
   P.dir = dir.toArray();
 }
@@ -210,7 +211,7 @@ export default {
     const marks = {
       nucleus: toMol(nc.clone().add(v3(-0.45, 0.75, 0.5).normalize().multiplyScalar(Rn))),
       golgi: toMol(A.golgi), restock: toMol(A.freshGranule), er: toMol(A.er),
-      plasma: toMol(A.plasmaMembrane), outside: toMol(A.extracellular),
+      plasmaAll: A.plasmaMembraneAll.map(toMol), outsideAll: A.extracellularAll.map(toMol),
       geneOn: dna.codingBaseTip(GENE_UPSTREAM + 24, GENE_DNA_STATE, new THREE.Vector3()), // sur une paire de bases du gène
       // repères du promoteur, aux mêmes places qu'au début du chapitre 1 (raccord)
       tata: dna.codingBaseTip(GENE_UPSTREAM + Math.round((GENE.tataBox.from + GENE.tataBox.to) / 2), GENE_DNA_STATE, new THREE.Vector3()),
@@ -219,7 +220,7 @@ export default {
     b = { ...b, group, world, holder, dna, arms, territory, marks, toMol, fusion: new THREE.Vector3(), leadP: new THREE.Vector3(),
       beads: arms.arms.flatMap((a) => a.centers),
       // milieux entre perles voisines : sur l'ADN de liaison du collier (ancres de « Chromatine »)
-      links: arms.arms.flatMap((a) => a.centers.slice(0, -1).map((c, i) => c.clone().lerp(a.centers[i + 1], 0.5))), linksW: [], beadsW: [] };
+      links: arms.arms.flatMap((a) => a.centers.slice(0, -1).map((c, i) => c.clone().lerp(a.centers[i + 1], 0.5))), linksW: [], beadsW: [], outsideW: [], plasmaW: [] };
   },
 
   /** Mise en page changée : le cadrage de la caméra aussi, donc le point où elle traverse l'enveloppe. */
@@ -279,18 +280,21 @@ function labels(s, G, ctx) {
   const at = (p) => _c.copy(p).multiplyScalar(G);
   const gw = (p) => _c.copy(p).applyMatrix4(b.holder.matrixWorld);
   const E = S.restock - 0.5; // fin du geste d'exocytose
-  // cellule : noyau, Golgi, RE au plan d'ensemble
+  // cellule : noyau, Golgi et le granule de tête au plan d'ensemble (le RE est nommé au trajet vers le Golgi)
   ov.label(at(m.nucleus), tr('molecules.items.nucleus.name'), { alpha: fade(s, 1, MOVE.exo[0] + 0.6) + fade(s, MOVE.nucleus[1] - 1.2, DIVE[0] + 1.2), dx: -30, dy: -30 });
   ov.label(at(m.golgi), tr('molecules.items.golgi.name'), { alpha: fade(s, 1.6, MOVE.exo[0] + 0.6) + fade(s, MOVE.restock[1] - 0.4, MOVE.nucleus[0]), dx: 30, dy: -30, expect: 'golgiMembrane' });
-  ov.label(at(m.er), tr('molecules.items.erMembrane.name'), { alpha: fade(s, 2.2, MOVE.exo[0] + 0.6) + fade(s, MOVE.restock[0] + 1, MOVE.restock[1] - 0.2), dx: 36, dy: 30, expect: 'erMembrane|ribosomeMarker' }); // renommé au passage (ses points sarcelle : ribosomes)
-  // exocytose (plan fixe) : granule nommé pendant son arrimage, puis le geste ; membrane plasmique et dehors
-  ov.label(at(b.toMol(b.cell.leadGranule(b.release, b.leadP))), tr('molecules.items.granule.name'), { alpha: fade(s, S.release + 0.2, S.release + 2, 0.5), dx: -46, dy: -40, expect: 'granuleMembrane|granuleCore' });
+  // RE rugueux : nommé au passage vers le Golgi (ses points sarcelle : ribosomes)
+  ov.label(at(m.er), tr('molecules.items.erMembrane.name'), { alpha: fade(s, MOVE.restock[0] + 1, MOVE.restock[1] - 0.6), dx: 36, dy: 30, expect: 'erMembrane|ribosomeMarker' });
+  // granule de tête : nommé au plan d'ensemble et pendant son arrimage (≥ 2,5 s), puis le geste ; membrane plasmique
+  // et dehors
+  ov.label(at(b.toMol(b.cell.leadGranule(b.release, b.leadP))), tr('molecules.items.granule.name'), { alpha: fade(s, 2.2, S.release + 2.8, 0.5), dx: -46, dy: -40, expect: 'granuleMembrane|granuleCore' });
   b.cell.fusion(b.release, b.fusion);
-  ov.label(at(b.toMol(b.fusion)), tr('data.glossary.exocytosis.term'), { alpha: fade(s, S.release + 2, E + 0.2, 0.5), dx: -50, dy: -46 });
-  ov.label(at(m.plasma), tr('data.place.plasmaMembrane'), { alpha: fade(s, S.release + 0.4, E + 0.2), dx: 40, dy: 40, expect: 'plasmaMembrane' });
-  ov.label(at(m.outside), tr('data.place.extracellular'), { kind: 'tag', alpha: fade(s, S.release + 0.8, E + 0.2) });
-  // granules neufs (reconstitution), nommés quand ils sont formés
-  ov.label(at(m.restock), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, MOVE.restock[1] + 0.6, MOVE.nucleus[0]), dx: 40, dy: 34, expect: 'granuleMembrane|granuleCore' });
+  ov.label(at(b.toMol(b.fusion)), tr('data.glossary.exocytosis.term'), { alpha: fade(s, S.release + 2.8, E + 0.2, 0.5), dx: -50, dy: -46 });
+  ov.labelAmong(m.plasmaAll.map((p, i) => (b.plasmaW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.plasmaMembrane'), { prefer: [0.5, 0.3], alpha: fade(s, S.release + 0.4, E + 0.2), dx: 40, dy: 40, expect: 'plasmaMembrane' });
+  // dehors : la première des places candidates qui est dans l'image (écran étroit : le panneau couvre le bas)
+  ov.labelAmong(m.outsideAll.map((p, i) => (b.outsideW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.extracellular'), { kind: 'tag', prefer: [0.6, -0.5], alpha: fade(s, S.release + 0.8, E + 0.2) });
+  // granules neufs (reconstitution), nommés dès qu'ils se forment
+  ov.label(at(m.restock), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, MOVE.restock[1] - 1, MOVE.nucleus[0] + 0.4), dx: 40, dy: 34, expect: 'granuleMembrane|granuleCore' });
   // ellipse : la reconstitution des stocks prend des heures (SCIENCE.md §3 étape 0)
   if (s >= S.restock + 0.5 && s < S.nucleus) ov.note(tr('ui.chapter.timeSkip'));
   // chromatine (sur l'ADN de liaison du collier) et nucléosome (sur une perle), pendant la pause de la plongée

@@ -298,11 +298,20 @@ export const style = {
       if (o.isInstancedMesh && o.instanceColor && i >= 0) c.multiply(o.getColorAt(i, _focusIc));
       return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
     };
+    // luminance de référence : moyenne des acteurs pondérée par leur netteté (poids exp(−écart / 0,25)), et non
+    // celle du seul acteur le plus net : quand l'acteur net change, elle glisse au lieu de sauter d'une image à
+    // l'autre (sinon le plafond de luminance des objets flous bascule et le noyau « clignote »)
     let lf = 0;
     if (sharp?.material?.uniforms?.uColor) {
-      let si = -1;
-      for (const e of entries) if (e.object === sharp) si = e.instance ?? -1;
-      lf = hexLum(sharp, si);
+      let g0 = Infinity, sw = 0, sl = 0;
+      for (const e of entries) if (e.object.material?.uniforms?.uColor) g0 = Math.min(g0, e.gap);
+      for (const e of entries) {
+        if (!e.object.material?.uniforms?.uColor) continue;
+        const w = Math.exp(-(e.gap - g0) / 0.25);
+        if (w < 1e-3) continue;
+        sw += w; sl += w * hexLum(e.object, e.instance ?? -1);
+      }
+      lf = sw > 0 ? sl / sw : hexLum(sharp);
     }
     if (plane) FOCUS_UNIFORM.value.set(plane.distance, plane.range, plane.cocK, FOCUS_CAP * lf);
     const next = new Set();
