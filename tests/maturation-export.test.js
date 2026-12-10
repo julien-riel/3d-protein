@@ -88,6 +88,18 @@ test('export : accrochage et décrochage de même durée (faits sourcés), passa
   assert.equal(cross.params.dock, String(fact('mrnaExportDockingTime').value));
 });
 
+test('export : passage du canal ralenti davantage (≥ 2 s à l’écran), facteur calculé depuis les faits', async () => {
+  const { fact } = await import('../src/data/facts.js');
+  const { EXPORT_SLOW, EXPORT_PASS_SLOW, EXPORT_PASS_MIN_S } = await import('../src/molecules/scale.js');
+  const pass = (fact('mrnaExportTransportTime').range[1] * EXPORT_PASS_SLOW) / 1000;
+  assert.ok(pass >= EXPORT_PASS_MIN_S && pass < EXPORT_PASS_MIN_S + 0.5, `passage ${pass} s`);
+  assert.ok(EXPORT_PASS_SLOW >= EXPORT_SLOW && EXPORT_PASS_SLOW % 10 === 0);
+  // la traversée (étape « cross ») dure le passage : l'étape suivante commence après la sortie de la tête
+  const D = exportChapter.duration;
+  const at = (id) => exportChapter.beats.find((b) => b.id === id).at * D;
+  assert.ok(at('cytoplasm') - at('cross') >= pass);
+});
+
 test('intron 2 : le codon coupé vient des données et tombe dans le peptide C', async () => {
   const { GENE, CODONS } = await import('../src/data/insulin.js');
   const { codonIndex, codonRna } = GENE.intron2Split;

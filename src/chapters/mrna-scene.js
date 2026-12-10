@@ -8,6 +8,7 @@ import {
 } from '../molecules/index.js';
 import { bodyDrift } from '../molecules/util.js';
 import { createRng } from '../core/rng.js';
+import { PLACES } from '../style/palette.js';
 import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_RNA_TAIL, GENE_CUT, createGeneArms } from './gene-scene.js';
 
 /** Introns raccourcis à l'écran (intron 1 : 40 nt, intron 2 : 63 nt dessinés ; SCALE_CHEATS intronsShortened). */
@@ -25,6 +26,18 @@ export const PROCESSING_DURATION = 51;
  * l'exon 2 (exonOffset nt après la jonction exon 1 | exon 2). Direction dans le repère du gène.
  */
 export const END_SHOT = Object.freeze({ dir: [0.16, 0.34, 1], dist: 15, distNarrow: 20, exonOffset: 2 });
+
+/**
+ * Distance de plan sûre dans le brouillard : le guide recule déjà d'un facteur 0,75/aspect sur écran étroit ; au-delà
+ * d'une certaine distance, le brouillard du lieu couvre le sujet net presque entièrement (il n'est plus compensé :
+ * image presque noire). Renvoie `dist` borné pour que le sujet (à `depth` unités derrière la cible au plus) reste
+ * sous 95 % de brouillard une fois le recul appliqué.
+ */
+export function fogSafeDist(ctx, place, dist, depth = 3) {
+  const fit = Math.max(1, 0.75 / Math.max(0.2, ctx.camera.camera?.aspect ?? 1.6));
+  const max = Math.sqrt(-Math.log(0.05)) / PLACES[place].density; // 1 − exp(−(ρd)²) = 0,95
+  return Math.min(dist, (max - depth) / fit);
+}
 
 /**
  * Marche persistante confinée (fonction pure de la graine) : N pas de `step`, tirée de la tête (y = 0, extrémité 5′)

@@ -149,9 +149,10 @@ const ROLE_PARAMS = Object.freeze({
   // 60S : plus opaque, pour que la pipette lise l'hex malgré la transparence (§8.2) ; chroma de classe (un
   // relèvement ne sert à rien : l'hex est choisi dans le gamut que le rendu des tons sait afficher, §3.7)
   ribosome60S: { opacity: 0.62 },
-  // splicéosome net : coque plus opaque et chroma relevée (la coque translucide virait au saumon pâle, ΔE 0,084 à
-  // la pipette ; mesuré 0,030 avec ce réglage, debug.swatchLit à 100 s)
-  spliceosome: { opacity: 0.8, chromaK: 1.6 },
+  // splicéosome net : coque plus opaque, chroma relevée et clarté remontée (la coque translucide virait au saumon
+  // pâle puis trop sombre) ; debug.swatchLit de 97 à 111 s : ΔE 0,032–0,049, clarté 0,54–0,59 pour 0,55 (la clarté
+  // de la coque varie avec l'angle de vue)
+  spliceosome: { opacity: 0.8, chromaK: 1.6, lOffset: -0.03 },
 });
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {

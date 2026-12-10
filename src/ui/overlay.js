@@ -255,7 +255,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       const cls = `ov-label ov-${it.kind}`;
       if (el.className !== cls) el.className = cls;
       // largeur relue seulement quand le texte change : l'étiquette reste entière dans l'image (écran étroit)
-      if (el.textContent !== it.text || el._cls !== cls) { el.textContent = it.text; el._cls = cls; el._w = el.offsetWidth; }
+      if (el.textContent !== it.text || el._cls !== cls) { el.textContent = it.text; el._cls = cls; el._w = el.offsetWidth; el._h = el.offsetHeight; }
       const hw = el._w / 2 + 4;
       if (hw * 2 < W) x = Math.min(W - hw, Math.max(hw, x));
       // jamais à cheval sur l'interface : poussée hors de la zone, du côté de son ancre
@@ -266,6 +266,18 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         // zone trop large (panneau en bas d'un écran étroit) : poussée au-dessus plutôt que hors de l'image
         if (px - hw < 0 || px + hw > W) y = Math.min(y, zt - 16); else x = px;
       }
+      // jamais sur une autre étiquette : écartée verticalement (≥ 8 px entre pastilles), du côté où elle est déjà
+      const hh = el._h / 2 + 4;
+      for (let pass = 0; pass < 3; pass++) {
+        let moved = false;
+        for (const q of placed) {
+          if (Math.abs(x - q.x) >= hw + q.hw || Math.abs(y - q.y) >= hh + q.hh) continue;
+          y = y < q.y ? q.y - q.hh - hh : q.y + q.hh + hh;
+          moved = true;
+        }
+        if (!moved) break;
+      }
+      y = Math.min(H - hh, Math.max(hh, y));
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       el.style.opacity = it.alpha.toFixed(3);
       // point d'ancrage (px) et rôle attendu sous ce point : lus par l'outil de vérification des étiquettes
@@ -273,7 +285,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       el.dataset.leader = it.dx || it.dy ? '1' : '';
       if (it.expect) el.dataset.expect = it.expect; else delete el.dataset.expect;
       if (it.kind === 'base') { el.style.color = it.color ?? ''; el.style.borderColor = ''; } else { el.style.color = ''; el.style.borderColor = it.color ?? ''; }
-      const rec = { text: it.text, ax, ay, alpha: it.alpha, el, ln: null };
+      const rec = { text: it.text, ax, ay, alpha: it.alpha, el, ln: null, x, y, hw, hh };
       placed.push(rec);
       if (it.dx || it.dy) {
         const ln = rec.ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));

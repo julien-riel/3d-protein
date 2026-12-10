@@ -391,7 +391,12 @@ details.cheats li + li { margin-top: 4px; }
   .art-link { display: none; }
   .scalebar { bottom: auto; top: calc(var(--top) + 4px); font-size: 12px; padding: 4px 8px; gap: 8px; }
   .beat { margin-top: 10px; }
-  .beat-text { font-size: 15px; }
+  .beat-text { font-size: 14px; line-height: 1.4; }
+  /* fondu du texte qui dépasse plus court : la dernière ligne de l'étape reste lisible */
+  .chapter.overflowing, .info.overflowing {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  }
   .seq { font-size: 16px; grid-template-columns: max-content 1.2em repeat(var(--cols), 1em) 1.3em; padding: 5px 6px; grid-auto-rows: 1.2em; }
   .seq-label { padding: 0 6px 0 4px; }
 }

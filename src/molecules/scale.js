@@ -166,6 +166,14 @@ export const CLEAVAGE_DOWNSTREAM_NT = 70;
  * d'accrochage, de passage et de libération à l'écran en découlent (faits mrnaExport*Time × EXPORT_SLOW).
  */
 export const EXPORT_SLOW = 50;
+/**
+ * Passage du canal (5–20 ms) : à ×EXPORT_SLOW, il durerait moins de 1 s, trop bref pour être vu. Il est ralenti
+ * davantage, d'un facteur rond (dizaine supérieure) calculé pour qu'il dure au moins EXPORT_PASS_MIN_S à l'écran ;
+ * le facteur est affiché pendant le passage (chapitre 3).
+ */
+export const EXPORT_PASS_MIN_S = 2;
+export const EXPORT_PASS_SLOW = Math.max(EXPORT_SLOW,
+  Math.ceil((EXPORT_PASS_MIN_S * 1000) / fact('mrnaExportTransportTime').range[1] / 10) * 10);
 
 export const SCALE_CHEATS = Object.freeze([
   { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
@@ -226,5 +234,5 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'spliceosomeBlock', params: {} },
   { id: 'cleavageStylized', params: { nt: CLEAVAGE_DOWNSTREAM_NT } },
   { id: 'mrnpCoil', params: {} },
-  { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
+  { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

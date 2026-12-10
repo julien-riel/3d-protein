@@ -541,6 +541,48 @@ export function installDebug(a) {
     return { sharp: sharp.role, worst, list };
   };
   /**
+   * Luminance du sujet net : balaie [t0, t1] au pas `step` (voile exclu) ; à chaque instant, luminance
+   * moyenne (Y, pipette) de l'acteur le plus net (blurLum). Renvoie { min: [y, t, rôle], none: [t…], list:
+   * [[t, rôle, y, flou]] } ; none : instants sans acteur net (cercle de flou médian > 1,6 px), hors du minimum.
+   * Comparer le minimum d'un format étroit à celui du bureau (le sujet ne doit pas s'éteindre).
+   */
+  H.subjectLum = (t0 = 0, t1 = a.timeline.duration, step = 0.5) => {
+    const list = [], none = [];
+    let min = null;
+    for (let t = t0; t <= t1 + 1e-9; t += step) {
+      a.seek(t);
+      if (a.engine.veil > 0.3) continue;
+      const r = H.blurLum();
+      if (!r) continue;
+      const s = r.list[0], row = [+t.toFixed(2), s.role, s.y, s.coc];
+      list.push(row);
+      if (s.coc > 1.6) { none.push(row[0]); continue; } // aucun acteur net dans l'image
+      if (!min || s.y < min[0]) min = [s.y, row[0], s.role];
+    }
+    return { min, none, list };
+  };
+  /**
+   * Durée d'affichage de chaque étiquette : balaie [t0, t1] au pas `step` (sans rendu WebGL) ; une
+   * étiquette compte quand son opacité est ≥ `alpha`. Renvoie les plages continues [texte, début, durée],
+   * triées par durée croissante (les plus brèves d'abord).
+   */
+  H.labelDurations = (t0 = 0, t1 = a.timeline.duration, step = 0.1, alpha = 0.5) => {
+    const open = new Map(), runs = [];
+    for (let t = t0; t <= t1 + 1e-9; t += step) {
+      a.seek(t, false);
+      const seen = new Set();
+      for (const el of document.querySelectorAll('.ov-label')) {
+        if (el.hidden || +el.style.opacity < alpha) continue;
+        const txt = el.textContent.trim();
+        seen.add(txt);
+        if (!open.has(txt)) open.set(txt, t);
+      }
+      for (const [txt, s] of open) if (!seen.has(txt)) { runs.push([txt, +s.toFixed(2), +(t - s).toFixed(2)]); open.delete(txt); }
+    }
+    for (const [txt, s] of open) runs.push([txt, +s.toFixed(2), +(t1 - s + step).toFixed(2), 'fin']);
+    return runs.sort((p, q) => p[2] - q[2]);
+  };
+  /**
    * Repère de survol / sélection : met `role` en surbrillance (v = 0,5 survol, 1 sélection), lit les pixels
    * juste à gauche des bords de l'objet ; renvoie l'écart OKLab moyen à #FFD166 et la largeur médiane
    * (pixels de l'écran) de l'anneau.

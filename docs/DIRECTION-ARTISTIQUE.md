@@ -163,6 +163,8 @@ Toute nouvelle couleur doit repasser ce test.
 | U / SRP ; ARNm / SRP ; 60S / SRP | Traduction | Forme unique du SRP (bâtonnet coudé), étiquette à son arrivée |
 | U / peptide C ; 60S / peptide C | Traduction | Le peptide C est montré coloré surtout dans le RE et le Golgi ; pendant la traduction, il porte une étiquette |
 | ARNt / peptide signal | Traduction | Forme en L contre chapelet ; le peptide signal porte une étiquette quand il émerge |
+| NXF1–NXT1 / ARNm (mRNP) | Export | Mesuré à l'écran en deutéranopie (revue C2) : la mRNP repliée, ivoire voilé, et NXF1 se confondent. NXF1–NXT1 est agrandi (×1,4, ≈ 13 nm) : haltère à deux lobes nettement plus grosse que les grains de la mRNP, posée en saillie sur la pelote, nommée à la fixation et au départ |
+| ARN en aval dégradé (`rnaDegraded`) / brin codant ; / intron ; / C (tritanopie) | Maturation (coupure) | Fil fin sans bases colorées, rattaché à la Pol II et qui se défait ; les introns sont déjà partis ; le brin codant est un ruban dans la double hélice |
 
 ### 2.9 Rôles ajoutés pour la bibliothèque de molécules
 
@@ -187,6 +189,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | NXF1 (`nxf1`) | `#BD4049` | choisie | Rouge brique ; n'apparaît qu'au pore |
 | Protéines de la mRNP (`mrnpProtein`) | `#9C9488` | choisie | Gris chaud neutre : grains génériques sur la mRNP (chapitre 3) ; distance minimale 0,089 (enveloppe, deutéranopie), membrane voilée contre grains opaques |
 | Intron (`intron`) | `#78A380` | choisie | Sauge éteinte : segment retiré, jamais saturé |
+| ARN en aval du site de clivage (`rnaDegraded`) | `#A3A0A6` | choisie | Gris neutre : ARN transcrit après le site, qui part avec la Pol II et se dégrade (chapitre 2) ; ni bases colorées ni sauge de l'intron |
 | Coiffe 5′ (`cap`) | `#8E51B6` | choisie | Perle plus grosse en tête de l'ARNm (§2.2) |
 | ARNr, repère du centre peptidyl-transférase (`rrna`, lueur) | `#B0540E` | choisie | Petit point lumineux dans la 60S |
 | Repère de ribosome (`ribosomeMarker`) | `#298084` | choisie | Sarcelle sombre (polysomes, RE rugueux vus de loin) |

@@ -12,6 +12,7 @@
  *     path, up = [0, 1, 0],  // chemin (Path | Curve | points) ; s = 0 à l'extrémité 5′ ; `up` : côté des bases
  *     spacing = NT_SPACING,  // pas d'un nucléotide (unités)
  *     pickKey = 'molecules.items.mrna', seed,
+ *     backboneRole = 'mrna', neutralRole = 'intron',  // rôles du squelette (hors introns) et des perles N
  *   }) → {
  *     group, update(state), pickables, pickKey, pickKeyFor(instanceId), dispose(),
  *     nucleotidePosition(i, state, out), codonCenter(i, state, out), anchors(state) → { fivePrime, threePrime, cap },
@@ -204,7 +205,7 @@ export function rnaBonds(n, total, segments, splice) {
 
 export function createRna(style, {
   sequence, segments = [], cap = false, polyA = 0, path, up = [0, 1, 0], spacing = NT_SPACING,
-  pickKey = 'molecules.items.mrna', seed = 11,
+  pickKey = 'molecules.items.mrna', seed = 11, backboneRole = 'mrna', neutralRole = 'intron',
 } = {}) {
   if (typeof sequence !== 'string' || !RNA_N_RE.test(sequence)) throw new Error('createRna : ARN (A, C, G, U, N) attendu — jamais de T');
   const n = sequence.length;
@@ -244,7 +245,7 @@ export function createRna(style, {
   const tubeR = R * 0.62;
   for (const pc of pieces) {
     pc.tube = new TubeStrip(pc.to - pc.from + 1, { radial: 8, sub: 3, bump: 0.16, seed: seed + pc.from });
-    pc.mesh = pc.intron ? roleMesh(style, pc.tube.geometry, 'intron') : style.mesh(pc.tube.geometry, 'mrna');
+    pc.mesh = roleMesh(style, pc.tube.geometry, pc.intron ? 'intron' : backboneRole);
     pc.mesh.frustumCulled = false;
     pc.mesh.name = pc.intron ? 'rna:intron' : 'rna:backbone';
     pc.pts = [];
@@ -255,7 +256,7 @@ export function createRna(style, {
   }
   const linkGeo = sharedGeometry('rna:link', () => new THREE.CylinderGeometry(1, 1, 1, 8, 1, true));
   const nLinks = Math.max(1, pieces.length + introns.length * 2);
-  const links = style.instanced(linkGeo, 'mrna', nLinks);
+  const links = roleInstanced(style, linkGeo, backboneRole, nLinks);
   const intronLinks = roleInstanced(style, linkGeo, 'intron', nLinks);
   links.name = 'rna:links';
   intronLinks.name = 'rna:intronLinks';
@@ -264,7 +265,7 @@ export function createRna(style, {
   // Bases : perles bosselées, purines grandes, pyrimidines ≈ 0,7 (§2.2) ; N : perle neutre de l'intron
   const baseGeo = nucleotideGeometry();
   const bases = style.instanced(baseGeo, 'baseA', total, { instanceColors: true, ...DENSE });
-  const neutral = roleInstanced(style, baseGeo, 'intron', total, DENSE);
+  const neutral = roleInstanced(style, baseGeo, neutralRole, total, DENSE);
   bases.name = 'rna:bases';
   neutral.name = 'rna:intronBeads';
   const baseColor = [], dimColor = [], baseKey = [];

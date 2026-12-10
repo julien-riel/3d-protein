@@ -58,6 +58,7 @@ export const PALETTE = Object.freeze({
   mrnpProtein: '#9C9488',     // protéines génériques de la mRNP (grains neutres, gris chaud)
   // Acides nucléiques, compléments (§2.2 bis)
   intron: '#78A380',          // intron (excisé), vert de sauge éteint
+  rnaDegraded: '#A3A0A6',     // ARN en aval du site de clivage (dégradé) : gris neutre, sans bases colorées
   cap: '#8E51B6',             // coiffe 5' (m7G) : perle plus grosse en tête de l'ARNm
   rrna: '#B0540E',            // ARNr, repère du centre peptidyl-transférase (lueur)
   ribosomeMarker: '#298084',  // repère de position d'un ribosome (RE rugueux, polysomes)

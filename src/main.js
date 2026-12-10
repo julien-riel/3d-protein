@@ -253,13 +253,43 @@ function start() {
   let rootBefore = null;
   // objets de la liste « Dans la scène » : ceux du chapitre courant seulement (pas ceux du sortant d'un raccord),
   // et seulement s'ils sont montrés (objet et parents visibles ; instance d'échelle non nulle)
+  // et dans le champ de la caméra (cône de vision, à moins de ITEMS_DEPTH : au-delà, le brouillard l'efface)
   const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  const _itemM = new THREE.Matrix4();
+  const _itemM = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _itemS = new THREE.Sphere();
+  const ITEMS_DEPTH = 48; // plans les plus larges : sujet à ≈ 40 unités (brouillard compensé sur les sujets)
+  // sphère englobante d'un objet (non instancié) ou d'une instance : dans le cône de vision et assez près
+  const sphereIn = () => _frustum.intersectsSphere(_itemS) && _itemS.center.distanceTo(engine.camera.position) - _itemS.radius < ITEMS_DEPTH;
+  const inView = (o) => {
+    const g = o.geometry;
+    if (!g) return true;
+    // sphère de la géométrie seule (jamais celle de l'objet instancié, que garde le rendu) : même image qu'on lise
+    // ou qu'on saute
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (o.isInstancedMesh) return true; // instance par instance, plus bas
+    _itemS.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+    if (!sphereIn()) return false;
+    // grand objet (fibre, membrane) : au moins un de ses sommets (≤ 256 relus) dans le champ et assez près
+    const pos = g.attributes.position;
+    if (_itemS.radius < 8 || !pos) return true;
+    const step = Math.max(1, Math.floor(pos.count / 256));
+    for (let v = 0; v < pos.count; v += step) {
+      _itemP.fromBufferAttribute(pos, v).applyMatrix4(o.matrixWorld);
+      if (_frustum.containsPoint(_itemP) && _itemP.distanceTo(engine.camera.position) < ITEMS_DEPTH) return true;
+    }
+    return false;
+  };
+  const _itemP = new THREE.Vector3();
+  const _itemW = new THREE.Matrix4();
+  const instanceIn = (o) => { _itemS.copy(o.geometry.boundingSphere).applyMatrix4(_itemW.multiplyMatrices(o.matrixWorld, _itemM)); return sphereIn(); };
   const itemsOf = (i) => {
     const keys = new Set();
+    const cam = engine.camera;
+    cam.updateMatrixWorld();
+    _frustum.setFromProjectionMatrix(_itemM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const [o, k] of picking.entries) {
-      if (picking.scopeOf(o) !== i || !shown(o)) continue;
-      const on = (j) => { o.getMatrixAt(j, _itemM); return Math.abs(_itemM.determinant()) > 1e-12; };
+      if (picking.scopeOf(o) !== i || !shown(o) || !inView(o)) continue;
+      // instance d'échelle non nulle et dans le champ
+      const on = (j) => { o.getMatrixAt(j, _itemM); return Math.abs(_itemM.determinant()) > 1e-12 && instanceIn(o); };
       if (!o.isInstancedMesh) { keys.add(typeof k === 'string' ? k : k(-1)); continue; }
       for (let j = 0; j < o.count; j++) {
         if (!on(j)) continue;
@@ -392,7 +422,7 @@ function start() {
   // Boucle : l'image est une fonction du temps de la ligne de temps (sauf caméra libre).
   let needsSync = true;
   let lastSynced = -1;
-  let lastItemsAt = '';
+  let lastItemsAt = '', itemsDue = false;
   function step(dt) {
     if (!transport.scrubbing) tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
@@ -405,7 +435,7 @@ function start() {
       // « Dans la scène » relu à chaque étape et chaque seconde : ce qui est montré change (objets qui entrent ou
       // sortent, pré-ARNm → ARNm) ; la liste n'est reconstruite que si elle change
       const sig = `${loc.chapter.id}:${bi}:${Math.floor(timeline.time)}`;
-      if (sig !== lastItemsAt) { lastItemsAt = sig; refreshItems(); }
+      if (sig !== lastItemsAt) { lastItemsAt = sig; itemsDue = true; }
       chapterPanel.setBeat(bi);
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
@@ -422,6 +452,7 @@ function start() {
     engine.scene.updateMatrixWorld(); // sujets à jour avant le cadrage : une seule passe après un saut
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
+    if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
     overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
     { const f = focusState(); style.setFocus(f.entries, f.sharp, f.plane); }
     picking.update();
@@ -443,7 +474,8 @@ function start() {
   // lien vers les directions artistiques : outil de travail, seulement en développement ou avec ?debug
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) $('art-link').hidden = false;
   engine.start();
-  if (reduced) motionNote.hidden = false;
+  // mouvement réduit : la consigne s'affiche 6 s (puis elle masquerait la barre d'échelle), ou jusqu'à la lecture
+  if (reduced) { motionNote.hidden = false; setTimeout(() => { motionNote.hidden = true; }, 6000); }
   else requestAnimationFrame(() => timeline.play());
 
   // Outils de vérification (développement, ou ?debug) : même instant => même image.
