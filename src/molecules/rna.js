@@ -303,7 +303,10 @@ export function createRna(style, {
   let cur = {};
 
   /** Calcule positions et normales de tous les nucléotides pour l'état donné (fonction pure). */
+  // mémoire d'une image : même objet d'état → même résultat (update() l'invalide)
+  let laidFor = null, laidRes = null;
   function layout(state) {
+    if (state === laidFor) return laidRes;
     const P = state.path ? new Path(state.path) : P0;
     const visible = Math.min(n, state.visible ?? n);
     const complete = visible >= n;
@@ -395,7 +398,9 @@ export function createRna(style, {
       const fade = 1 - sp.gone;
       for (let i = a; i <= b; i++) visibleScale[i] *= fade;
     }
-    return { visible, last, sps };
+    laidFor = state;
+    laidRes = { visible, last, sps };
+    return laidRes;
   }
 
   const bondsOf = (state) => rnaBonds(n, total, segments, state.splice);
@@ -414,6 +419,7 @@ export function createRna(style, {
     bodyDrift(state, seed, drift, 0.012);
     body.position.copy(drift.p);
     body.quaternion.copy(drift.q);
+    laidFor = null;
     layout(state);
     const hl = state.highlight;
     const hlA = hl ? clamp01(hl.amount ?? 1) : 0;
