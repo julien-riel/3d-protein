@@ -334,6 +334,48 @@ export class CameraRig {
     return score;
   }
 
+  /**
+   * Plan fixe qui cadre des points (monde) vus dans la direction `dir` : tous dans la zone libre du cadrage
+   * (framing.rect, NDC), à `margin` de ses bords. Distance au moins `minDist`, au plus `maxDist` (avant le recul
+   * de l'écran étroit, comme les clés de piste). Renvoie une clé { target, dir, dist, fits } (pour setShot) ;
+   * fits : faux si les points ne tiennent pas dans la zone libre à maxDist.
+   */
+  fitShot(points, dir, { minDist = 4, maxDist = 200, margin = 0.05, fov = 34 } = {}) {
+    const cam = this.camera, a = cam.aspect, tv = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+    const fit = Math.max(1, 0.75 / Math.max(0.2, a));
+    const r = this.framing.rect ?? [-1, -1, 1, 1];
+    const R = [r[0] + margin, r[1] + margin * a, r[2] - margin, r[3] - margin * a];
+    const rcx = (R[0] + R[2]) / 2, rcy = (R[1] + R[3]) / 2, rw = Math.max(0.1, R[2] - R[0]), rh = Math.max(0.1, R[3] - R[1]);
+    const d = toVec(dir, new THREE.Vector3()).normalize();
+    const x = new THREE.Vector3(0, 1, 0).cross(d).normalize(), y = new THREE.Vector3().crossVectors(d, x);
+    const t = new THREE.Vector3();
+    for (const p of points) t.add(p);
+    t.multiplyScalar(1 / Math.max(1, points.length));
+    const fx = this.framing.x, fy = this.framing.y;
+    // boîte NDC des points pour une cible t et une distance réelle D (cadrage compris)
+    const box = (D) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of points) {
+        const q = this._pa.subVectors(p, t);
+        const z = Math.max(0.3, D - q.dot(d));
+        const px = (q.dot(x) + fx * D * tv * a) / (z * tv * a), py = (q.dot(y) + fy * D * tv) / (z * tv);
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      return { x0, x1, y0, y1 };
+    };
+    let D = Math.max(minDist * fit, 4);
+    for (let it = 0; it < 40; it++) {
+      const bx = box(D);
+      const k = Math.max((bx.x1 - bx.x0) / rw, (bx.y1 - bx.y0) / rh);
+      // recentrage : décalage latéral de la cible (à la profondeur de la cible)
+      t.addScaledVector(x, ((bx.x0 + bx.x1) / 2 - rcx) * D * tv * a * 0.8).addScaledVector(y, ((bx.y0 + bx.y1) / 2 - rcy) * D * tv * 0.8);
+      D = THREE.MathUtils.clamp(D * Math.pow(Math.max(k, 1e-3), 0.7), Math.max(minDist * fit, 2), maxDist * fit);
+    }
+    const bx = box(D);
+    const fits = bx.x0 >= R[0] - 0.01 && bx.x1 <= R[2] + 0.01 && bx.y0 >= R[1] - 0.01 && bx.y1 <= R[3] + 0.01;
+    return { target: t.toArray(), dir: d.toArray(), dist: D / fit, fov, fits };
+  }
+
   // --- API des chapitres ---
   setShot(position, target, fov = 34) {
     toVec(position, this.shotPos);

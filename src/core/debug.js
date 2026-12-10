@@ -93,7 +93,7 @@ export function installDebug(a) {
    * un rayon lancé au bout du trait (point d'ancrage) doit toucher d'abord un objet du rôle attendu
    * (`expect`, option de overlay.label ; « a|b » : l'un ou l'autre ; « key:… » : clé d'information). `rivals` : rôles qui ne doivent pas apparaître à moins de `radius` px
    * de l'ancre (ex. brin codant près d'une étiquette du brin matrice). Renvoie une ligne par étiquette :
-   * { text, hit, expect, ok, rivalPx } (rivalPx : distance du plus proche rival, null si aucun).
+   * { text, hit, obj, expect, ok, rivalPx } (obj : objet touché « nom:rôle » ; rivalPx : distance du plus proche rival, null si aucun).
    */
   H.labelRays = ({ radius = 25, rivals = { dnaTemplate: ['dnaCoding'], dnaCoding: ['dnaTemplate'] } } = {}) => {
     a.engine.render();
@@ -108,9 +108,11 @@ export function installDebug(a) {
       meshes.push(o);
     });
     const ndc = new THREE.Vector2();
+    let lastObj = null;
     const roleAt = (x, y, byKey = false) => {
       rc.setFromCamera(ndc.set(x / W * 2 - 1, 1 - y / Hh * 2), cam);
       const h = rc.intersectObjects(meshes, false)[0];
+      lastObj = h ? `${h.object.name || h.object.type}:${h.object.material.userData?.role ?? '?'}<${h.object.parent?.name ?? ''}<${h.object.parent?.parent?.name ?? ''} d ${h.distance.toFixed(1)}${h.object.isInstancedMesh ? ` i ${h.instanceId} @ ${new THREE.Vector3().setFromMatrixPosition(h.object.getMatrixAt(h.instanceId, new THREE.Matrix4()).premultiply(h.object.matrixWorld)).toArray().map((v) => v.toFixed(1))}` : ''}` : null;
       if (!h) return null;
       // instance : rôle porté par sa clé (bases), sinon celui de l'objet ; « key:… » : la clé d'information
       if (byKey) { const k = a.picking.entries.get(h.object); return `key:${typeof k === 'function' ? k(h.instanceId) : k}`; }
@@ -121,7 +123,7 @@ export function installDebug(a) {
       if (el.hidden || !el.dataset.leader || +el.style.opacity < 0.2) continue;
       const ax = +el.dataset.ax, ay = +el.dataset.ay;
       const expect = el.dataset.expect ?? null;
-      const r = { text: el.textContent, hit: roleAt(ax, ay, expect?.startsWith('key:')), expect, ok: expect ? null : undefined, rivalPx: null };
+      const r = { text: el.textContent, hit: roleAt(ax, ay, expect?.startsWith('key:')), obj: lastObj, expect, ok: expect ? null : undefined, rivalPx: null };
       if (expect) {
         r.ok = expect.split('|').includes(r.hit);
         const bad = rivals[expect] ?? [];
@@ -368,7 +370,8 @@ export function installDebug(a) {
    * le point au 80e centile de clarté (la zone éclairée, sans le cœur des reflets), moyenné sur 7 × 7 px.
    */
   /**
-   * Pipette au « centre éclairé » (§8.2) : parmi les points de l'acteur seul sur le rayon (hors recouvrement),
+   * Pipette au « centre éclairé » (§8.2) : parmi les points de l'acteur seul sur le rayon (hors recouvrement, par
+   * un autre acteur ou par une seconde couche de lui-même),
    * ceux dont la normale est la plus proche de normalize(V + 0,8 L) ; moyenne OKLab des 5 meilleurs.
    */
   H.swatchLit = (role) => {
@@ -389,7 +392,10 @@ export function installDebug(a) {
       if (Math.abs(x) > 0.97 || Math.abs(y) > 0.97) continue;
       rc.setFromCamera({ x, y }, cam);
       const hits = rc.intersectObjects(objs, false);
+      // une seule couche de l'acteur sur le rayon : une coque ouverte (Pol II en coupe) montre ailleurs sa face
+      // extérieure ET la face intérieure de sa paroi du fond, deux couches translucides qui s'additionnent
       if (!hits.length || hits[0].object !== s.object || hits.some((h) => h.object !== s.object) || !hits[0].face) continue;
+      if (!s.object.isInstancedMesh && hits.length > 1) continue;
       const n = hits[0].face.normal.clone().transformDirection(s.object.matrixWorld);
       const V = cam.position.clone().sub(hits[0].point).normalize();
       if (n.dot(V) < 0) n.negate(); // face vue de l'avant
@@ -560,6 +566,96 @@ export function installDebug(a) {
       if (!min || s.y < min[0]) min = [s.y, row[0], s.role];
     }
     return { min, none, list };
+  };
+  /**
+   * Sujet net dans le cadre et hors interface, à l'instant courant. Le sujet : le point de mise au point demandé
+   * par le chapitre (l'élément dont parle le texte) et, autour de lui (à moins de `radius` unités), les points
+   * nets (cercle de flou ≤ `px`) des acteurs : sommets échantillonnés, ou centres des instances d'un InstancedMesh.
+   * Mesure la part de ces points hors de l'image (|NDC| > 1) et sous une zone d'interface (zones du cadrage,
+   * panneau, encadré de la barre d'échelle). Renvoie { focus: { out, ui }, n, out, ui, worst: rôle, list }.
+   */
+  H.frameCheck = ({ px = 1.6, radius = 5 } = {}) => {
+    const e = a.engine, cam = e.camera, sh = e.post.shared;
+    e.render();
+    cam.updateMatrixWorld();
+    const fwd = cam.getWorldDirection(new THREE_V());
+    const focus = sh.uFocus.value, range = sh.uRange.value, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
+    const zones = [...a.rig.uiZones];
+    const toNdc = (r) => [(r.left / innerWidth) * 2 - 1, 1 - (r.bottom / innerHeight) * 2, (r.right / innerWidth) * 2 - 1, 1 - (r.top / innerHeight) * 2];
+    for (const sel of ['#column', '.scalebar']) {
+      const el = document.querySelector(sel);
+      if (el && !el.hidden && el.offsetParent !== null) zones.push(toNdc(el.getBoundingClientRect()));
+    }
+    const inZ = (x, y) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
+    const f = a.rig.focus.clone();
+    const fv = f.clone().project(cam);
+    const fOut = Math.abs(fv.x) > 1 || Math.abs(fv.y) > 1 || f.clone().sub(cam.position).dot(fwd) <= 0.3;
+    const m = new THREE.Matrix4(), p = new THREE_V();
+    const list = [];
+    let N = 0, OUT = 0, UI = 0;
+    for (const s of a.rig._subjects?.() ?? []) {
+      let pts = s.points;
+      if (s.object.isInstancedMesh) {
+        pts = [];
+        for (let i = 0; i < s.object.count; i++) {
+          s.object.getMatrixAt(i, m);
+          if (Math.abs(m.determinant()) < 1e-12) continue;
+          pts.push(new THREE_V().setFromMatrixPosition(m).applyMatrix4(s.object.matrixWorld));
+        }
+      }
+      if (!pts?.length) pts = [s.center];
+      let n = 0, out = 0, ui = 0;
+      for (const q of pts) {
+        if (q.distanceTo(f) > radius) continue;
+        const z = p.copy(q).sub(cam.position).dot(fwd);
+        if (z <= 0.3 || cocK * Math.max(0, Math.abs(z - focus) - range) / z > px) continue;
+        p.copy(q).project(cam);
+        n++;
+        if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) out++; else if (inZ(p.x, p.y)) ui++;
+      }
+      if (!n) continue;
+      N += n; OUT += out; UI += ui;
+      list.push({ role: s.role, n, out: +(out / n).toFixed(3), ui: +(ui / n).toFixed(3) });
+    }
+    list.sort((x, y) => y.out + y.ui - x.out - x.ui);
+    return {
+      focus: { out: fOut, ui: !fOut && inZ(fv.x, fv.y) }, n: N,
+      out: +(OUT / Math.max(1, N)).toFixed(3), ui: +(UI / Math.max(1, N)).toFixed(3), worst: list[0]?.role ?? null, list,
+    };
+  };
+  /**
+   * Mouvement réduit (§5.4) : pour chaque étape des chapitres qui touchent [t0, t1], au début (après le voile de
+   * coupe) et à la fin (avant l'arrêt), le sujet net doit être entier dans l'image et hors interface (frameCheck).
+   * Une étape coupée en plans fixes successifs (chapter.reducedCuts) : chaque plan vérifié (« début* », « fin* »).
+   * À lancer avec prefers-reduced-motion actif. Renvoie { reduced, rows: [[t, chapitre, étape, 'début'|'fin',
+   * points nets du sujet, pire rôle (ou foyer hors cadre / sous l'interface), part hors cadre, part sous
+   * l'interface, ok]], fails }.
+   */
+  H.reducedCheck = (t0 = 0, t1 = a.timeline.duration, { tol = 0.02, px = 1.6, radius = 5 } = {}) => {
+    const tl = a.timeline, rows = [];
+    const reduced = a.rig.reducedMotion;
+    tl.chapters.forEach((c, i) => {
+      const st = tl.starts[i], en = st + c.duration;
+      if (en <= t0 || st >= t1) return;
+      const beats = (c.beats ?? [{ id: 'start', at: 0 }]).map((b) => st + b.at * c.duration);
+      beats.forEach((g, k) => {
+        const g1 = k + 1 < beats.length ? beats[k + 1] : en;
+        // plans fixes successifs d'une étape (coupes internes, voir reduced-shot.js) : chacun vérifié aussi
+        a.seek(Math.min(g1 - 0.12, g + 0.15));
+        const cuts = (c.reducedCuts?.() ?? []).map((x) => st + x).filter((x) => x > g && x < g1);
+        const edges = [g, ...cuts, g1];
+        for (let e = 0; e + 1 < edges.length; e++) {
+          for (const [when, t] of [[e ? 'début*' : 'début', edges[e] + 0.15], [e + 2 < edges.length ? 'fin*' : 'fin', edges[e + 1] - 0.12]]) {
+            if (t < t0 || t > t1) continue;
+            a.seek(t);
+            const r = H.frameCheck({ px, radius });
+            const ok = r.n > 0 && !r.focus.out && !r.focus.ui && r.out <= tol && r.ui <= tol;
+            rows.push([+t.toFixed(2), c.id, c.beats?.[k]?.id ?? '', when, r.n, r.focus.out ? 'foyer hors cadre' : r.focus.ui ? 'foyer sous UI' : r.worst, r.out, r.ui, ok]);
+          }
+        }
+      });
+    });
+    return { reduced, rows, fails: rows.filter((r) => !r[8]) };
   };
   /**
    * Durée d'affichage de chaque étiquette : balaie [t0, t1] au pas `step` (sans rendu WebGL) ; une

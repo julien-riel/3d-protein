@@ -16,6 +16,7 @@ import { geneDrift, toGeneFrame, GENE_FRAME } from './gene-scene.js';
 import {
   createGeneEnd, confinedWalk, looseCoil, looseCenter, blendedPath, fogSafeDist, LOOSE, DOWNSTREAM_NT, POLYA_SHOWN, RNA_SEED, PROCESSING_DURATION,
 } from './mrna-scene.js';
+import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
 
 const DURATION = 30;
 // traversée ralentie (PMID 20844488) : accrochage au panier et libération ×EXPORT_SLOW ; passage du canal, trop bref
@@ -29,10 +30,15 @@ const TRAVEL = [6.2, 12.8]; // diffusion jusqu'au panier
 const DOCK = [TRAVEL[1], TRAVEL[1] + DOCK_S];
 const PASS = [DOCK[1], DOCK[1] + PASS_S]; // la coiffe touche le canal au début de PASS
 const REL = [PASS[1], PASS[1] + REL_S];
-const NXF_OFF = [REL[1] - 0.6, REL[1] + 2.5]; // NXF1–NXT1 se détache à la fin de la libération
+// dernier mouvement de caméra (≥ 2,2 s) juste après la libération, puis ≈ 1 s de calme ; NXF1–NXT1 se détache
+// ensuite, en douceur, sur 3,6 s
+const END_MOVE = PASS[1] + 2.1;
+const NXF_OFF = [END_MOVE + 3.3, END_MOVE + 6.9];
 const S = { mrnp: 0, travel: 6, dock: 12.4, cross: PASS[0], cytoplasm: REL[0] + 1.5 };
 const BEATS = Object.values(S);
-const PLACE_POUR = 10.5; // ambiance du pore quand l'enveloppe entre dans le champ
+const TRAVEL_TIME = fact('mrnpTravelToPoreTime').range; // min, de la transcription au pore
+const PLACE_POUR = 10.5;
+const REDUCED_TRAVEL = 6; // mouvement réduit : errance montrée sur ses 6 dernières unités (voir exportState) // ambiance du pore quand l'enveloppe entre dans le champ
 
 // mRNP : pelote allongée (bâtonnet) ; longueur ≈ 2 × la traversée du pore (deux membranes et leurs anneaux)
 const ROD = Object.freeze({ length: 8.5, radius: 1.6 });
@@ -47,6 +53,7 @@ const NXF_SCALE = 1.4;
 const MRNA_LABEL_NT = GRAIN_NT.slice(0, -1).map((g, k) => Math.round((g + GRAIN_NT[k + 1]) / 2));
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const narrowOf = (ctx) => (ctx.camera.camera?.aspect ?? 1.6) < 1;
 const toW = (v) => v.applyQuaternion(GENE_FRAME);
 const fade = (s, a, b, w = 0.5) => smoothstep(a, a + w, s) * (1 - smoothstep(b - w, b, s));
 const UP = new THREE.Vector3(0, 1, 0); // axe du pore : vers le haut de l'image (cytoplasme en haut)
@@ -57,8 +64,10 @@ const CUT_DIR = new THREE.Vector3(0.15, 0, 1).normalize(); // moitié du pore et
  * (coiffe 5′) le long du trajet L, nucléotides de tête déroulés, départ de NXF1–NXT1 (0..1).
  * L = { h0, basket, entry, out } : abscisses du départ, du panier, de l'entrée du canal, de la sortie du passage.
  */
-export function exportState(s, L) {
-  const h0 = L.h0 ?? 0;
+export function exportState(s, L, reduced = false) {
+  // mouvement réduit : l'errance entière ne tient dans aucun plan fixe (brouillard) ; au changement d'étape (sous
+  // le voile de coupe), la mRNP passe d'un coup au bout de son errance (L.near), d'où elle rejoint le panier
+  const h0 = reduced && s >= S.travel && L.near != null ? L.near : L.h0 ?? 0;
   let head = h0 + (L.basket - h0) * easeInOut(smoothstep(TRAVEL[0], TRAVEL[1], s));
   head += (L.entry - L.basket) * easeInOut(smoothstep(DOCK[0], DOCK[1], s));
   head += (L.out - L.entry) * easeInOut(smoothstep(PASS[0], PASS[1], s));
@@ -69,7 +78,7 @@ export function exportState(s, L) {
     coil: easeInOut(smoothstep(COIL[0], COIL[1], s)),
     grains: smoothstep(GRAINS[0], GRAINS[1], s),
     head, unwind,
-    release: easeInOut(smoothstep(NXF_OFF[0], NXF_OFF[1], s)),
+    release: smoothstep(NXF_OFF[0], NXF_OFF[1], s), // accélération et freinage doux (pas de double lissage)
   };
 }
 
@@ -144,6 +153,7 @@ function layoutOf(sc) {
   const traj = new Path(pts);
   const at = (p) => { let best = 0, d = Infinity; for (let u = 0; u <= traj.length; u += 0.05) { const e = traj.point(u).distanceToSquared(p); if (e < d) { d = e; best = u; } } return best; };
   const L = { h0: at(start), basket: at(basket), entry: at(entry), out: at(exit) + 5 };
+  L.near = L.basket - REDUCED_TRAVEL; // départ de l'errance en mouvement réduit
   // points candidats des étiquettes (monde) : membrane interne (moitié gardée), anneau du pore, filaments FG
   const ring = (r, h, n = 24) => Array.from({ length: n }, (_, k) => {
     const a = (k / n) * Math.PI * 2;
@@ -156,7 +166,7 @@ function layoutOf(sc) {
     fg: env.fgMarks(0).map((p) => p.applyQuaternion(q).add(env.group.position)).filter((p) => _p.subVectors(p, pore).setY(0).dot(CUT_DIR) < -0.3),
   };
   cutArms(sc, env, q);
-  return { marks, start, pore, entry, exit, basket, away, traj, L, gap };
+  return { marks, start, pore, entry, exit, basket, away, traj, L, gap, ringR };
 }
 
 /** Sommets de la membrane interne (monde) à une distance de l'axe du pore comprise entre r0 et r1. */
@@ -256,6 +266,19 @@ function buildShots(ctx, sc, lay) {
   const pore = (k) => lay.pore.clone().addScaledVector(UP, k);
   // tête et haut du bâtonnet (la coiffe reste dans le cadre)
   const tip = (x) => head(x).lerp(rod(x), 0.4);
+  // tête, centre et queue du bâtonnet aux instants donnés
+  const along = (xs) => xs.flatMap((x) => { const st = exportState(x, lay.L); const t0 = st.head - st.unwind * sp;
+    return [head(x), rod(x), frameAt(lay.traj, t0 - ROD.length, _zW, newFrame()).p.clone()]; });
+  // anneau du pore (moitié gardée et coupe) à la hauteur h de son plan médian
+  const ring = (h) => Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2;
+    return lay.pore.clone().add(v3(Math.cos(a) * (lay.ringR + 0.6), 0, Math.sin(a) * (lay.ringR + 0.6))).addScaledVector(UP, h); });
+  // NXF1–NXT1 au bout de son départ : à droite du bâtonnet (≈ 5 unités, voir update)
+  const nxfEnd = () => [rod(DURATION).add(v3(5.2, 0.4, 0)), rod(DURATION).add(v3(5.2, -2.6, 0)), head(DURATION).add(v3(5.2, 0, 0))];
+  const fk = (at, pts, dir, dist) => {
+    const d = v3(...dir).normalize();
+    const k = ctx.camera.fitShot(pts, d, { minDist: fogSafeDist(ctx, place(at), dist), maxDist: fogSafeDist(ctx, place(at), 200) });
+    return { at, target: k.target, dir: k.dir, dist: k.dist };
+  };
   // une clé marque le DÉBUT d'un mouvement : chaque plan vise où sera la mRNP à la fin du mouvement
   // un mouvement dure ≥ 2,2 s (CAMERA_MIN_MOVE) : chaque clé vise où sera la mRNP à son arrivée
   const M = 2.2;
@@ -268,18 +291,22 @@ function buildShots(ctx, sc, lay) {
     wk(TRAVEL[0] + M, rod(TRAVEL[0] + 2 * M), [0.1, -0.1, 1], 25 * F),
     // le pore entre dans le champ avant le texte de l'accrochage
     wk(TRAVEL[0] + 2 * M, rod(DOCK[0] + 0.6).lerp(pore(-4), 0.4), [0.15, -0.08, 1], 30 * F),
+    // au pore, chaque plan cadre l'enveloppe de ses sujets (ctx.camera.fitShot) dans la zone libre de l'image :
+    // anneau du pore, tête et bâtonnet aux instants de l'étape ; jamais plus près que le plan dessiné
     // accrochage au panier : pore en coupe, vu d'un peu en dessous ; puis on monte avec la traversée
-    wk(DOCK[0] + 0.2, pore(-6), [0.16, -0.06, 1], 36 * F),
-    // traversée : la caméra monte avec la coiffe, de l'entrée du canal à sa sortie (plan qui contient les deux)
-    // (écran étroit : zone libre étroite au-dessus du panneau, la cible suit la tête jusqu'au bout)
-    wk(PASS[0] - 0.3, head(PASS[0]).lerp(head(PASS[1]), narrow ? 0.75 : 0.55), narrow ? [0.14, 0.45, 1] : [0.14, -0.04, 1], 27 * F),
+    fk(DOCK[0] + 0.2, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), pore(-6), ...along([DOCK[0], DOCK[1], PASS[0]])], [0.16, -0.06, 1], 36 * F),
+    // traversée : la caméra monte avec la coiffe, de l'entrée du canal à sa sortie ; le pore (axe, barrière FG)
+    // reste dans le champ pendant toute l'étape
+    // (écran étroit : vue plus plongeante, la zone libre est au-dessus du panneau)
+    // (la tête et le haut du bâtonnet : le bâtonnet entier, du panier à la sortie, ne tient pas sous le brouillard ;
+    // écran étroit : la tête jusqu'au milieu du passage, puis elle sort par le haut, le pore reste au centre)
+    fk(PASS[0] - 0.3, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), ...lay.marks.fg.slice(0, 12),
+      ...[PASS[0], (PASS[0] + PASS[1]) / 2, ...(narrow ? [] : [PASS[1]])].map(head), ...(narrow ? [] : [rod(PASS[1])])],
+      narrow ? [0.14, 0.45, 1] : [0.14, -0.04, 1], 27 * F),
     // libération côté cytoplasme : la tête et le bâtonnet ; puis départ de NXF1–NXT1 (vers la droite), la tête
-    // suivie jusqu'à la fin du chapitre
-    // (écran étroit : vue plus plongeante, le brin déroulé raccourci à l'écran : coiffe et pore tiennent au-dessus
-    // du panneau)
-    wk(PASS[1] - 0.2, narrow ? head(REL[1]).lerp(rod(REL[1]), 0.45) : tip(REL[1]), narrow ? [0.12, 0.5, 1] : [0.12, 0.06, 1], 24 * F),
-    wk(REL[1] - 0.2, narrow ? head(DURATION).lerp(rod(DURATION), 0.6).add(v3(0.5, -0.6, 0)) : tip(DURATION).add(v3(1.6, -0.6, 0)),
-      narrow ? [0.12, 0.5, 1] : [0.12, 0.12, 1], 25 * F),
+    // suivie jusqu'à la fin du chapitre ; le dernier plan arrive avant le départ de NXF1–NXT1 (1 s de calme avant)
+    fk(PASS[1] - 0.2, [...ring(lay.gap / 2), ...along([PASS[1], REL[0] + 2, REL[1]])], narrow ? [0.12, 0.5, 1] : [0.12, 0.06, 1], 24 * F),
+    fk(END_MOVE, [...along([REL[1], DURATION]), ...nxfEnd()], narrow ? [0.12, 0.5, 1] : [0.12, 0.12, 1], 25 * F),
   ];
   // mouvement réduit : un plan fixe par étape (le plan de l'errance montre tout le trajet jusqu'au pore)
   const travelFixed = wk(0, rod(9.6), [0.08, -0.08, 1], 36 * F);
@@ -288,10 +315,13 @@ function buildShots(ctx, sc, lay) {
   const passFixed = wk(PASS[0], head(PASS[0]).lerp(head(PASS[1]), narrow ? 0.9 : 0.5).lerp(rod(PASS[1]), narrow ? 0.1 : 0.25), [0.14, -0.04, 1], 32 * F);
   const reducedShots = [shots[1], travelFixed, shots[5], passFixed, shots[8]];
   const views = [...shots, travelFixed, passFixed].map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
-  return { shots, views, reducedShots };
+  // sujets de chaque plan, à l'arrivée de son mouvement (tête, centre du bâtonnet) : la foule ne passe pas entre
+  // la caméra et eux (ils ne sont pas tous sur l'axe de visée : écran étroit, coiffe en haut du cadre)
+  const aims = shots.map((k) => [head(k.at + M), rod(k.at + M)].map((p) => p.toArray()));
+  return { shots, views, reducedShots, aims };
 }
 
-function buildDecor(ctx, views, lay, shots) {
+function buildDecor(ctx, views, lay, shots, aims = []) {
   // lignes de visée des plans dégagées (la foule ne passe pas entre la caméra et le pore ou la mRNP)
   // (écran étroit : la caméra recule de 0,75/aspect au-delà du plan)
   const asp = ctx.camera.camera?.aspect ?? 1.6, rec = asp < 1 ? 0.75 / asp : 1;
@@ -301,11 +331,17 @@ function buildDecor(ctx, views, lay, shots) {
     return { target: v3(...p.target).lerp(v3(...k.target), 0.5).toArray(), dir: v3(...p.dir).lerp(v3(...k.dir), 0.5).normalize().toArray(), dist: (p.dist + k.dist) / 2 };
   });
   const sight = [...shots, ...mids].flatMap((k) => [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((u) => ({ center: v3(...k.dir).multiplyScalar(k.dist * rec * u).add(v3(...k.target)).toArray(), radius: 6 })));
+  // lignes caméra -> sujets de chaque plan (et du mouvement qui y mène)
+  const toAims = shots.flatMap((k, i) => {
+    const cams = [v3(...k.dir).multiplyScalar(k.dist * rec).add(v3(...k.target))];
+    if (i > 0) { const p = shots[i - 1]; cams.push(v3(...p.dir).multiplyScalar(p.dist * rec).add(v3(...p.target))); }
+    return cams.flatMap((c) => (aims[i] ?? []).flatMap((a) => [0.2, 0.35, 0.5, 0.65, 0.8, 0.92].map((u) => ({ center: c.clone().lerp(v3(...a), u).toArray(), radius: 3.5 }))));
+  });
   return ctx.style.createDecor({
     seed: 1303, center: [0, 0, 0], crowd: 90, views,
     foreground: (ctx.camera.camera?.aspect ?? 1.6) < 1 ? 0 : 2,
     avoid: [{ center: lay.start.toArray(), radius: 9 }, { center: lay.pore.toArray(), radius: 16 }, { center: lay.away.toArray(), radius: 9 },
-      ...[0.3, 0.5, 0.7].map((u) => ({ center: lay.traj.point(lay.L.h0 + (lay.L.basket - lay.L.h0) * u).toArray(), radius: 8 })), ...sight],
+      ...[0.3, 0.5, 0.7].map((u) => ({ center: lay.traj.point(lay.L.h0 + (lay.L.basket - lay.L.h0) * u).toArray(), radius: 8 })), ...sight, ...toAims],
   });
 }
 
@@ -345,13 +381,13 @@ export default {
     ctx.picking.register(sc.grains, 'molecules.items.mrnpProtein');
     for (const f of sc.nxf) for (const [o, k] of f.pickables) ctx.picking.register(o, k);
     for (const [o, k] of sc.env.pickables) ctx.picking.register(o, k);
-    const { shots, views, reducedShots } = buildShots(ctx, sc, lay);
-    const decor = pre?.decor ?? buildDecor(ctx, views, lay, shots);
+    const { shots, views, reducedShots, aims } = buildShots(ctx, sc, lay);
+    const decor = pre?.decor ?? buildDecor(ctx, views, lay, shots, aims);
     pre = null;
     group.add(decor.group);
     const N = sc.coilPts.length;
     b = {
-      group, holder, sc, lay, decor, shots, views, reducedShots,
+      group, holder, sc, lay, decor, shots, views, reducedShots, fixed: [],
       RP: Array.from({ length: N }, () => new THREE.Vector3()), AX: Array.from({ length: N }, () => new THREE.Vector3()),
       RPL: Array.from({ length: N }, () => new THREE.Vector3()), inv: new THREE.Matrix4(),
     };
@@ -367,77 +403,36 @@ export default {
     if (!pre.sc.env) { buildActors(ctx.style, pre.sc); return false; }
     if (!pre.coilPts) { pre.coilPts = mrnpCoil(pre.sc.rna.length + POLYA_SHOWN, pre.sc.rna.spacing); return false; }
     if (!pre.lay) { pre.lay = layoutOf(pre.sc); return false; }
-    if (!pre.decor) { const r = buildShots(ctx, pre.sc, pre.lay); pre.decor = buildDecor(ctx, r.views, pre.lay, r.shots); return false; }
+    if (!pre.decor) { const r = buildShots(ctx, pre.sc, pre.lay); pre.decor = buildDecor(ctx, r.views, pre.lay, r.shots, r.aims); return false; }
     return true;
   },
 
   relayout(ctx) {
     if (!b) return;
-    Object.assign(b, buildShots(ctx, b.sc, b.lay));
+    Object.assign(b, buildShots(ctx, b.sc, b.lay), { fixed: [] });
   },
+
+  /** Mouvement réduit : coupes internes des étapes (secondes du chapitre), fondues par l'application. */
+  reducedCuts() { return b ? cutsOf(b.fixed) : []; },
 
   update(t, frame, ctx) {
     if (!b) return;
     const s = t * DURATION;
-    const motion = ctx.motion;
-    const { sc, lay } = b;
-    const st = exportState(s, lay.L);
-    // horloge de l'agitation : celle du chapitre 2, prolongée (même image au raccord)
-    const time = PROCESSING_DURATION + frame.seconds;
-    geneDrift(b.holder, frame.time, motion);
-    sc.end.update({ time, motion, bubbleOpen: 0 });
-    sc.env.update({ time, motion });
-    sc.env.group.visible = s >= 9.5; // l'enveloppe entre dans le champ vers 10,6 s (liste « Dans la scène »)
-    b.holder.updateMatrixWorld(true); // la dérive vient de bouger le support : matrices à jour avant l'inverse
-    b.inv.copy(sc.end.body.matrixWorld).invert();
-
-    // mRNP : forme du bâtonnet (monde), ramenée dans le repère de l'ARN ; chemin = celui du chapitre 2 replié
-    const { rna } = sc, sp = rna.spacing, N = sc.coilPts.length;
-    rodLayout(lay, st, sc.coilPts, sp, b.RP, b.AX);
-    for (let i = 0; i < N; i++) b.RPL[i].copy(b.RP[i]).applyMatrix4(b.inv);
-    const ms = matureState(time, motion);
-    const coil = st.coil;
-    ms.path = blendedPath(sc.loosePath, b.RPL, sc.s5, sp, coil);
-    ms.wiggle = 0.03 * (1 - coil);
-    ms.blend = coil;
-    rna.update(ms);
-    b.ms = ms;
-
-    // protéines de la mRNP : posées sur leur nucléotide, du côté extérieur de la pelote
-    const g = st.grains;
-    GRAIN_NT.forEach((i, k) => {
-      if (g <= 0) { hideInstance(sc.grains, k); return; }
-      onDrawn(i, GRAIN_R[k] * 0.55, ms, _p);
-      setInstance(sc.grains, k, _p.applyMatrix4(b.inv), _qq.identity(), GRAIN_R[k] * g);
-    });
-    sc.grains.instanceMatrix.needsUpdate = true;
-    // NXF1–NXT1 : fixés sur la mRNP, puis détachés côté cytoplasme (écart net, toujours opaques)
-    sc.nxf.forEach((f, i) => {
-      f.group.visible = g > 0;
-      const mv = f.mesh.visible; // drapeau du maillage : réservé aux fondus de raccord de l'application
-      f.update({ time, motion, visible: Math.max(g, 1e-3) });
-      f.mesh.visible = mv;
-      onDrawn(NXF_NT[i], 0.35, ms, _p);
-      // départ : vers l'extérieur, dans le plan de l'image (même profondeur que la pelote, donc net), vers la droite
-      _q.subVectors(b.RP[NXF_NT[i]], b.AX[NXF_NT[i]]).setY(0).setZ(0);
-      if (_q.x < 0) _q.x = -_q.x;
-      _q.normalize().multiplyScalar(2.5).add(_d.set(2.2, 0.2 - 1.4 * i, 0));
-      _p.addScaledVector(_q, st.release);
-      f.group.position.copy(_p.applyMatrix4(b.inv));
-      f.group.quaternion.copy(_qq.setFromRotationMatrix(_m.extractRotation(b.inv)));
-    });
-
-    b.decor.update(frame.seconds, motion);
-    b.holder.updateMatrixWorld(true);
-
+    // caméra : piste de plans ; en mouvement réduit, le plan fixe de l'étape (cadre le sujet sur toute l'étape)
+    const bi = Math.max(0, BEATS.filter((x) => s >= x).length - 1);
     if (ctx.reducedMotion) {
-      const kb = b.reducedShots[Math.max(0, BEATS.filter((x) => s >= x).length - 1)];
-      ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target);
+      b.fixed[bi] ??= fitBeatShots(ctx, {
+        owners: [b.group, b.holder], s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: b.reducedShots[bi],
+        maxDist: fogSafeDist(ctx, BEATS[bi] + 0.1 < PLACE_POUR ? 'nucleus' : 'pore', 200), depth: 3,
+        pose: (x) => { const r = pose(x, frame, ctx); return focusPoint(x, r.st, new THREE.Vector3(), narrowOf(ctx)); },
+      });
+    }
+    const { st, ms } = pose(s, frame, ctx);
+    if (ctx.reducedMotion) {
+      const kb = shotAt(b.fixed[bi], s);
+      ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target, kb.fov);
     } else ctx.camera.follow(b.shots, s);
-
-    // mise au point : la tête (coiffe), puis le milieu de la pelote (NXF1–NXT1 part à la même profondeur)
-    _c.copy(b.RP[0]).lerp(b.RP[Math.round(N * 0.35)], coil * (1 - fade(s, DOCK[0] + 1, REL[0] + 1.5, 1)));
-    ctx.camera.setFocus(_c);
+    ctx.camera.setFocus(focusPoint(s, st, _fp, narrowOf(ctx)));
     labels(s, st, ms, ctx);
   },
 
@@ -456,7 +451,73 @@ export default {
   },
 };
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
+/** Pose la scène à l'instant s (fonction pure de s) ; renvoie l'état et celui de l'ARNm. */
+function pose(s, frame, ctx) {
+  const motion = ctx.motion;
+  const { sc, lay } = b;
+  const st = exportState(s, lay.L, ctx.reducedMotion);
+  // horloge de l'agitation : celle du chapitre 2, prolongée (même image au raccord)
+  const time = PROCESSING_DURATION + frame.seconds;
+  geneDrift(b.holder, frame.time, motion);
+  sc.end.update({ time, motion, bubbleOpen: 0 });
+  sc.env.update({ time, motion });
+  sc.env.group.visible = s >= 9.5; // l'enveloppe entre dans le champ vers 10,6 s (liste « Dans la scène »)
+  b.holder.updateMatrixWorld(true); // la dérive vient de bouger le support : matrices à jour avant l'inverse
+  b.inv.copy(sc.end.body.matrixWorld).invert();
+
+  // mRNP : forme du bâtonnet (monde), ramenée dans le repère de l'ARN ; chemin = celui du chapitre 2 replié
+  const { rna } = sc, sp = rna.spacing, N = sc.coilPts.length;
+  rodLayout(lay, st, sc.coilPts, sp, b.RP, b.AX);
+  for (let i = 0; i < N; i++) b.RPL[i].copy(b.RP[i]).applyMatrix4(b.inv);
+  const ms = matureState(time, motion);
+  const coil = st.coil;
+  ms.path = blendedPath(sc.loosePath, b.RPL, sc.s5, sp, coil);
+  ms.wiggle = 0.03 * (1 - coil);
+  ms.blend = coil;
+  rna.update(ms);
+  b.ms = ms;
+
+  // protéines de la mRNP : posées sur leur nucléotide, du côté extérieur de la pelote
+  const g = st.grains;
+  GRAIN_NT.forEach((i, k) => {
+    if (g <= 0) { hideInstance(sc.grains, k); return; }
+    onDrawn(i, GRAIN_R[k] * 0.55, ms, _p);
+    setInstance(sc.grains, k, _p.applyMatrix4(b.inv), _qq.identity(), GRAIN_R[k] * g);
+  });
+  sc.grains.instanceMatrix.needsUpdate = true;
+  // NXF1–NXT1 : fixés sur la mRNP, puis détachés côté cytoplasme (écart net, toujours opaques)
+  sc.nxf.forEach((f, i) => {
+    f.group.visible = g > 0;
+    const mv = f.mesh.visible; // drapeau du maillage : réservé aux fondus de raccord de l'application
+    f.update({ time, motion, visible: Math.max(g, 1e-3) });
+    f.mesh.visible = mv;
+    onDrawn(NXF_NT[i], 0.35, ms, _p);
+    // départ : vers l'extérieur, dans le plan de l'image (même profondeur que la pelote, donc net), vers la droite
+    _q.subVectors(b.RP[NXF_NT[i]], b.AX[NXF_NT[i]]).setY(0).setZ(0);
+    if (_q.x < 0) _q.x = -_q.x;
+    _q.normalize().multiplyScalar(2.5).add(_d.set(2.2, 0.2 - 1.4 * i, 0));
+    _p.addScaledVector(_q, st.release);
+    f.group.position.copy(_p.applyMatrix4(b.inv));
+    f.group.quaternion.copy(_qq.setFromRotationMatrix(_m.extractRotation(b.inv)));
+  });
+
+  b.decor.update(frame.seconds, motion);
+  b.holder.updateMatrixWorld(true);
+  return { st, ms };
+}
+
+/** Point net : la tête (coiffe), puis le milieu de la pelote (NXF1–NXT1 part à la même profondeur). */
+function focusPoint(s, st, out, narrow = false) {
+  const N = b.RP.length;
+  out.copy(b.RP[0]).lerp(b.RP[Math.round(N * 0.35)], st.coil * (1 - fade(s, DOCK[0] + 1, REL[0] + 1.5, 1)));
+  // écran étroit : pendant le passage, le canal du pore (la tête y passe, au même plan net) ; la tête sort par le
+  // haut d'un cadre en portrait
+  // (rendue à la tête quand la caméra du plan de libération l'a rattrapée : elle sort du cadre jusque-là)
+  if (narrow) out.lerp(b.lay.pore, fade(s, PASS[0] - 0.2, PASS[1] + 1.6, 0.8));
+  return out;
+}
+
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _fp = new THREE.Vector3();
 const _qq = new THREE.Quaternion(), _m = new THREE.Matrix4();
 /** Point (monde) à `off` unités au-dessus du nucléotide i, du côté extérieur de la pelote. */
 function surfacePoint(i, off, out) {
@@ -534,6 +595,6 @@ function labels(s, st, ms, ctx) {
 
   // facteurs de temps : errance accélérée ; accrochage et libération ralentis ×EXPORT_SLOW, passage ×EXPORT_PASS_SLOW
   if (s >= DOCK[0] && s < REL[1]) ov.note(tr('ui.chapter.slowedBy', { x: ctx.formatNumber(s >= PASS[0] && s < PASS[1] ? EXPORT_PASS_SLOW : EXPORT_SLOW) }));
-  else if (s >= TRAVEL[0] && s < DOCK[0]) ov.note(tr('ui.chapter.accelerated'));
+  else if (s >= TRAVEL[0] && s < DOCK[0]) ov.note(tr('ui.chapter.acceleratedTravel', { min: ctx.formatNumber(TRAVEL_TIME[0]), max: ctx.formatNumber(TRAVEL_TIME[1]) }));
   ov.scale(1 / SCENE_UNITS_PER_NM);
 }

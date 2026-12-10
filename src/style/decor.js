@@ -147,8 +147,13 @@ export function createDecor(style, {
       if (!fg && (tooNearAView(pos, extent) || inSharpSliceOf(pos, extent))) continue;
       return pos;
     }
-    // aucune place valide : au fond, derrière tout
-    return atScreen(v, R.range(28, 40), R.range(-1, 1), R.range(-1, 1));
+    // aucune place valide : au fond, derrière la cible du plan (au moins 6 unités : jamais dans la tranche nette ni
+    // devant le sujet, même quand la caméra est loin, écran étroit) et hors des volumes à laisser libres
+    for (let tries = 0; tries < 40; tries++) {
+      pos = atScreen(v, Math.max(28, v.focusD + 6) + R.range(0, 12), R.range(-1, 1), R.range(-1, 1));
+      if (!tooClose(pos, extent + 0.4)) return pos;
+    }
+    return pos;
   };
 
   const meshes = [];

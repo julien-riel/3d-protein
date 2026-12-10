@@ -230,6 +230,8 @@ export default {
   'data.caveat.abstractOnly': 'From the article abstract',
   'data.caveat.noCitation': 'No reference given in the science file',
   'data.caveat.drosophilaData': 'Measured in Drosophila (heat-shock genes), from the article abstract',
+  'data.caveat.mouseBetaActin': 'Measured for β-actin mRNA in mouse embryonic fibroblasts',
+  'data.caveat.reporterGene': 'Measured on a reporter gene (β-globin) in human cells, from the article’s abstract',
 
   // Numerical facts (src/data/facts.js)
   'data.fact.glucoseTranslationFold1h': 'Increase in preproinsulin mRNA translation after 1 h of glucose exposure',
@@ -253,7 +255,7 @@ export default {
   'data.fact.cleavageAfterPolyASignal': 'Distance from AAUAAA to the cleavage site',
   'data.fact.polyATailLength': 'Poly(A) tail length when first added in the nucleus (mammals)',
   'data.fact.polyATailMedianSteadyState': 'Median poly(A) tail length at steady state (mammalian cells)',
-  'data.fact.splicingTime': 'Duration of splicing',
+  'data.fact.splicingTime': 'Removal of one intron (splicing)',
   'data.fact.mrnaExportTotalTime': 'Passage of one mRNA through a nuclear pore',
   'data.fact.mrnpTravelToPoreTime': 'mRNP journey from transcription to the pore',
   'data.fact.mrnaExportDockingTime': 'mRNA docking at the pore',

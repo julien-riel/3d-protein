@@ -335,6 +335,10 @@ function start() {
   // Cadrage : l'acteur net se place du côté opposé au panneau de texte (§5.3).
   // Zones de l'écran couvertes par l'interface (NDC) : la recherche de plans évite d'y mettre un acteur.
   let wasNarrow = null;
+  // bords de la barre d'échelle (repli si elle est cachée)
+  const scaleRect = () => { const e = document.querySelector('.scalebar'); const r = e?.getBoundingClientRect(); return r && r.height > 0 ? r : null; };
+  const scaleTop = (fallback) => (scaleRect() ? scaleRect().top - 8 : fallback);
+  const scaleBottom = (fallback) => (scaleRect() ? Math.max(56, scaleRect().bottom + 8) : fallback);
   function updateLayout() {
     const W = window.innerWidth, H = window.innerHeight;
     engine.setSize(W, H);
@@ -348,12 +352,20 @@ function start() {
       // toute la bande de la colonne : sa hauteur varie avec le texte et la fiche
       zones.push(toNdc({ left: col.left, right: col.right, top: col.top, bottom: tr.top }));
       const left = col.right + 24, right = W - 24, top = 64, bottom = tr.top - 16;
-      rig.setFraming({ x: ((left + right) / 2 / W) * 2 - 1, y: 1 - ((top + bottom) / 2 / H) * 2 });
+      // zone libre des plans fixes (mouvement réduit) : au-dessus de la barre d'échelle (en bas à droite)
+      rig.setFraming({ x: ((left + right) / 2 / W) * 2 - 1, y: 1 - ((top + bottom) / 2 / H) * 2, rect: toNdc({ left, right, top, bottom: Math.min(bottom, scaleTop(tr.top - 48)) }) });
     } else {
       const col = column.getBoundingClientRect();
-      zones.push(toNdc({ left: 0, right: W, top: col.top, bottom: tr.top }));
-      const top = 56, bottom = col.top;
-      rig.setFraming({ x: 0, y: 1 - ((top + bottom) / 2 / H) * 2 });
+      // haut du panneau à sa hauteur maximale (CSS max-height) : le cadrage ne dépend pas de la longueur du
+      // texte de l'étape affichée au moment du calcul (plans fixes, mouvement réduit)
+      const mh = getComputedStyle(column).maxHeight; // « 36% » : de la hauteur de la fenêtre (panneau fixe)
+      const maxH = mh.endsWith('%') ? (parseFloat(mh) / 100) * H : parseFloat(mh);
+      const colTop = Number.isFinite(maxH) ? Math.min(col.top, col.bottom - maxH) : col.top;
+      zones.push(toNdc({ left: 0, right: W, top: colTop, bottom: tr.top }));
+      const top = 56, bottom = colTop;
+      // zone libre des plans fixes : sous la barre d'échelle (en haut, sous les boutons ; son facteur de temps peut
+      // tenir sur deux lignes)
+      rig.setFraming({ x: 0, y: 1 - ((top + bottom) / 2 / H) * 2, rect: toNdc({ left: 12, right: W - 12, top: Math.max(112, scaleBottom(112)), bottom: bottom - 8 }) });
     }
     rig.setUiZones(zones);
     // « Dans la scène » ouvert par défaut sur grand écran, replié sur écran étroit
@@ -440,7 +452,10 @@ function start() {
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque
-      engine.veil = VEIL_PEAK * Math.max(timeline.veilAt(timeline.time), reduced ? cutVeil(timeline.time) : 0);
+      // mouvement réduit : coupes internes d'une étape (plans fixes successifs), fondues comme les autres
+      let sub = 0;
+      if (reduced) for (const c of loc.chapter.reducedCuts?.() ?? []) sub = Math.max(sub, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, CUT));
+      engine.veil = VEIL_PEAK * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : 0);
       engine.grainTime = reduced ? 0 : timeline.time;
       lastSynced = timeline.time;
       needsSync = false;

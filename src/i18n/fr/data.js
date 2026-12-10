@@ -230,6 +230,8 @@ export default {
   'data.caveat.abstractOnly': 'D’après le résumé de l’article',
   'data.caveat.noCitation': 'Valeur sans référence dans le dossier',
   'data.caveat.drosophilaData': 'Mesuré chez la drosophile (gènes de choc thermique), d’après le résumé de l’article',
+  'data.caveat.mouseBetaActin': 'Mesuré pour l’ARNm de la β-actine dans des fibroblastes embryonnaires de souris',
+  'data.caveat.reporterGene': 'Mesuré sur un gène rapporteur (β-globine) dans des cellules humaines, d’après le résumé de l’article',
 
   // Faits chiffrés (src/data/facts.js)
   'data.fact.glucoseTranslationFold1h': 'Hausse de la traduction des ARNm de préproinsuline après 1 h d’exposition au glucose',
@@ -253,7 +255,7 @@ export default {
   'data.fact.cleavageAfterPolyASignal': 'Distance entre AAUAAA et le site de coupure',
   'data.fact.polyATailLength': 'Longueur de la queue poly(A) à son ajout dans le noyau (mammifères)',
   'data.fact.polyATailMedianSteadyState': 'Longueur médiane de la queue poly(A) à l’équilibre (cellules de mammifères)',
-  'data.fact.splicingTime': 'Durée de l’épissage',
+  'data.fact.splicingTime': 'Excision d’un intron (épissage)',
   'data.fact.mrnaExportTotalTime': 'Passage d’un ARNm à travers un pore nucléaire',
   'data.fact.mrnpTravelToPoreTime': 'Trajet de la mRNP, de la transcription au pore',
   'data.fact.mrnaExportDockingTime': 'Ancrage de l’ARNm au pore',

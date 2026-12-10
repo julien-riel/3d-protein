@@ -192,6 +192,18 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     return best < Infinity;
   }
   const inZones = (x, y, zones) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
+  // pastille (centre x, y ; demi-tailles hw, hh, marge de 4 px comprise) à moins de 8 px d'une zone (NDC → px)
+  const ZONE_GAP = 4;
+  function hitsZone(x, y, hw, hh, zones, W, H) {
+    for (const z of zones) {
+      const zl = (z[0] + 1) / 2 * W, zr = (z[2] + 1) / 2 * W, zt = (1 - z[3]) / 2 * H, zb = (1 - z[1]) / 2 * H;
+      if (x + hw + ZONE_GAP > zl && x - hw - ZONE_GAP < zr && y + hh + ZONE_GAP > zt && y - hh - ZONE_GAP < zb) return true;
+    }
+    return false;
+  }
+  const hitsPlaced = (x, y, hw, hh) => placed.some((q) => Math.abs(x - q.x) < hw + q.hw && Math.abs(y - q.y) < hh + q.hh);
+  // retournements essayés autour de l'ancre : côté vertical opposé, côté horizontal opposé, les deux
+  const FLIPS = [[1, -1], [-1, 1], [-1, -1]];
 
   /**
    * Place les éléments pour la caméra courante.
@@ -247,8 +259,9 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         const ux = ax - (_w.x + 1) / 2 * W, uy = ay - (1 - _w.y) / 2 * H, ul = Math.hypot(ux, uy), L = Math.hypot(it.dx, it.dy);
         if (ul > 1e-3) { x = ax + (ux / ul) * L; y = ay + (uy / ul) * L; }
       }
-      // jamais sous l'interface (colonne de texte, barre de lecture)
-      if (inZones(x / W * 2 - 1, 1 - y / H * 2, zones) || inZones(_v.x, _v.y, zones)) continue;
+      // ancre sous l'interface (colonne de texte, barre de lecture) : pas d'étiquette ; une pastille qui y tomberait
+      // est poussée ou retournée plus bas (sinon retirée)
+      if (inZones(_v.x, _v.y, zones)) continue;
       const el = spans[used] ??= layer.appendChild(document.createElement('span'));
       used++;
       el.hidden = false;
@@ -278,6 +291,17 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         if (!moved) break;
       }
       y = Math.min(H - hh, Math.max(hh, y));
+      // jamais sous l'interface (en-tête, boutons, panneau, barre de lecture, barre d'échelle) : pastille entière à
+      // 8 px au moins de chaque zone mesurée à cette image ; sinon retournée de l'autre côté de son ancre, sinon
+      // retirée
+      if (hitsZone(x, y, hw, hh, pushZones, W, H) || hitsPlaced(x, y, hw, hh)) {
+        let ok = false;
+        for (const [fx, fy] of FLIPS) {
+          const nx = Math.min(W - hw, Math.max(hw, ax + (x - ax) * fx)), ny = Math.min(H - hh, Math.max(hh, ay + (y - ay) * fy));
+          if (!hitsZone(nx, ny, hw, hh, pushZones, W, H) && !hitsPlaced(nx, ny, hw, hh)) { x = nx; y = ny; ok = true; break; }
+        }
+        if (!ok) { el.hidden = true; used--; continue; }
+      }
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       el.style.opacity = it.alpha.toFixed(3);
       // point d'ancrage (px) et rôle attendu sous ce point : lus par l'outil de vérification des étiquettes

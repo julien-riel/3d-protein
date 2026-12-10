@@ -164,6 +164,8 @@ Toute nouvelle couleur doit repasser ce test.
 | U / peptide C ; 60S / peptide C | Traduction | Le peptide C est montré coloré surtout dans le RE et le Golgi ; pendant la traduction, il porte une étiquette |
 | ARNt / peptide signal | Traduction | Forme en L contre chapelet ; le peptide signal porte une étiquette quand il émerge |
 | NXF1–NXT1 / ARNm (mRNP) | Export | Mesuré à l'écran en deutéranopie (revue C2) : la mRNP repliée, ivoire voilé, et NXF1 se confondent. NXF1–NXT1 est agrandi (×1,4, ≈ 13 nm) : haltère à deux lobes nettement plus grosse que les grains de la mRNP, posée en saillie sur la pelote, nommée à la fixation et au départ |
+| Coiffe / ARN pol II ; coiffe / brin codant | Maturation de l'ARN, export | Paires relevées en décembre (groupes « Maturation de l'ARN » et « Export » ajoutés à `palette_check.py`) : la coiffe est une perle en tête du fil d'ARN, nommée « Coiffe 5′ » ; la Pol II est une masse de plusieurs unités ; le brin codant est un ruban dans la double hélice |
+| U / pore nucléaire ; enveloppe / brin matrice ; protéines de la mRNP / enveloppe | Export | Échelle et lieu : une perle de 0,1 ou un grain sur la pelote contre l'anneau du pore et la membrane, qui n'entrent dans le champ qu'au pore, loin du gène |
 | ARN en aval dégradé (`rnaDegraded`) / brin codant ; / intron ; / C (tritanopie) | Maturation (coupure) | Fil fin sans bases colorées, rattaché à la Pol II et qui se défait ; les introns sont déjà partis ; le brin codant est un ruban dans la double hélice |
 
 ### 2.9 Rôles ajoutés pour la bibliothèque de molécules
@@ -186,7 +188,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | PC1/3 et PC2 (`pc13`) | `#736DC3` | imposée | |
 | Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |
 | Splicéosome (`spliceosome`) | `#BD4334` | choisie | Brique ; seule masse chaude du noyau |
-| NXF1 (`nxf1`) | `#BD4049` | choisie | Rouge brique ; n'apparaît qu'au pore |
+| NXF1 (`nxf1`) | `#90C986` | choisie | Vert tendre ; n'apparaît qu'au pore. Ancien `#BD4049` (rouge brique) trop proche du splicéosome `#BD4334` (distance OKLab 0,024–0,032 selon la vision, revue C2 passe 3) ; teinte déplacée vers le vert, la plus éloignée de tous les rôles du noyau et du pore et de l'ARNt `#B7317E` (distance minimale 0,096, G en deutéranopie) |
 | Protéines de la mRNP (`mrnpProtein`) | `#9C9488` | choisie | Gris chaud neutre : grains génériques sur la mRNP (chapitre 3) ; distance minimale 0,089 (enveloppe, deutéranopie), membrane voilée contre grains opaques |
 | Intron (`intron`) | `#78A380` | choisie | Sauge éteinte : segment retiré, jamais saturé |
 | ARN en aval du site de clivage (`rnaDegraded`) | `#A3A0A6` | choisie | Gris neutre : ARN transcrit après le site, qui part avec la Pol II et se dégrade (chapitre 2) ; ni bases colorées ni sauge de l'intron |
@@ -409,6 +411,7 @@ ambré. Vérifier sur capture le contraste minimal de 3:1.
 - Les transitions de caméra deviennent des fondus de 200 ms au plus. La mise au point change instantanément.
 - Le grain est statique ; aucun clignotement, aucune pulsation de lueur.
 - Les animations essentielles à la compréhension (avancée d'un codon) se jouent pas à pas, à la demande. On peut aussi les remplacer par un état avant/après.
+- Plan fixe d'une étape : il cadre l'enveloppe du sujet net sur toute l'étape (point net et acteurs nets à moins de 5 unités, aux instants de l'étape), dans la zone libre de l'image (`src/chapters/reduced-shot.js`, `ctx.camera.fitShot`). Si cette enveloppe ne tient pas sous le brouillard du lieu, l'étape est coupée en plans fixes successifs, raccordés par un fondu de 200 ms. Sur écran étroit, ces plans fixes ont un champ de 52° (au lieu de 34°), 62° en dernier recours quand même un plan court ne tient pas. L'errance de la mRNP jusqu'au pore (chapitre 3) est remplacée par un état avant/après : au changement d'étape, la mRNP passe au bout de son errance, d'où elle rejoint le panier. Contrôle : `__app.debug.reducedCheck(t0, t1)` (avec `prefers-reduced-motion`).
 
 ---
 

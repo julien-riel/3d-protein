@@ -32,6 +32,8 @@ const CAVEATS = [
   'abstractOnly', // seul le résumé a été consulté
   'noCitation', // valeur sans référence dans le dossier
   'drosophilaData', // mesuré chez la drosophile (gènes de choc thermique), d'après le résumé
+  'mouseBetaActin', // ARNm de la β-actine, fibroblastes embryonnaires de souris (PMID 20844488)
+  'reporterGene', // gène rapporteur (β-globine) dans des cellules humaines, d'après le résumé
 ];
 
 /** Identifiant de réserve → clé i18n. */
@@ -67,13 +69,13 @@ const RAW = [
   // Longueur à l'ajout dans le noyau ; à l'équilibre, la queue est bien plus courte (fait suivant).
   ['polyATailLength', 250, 'nt', 'approx', '§3 étape 2', 'Wikipédia « Polyadenylation » (Wahle 1995 ; Viphakone 2008)', true, 'secondarySource'],
   ['polyATailMedianSteadyState', { range: [67, 96] }, 'nt', 'approx', '§3 étape 2', 'PMID 24476825', true, null],
-  ['splicingTime', { range: [5, 10] }, 'min', 'approx', '§3 étape 2 ; §5.3', 'BioNumbers', false, 'secondarySource'],
+  ['splicingTime', { range: [20, 30] }, 's', 'approx', '§3 étape 2 ; §5.3', 'PMID 24035393 ; PMID 20921136', true, 'reporterGene'],
 
   // Export (§3 étape 3)
-  ['mrnaExportTotalTime', 180, 'ms', 'approx', '§3 étape 3 ; §5.3', 'PMID 20844488', true, null],
-  ['mrnaExportDockingTime', 80, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, null],
-  ['mrnaExportTransportTime', { range: [5, 20] }, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, null],
-  ['mrnaExportReleaseTime', 80, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, null],
+  ['mrnaExportTotalTime', 180, 'ms', 'approx', '§3 étape 3 ; §5.3', 'PMID 20844488', true, 'mouseBetaActin'],
+  ['mrnaExportDockingTime', 80, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, 'mouseBetaActin'],
+  ['mrnaExportTransportTime', { range: [5, 20] }, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, 'mouseBetaActin'],
+  ['mrnaExportReleaseTime', 80, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, 'mouseBetaActin'],
   ['mrnpTravelToPoreTime', { range: [5, 40] }, 'min', 'approx', '§3 étape 3 ; §7.1 n° 30', 'PMID 20453848', true, 'abstractOnly'],
   ['nuclearPoreDiameter', { range: [100, 120] }, 'nm', 'approx', '§3 étape 3 ; §5.1', 'PMID 20844488 ; PMID 41943216', true, null],
   ['nuclearPoreChannel', { range: [40, 60] }, 'nm', 'approx', '§3 étape 3 ; §5.1', 'PMID 20844488 ; PMID 41943216', true, null],

@@ -389,7 +389,9 @@ details.cheats li + li { margin-top: 4px; }
   .speed .label { display: none; }
   .resume, .notice { bottom: auto; top: calc(var(--top) + 4px); }
   .art-link { display: none; }
-  .scalebar { bottom: auto; top: calc(var(--top) + 4px); font-size: 12px; padding: 4px 8px; gap: 8px; }
+  .scalebar { bottom: auto; top: calc(var(--top) + 4px); font-size: 12px; padding: 4px 8px; gap: 8px; max-width: calc(100vw - 2 * var(--gap)); }
+  /* facteur de temps long (« Accéléré : en réalité … ») : sur deux lignes plutôt que hors de l'écran */
+  .scalebar-note { min-width: 0; text-align: right; }
   .beat { margin-top: 10px; }
   .beat-text { font-size: 14px; line-height: 1.4; }
   /* fondu du texte qui dépasse plus court : la dernière ligne de l'étape reste lisible */

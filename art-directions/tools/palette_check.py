@@ -27,6 +27,9 @@ PALETTE = {
     'eIF': '#D48490', 'eEF1A': '#CCB987', 'eEF2': '#9179BB', 'eRF1': '#9E6D57', 'eRF3': '#D1D486',
     'aaRS': '#ADC1A9', 'recepteur SRP': '#80AAD7', 'signal peptidase': '#C2673B', 'PDI': '#8A6E97',
     'PC1/3': '#736DC3', 'CPE': '#D15264', 'zinc': '#BFE6F0',
+    # maturation de l'ARN et export (noyau, pore)
+    'coiffe': '#8E51B6', 'intron': '#78A380', 'ARN degrade': '#A3A0A6', 'spliceosome': '#BD4334',
+    'NXF1': '#90C986', 'proteines mRNP': '#9C9488', 'pore nucleaire': '#B8C4D6', 'enveloppe nucleaire': '#7FA3C8',
 }
 
 # Roles that appear together on screen.
@@ -35,6 +38,10 @@ CHAPTERS = {
     'Traduction (cytoplasme, RE)': ['A', 'U', 'G', 'C', 'ARNm squelette', 'ribosome 60S', 'ribosome 40S', 'ARNt',
                                     'SRP', 'translocon', 'peptide signal', 'chaine B', 'peptide C', 'chaine A',
                                     'eIF', 'eEF1A', 'eEF2', 'eRF1', 'eRF3', 'aaRS', 'recepteur SRP', 'signal peptidase'],
+    'Maturation de l ARN (noyau)': ['A', 'U', 'G', 'C', 'ADN matrice', 'ADN codant', 'ARNm squelette', 'ARN pol II', 'coiffe',
+                                    'intron', 'ARN degrade', 'spliceosome'],
+    'Export (pore)': ['A', 'U', 'G', 'C', 'ARNm squelette', 'coiffe', 'NXF1', 'proteines mRNP', 'pore nucleaire',
+                      'enveloppe nucleaire', 'ADN matrice', 'ADN codant'],
     'Maturation (RE, Golgi, granule)': ['peptide signal', 'chaine B', 'peptide C', 'chaine A', 'pont S-S',
                                         'paire dibasique', 'PDI', 'PC1/3', 'CPE', 'zinc'],
 }

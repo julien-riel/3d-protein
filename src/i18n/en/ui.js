@@ -27,6 +27,8 @@ export default {
       timeSkip: 'A few hours later',
       ellipsis: 'Greatly sped up: the end of transcription',
       accelerated: 'Sped up',
+      acceleratedSplicing: 'Sped up: {min} to {max} s per intron in reality',
+      acceleratedTravel: 'Sped up: {min} to {max} min in reality',
       slowedBy: 'Slowed down: ×{x}',
       position: 'Chapter {n} of {total}',
       more: 'Go further',

@@ -6,7 +6,7 @@
 // Séquences et positions : src/data (GENE, MRNA) ; docs/SCIENCE.md §1.2, §3 étape 2.
 import * as THREE from 'three';
 import { manifestEntry } from './manifest.js';
-import { easeInOut, smoothstep } from '../core/math.js';
+import { easeInOut, smoothstep, trackPose } from '../core/math.js';
 import { GENE, MRNA } from '../data/insulin.js';
 import { fact } from '../data/facts.js';
 import {
@@ -15,13 +15,15 @@ import {
 } from '../molecules/index.js';
 import { geneDrift, toGeneFrame, GENE_FRAME, GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_RNA_TAIL, GENE_CUT } from './gene-scene.js';
 import {
-  createGeneEnd, looseCoil, looseCenter, blendedPath, LOOSE, END_SHOT, INTRON_SCALE, DOWNSTREAM_NT, POLYA_SHOWN, RNA_SEED, PROCESSING_DURATION,
+  createGeneEnd, looseCoil, looseCenter, blendedPath, fogSafeDist, LOOSE, END_SHOT, INTRON_SCALE, DOWNSTREAM_NT, POLYA_SHOWN, RNA_SEED, PROCESSING_DURATION,
 } from './mrna-scene.js';
+import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
 
 const DURATION = PROCESSING_DURATION;
 // Temps forts (secondes) ; `at` des beats = fraction de la durée
 const S = { cap: 0, transcribe: 7.5, intron1: 14, intron2: 26.5, cleavage: 35.4, polyA: 42, mature: 46 };
 const BEATS = Object.values(S);
+const SPLICE_TIME = fact('splicingTime').range; // s, excision d'un intron (cellules humaines, gène rapporteur)
 // épissage : instants où commencent approche, branchement, ligature, départ du lasso, et fin (phase 0 → 4) ;
 // intron 1 en détail (gestes chimiques ralentis), intron 2 plus vite (même mécanisme)
 const SPLICE1 = [16, 18.5, 21, 22.8, 25];
@@ -164,28 +166,29 @@ function buildShots(ctx, sc) {
   const key = (at, target, dir, dist) => ({ at, target: target.toArray(), dir: v3(...toGeneFrame(dir)).normalize().toArray(), dist });
   // directions données dans le repère du gène (rangées de l'ARN en diagonale à l'écran, comme l'ADN)
   const DIR = END_SHOT.dir;
-  const J1 = junction('intron1', SPLICE1[2]).lerp(lasso('intron1', SPLICE1[2]), 0.35);
-  // intron 1 entier (avant l'épissage) : ses bornes GU et AG dans le champ
-  const I1 = P(Math.round((seg.intron1.from + seg.intron1.to) / 2), SPLICE1[0]);
-  const J2 = junction('intron2', SPLICE2[2]).lerp(lasso('intron2', SPLICE2[2]), 0.35);
-  // splicéosome (sous la jonction, en retrait) et lasso au centre du plan : visée entre la jonction et le splicéosome
-  const J1S = J1.clone().addScaledVector(SOS_OFF, 0.4);
-  const J2S = J2.clone().addScaledVector(SOS_OFF, 0.4);
-  // intron 2 entier avant l'épissage (son splicéosome au milieu)
-  const I2 = P(Math.round((seg.intron2.from + seg.intron2.to) / 2), SPLICE2[0]).addScaledVector(SOS_OFF, 0.4);
-  const C = P(rna.length - 1, S.cleavage + 1).lerp(P(signalIndex(rna), S.cleavage + 1), 0.35); // signal et site de clivage
-  // recul : site de clivage et trajet de la Pol II qui s'éloigne vers l'aval (+x du bout du gène)
-  // écran étroit : le signal et le site d'abord (la Pol II, plus bas, passe sous le panneau)
-  // Pol II à mi-chemin de son départ, avec l'ARN en aval qui se défait : site de clivage et Pol II dans le plan
-  const polMid = toW(sc.end.pol.group.position.clone().add(v3(1.2 + LEAVE_DIST * 0.5, 0, 0)).add(v3(...POL_TOP)));
-  // écran étroit (portrait) : pas la largeur pour l'ARNm et la Pol II à la fois ; la caméra suit la Pol II qui part
-  const polCut = toW(sc.end.pol.group.position.clone().add(v3(1.2 + LEAVE_DIST * 0.2, 0, 0)).add(v3(...POL_TOP)));
-  const CW = narrow ? polCut : C.clone().lerp(polMid, 0.45);
-  // queue poly(A) entière (jusqu'à son extrémité 3′) et signal
-  const T = P(rna.length + Math.round(POLYA_SHOWN * 0.8), S.mature).lerp(P(signalIndex(rna), S.mature), 0.2);
+  // chaque plan cadre l'enveloppe de ses sujets (points du monde, aux instants où ils comptent) dans la zone libre
+  // de l'image (ctx.camera.fitShot) : rien sous le panneau ni sous la barre de lecture, quel que soit le format
+  const dirW = v3(...toGeneFrame(DIR)).normalize();
+  const fogMax = fogSafeDist(ctx, 'nucleus', 200);
+  const fit = (at, pts, dist, distNarrow) => {
+    const k = ctx.camera.fitShot(pts, dirW, { minDist: narrow ? distNarrow : dist, maxDist: fogMax });
+    return { at, target: k.target, dir: k.dir, dist: k.dist };
+  };
+  // boule de rayon r autour d'un point (acteur massif : Pol II, splicéosome)
+  const ball = (p, r) => [p, ...[[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]].map((o) => p.clone().add(v3(...o)))];
+  // Pol II (centre de son corps) à l'instant x : elle s'écarte à la coupure, puis s'éloigne vers l'aval
+  const polAt = (x) => toW(v3(1.2 * smoothstep(CUT_AT, CUT_AT + 0.5, x) + LEAVE_DIST * smoothstep(LEAVE[0], LEAVE[1], x), 0, 0).add(v3(...POL_TOP)));
+  // un épissage : bornes GU et AG, point de branchement, lasso, jonction et splicéosome (sous la jonction, en retrait)
+  const splice = (id, times) => times.flatMap((x) => {
+    const g = seg[id], gu = P(g.from - 2, x), ag = P(g.to, x);
+    const sos = gu.clone().add(ag).multiplyScalar(0.5).add(SOS_OFF);
+    return [gu, ag, P(rna.branchPoint(id), x), lasso(id, x), ...ball(sos, 1.6)];
+  });
+  const site = (x) => P(rna.length - 1, x), signal = (x) => P(signalIndex(rna), x);
   // plan moyen sur la sortie de la Pol II et le début des lacets (la brume du noyau interdit un plan d'ensemble
   // de l'ARN étiré : 1 nt ≈ 0,2 unité, ≈ 110 unités de long), puis l'ARNm mature entier, en pelote lâche
   const exitView = toW(v3(2.2, 0.2, -1.6));
+  const exitPts = [...ball(polAt(0), 2.2), ...Array.from({ length: 10 }, (_, k) => toW(sc.end.path.point(1 + k, new THREE.Vector3())))];
   const looseView = toW(sc.looseC.clone()); // = premier plan du chapitre 3
   const cap5 = toW(sc.capPoint.clone());
   // écran étroit : visée plus bas, la coiffe et la Pol II d'où sort l'ARN tiennent au-dessus du panneau
@@ -193,25 +196,29 @@ function buildShots(ctx, sc) {
   const shots = [
     { at: S.cap, target: toGeneFrame([-0.8, narrow ? 2.0 : 2.5, -1.0]), dir: v3(...toGeneFrame([0.24, 0.45, 1])).normalize().toArray(), dist: narrow ? 13.3 : 9.3 }, // = fin du chapitre 1
     key(S.cap + 0.6, capT, [0.2, 0.42, 1], narrow ? 12.5 : 7.8),
-    // une clé marque le début d'un mouvement (≥ 2,2 s) : chaque plan part avant le texte de son étape
-    key(S.transcribe - 1.4, exitView, DIR, narrow ? 19 : 13.5),
-    // chaque mouvement (≥ 2,2 s) se termine avant le texte de son étape : un sujet net au début de chaque étape
-    key(S.intron1 - 2.4, I1, DIR, narrow ? 17 : 13),
-    key(SPLICE1[1], J1S, DIR, narrow ? 14 : 10),
-    key(SPLICE1[2], J1S, DIR, narrow ? 13.6 : 9.6),
-    // l'intron 2, directement (pas de plan de recul sans sujet)
-    // un seul plan : le splicéosome glisse vite du milieu de l'intron à la jonction (début du branchement) ;
-    // la visée entre les deux les garde dans le champ
-    key(S.intron2 - 2.2, I2.clone().lerp(J2S, 0.65), DIR, narrow ? 17 : 15.5),
-    // clivage : plan serré sur le signal et le site, puis recul sur la Pol II qui s'éloigne
-    key(S.cleavage - 2.2, C, DIR, narrow ? 14 : 12),
-    key(CUT_AT - 0.4, CW, DIR, narrow ? 17 : 26), // écran étroit : le guide recule déjà (≈ ×1,6)
-    key(S.polyA - 0.8, T, DIR, narrow ? 15 : 12.5),
-    // l'ARNm mature entier (coiffe et queue dans le champ) = premier plan du chapitre 3
-    key(S.mature, looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),
+    // une clé marque le début d'un mouvement (≥ 2,2 s) : chaque plan arrive avant le texte de son étape
+    // fin de la transcription : la Pol II et la sortie de l'ARN (point net fixe sur ce chemin)
+    fit(S.transcribe - 1.4, exitPts, 13.5, 19),
+    // intron 1 entier, ses bornes et son splicéosome, avant l'épissage
+    fit(S.intron1 - 2.4, splice('intron1', [SPLICE1[0], SPLICE1[1]]), 10, 14),
+    // épissage de l'intron 1 jusqu'au départ du lasso : la jonction reste cadrée jusqu'au début de l'étape suivante
+    fit(SPLICE1[1], splice('intron1', [SPLICE1[1], SPLICE1[2], SPLICE1[3], SPLICE1[4]]), 9.6, 13.6),
+    // l'intron 2, directement (pas de plan de recul sans sujet) : le mouvement part au changement d'étape
+    // (l'intron 2 étendu, au début de l'approche, ne tient qu'en plan large, où le brouillard éteint le splicéosome :
+    // le plan suit le splicéosome et la jonction, du branchement au départ du lasso)
+    fit(S.intron2, splice('intron2', [SPLICE2[1], SPLICE2[2], SPLICE2[3]]), 12, 15),
+    // clivage : le signal, le site et la Pol II d'où l'ARN se détache ; puis recul sur la Pol II qui s'éloigne
+    fit(S.cleavage - 2.2, [site(S.cleavage + 1), signal(S.cleavage + 1), ...ball(polAt(S.cleavage + 1), 2)], 12, 14),
+    fit(CUT_AT - 0.4, narrow ? [site(CUT_AT + 1), ...ball(polAt(CUT_AT + 2), 2)] : [site(CUT_AT + 1), signal(CUT_AT + 1), ...ball(polAt(LEAVE[0] + 1.5), 2)], 14, 17),
+    // queue poly(A) entière (jusqu'à son extrémité 3′) et signal : plan serré dès le début de l'étape
+    // (l'extrémité 3′ reste en place : le site de clivage recule à mesure que la queue s'allonge ; écran étroit :
+    // la queue seule, du site au début de l'étape à sa position finale)
+    fit(S.polyA - 2.4, [site(S.polyA), site(S.mature), ...(narrow ? [] : [P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature)])], 11, 14),
+    // l'ARNm mature entier (coiffe et queue dans le champ) = premier plan du chapitre 3 ; arrivé au début de l'étape
+    key(S.mature - 2.2, looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),
   ];
   // plan fixe de chaque étape (mouvement réduit)
-  const reduced = [1, 2, 4, 6, 7, 9, 10];
+  const reduced = [1, 2, 4, 5, 6, 8, 9];
   const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { shots, views, reduced, centers: { c0: exitView, c1: looseView } };
 }
@@ -266,7 +273,7 @@ export default {
     const decor = pre?.decor ?? buildDecor(ctx, views, centers);
     pre = null;
     group.add(decor.group);
-    b = { group, holder, cx, sc, decor, shots, views, reduced, centers, mature: false, seg: Object.fromEntries(sc.model.segments.map((g) => [g.id, g])) };
+    b = { group, holder, cx, sc, decor, shots, views, reduced, centers, fixed: [], mature: false, seg: Object.fromEntries(sc.model.segments.map((g) => [g.id, g])) };
   },
 
   /** Construit à l'avance, une étape par image : splicéosome (par tranches), complexe, bout du gène, ARN, décor. */
@@ -283,85 +290,31 @@ export default {
 
   relayout(ctx) {
     if (!b) return;
-    Object.assign(b, buildShots(ctx, b.sc));
+    Object.assign(b, buildShots(ctx, b.sc), { fixed: [] });
   },
+
+  /** Mouvement réduit : coupes internes des étapes (secondes du chapitre), fondues par l'application. */
+  reducedCuts() { return b ? cutsOf(b.fixed) : []; },
+  /** Débogage : plans fixes calculés ({ from, fits, dist } par étape). */
+  reducedShots() { return b ? b.fixed.map((l) => l?.map((p) => ({ from: p.from, fits: p.shot.fits, dist: +p.shot.dist.toFixed(1) }))) : []; },
 
   update(t, frame, ctx) {
     if (!b) return;
     const s = t * DURATION;
-    const motion = ctx.motion;
-    const st = processingState(s);
-    const { cx, sc } = b;
-    const time = frame.seconds;
-    geneDrift(b.holder, frame.time, motion);
-    // sortant du raccord : le chapitre 3 redessine à l'identique le gène et l'ARNm (raccord exact) ; deux copies
-    // superposées de ces objets translucides donneraient une image qui dépend de l'ordre de création (tri)
-    b.holder.visible = !frame.outgoing;
-    b.mature = s >= S.mature; // « ARNm » seulement une fois la queue poly(A) complète (TAIL[1] < S.mature)
-    b.cut = st.cut;
-
-    // avant l'accéléré : le complexe du chapitre 1, coiffe posée ; ensuite : le bout du gène. Pol II identiques et
-    // transcrit identique (mêmes 48 premiers nt, même chemin) : l'échange ne se voit pas ; l'ADN change de bases
-    // (connues → N) une fois la caméra reculée. Aucun fondu d'opacité : visibilité de groupes et tailles seulement.
-    const { end, rna, down } = sc;
-    cx.group.visible = !st.swapped || s < DNA_SWAP;
-    cx.update({ time, motion, ...cxState(st.cap), clamp: 1, polOffset: [0, 0, 0], polVisible: !st.swapped });
-    cx.rna.group.visible = !st.swapped;
-    end.update({ time, motion, bubbleOpen: 1 - smoothstep(LEAVE[0], LEAVE[1], s) });
-    end.dna.group.visible = s >= DNA_SWAP;
-    rna.group.visible = st.swapped;
-    // la Pol II s'éloigne vers l'aval (+x) après la coupure, avec l'ARN en aval, puis sort du champ
-    end.pol.group.visible = down.group.visible = st.swapped && st.leave < 1;
-    // à la coupure, les deux bouts s'écartent nettement (la Pol II continue de transcrire), puis elle s'éloigne
-    end.pol.group.position.set(1.2 * smoothstep(CUT_AT, CUT_AT + 0.5, s) + LEAVE_DIST * st.leave, 0, 0);
-
-    const ms = mainState(st, sc, time, motion);
-    const ds = downState(st, time, motion);
-    // mis à jour même invisibles : l'état ne dépend que de l'instant (déterminisme d'un saut)
-    rna.update(ms);
-    down.update(ds);
-    b.ms = ms; b.ds = ds;
-    // liaison 3′-5′ entre le pré-ARNm et l'ARN en aval, rompue à la coupure
-    sc.bridgeHolder.visible = st.swapped && ds.visible >= 1 && !st.cut;
-    down.group.visible = down.group.visible && st.degrade < 1;
-    // posée même invisible : son état ne dépend que de l'instant
-    {
-      rna.nucleotidePosition(rna.length - 1, ms, _a);
-      down.nucleotidePosition(0, ds, _b);
-      const r = 0.09;
-      _c.subVectors(_b, _a);
-      const len = _c.length();
-      sc.bridge.position.addVectors(_a, _b).multiplyScalar(0.5);
-      sc.bridge.quaternion.setFromUnitVectors(_y, _c.multiplyScalar(1 / Math.max(len, 1e-6)));
-      sc.bridge.scale.set(r, len, r);
-    }
-
-    // splicéosomes : posés sur la jonction de leur intron, derrière l'ARN (vu de la caméra)
-    sc.sos.forEach((f, i) => {
-      const kk = i === 0 ? st.sos1 : st.sos2;
-      f.group.visible = kk > 0;
-      // jamais 0 : le maillage reste « visible » (c'est le groupe qui le cache) ; l'application règle seule ce
-      // drapeau pendant les fondus de raccord
-      const mv = f.mesh.visible; // drapeau du maillage : réservé aux fondus de raccord de l'application
-      f.update({ time, motion, visible: Math.max(kk, 1e-3) });
-      f.mesh.visible = mv;
-      const g = b.seg[i === 0 ? 'intron1' : 'intron2'];
-      rna.nucleotidePosition(g.from - 2, ms, _a);
-      rna.nucleotidePosition(g.to, ms, _b);
-      f.group.position.addVectors(_a, _b).multiplyScalar(0.5).add(_d.copy(SOS_OFF).applyQuaternion(INV_G));
-      f.group.quaternion.copy(INV_G);
-    });
-
-    b.decor.update(time, motion);
-    b.holder.updateMatrixWorld(true);
-
-    // caméra : piste de plans ; en mouvement réduit, le plan fixe de l'étape
+    // caméra : piste de plans ; en mouvement réduit, le plan fixe de l'étape (cadre le sujet sur toute l'étape)
     if (ctx.reducedMotion) {
-      const kb = b.shots[b.reduced[Math.max(0, BEATS.filter((x) => s >= x).length - 1)]];
-      ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target);
+      const i = Math.max(0, BEATS.filter((x) => s >= x).length - 1);
+      b.fixed[i] ??= fitBeatShots(ctx, {
+        owners: [b.group], s0: BEATS[i] + 0.1, s1: (BEATS[i + 1] ?? DURATION) - 0.1, key: b.shots[b.reduced[i]], maxDist: fogSafeDist(ctx, 'nucleus', 200),
+        pose: (x) => { const r = pose(x, frame, ctx); return focusPoint(x, r.st, r.ms, ctx, new THREE.Vector3()); },
+      });
+    }
+    const { st, ms } = pose(s, frame, ctx);
+    if (ctx.reducedMotion) {
+      const kb = shotAt(b.fixed[Math.max(0, BEATS.filter((x) => s >= x).length - 1)], s);
+      ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target, kb.fov);
     } else ctx.camera.follow(b.shots, s);
-
-    focus(s, st, ms, ctx);
+    ctx.camera.setFocus(focusPoint(s, st, ms, ctx, _f));
     labels(s, st, ms, ctx);
   },
 
@@ -379,8 +332,78 @@ export default {
   },
 };
 
+/** Pose la scène à l'instant s (fonction pure de s) ; renvoie l'état et celui de l'ARN principal. */
+function pose(s, frame, ctx) {
+  const motion = ctx.motion;
+  const st = processingState(s);
+  const { cx, sc } = b;
+  const time = frame.seconds;
+  geneDrift(b.holder, frame.time, motion);
+  // sortant du raccord : le chapitre 3 redessine à l'identique le gène et l'ARNm (raccord exact) ; deux copies
+  // superposées de ces objets translucides donneraient une image qui dépend de l'ordre de création (tri)
+  b.holder.visible = !frame.outgoing;
+  b.mature = s >= S.mature; // « ARNm » seulement une fois la queue poly(A) complète (TAIL[1] < S.mature)
+  b.cut = st.cut;
+
+  // avant l'accéléré : le complexe du chapitre 1, coiffe posée ; ensuite : le bout du gène. Pol II identiques et
+  // transcrit identique (mêmes 48 premiers nt, même chemin) : l'échange ne se voit pas ; l'ADN change de bases
+  // (connues → N) une fois la caméra reculée. Aucun fondu d'opacité : visibilité de groupes et tailles seulement.
+  const { end, rna, down } = sc;
+  cx.group.visible = !st.swapped || s < DNA_SWAP;
+  cx.update({ time, motion, ...cxState(st.cap), clamp: 1, polOffset: [0, 0, 0], polVisible: !st.swapped });
+  cx.rna.group.visible = !st.swapped;
+  end.update({ time, motion, bubbleOpen: 1 - smoothstep(LEAVE[0], LEAVE[1], s) });
+  end.dna.group.visible = s >= DNA_SWAP;
+  rna.group.visible = st.swapped;
+  // la Pol II s'éloigne vers l'aval (+x) après la coupure, avec l'ARN en aval, puis sort du champ
+  end.pol.group.visible = down.group.visible = st.swapped && st.leave < 1;
+  // à la coupure, les deux bouts s'écartent nettement (la Pol II continue de transcrire), puis elle s'éloigne
+  end.pol.group.position.set(1.2 * smoothstep(CUT_AT, CUT_AT + 0.5, s) + LEAVE_DIST * st.leave, 0, 0);
+
+  const ms = mainState(st, sc, time, motion);
+  const ds = downState(st, time, motion);
+  // mis à jour même invisibles : l'état ne dépend que de l'instant (déterminisme d'un saut)
+  rna.update(ms);
+  down.update(ds);
+  b.ms = ms; b.ds = ds;
+  // liaison 3′-5′ entre le pré-ARNm et l'ARN en aval, rompue à la coupure
+  sc.bridgeHolder.visible = st.swapped && ds.visible >= 1 && !st.cut;
+  down.group.visible = down.group.visible && st.degrade < 1;
+  // posée même invisible : son état ne dépend que de l'instant
+  {
+    rna.nucleotidePosition(rna.length - 1, ms, _a);
+    down.nucleotidePosition(0, ds, _b);
+    const r = 0.09;
+    _c.subVectors(_b, _a);
+    const len = _c.length();
+    sc.bridge.position.addVectors(_a, _b).multiplyScalar(0.5);
+    sc.bridge.quaternion.setFromUnitVectors(_y, _c.multiplyScalar(1 / Math.max(len, 1e-6)));
+    sc.bridge.scale.set(r, len, r);
+  }
+
+  // splicéosomes : posés sur la jonction de leur intron, derrière l'ARN (vu de la caméra)
+  sc.sos.forEach((f, i) => {
+    const kk = i === 0 ? st.sos1 : st.sos2;
+    f.group.visible = kk > 0;
+    // jamais 0 : le maillage reste « visible » (c'est le groupe qui le cache) ; l'application règle seule ce
+    // drapeau pendant les fondus de raccord
+    const mv = f.mesh.visible; // drapeau du maillage : réservé aux fondus de raccord de l'application
+    f.update({ time, motion, visible: Math.max(kk, 1e-3) });
+    f.mesh.visible = mv;
+    const g = b.seg[i === 0 ? 'intron1' : 'intron2'];
+    rna.nucleotidePosition(g.from - 2, ms, _a);
+    rna.nucleotidePosition(g.to, ms, _b);
+    f.group.position.addVectors(_a, _b).multiplyScalar(0.5).add(_d.copy(SOS_OFF).applyQuaternion(INV_G));
+    f.group.quaternion.copy(INV_G);
+  });
+
+  b.decor.update(time, motion);
+  b.holder.updateMatrixWorld(true);
+  return { st, ms };
+}
+
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
-const _y = new THREE.Vector3(0, 1, 0);
+const _y = new THREE.Vector3(0, 1, 0), _f = new THREE.Vector3();
 const PRE_PTS_N = 19, PRE_POOL = Array.from({ length: PRE_PTS_N }, () => new THREE.Vector3()), PRE_PTS = [];
 const MID_PTS = Array.from({ length: 10 }, () => new THREE.Vector3());
 const INTRON_PTS = Array.from({ length: 8 }, () => new THREE.Vector3());
@@ -396,28 +419,52 @@ function chipKey(key) {
 const INV_G = GENE_FRAME.clone().invert();
 const POL_TOP = [-0.6, -0.5, 0.9]; // point dans le corps de la Pol II (repère de la Pol II) : le rayon touche sa surface
 const SOS_OFF = new THREE.Vector3(0, -0.5, -2.0); // repère du monde : sous la jonction, en retrait
+const EXIT_FOCUS_U = 6; // point net de la fin de la transcription : à 6 unités de la Pol II sur le chemin de sortie
 // point du repère du bout du gène → scène
 const W = (v) => b.sc.end.body.localToWorld(v);
 
 // mise au point : 5′ (coiffe), puis l'ARN entier, la jonction de l'intron étudié, le site de clivage, l'ARN entier
-function focus(s, st, ms, ctx) {
+function focusPoint(s, st, ms, ctx, out) {
   const { rna } = b.sc;
   const seg = b.seg;
   const q = b.cx.parts(cxState(st.cap));
   b.holder.localToWorld(b.cx.rnaBase(0, _c, q));
-  const mid = Math.round(rna.length * 0.45);
-  if (s > GROW[0] - 0.5) _c.lerp(W(rna.nucleotidePosition(mid, ms, _d)), smoothstep(GROW[0], GROW[1] + 0.5, s));
-  // net dès le début de chaque étape (la mise au point arrive avec la caméra)
-  _c.lerp(W(rna.nucleotidePosition(seg.intron1.from - 2, ms, _d)), fade(s, S.intron1 - 1.6, S.intron2 - 0.6, 1));
-  _c.lerp(W(rna.nucleotidePosition(seg.intron2.from - 2, ms, _d)), fade(s, S.intron2 - 1.8, S.cleavage - 0.4, 1));
-  _c.lerp(W(rna.nucleotidePosition(rna.length - 1, ms, _d)), fade(s, S.cleavage - 1.6, S.mature + 1.5, 1));
+  // la mise au point glisse avec la caméra, sur la même rampe (démarrée 0,2 s avant elle) : le point net reste
+  // dans l'image pendant tout le mouvement, et un sujet net à tout instant (le sujet suivant est hors champ au départ)
+  const up = (a) => smoothstep(a, a + 2.2, s); // rampe d'un mouvement de caméra (CAMERA_MIN_MOVE)
+  // fin de la transcription : un point fixe du chemin de sortie (l'ARN y défile, net), pas un nucléotide qui file
+  _c.lerp(W(b.sc.end.path.point(EXIT_FOCUS_U, _d)), up(S.transcribe - 1.6));
+  // épissage : à mi-profondeur entre la jonction et son splicéosome (en retrait de 2 unités) : les deux nets
+  _c.lerp(spliceFocus(0, ms, _d), up(S.intron1 - 2.6));
+  // (intron 2 : la jonction n'entre dans le plan qu'au branchement ; jusque-là, le point net reste à la cible de la
+  // caméra, voir plus bas)
+  const j2 = smoothstep(SPLICE2[1] - 0.2, SPLICE2[1] + 0.5, s);
+  _c.lerp(spliceFocus(1, ms, _d), up(S.intron2 - 0.2));
+  _c.lerp(W(rna.nucleotidePosition(rna.length - 1, ms, _d)), up(S.cleavage - 2.4));
   // après la coupure, la Pol II qui part (et son ARN qui se dégrade) : nette sur écran étroit, où la caméra la suit ;
-  // à mi-chemin avec l'extrémité 3′ sinon
+  // à mi-chemin avec l'extrémité 3′ sinon ; rendue à l'extrémité 3′ avec le plan serré de la queue poly(A)
   const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
   b.sc.end.pol.group.getWorldPosition(_d);
-  _c.lerp(_d, (narrow ? 1 : 0.5) * fade(s, CUT_AT + 0.6, S.polyA - 0.6, 1));
-  _c.lerp(W(_d.copy(b.sc.looseC)), smoothstep(GATHER[0], GATHER[1], s));
-  ctx.camera.setFocus(_c);
+  _c.lerp(_d, (narrow ? 1 : 0.5) * up(CUT_AT - 0.6) * (1 - up(S.polyA - 2.6)));
+  // (dès le mouvement vers le plan de l'ARNm entier, qui commence 2,2 s avant l'étape : l'extrémité 3′ en sort)
+  _c.lerp(W(_d.copy(b.sc.looseC)), smoothstep(S.mature - 2.4, GATHER[1], s));
+  // au milieu d'un mouvement vers un sujet hors champ (épissages, clivage), le point net passe par la cible de la
+  // caméra (au centre du cadre, dans le plan de l'ARN) : il ne sort jamais de l'image
+  if (!ctx.reducedMotion) {
+    // (intron 2 : tenu à la cible de l'arrivée du mouvement jusqu'au branchement, voir j2)
+    const u2 = up(S.intron2 - 0.2);
+    let w = (u2 < 0.5 ? 4 * u2 * (1 - u2) : 1) * (1 - j2);
+    for (const a of [S.intron1 - 2.6, S.cleavage - 2.4]) { const u = up(a); w = Math.max(w, 4 * u * (1 - u)); }
+    if (w > 0) _c.lerp(_d.fromArray(trackPose(b.shots, s).target), w);
+  }
+  return out.copy(_c);
+}
+
+/** Point net d'un épissage (0 : intron 1, 1 : intron 2) : entre la jonction (fin de l'exon amont) et le splicéosome. */
+function spliceFocus(i, ms, out) {
+  const g = b.seg[i === 0 ? 'intron1' : 'intron2'];
+  W(b.sc.rna.nucleotidePosition(g.from - 2, ms, out));
+  return out.addScaledVector(SOS_OFF, 0.5);
 }
 
 // ── Étiquettes ────────────────────────────────────────────────────────────────────────────────────
@@ -450,10 +497,11 @@ function labels(s, st, ms, ctx) {
   const kAll = fade(s, S.transcribe + 1.2, S.intron1 - 2.2);
   if (kAll > 0) {
     // nucléotide à 16 unités de la Pol II le long de la sortie (ancre fixe à l'écran pendant que l'ARN défile)
-    // points fixes du chemin de l'ARN (1 à 19 unités de la Pol II) : l'étiquette se pose sur celui qui est dans le
+    // points fixes du chemin de l'ARN (3 à 21 unités de la Pol II) : l'étiquette se pose sur celui qui est dans le
     // champ ; près de la Pol II, c'est l'ARN en aval du site poly(A), qui fait encore partie du transcrit primaire
     PRE_PTS.length = 0;
-    for (let k = 0; k < PRE_PTS_N; k++) PRE_PTS.push(W(b.sc.end.path.point(1 + k, PRE_POOL[k])));
+    // (à partir de 3 unités : plus près, le chemin est encore dans la Pol II)
+    for (let k = 0; k < PRE_PTS_N; k++) PRE_PTS.push(W(b.sc.end.path.point(3 + k, PRE_POOL[k])));
     ov.labelAmong(PRE_PTS, tr('data.molecule.preMrna'), { alpha: kAll, dx: 40, dy: 50, prefer: [0.45, 0.25], expect: ON_RNA });
     L(b.sc.end.pol.group.localToWorld(_b.set(POL_TOP[0], POL_TOP[1], POL_TOP[2])), tr('molecules.items.rnaPolII.name'), { alpha: kAll, dx: -50, dy: -40, expect: 'rnaPolII' });
   }
@@ -463,12 +511,13 @@ function labels(s, st, ms, ctx) {
 
   // clivage : signal AAUAAA (6 nt, mis en valeur), site de clivage ; puis extrémité 3′ et queue poly(A)
   const off = signalIndex(rna);
-  const kSig = fade(s, S.cleavage + 0.6, CUT_AT + 1.6);
+  // (le signal cède sa place à la Pol II peu après la coupure : jamais plus de 3 étiquettes)
+  const kSig = fade(s, S.cleavage + 0.6, CUT_AT + 0.9);
   if (kSig > 0) L(R(off + 2.5, _a), MRNA.polyASignal.motif, { kind: 'tag', alpha: kSig, dx: -10, dy: 44, expect: ON_RNA });
   const kSite = fade(s, S.cleavage + 0.6, CUT_AT + 1.6);
   if (kSite > 0) L(R(rna.length - 1, _b), tr('chapters.processing.labels.cleavageSite'), { alpha: kSite, dx: 50, dy: -46, expect: ON_RNA });
-  // Pol II : nommée dès le signal (elle est dans le plan), jusqu'à sa sortie du champ
-  const kDown = fade(s, CUT_AT + 1.3, LEAVE[1] - 0.1);
+  // Pol II : nommée dès la coupure (≈ 2 s lisibles), retirée pendant le mouvement vers le plan serré de la queue
+  const kDown = fade(s, CUT_AT + 0.3, S.polyA - 1.4);
   if (kDown > 0) L(b.sc.end.pol.group.localToWorld(_c.set(POL_TOP[0], POL_TOP[1], POL_TOP[2])), tr('molecules.items.rnaPolII.name'), { alpha: kDown, dx: 60, dy: -50, expect: 'rnaPolII' });
   // queue poly(A) : étiquette sur son extrémité 3′ (le dernier A ajouté), jusqu'à la fin
   const kTail = fade(s, TAIL[0] + 0.8, DURATION + 1);
@@ -486,7 +535,9 @@ function labels(s, st, ms, ctx) {
 
   // facteurs de temps
   if (s >= GROW[0] - 0.4 && s < S.intron1 - 0.2) ov.note(tr('ui.chapter.ellipsis'));
-  else if (s >= S.intron1 && s < S.mature + 3) ov.note(tr('ui.chapter.accelerated'));
+  // épissage : durée réelle d'une excision d'intron (fait splicingTime)
+  else if (s >= S.intron1 && s < S.cleavage) ov.note(tr('ui.chapter.acceleratedSplicing', { min: ctx.formatNumber(SPLICE_TIME[0]), max: ctx.formatNumber(SPLICE_TIME[1]) }));
+  else if (s >= S.cleavage && s < S.mature + 3) ov.note(tr('ui.chapter.accelerated'));
   ov.scale(1 / SCENE_UNITS_PER_NM);
 }
 
@@ -501,7 +552,8 @@ function splicingLabels(s, st, ms, ctx, id, K, kSos, leftKey, rightKey, detail) 
   const lo = K[0] - (detail ? 2 : 1.5);
   if (detail) {
     // reconnaissance des bornes (texte de l'étape) : GU au début, AG à la fin, l'intron nommé
-    const kEnds = fade(s, S.intron1 + 0.4, K[1]);
+    // (jusqu'à l'arrivée du point de branchement : jamais plus de 3 étiquettes)
+    const kEnds = fade(s, S.intron1 + 0.4, K[1] - 0.9);
     if (kEnds > 0) {
       // GU et AG : chacune du côté opposé à l'autre (les deux bornes se rapprochent quand l'intron se replie)
       R(g.from - 0.5, _a); R(g.to - 1.5, _b);
@@ -509,8 +561,8 @@ function splicingLabels(s, st, ms, ctx, id, K, kSos, leftKey, rightKey, detail) 
       ov.label(_b, gene.acceptorRna.slice(-2), { kind: 'tag', alpha: kEnds, dx: 24, dy: -36, away: _a, expect: ON_RNA });
       ov.label(R(Math.round((g.from + rna.branchPoint(id)) / 2), _c), tr(gene.key), { alpha: kEnds, dx: 40, dy: -50, expect: ON_RNA });
     }
-    // jusqu'à la liaison 2′–5′ (ensuite, l'extrémité 5′ de l'intron se pose sur le A et le masque)
-    const kBr = fade(s, K[1] - 0.1, K[2] + 0.4);
+    // jusqu'à l'approche de la liaison 2′–5′ (ensuite, l'extrémité 5′ de l'intron se pose sur le A et le masque)
+    const kBr = fade(s, K[1] - 0.9, K[2] - 0.4);
     if (kBr > 0) ov.label(beadTip(rna, rna.branchPoint(id), ms, _a), tr('molecules.items.branchPoint.name'), { alpha: kBr, dx: 46, dy: 46, expect: 'key:molecules.items.branchPoint|baseA' });
   } else {
     const kI = fade(s, lo, K[1] + 0.3); // puis « Lasso », au même endroit
