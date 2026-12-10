@@ -27,6 +27,7 @@ export default {
       timeSkip: 'Quelques heures plus tard',
       ellipsis: 'Très accéléré : la fin de la transcription',
       accelerated: 'Accéléré',
+      acceleratedEnd: 'Accéléré : coupure et queue poly(A) condensées',
       acceleratedSplicing: 'Accéléré : en réalité {min} à {max} s par intron',
       acceleratedTravel: 'Accéléré : en réalité {min} à {max} min',
       slowedBy: 'Ralenti : ×{x}',

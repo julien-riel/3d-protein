@@ -179,7 +179,10 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   }
 
   // choisit le point d'ancrage d'une étiquette « parmi » (écrit it.p) ; faux si aucun ne convient
-  function pickAmong(it, camera, zones) {
+  function pickAmong(it, camera, zones, W, H) {
+    // candidats hors de la bande de fondu des bords (32 px) : un autre point de la molécule plutôt qu'une étiquette
+    // qui s'efface
+    const mx = 1 - (2 * (EDGE_PX + EDGE_FADE)) / W, my = 1 - (2 * (EDGE_PX + EDGE_FADE)) / H;
     let best = Infinity;
     for (const q of it.among) {
       _w.copy(q).multiplyScalar(it.amScale);
@@ -187,12 +190,14 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       const depth = _v.copy(_w).sub(camera.position).dot(_fwd);
       if (depth <= 0.3 || depth > it.maxDepth) continue;
       _v.copy(_w).project(camera);
-      if (Math.abs(_v.x) > 0.85 || Math.abs(_v.y) > 0.8 || inZones(_v.x, _v.y, zones)) continue;
+      if (Math.abs(_v.x) > Math.min(0.85, mx) || Math.abs(_v.y) > Math.min(0.8, my) || inZones(_v.x, _v.y, zones)) continue;
       const e = (_v.x - it.prefer[0]) ** 2 + (_v.y - it.prefer[1]) ** 2;
       if (e < best) { best = e; it.p.copy(_w); }
     }
     return best < Infinity;
   }
+  const EDGE_PX = 24; // distance minimale (px) d'une ancre au bord de l'image
+  const EDGE_FADE = 8; // largeur (px) du fondu, au-delà de EDGE_PX
   const inZones = (x, y, zones) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
   // pastille (centre x, y ; demi-tailles hw, hh, marge de 4 px comprise) à moins de 8 px d'une zone (NDC → px)
   const ZONE_GAP = 4;
@@ -243,15 +248,19 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     placed.length = 0;
     for (let i = 0; i < count; i++) {
       const it = items[i];
-      if (it.among && !pickAmong(it, camera, zones)) continue;
+      if (it.among && !pickAmong(it, camera, zones, W, H)) continue;
       if (_v.copy(it.p).sub(camera.position).dot(_fwd) <= 0.05) continue; // derrière la caméra
       _v.copy(it.p).project(camera);
       if (Math.abs(_v.x) > 1.02 || Math.abs(_v.y) > 1.02) continue;
       const ax = (_v.x + 1) / 2 * W, ay = (1 - _v.y) / 2 * H;
+      // ancre au bord de l'image : retirée à moins de 24 px d'un bord, en fondu de 32 à 24 px (l'objet sort du champ)
+      const edge = Math.min(ax, W - ax, ay, H - ay);
+      if (edge < EDGE_PX) continue;
+      const alpha = it.alpha * Math.min(1, (edge - EDGE_PX) / EDGE_FADE);
       // même étiquette au même point (raccord sans voile : sortant qui s'efface, entrant) : une seule, la plus opaque
       const twin = placed.find((q) => q.text === it.text && Math.abs(q.ax - ax) < 6 && Math.abs(q.ay - ay) < 6);
       if (twin) {
-        if (it.alpha > twin.alpha) { twin.alpha = it.alpha; twin.el.style.opacity = it.alpha.toFixed(3); if (twin.ln) twin.ln.style.opacity = it.alpha.toFixed(3); }
+        if (alpha > twin.alpha) { twin.alpha = alpha; twin.el.style.opacity = alpha.toFixed(3); if (twin.ln) twin.ln.style.opacity = alpha.toFixed(3); }
         continue;
       }
       let x = ax + it.dx, y = ay + it.dy;
@@ -305,20 +314,20 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         if (!ok) { el.hidden = true; used--; continue; }
       }
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-      el.style.opacity = it.alpha.toFixed(3);
+      el.style.opacity = alpha.toFixed(3);
       // point d'ancrage (px) et rôle attendu sous ce point : lus par l'outil de vérification des étiquettes
       el.dataset.ax = ax.toFixed(1); el.dataset.ay = ay.toFixed(1);
       el.dataset.leader = it.dx || it.dy ? '1' : '';
       if (it.expect) el.dataset.expect = it.expect; else delete el.dataset.expect;
       if (it.kind === 'base') { el.style.color = it.color ?? ''; el.style.borderColor = ''; } else { el.style.color = ''; el.style.borderColor = it.color ?? ''; }
-      const rec = { text: it.text, ax, ay, alpha: it.alpha, el, ln: null, x, y, hw, hh };
+      const rec = { text: it.text, ax, ay, alpha, el, ln: null, x, y, hw, hh };
       placed.push(rec);
       if (it.dx || it.dy) {
         const ln = rec.ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));
         usedLines++;
         ln.setAttribute('x1', ax.toFixed(1)); ln.setAttribute('y1', ay.toFixed(1));
         ln.setAttribute('x2', x.toFixed(1)); ln.setAttribute('y2', y.toFixed(1));
-        ln.style.opacity = it.alpha.toFixed(3);
+        ln.style.opacity = alpha.toFixed(3);
         ln.style.display = '';
       }
     }

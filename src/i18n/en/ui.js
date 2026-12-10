@@ -27,6 +27,7 @@ export default {
       timeSkip: 'A few hours later',
       ellipsis: 'Greatly sped up: the end of transcription',
       accelerated: 'Sped up',
+      acceleratedEnd: 'Sped up: cleavage and poly(A) tail condensed',
       acceleratedSplicing: 'Sped up: {min} to {max} s per intron in reality',
       acceleratedTravel: 'Sped up: {min} to {max} min in reality',
       slowedBy: 'Slowed down: ×{x}',

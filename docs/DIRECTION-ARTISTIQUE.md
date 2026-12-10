@@ -129,7 +129,10 @@ style (`aaHydrophobic`, `aaPolar`).
 ### 2.6 Membranes et compartiments
 
 Les membranes sont des voiles translucides (bicouche suggérée par deux liserés parallèles). On les
-identifie par leur forme et leur position, pas par une teinte vive. Opacité de 0,12 à 0,3, liseré plus
+identifie par leur forme et leur position, pas par une teinte vive. Vue en coupe (pore nucléaire, chapitre 4) :
+la tranche de chaque membrane est un tube plein de la teinte de l'enveloppe (coque, pas voile : un tube
+presque transparent se lit comme un sillon sombre), et les deux tranches se rejoignent autour du canal par le
+demi-tour de la membrane du pore (revue C2 passe 5). Opacité de 0,12 à 0,3, liseré plus
 clair (0,13 dans le site : au-delà, un grand voile grise le fond du lieu ; bords de calotte fondus).
 
 | Rôle | Hex (teinte de la membrane) |
@@ -163,7 +166,7 @@ Toute nouvelle couleur doit repasser ce test.
 | U / SRP ; ARNm / SRP ; 60S / SRP | Traduction | Forme unique du SRP (bâtonnet coudé), étiquette à son arrivée |
 | U / peptide C ; 60S / peptide C | Traduction | Le peptide C est montré coloré surtout dans le RE et le Golgi ; pendant la traduction, il porte une étiquette |
 | ARNt / peptide signal | Traduction | Forme en L contre chapelet ; le peptide signal porte une étiquette quand il émerge |
-| NXF1–NXT1 / ARNm (mRNP) | Export | Mesuré à l'écran en deutéranopie (revues C2) : la mRNP repliée, ivoire voilé, et NXF1 vert tendre se confondaient. NXF1 assombri (`#277A55`, clarté 0,52 contre 0,90 pour l'ARNm et 0,67 pour les grains) : il se lit plus sombre que la pelote dans toutes les visions. NXF1–NXT1 est agrandi (×1,4, ≈ 13 nm) : haltère à deux lobes nettement plus grosse que les grains de la mRNP, posée en saillie sur la pelote, nommée à la fixation et au départ, l'étiquette sur le lobe qui dépasse |
+| NXF1–NXT1 / ARNm (mRNP) | Export | Mesuré à l'écran en deutéranopie (revues C2) : la mRNP repliée, ivoire voilé, et NXF1 vert tendre se confondaient. NXF1 assombri (`#277A55`, clarté 0,52 contre 0,90 pour l'ARNm et 0,67 pour les grains) : il se lit plus sombre que la pelote dans toutes les visions. NXF1–NXT1 est agrandi (×1,4, ≈ 13 nm) : haltère à deux lobes (RRM–LRR ; NTF2–NXT1, reliés par un col étroit, l'UBA en petit bouton : pas de chapelet de lobes égaux, revue C2 passe 5) nettement plus grosse que les grains de la mRNP, posée en saillie sur la pelote, nommée à la fixation et au départ, l'étiquette sur le lobe qui dépasse |
 | Coiffe / ARN pol II ; coiffe / brin codant | Maturation de l'ARN, export | Paires relevées en décembre (groupes « Maturation de l'ARN » et « Export » ajoutés à `palette_check.py`) : la coiffe est une perle en tête du fil d'ARN, nommée « Coiffe 5′ » ; la Pol II est une masse de plusieurs unités ; le brin codant est un ruban dans la double hélice |
 | U / pore nucléaire ; enveloppe / brin matrice ; protéines de la mRNP / enveloppe | Export | Échelle et lieu : une perle de 0,1 ou un grain sur la pelote contre l'anneau du pore et la membrane, qui n'entrent dans le champ qu'au pore, loin du gène |
 | ARN en aval dégradé (`rnaDegraded`) / brin codant ; / intron ; / C (tritanopie) | Maturation (coupure) | Fil fin sans bases colorées, rattaché à la Pol II et qui se défait ; les introns sont déjà partis ; le brin codant est un ruban dans la double hélice |
@@ -188,7 +191,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | PC1/3 et PC2 (`pc13`) | `#736DC3` | imposée | |
 | Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |
 | Splicéosome (`spliceosome`) | `#BD4334` | choisie | Brique ; seule masse chaude du noyau |
-| NXF1 (`nxf1`) | `#277A55` | choisie | Vert sapin (OKLCH L 0,52, C 0,10, teinte 160°) ; n'apparaît qu'au pore. Historique : `#BD4049` (rouge brique) trop proche du splicéosome `#BD4334` (0,024–0,032, revue C2 passe 3) ; puis `#90C986` (vert tendre, L 0,78) qui, à l'écran en deutéranopie, prenait le même crème que le fil d'ARNm (revue C2 passe 4). Assombri : écart de clarté net avec l'ARNm (−0,38 en deutéranopie) et les grains de la mRNP (−0,15) ; distance minimale aux rôles de l'export 0,091 (G, protanopie), 0,18 en vision normale (grains) |
+| NXF1 (`nxf1`) | `#277A55` | choisie | Vert sapin (OKLCH L 0,52, C 0,10, teinte 160°) ; n'apparaît qu'au pore. Historique : `#BD4049` (rouge brique) trop proche du splicéosome `#BD4334` (0,024–0,032, revue C2 passe 3) ; puis `#90C986` (vert tendre, L 0,78) qui, à l'écran en deutéranopie, prenait le même crème que le fil d'ARNm (revue C2 passe 4). Assombri : écart de clarté net avec l'ARNm (−0,38 en deutéranopie) et les grains de la mRNP (−0,15) ; distance minimale aux rôles de l'export 0,091 (G, protanopie), 0,18 en vision normale (grains). Rendu : la lumière transmise et le liseré l'éclaircissaient (+0,045 à +0,06 en clarté à la pipette éclairée, chroma −20 %) : couleur du corps ajustée par rôle (`src/style/index.js`, gain 0,8, chroma ×1,3), pipette ΔE ≤ 0,028 sur grand écran (revue C2 passe 5) |
 | Protéines de la mRNP (`mrnpProtein`) | `#9C9488` | choisie | Gris chaud neutre : grains génériques sur la mRNP (chapitre 3) ; distance minimale 0,089 (enveloppe, deutéranopie), membrane voilée contre grains opaques |
 | Intron (`intron`) | `#78A380` | choisie | Sauge éteinte : segment retiré, jamais saturé |
 | ARN en aval du site de clivage (`rnaDegraded`) | `#A3A0A6` | choisie | Gris neutre : ARN transcrit après le site, qui part avec la Pol II et se dégrade (chapitre 2) ; ni bases colorées ni sauge de l'intron |
@@ -341,7 +344,8 @@ Règle : un rôle clair et saturé reçoit un hex dont l'aller-retour inverse d'
 - un `InstancedMesh` est décidé **par instance**, dans le vertex shader. La même formule s'applique à la profondeur du centre de chaque instance, avec le plan net partagé (`uFocus` : distance, demi-profondeur nette, gain du cercle de flou, `FOCUS_CAP` × luminance de l'hex net). La teinte de référence est celle de chaque instance (`instanceColor`). Pour l'acteur net, la référence est son instance la plus proche du plan net, et non plus l'instance 0. Une réserve floue et le nucléotide net qui en sort, dans le même maillage, sont donc traités chacun selon sa profondeur. Un maillage simple reste décidé par objet : un facteur par sommet ferait des taches sombres dans les coques ;
 - à égalité d'écart, l'acteur net reste un maillage simple plutôt qu'un `InstancedMesh` (écart + 0,01) ;
 - les classes actor et shell sont en plus désaturées de `desat` 0,4 × flou ;
-- le brouillard, compensé au centre éclairé, couvre au plus 90 % de la couleur, et rien hors foyer.
+- le brouillard, compensé au centre éclairé, couvre au plus 90 % de la couleur, et rien hors foyer ;
+- option par rôle `oofDim` (`src/style/index.js`) : luminance multipliée en plus jusqu'à ce facteur à plein flou. Pore nucléaire : 0,55 (ses anneaux, grands et clairs, passaient en aplats blancs flous au premier plan, revue C2 passe 5).
 
 **Chaîne de rendu** (`PostPipeline`, une image) :
 1. scène dans une cible MSAA 4×, en demi-flottants, avec texture de profondeur ;
@@ -403,6 +407,7 @@ ambré. Vérifier sur capture le contraste minimal de 3:1.
 - Transitions entre étapes : 1,2 à 2,5 s, accélération puis décélération, rotation d'au plus 30°/s, trajectoire courbe. La mise au point change avant le mouvement (3.5).
 - Changement de lieu : traversée de la frontière (membrane, pore) quand c'est possible, sinon fondu par la couleur de fond. Pas de coupe sèche.
 - Cadrage : l'acteur principal occupe 35 à 60 % de la hauteur de l'image, décalé vers le tiers opposé au panneau de texte.
+- Écran étroit (revue C2 passe 5) : les plans cadrés (`fitShot`) tiennent dans la zone libre (sous l'encadré d'échelle, au-dessus du panneau), à 32 px des bords gauche et droit ; la cible des plans guidés reste au milieu de la bande entre l'en-tête et le panneau (la descendre au centre de la zone libre faisait passer la Pol II de la transcription sous le panneau, 66–71 s). Une étiquette s'efface entre 32 et 24 px du bord et disparaît en deçà ; une étiquette posée parmi plusieurs points ne choisit jamais un point de cette bande. Un sujet trop long pour la largeur (intron 1 étendu, course de la Pol II après la coupure) est vu un peu en biais, direction inclinée vers son axe d'au plus 36° : la rotation tient dans le mouvement minimal de 2,2 s.
 
 ### 5.4 Mouvement réduit (`prefers-reduced-motion: reduce`)
 

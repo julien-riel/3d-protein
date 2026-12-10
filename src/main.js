@@ -375,9 +375,12 @@ function start() {
       // du trait (ui.css) ; zone réservée qu'il soit affiché ou non au moment du calcul (cadrage déterministe)
       const scaleBand = { left: 0, right: W, top: 56, bottom: NARROW_SCALE_BOTTOM };
       zones.push(toNdc(scaleBand));
-      const top = 56, bottom = colTop;
-      // zone libre des plans fixes : sous l'encadré d'échelle
-      rig.setFraming({ x: 0, y: 1 - ((top + bottom) / 2 / H) * 2, rect: toNdc({ left: 12, right: W - 12, top: Math.max(scaleBand.bottom + 8, scaleBottom(0)), bottom: bottom - 8 }) });
+      // zone libre des plans cadrés (fitShot, plans fixes) : sous l'encadré d'échelle, au-dessus du panneau, à 32 px
+      // des bords gauche et droit : un point cadré n'est jamais dans la bande où son étiquette s'efface (24 à 32 px du
+      // bord, overlay.js). Cible guidée : milieu de la bande entre l'en-tête et le panneau (la viser au centre de la
+      // zone libre, plus bas, fait passer la Pol II de la transcription sous le panneau, 66–71 s : mesuré, revue C2 passe 5)
+      const top = Math.max(scaleBand.bottom + 8, scaleBottom(0)), bottom = colTop - 8;
+      rig.setFraming({ x: 0, y: 1 - ((56 + colTop) / 2 / H) * 2, rect: toNdc({ left: 32, right: W - 32, top, bottom }) });
     }
     rig.setUiZones(zones);
     // « Dans la scène » ouvert par défaut sur grand écran, replié sur écran étroit

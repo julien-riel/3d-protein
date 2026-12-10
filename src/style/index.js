@@ -155,6 +155,13 @@ const ROLE_PARAMS = Object.freeze({
   // comme la Pol II) : le reflet, que la compensation du centre éclairé ne compte pas, y éclaircissait la
   // pipette de +0,03 à +0,05 en clarté une fois le splicéosome net
   spliceosome: { opacity: 0.8, ...FINISH.broad },
+  // NXF1–NXT1 : petite protéine sombre devant la pelote claire ; la lumière transmise et le liseré des lobes
+  // l'éclaircissaient de +0,045 à +0,06 en clarté (pipette éclairée, revue C2 passe 5) : couleur du corps baissée
+  // (gain linéaire) et sa chroma relevée (la pipette perdait ≈ 20 % de chroma) : l'hex mesuré à l'écran reste #277A55
+  nxf1: { lit: 0.8, chroma: 1.3 },
+  // pore nucléaire : ses anneaux, grands et clairs, passent souvent flous au premier plan (cytoplasme) : assombris
+  // hors foyer (×0,55 à plein flou), pas d'aplat blanc devant la mRNP (revue C2 passe 5)
+  nuclearPore: { oofDim: 0.55 },
 });
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {
@@ -178,6 +185,9 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
     // Couleurs claires : la compensation (centre éclairé à l'hex, sous le seuil du bloom, chroma gardée)
     // est faite dans le shader (materials.js), donc aussi pour les couleurs par instance.
     m.uniforms.uColor.value.copy(color(role, { emphasis }));
+    const u = m.uniforms.uColor.value;
+    if (q.chroma) { const l = u.r * 0.2126 + u.g * 0.7152 + u.b * 0.0722; u.setRGB(Math.max(0, l + (u.r - l) * q.chroma), Math.max(0, l + (u.g - l) * q.chroma), Math.max(0, l + (u.b - l) * q.chroma)); }
+    if (q.lit) u.multiplyScalar(q.lit);
   }
   if (dense) m.depthWrite = true;
   // seeThrough : la coque n'écrit pas la profondeur pendant sa passe de couleur (son contenu, dessiné avant

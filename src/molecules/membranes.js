@@ -40,7 +40,7 @@
 import * as THREE from 'three';
 import { fact } from '../data/facts.js';
 import { SIZES, nm, BETA_CELL_DRAW, GRANULE_PARTICLES, GRANULE_PARTICLE_NM, GOLGI_DRAW_RADIUS } from './scale.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meshSdf, ellipsoid, torus, smoothUnion } from './sdf.js';
 import { sharedGeometry, releaseGeometry, disposeObject, bodyDrift, setInstance, hideInstance, smooth01, clamp01, bumpGrid } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
@@ -54,12 +54,22 @@ const SYMMETRY = fact('nuclearPoreSymmetry').value;
 const MEMBRANE_THICK = 0.9; // bicouche du RE et de l'enveloppe : épaisseur stylisée (unités)
 
 /** Voile plan percé de trous circulaires (bords rabattus sur le cercle), relief léger. */
+// hauteur (y) de la feuille percée au point (x, z) : ondulation fondue près des trous, courbure de calotte
+function sheetHeight({ holes = [], holeRadius = 0, ripple = 0.25, seed = 3, bend = 0 }) {
+  const noise = (x, z) => ripple * (Math.sin(x * 0.21 + seed) * Math.cos(z * 0.17 - seed) + 0.5 * Math.sin((x + z) * 0.43 + 2 * seed));
+  return (x, z) => {
+    let fade = 1;
+    for (const h of holes) fade = Math.min(fade, smooth01((Math.hypot(x - h.x, z - h.z) - holeRadius) / (holeRadius * 0.6)));
+    return noise(x, z) * fade - bend * (x * x + z * z);
+  };
+}
+
 function perforatedSheet({ radius, holes = [], holeRadius = 0, segments = 140, ripple = 0.25, seed = 3, bend = 0 }) {
   const g = new THREE.PlaneGeometry(radius * 2, radius * 2, segments, segments);
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
-  const noise = (x, z) => ripple * (Math.sin(x * 0.21 + seed) * Math.cos(z * 0.17 - seed) + 0.5 * Math.sin((x + z) * 0.43 + 2 * seed));
+  const height = sheetHeight({ holes, holeRadius, ripple, seed, bend });
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     for (const h of holes) {
@@ -69,9 +79,7 @@ function perforatedSheet({ radius, holes = [], holeRadius = 0, segments = 140, r
     }
     const r = Math.hypot(v.x, v.z);
     if (r > radius) { v.x *= radius / r; v.z *= radius / r; }
-    let fade = 1;
-    for (const h of holes) fade = Math.min(fade, smooth01((Math.hypot(v.x - h.x, v.z - h.z) - holeRadius) / (holeRadius * 0.6)));
-    v.y += noise(v.x, v.z) * fade - bend * (v.x * v.x + v.z * v.z); // courbure : calotte (portion de sphère)
+    v.y += height(v.x, v.z); // ondulation et courbure : calotte (portion de sphère)
     p.setXYZ(i, v.x, v.y, v.z);
   }
   // retirer les triangles écrasés dans les trous ou hors du disque
@@ -245,6 +253,8 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
   group.name = 'nuclearEnvelope';
   const outerGeo = perforatedSheet({ radius, holes: centers, holeRadius: holeR + gap / 2, seed: seed + 1, bend });
   const innerGeo = perforatedSheet({ radius, holes: centers, holeRadius: holeR + gap / 2, seed: seed + 2, bend });
+  const outerY = sheetHeight({ holes: centers, holeRadius: holeR + gap / 2, seed: seed + 1, bend });
+  const innerY = sheetHeight({ holes: centers, holeRadius: holeR + gap / 2, seed: seed + 2, bend });
   const outer = style.mesh(outerGeo, 'nuclearEnvelope');
   const inner = style.mesh(innerGeo, 'nuclearEnvelope');
   outer.position.y = gap / 2;
@@ -313,7 +323,45 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
         g.setIndex(keep);
         g.computeBoundingSphere();
       }
+      // liserés de la coupe (DIRECTION-ARTISTIQUE §2.6 : bicouche suggérée par deux liserés parallèles) : de chaque
+      // côté du pore, la tranche de la membrane externe jusqu'au bord du trou, le demi-tour de la membrane du pore
+      // (qui joint les deux membranes autour du canal), puis la tranche de la membrane interne
+      const t0 = holeR + gap / 2;
+      const k = v3(0, 1, 0).cross(h).normalize(); // le long de la coupe (horizontal)
+      const kL = k.clone().applyQuaternion(poses[i].q.clone().invert()).setY(0).normalize();
+      const yL = v3(0, 1, 0);
+      const inside = (x, z) => Math.hypot(x, z) <= radius - 1 && centers.every((o, j) => j === i || Math.hypot(x - o.x, z - o.z) > t0 + 0.5);
+      const edges = [];
+      for (const sd of [-1, 1]) {
+        let tMax = t0;
+        while (tMax < radius * 2 && inside(c.x + k.x * sd * (tMax + 0.5) + h.x * sheetCut, c.z + k.z * sd * (tMax + 0.5) + h.z * sheetCut)) tMax += 0.5;
+        if (tMax - t0 < 1) continue;
+        const pts = [], outerPts = [], innerPts = [];
+        const at = (t, f, off) => { const x = c.x + k.x * sd * t + h.x * sheetCut, z = c.z + k.z * sd * t + h.z * sheetCut; return v3(x, f(x, z) + off, z); };
+        for (let t = tMax; t > t0 + 1e-6; t -= 0.8) { const q = at(t, outerY, gap / 2); pts.push(q); outerPts.unshift(q.clone()); }
+        // demi-tour (repère du pore) : du haut (+gap/2) au bas (−gap/2), bombé vers l'axe du canal
+        for (let a = 0; a <= 12; a++) {
+          const phi = Math.PI / 2 - (Math.PI * a) / 12;
+          const loc = kL.clone().multiplyScalar(sd * (t0 - (gap / 2) * Math.cos(phi))).addScaledVector(yL, (gap / 2) * Math.sin(phi));
+          pts.push(loc.applyQuaternion(poses[i].q).add(poses[i].p));
+        }
+        for (let t = t0 + 0.8; t <= tMax + 1e-6; t += 0.8) { const q = at(t, innerY, -gap / 2); pts.push(q); innerPts.push(q.clone()); }
+        // (points des deux tranches, du bord du trou vers l'extérieur, tous les 0,8 : cadrage et étiquettes)
+        api.cutEdges.push({ side: k.clone().multiplyScalar(sd), outer: outerPts, inner: innerPts });
+        edges.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(24, pts.length * 3), 0.32, 8, false));
+      }
+      if (edges.length) {
+        const geo = mergeGeometries(edges);
+        edges.forEach((e) => e.dispose());
+        // (coque pleine et claire : un tube de classe « membrane », presque transparent, se lit comme un sillon sombre)
+        const line = style.mesh(geo, 'nuclearEnvelope', { class: 'shell', dense: true });
+        line.name = 'envelope:cutEdge';
+        group.add(line);
+        api.pickables.push([line, 'molecules.items.nuclearEnvelope']);
+      }
     },
+    /** Tranches de la coupe ({ side : direction le long de la coupe, outer, inner : points, repère de l'enveloppe }). */
+    cutEdges: [],
     anchors: { cytoplasmSide: v3(0, 1, 0), nucleusSide: v3(0, -1, 0), curvature: bend },
     update(state = {}) { bodyDrift(state, seed, drift, 0.02); npcs.group.position.copy(drift.p); },
     pickKey: 'molecules.items.nuclearEnvelope',

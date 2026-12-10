@@ -156,7 +156,7 @@ const FRAG = /* glsl */`
 uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain, uFade;
 uniform float uPeak;
 varying vec2 vOof;
-uniform float uComp, uCap, uDesat, uBilayer;
+uniform float uComp, uCap, uDesat, uBilayer, uOofDim;
 uniform vec3 uLightDir;
 varying vec3 vN;
 varying vec3 vV;
@@ -251,6 +251,8 @@ void main() {
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDesat * oof);
   c += vec3(sp) * (1.0 - 0.6 * oofW);
   c *= vOof.y;
+  // (option par rôle) grande pièce claire hors foyer : assombrie en plus, pas d'aplat blanc devant le sujet
+  c *= mix(1.0, uOofDim, oof);
   float aT = clamp(alpha + sp, 0.0, 1.0);
   if (uComp > 0.5) {
     // reflet compris : seul le cœur des reflets approche le seuil du bloom (§3.6), pas leur étendue
@@ -363,7 +365,7 @@ export function jellyMaterial(p) {
     // n'ajoute que sa part (opacité / 0,8) au lieu d'afficher l'hex à elle seule (un second cœur qui brûle)
     uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 },
     uCenterK: { value: centerK(p.glow ? { ...p, opacity: Math.max(p.opacity, CLASS_PARAMS.glow.opacity) } : p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
-    uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 },
+    uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 }, uOofDim: { value: p.oofDim ?? 1 },
     uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) },
   }]);
   uniforms.uFocus = FOCUS_UNIFORM; // partagé (merge copie les valeurs)

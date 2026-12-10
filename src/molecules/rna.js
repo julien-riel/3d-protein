@@ -303,10 +303,18 @@ export function createRna(style, {
   let cur = {};
 
   /** Calcule positions et normales de tous les nucléotides pour l'état donné (fonction pure). */
-  // mémoire d'une image : même objet d'état → même résultat (update() l'invalide)
+  // mémoire d'une image : même objet d'état, champs inchangés → même résultat (update() l'invalide) ; un champ
+  // réassigné en place (state.path = …) invalide aussi la mémoire (copie superficielle comparée champ à champ)
   let laidFor = null, laidRes = null;
+  const laidKeys = new Map();
+  const sameAsLaid = (state) => {
+    if (state !== laidFor) return false;
+    let k = 0;
+    for (const key in state) { if (!laidKeys.has(key) || laidKeys.get(key) !== state[key]) return false; k++; }
+    return k === laidKeys.size;
+  };
   function layout(state) {
-    if (state === laidFor) return laidRes;
+    if (sameAsLaid(state)) return laidRes;
     const P = state.path ? new Path(state.path) : P0;
     const visible = Math.min(n, state.visible ?? n);
     const complete = visible >= n;
@@ -399,6 +407,8 @@ export function createRna(style, {
       for (let i = a; i <= b; i++) visibleScale[i] *= fade;
     }
     laidFor = state;
+    laidKeys.clear();
+    for (const key in state) laidKeys.set(key, state[key]);
     laidRes = { visible, last, sps };
     return laidRes;
   }

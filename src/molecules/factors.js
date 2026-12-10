@@ -280,14 +280,15 @@ const SHAPES = {
     role: 'nxf1', pickKey: 'molecules.items.nxf1',
     // NXF1–NXT1 : récepteur d'export de l'ARNm ; domaines RRM–LRR qui tiennent l'ARN (ancre rnaGrip),
     // domaine NTF2 associé à NXT1, domaine UBA qui s'accroche aux nucléoporines FG (ancre fgSite)
+    // silhouette d'haltère (revue C2 passe 5) : deux masses lisses (RRM–LRR ; NTF2–NXT1) reliées par un col
+    // étroit, l'UBA en petit bouton ; pas de chapelet de lobes de même taille
     sdf: () => {
-      const rrm = ellipsoid([0, 0, 0], [0.24, 0.2, 0.22]);
-      const lrr = chain([[0.2, 0.08, 0], [0.45, 0.28, 0.05], [0.62, 0.52, 0.02]], [0.15, 0.17, 0.15], 0.06);
-      const ntf2 = ellipsoid([0.78, 0.82, 0.05], [0.24, 0.2, 0.22]);
-      const nxt1 = ellipsoid([1.05, 0.7, 0.28], [0.2, 0.18, 0.18]);
-      const uba = sphere([0.88, 1.2, -0.05], 0.13);
-      const link = capsule([0.8, 0.95, 0.03], [0.88, 1.12, -0.04], 0.05);
-      return smoothUnion(0.06, rrm, lrr, ntf2, nxt1, uba, link);
+      const rrmLrr = smoothUnion(0.14, ellipsoid([0.05, 0.02, 0], [0.3, 0.24, 0.24]), capsule([0.12, 0.08, 0], [0.42, 0.32, 0.03], 0.19));
+      const ntf2Nxt1 = smoothUnion(0.14, ellipsoid([0.86, 0.82, 0.08], [0.27, 0.23, 0.23]), ellipsoid([1.04, 0.7, 0.24], [0.2, 0.18, 0.18]));
+      const neck = capsule([0.5, 0.42, 0.03], [0.72, 0.7, 0.06], 0.07);
+      const uba = sphere([0.88, 1.2, -0.05], 0.11);
+      const link = capsule([0.86, 1.0, 0.03], [0.88, 1.12, -0.04], 0.05);
+      return smoothUnion(0.05, rrmLrr, ntf2Nxt1, neck, uba, link);
     },
     bounds: [[-0.35, -0.3, -0.35], [1.35, 1.45, 0.55]],
     anchors: { rnaGrip: v3(0, -0.15, 0), fgSite: v3(0.88, 1.3, -0.05) },

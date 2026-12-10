@@ -114,7 +114,8 @@ function buildShots(ctx) {
     // transcrit entier au centre-droite de l'image (cible relevée : il descend vers le milieu), jonction exon | intron nette ;
     // écran étroit (panneau en bas) : cible plus basse et plan plus large, la jonction reste au-dessus du panneau
     key(S.transcript, [-0.8, narrow ? 2.1 : 2.6, -1.0], [0.3, 0.45, 1], narrow ? 14 : 10),
-    key(S.transcript + 4.5, [-0.8, narrow ? 2.0 : 2.5, -1.0], [0.24, 0.45, 1], narrow ? 13.3 : 9.3), // lente avancée : pas d'image figée en fin de chapitre
+    // (écran étroit : plan plus large, le bout 5′, où naît la coiffe au chapitre 2, reste sous l'encadré d'échelle)
+    key(S.transcript + 4.5, [-0.8, narrow ? 2.7 : 2.5, -1.0], [0.24, 0.45, 1], narrow ? 15 : 9.3), // lente avancée : pas d'image figée en fin de chapitre
   ];
   const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { shots, views };

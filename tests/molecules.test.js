@@ -634,3 +634,19 @@ test('Pol II : le transcrit naissant est un préfixe du transcrit primaire, jama
   // après l'exon 1 vient le donneur réel de l'intron 1 (GU…), pas l'exon 2
   assert.equal(nascentTranscript(exon1 + 6).sequence.slice(exon1), GENE.segments[1].donorRna);
 });
+
+test('ARN : la mise en page mémorisée suit un état modifié en place (champ réassigné) et un autre état', () => {
+  const m = preMrnaModel({ intronScale: 0.12 });
+  const rna = createRna(style, { sequence: m.sequence, segments: m.segments });
+  const fresh = (st, i) => createRna(style, { sequence: m.sequence, segments: m.segments }).nucleotidePosition(i, st);
+  const st = { motion: 0, time: 0, visible: 200 };
+  const a = rna.nucleotidePosition(150, st).clone();
+  st.splice = [{ segment: 'intron1', branch: 1, ligate: 1 }]; // champ ajouté en place
+  const b = rna.nucleotidePosition(150, st).clone();
+  assert.ok(b.distanceTo(fresh(st, 150)) < 1e-9, 'champ ajouté : mise en page recalculée');
+  st.time = 3; st.motion = 1; // champs réassignés en place
+  const c = rna.nucleotidePosition(150, st).clone();
+  assert.ok(c.distanceTo(fresh(st, 150)) < 1e-9, 'champs réassignés : mise en page recalculée');
+  assert.ok(a.distanceTo(fresh({ motion: 0, time: 0, visible: 200 }, 150)) < 1e-9);
+  rna.dispose();
+});

@@ -563,6 +563,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 |---|---|---|---|
 | Transcription (Pol II) | ≈ 0,5–2,4 kb/min (≈ 8–40 nt/s), **mesuré dans des cellules souches embryonnaires de souris** (GRO-seq) ; gène INS en ≈ 40 s – 3 min (cf. étape 1) | PMID 24843027 (le résumé confirme le modèle cellulaire ; la plage chiffrée vient du texte intégral, non relu le 9 déc. 2026) | Montrer quelques dizaines de nt au ralenti, puis accélérer (affichage « ×N ») |
 | Épissage | 20–30 s par intron (gène rapporteur de la β-globine, cellules humaines) | PMID 24035393 ; PMID 20921136 | Accéléré, durée réelle affichée (« Accéléré : en réalité 20 à 30 s par intron ») ; fait `splicingTime` |
+| Coupure en 3′ et polyadénylation | **non chiffré ici** (aucune durée sourcée retenue) | — | Ellipse déclarée, sans durée réelle affichée (« Accéléré : coupure et queue poly(A) condensées ») ; revue C2 passe 5 |
 | Trajet de la mRNP jusqu'au pore | 5–40 min | PMID 20453848 (résumé) | Raccourci et accéléré, durée réelle affichée (« Accéléré : en réalité 5 à 40 min ») |
 | Export à travers un pore | ≈ 180 ms (ARNm de la β-actine, cellules de souris) | PMID 20844488 | Ralenti ×50 (accrochage, libération), ×100 (passage) ; voir §7.1 n° 30 |
 | Balayage 5'UTR | ≈ 100 nt/s (levure) | PMID 36334590 | 1–2 s à l'écran |

@@ -55,6 +55,11 @@ const MRNA_LABEL_NT = GRAIN_NT.slice(0, -1).map((g, k) => Math.round((g + GRAIN_
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const narrowOf = (ctx) => (ctx.camera.camera?.aspect ?? 1.6) < 1;
 const toW = (v) => v.applyQuaternion(GENE_FRAME);
+// sujet de chaque étape (rôles ; le premier : celui dont parle le texte), pour les contrôles de cadrage (debug.js)
+const SUBJECT = {
+  mrnp: ['mrna', 'cap', 'mrnpProtein'], travel: ['mrna', 'cap', 'mrnpProtein'], dock: ['nuclearPore', 'mrna', 'cap'],
+  cross: ['cap', 'mrna', 'nuclearPore'], cytoplasm: ['mrna', 'nxf1', 'cap'],
+};
 const fade = (s, a, b, w = 0.5) => smoothstep(a, a + w, s) * (1 - smoothstep(b - w, b, s));
 const UP = new THREE.Vector3(0, 1, 0); // axe du pore : vers le haut de l'image (cytoplasme en haut)
 const CUT_DIR = new THREE.Vector3(0.15, 0, 1).normalize(); // moitié du pore et des membranes retirée (vers la caméra)
@@ -165,6 +170,12 @@ function layoutOf(sc) {
       return d < ringR * 0.3 && d > -ringR * 0.25; // (la coupe retire les pièces au-delà de 0,3 × ringR)
     }),
     fg: env.fgMarks(0).map((p) => p.applyQuaternion(q).add(env.group.position)).filter((p) => _p.subVectors(p, pore).setY(0).dot(CUT_DIR) < -0.3),
+    // tranches de la double membrane (liserés de la coupe), du côté droit de l'image : à 2–11 unités du bord du
+    // trou, membrane externe puis interne (étiquette de l'enveloppe, cadrage de l'accrochage)
+    membrane: env.cutEdges
+      .filter((e) => e.side.clone().applyQuaternion(q).dot(_p.crossVectors(UP, CUT_DIR)) > 0)
+      .flatMap((e) => [...e.outer.slice(3, 15), ...e.inner.slice(3, 15)])
+      .map((p) => p.clone().applyQuaternion(q).add(env.group.position)),
   };
   cutArms(sc, env, q);
   return { marks, start, pore, entry, exit, basket, away, traj, L, gap, ringR };
@@ -275,10 +286,16 @@ function buildShots(ctx, sc, lay) {
     return lay.pore.clone().add(v3(Math.cos(a) * (lay.ringR + 0.6), 0, Math.sin(a) * (lay.ringR + 0.6))).addScaledVector(UP, h); });
   // NXF1–NXT1 au bout de son départ : à droite du bâtonnet (≈ 5 unités, voir update)
   const nxfEnd = () => [rod(DURATION).add(v3(5.2, 0.4, 0)), rod(DURATION).add(v3(5.2, -2.6, 0)), head(DURATION).add(v3(5.2, 0, 0))];
-  const fk = (at, pts, dir, dist) => {
+  // (écran étroit : si les sujets ne tiennent pas sous le brouillard, le plan cadre d'abord la coiffe : la tête et le
+  // haut du bâtonnet aux instants `capXs`, au centre de la zone libre ; le reste du bâtonnet sort par le bas)
+  // tranche de la double membrane à droite du pore (liserés de la coupe), jusqu'à ≈ 6 unités du bord du trou
+  const edgeR = lay.marks.membrane.filter((_, i) => i % 12 < 6);
+  const fk = (at, pts, dir, dist, capXs = null, keep = []) => {
     const d = v3(...dir).normalize();
-    const k = ctx.camera.fitShot(pts, d, { minDist: fogSafeDist(ctx, place(at), dist), maxDist: fogSafeDist(ctx, place(at), 200) });
-    return { at, target: k.target, dir: k.dir, dist: k.dist };
+    const o = { minDist: fogSafeDist(ctx, place(at), dist), maxDist: fogSafeDist(ctx, place(at), 200) };
+    let k = ctx.camera.fitShot(pts, d, o);
+    if (narrow && capXs && !k.fits) k = ctx.camera.fitShot([...capXs.flatMap((x) => [head(x), tip(x)]), ...keep], d, o);
+    return { at, target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
   };
   // une clé marque le DÉBUT d'un mouvement : chaque plan vise où sera la mRNP à la fin du mouvement
   // un mouvement dure ≥ 2,2 s (CAMERA_MIN_MOVE) : chaque clé vise où sera la mRNP à son arrivée
@@ -288,31 +305,33 @@ function buildShots(ctx, sc, lay) {
     // présentation : la pelote formée, coiffe en tête (35–60 % de la hauteur)
     // (écran étroit : vue plus plongeante, cadrée sur le bâtonnet entier de la fin du repliement au départ :
     // la coiffe sous l'encadré de l'échelle)
-    narrow ? fk(COIL[0] + 0.4, along([COIL[1], TRAVEL[0]]), toGeneFrame([0.1, 0.6, 1]), 24 * F)
+    narrow ? fk(COIL[0] + 0.4, along([COIL[1], TRAVEL[0]]), toGeneFrame([0.1, 0.6, 1]), 24 * F, [COIL[1], TRAVEL[0]])
       : gk(COIL[0] + 0.4, rod(COIL[1]).lerp(head(COIL[1]), 0.15), [0.1, 0.3, 1], 24 * F),
     // errance : la caméra suit la mRNP (trajet sinueux)
-    wk(TRAVEL[0], rod(TRAVEL[0] + M), [0.05, -0.05, 1], 25 * F),
-    wk(TRAVEL[0] + M, rod(TRAVEL[0] + 2 * M), [0.1, -0.1, 1], 25 * F),
+    // (écran étroit : visée sur le haut du bâtonnet, la coiffe dans la zone libre, sous l'en-tête)
+    wk(TRAVEL[0], narrow ? tip(TRAVEL[0] + M) : rod(TRAVEL[0] + M), [0.05, -0.05, 1], 25 * F),
+    wk(TRAVEL[0] + M, narrow ? tip(TRAVEL[0] + 2 * M) : rod(TRAVEL[0] + 2 * M), [0.1, -0.1, 1], 25 * F),
     // le pore entre dans le champ avant le texte de l'accrochage
     wk(TRAVEL[0] + 2 * M, rod(DOCK[0] + 0.6).lerp(pore(-4), 0.4), [0.15, -0.08, 1], 30 * F),
     // au pore, chaque plan cadre l'enveloppe de ses sujets (ctx.camera.fitShot) dans la zone libre de l'image :
     // anneau du pore, tête et bâtonnet aux instants de l'étape ; jamais plus près que le plan dessiné
     // accrochage au panier : pore en coupe, vu d'un peu en dessous ; puis on monte avec la traversée
-    fk(DOCK[0] + 0.2, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), pore(-6), ...along([DOCK[0], DOCK[1], PASS[0]])], [0.16, -0.06, 1], 36 * F),
+    // (grand écran : et la tranche de la double membrane à droite du pore, ses deux liserés : l'enveloppe lisible)
+    fk(DOCK[0] + 0.2, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), pore(-6), ...along([DOCK[0], DOCK[1], PASS[0]]), ...(narrow ? [] : edgeR)], [0.16, -0.06, 1], 36 * F, [DOCK[1], PASS[0]], ring(-lay.gap / 2 - 1)),
     // traversée : la caméra monte avec la coiffe, de l'entrée du canal à sa sortie ; le pore (axe, barrière FG)
     // reste dans le champ pendant toute l'étape
     // (écran étroit : vue plus plongeante, la zone libre est au-dessus du panneau)
     // (la tête et le haut du bâtonnet : le bâtonnet entier, du panier à la sortie, ne tient pas sous le brouillard ;
     // écran étroit : la tête jusqu'au milieu du passage, puis elle sort par le haut, le pore reste au centre)
     fk(PASS[0] - 0.3, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), ...lay.marks.fg.slice(0, 12),
-      ...[PASS[0], (PASS[0] + PASS[1]) / 2, ...(narrow ? [] : [PASS[1]])].map(head), ...(narrow ? [] : [rod(PASS[1])])],
-      narrow ? [0.14, 0.45, 1] : [0.14, -0.04, 1], 27 * F),
+      ...[PASS[0], (PASS[0] + PASS[1]) / 2, ...(narrow ? [] : [PASS[1]])].map(head), ...(narrow ? [] : [rod(PASS[1]), ...edgeR])],
+      narrow ? [0.14, 0.45, 1] : [0.14, -0.04, 1], 27 * F, [PASS[0], (PASS[0] + PASS[1]) / 2]),
     // libération côté cytoplasme : la tête et le bâtonnet ; puis départ de NXF1–NXT1 (vers la droite), la tête
     // suivie jusqu'à la fin du chapitre ; le dernier plan arrive avant le départ de NXF1–NXT1 (1 s de calme avant)
-    fk(PASS[1] - 0.2, [...ring(lay.gap / 2), ...along([PASS[1], REL[0] + 2, REL[1]])], narrow ? [0.12, 0.5, 1] : [0.12, 0.06, 1], 24 * F),
+    fk(PASS[1] - 0.2, [...ring(lay.gap / 2), ...along([PASS[1], REL[0] + 2, REL[1]])], narrow ? [0.12, 0.5, 1] : [0.12, 0.06, 1], 24 * F, [PASS[1], REL[0] + 2, REL[1]]),
     // (grand écran : caméra à hauteur de la mRNP, l'enveloppe presque par la tranche ; l'anneau cytoplasmique du
     // pore, flou et clair, n'occupe plus le tiers inférieur)
-    fk(END_MOVE, [...along([REL[1], DURATION]), ...nxfEnd()], narrow ? [0.12, 0.5, 1] : [0.12, -0.02, 1], 25 * F),
+    fk(END_MOVE, [...along([REL[1], DURATION]), ...nxfEnd()], narrow ? [0.12, 0.5, 1] : [0.12, -0.02, 1], 25 * F, [REL[1], DURATION]),
   ];
   // mouvement réduit : un plan fixe par étape (le plan de l'errance montre tout le trajet jusqu'au pore)
   const travelFixed = wk(0, rod(9.6), [0.08, -0.08, 1], 36 * F);
@@ -356,7 +375,7 @@ export default {
   duration: DURATION,
   // raccord sans voile avec le chapitre 2 (noyau), puis l'ambiance du pore quand l'enveloppe entre dans le champ
   place: [[0, 'nucleus'], [PLACE_POUR / DURATION, 'pore']],
-  beats: Object.entries(S).map(([id, at]) => ({ id, at: at / DURATION, params: BEAT_PARAMS[id] })),
+  beats: Object.entries(S).map(([id, at]) => ({ id, at: at / DURATION, params: BEAT_PARAMS[id], subject: SUBJECT[id] })),
   cheats: ['mrnpCoil', 'exportPath', 'factorsStylized', 'membranesStylized', 'capBead', 'polyAShortened', 'nucleotideBeads', 'chromatinStylized', 'nucleoplasmSparse'],
 
   enter(ctx) {
@@ -420,6 +439,8 @@ export default {
 
   /** Mouvement réduit : coupes internes des étapes (secondes du chapitre), fondues par l'application. */
   reducedCuts() { return b ? cutsOf(b.fixed) : []; },
+  /** Débogage : plans du chapitre ([instant, cadrage tenu (fitShot), distance]). */
+  shotFits() { return b ? b.shots.map((k) => [k.at, k.fits ?? null, +(+k.dist).toFixed(1)]) : []; },
 
   update(t, frame, ctx) {
     if (!b) return;
@@ -602,24 +623,27 @@ function labels(s, st, ms, ctx) {
   const kM = fade(s, 2.5, 8.5);
   if (kM > 0) {
     for (let k = 0; k < MRNP_PTS.length; k++) nt(Math.round(rna.length * (0.3 + 0.05 * k)), MRNP_PTS[k]);
-    ov.labelAmong(MRNP_PTS, tr('chapters.export.labels.mrnp'), { alpha: kM, dx: 50, dy: 46, prefer: [0.5, -0.1], maxDepth: 50, expect: ON_RNA });
+    // (écran étroit : pastille au-dessus du point, vers le milieu : sous le point, elle tomberait sur le panneau)
+    ov.labelAmong(MRNP_PTS, tr('chapters.export.labels.mrnp'), { alpha: kM, dx: 50, dy: narrow ? -46 : 46, prefer: narrow ? [-0.1, 0.1] : [0.5, -0.1], maxDepth: 50, expect: ON_RNA });
   }
   // NXF1–NXT1 : fixé, puis qui se détache
   const kN = st.grains * (fade(s, 4, 8.5) + fade(s, S.cytoplasm, NXF_OFF[1] + 2.5));
   if (kN > 0.02) ov.labelAmong(nxfLobes(nt), tr('molecules.items.nxf1.name'), { alpha: Math.min(1, kN), dx: 46, dy: -44, prefer: narrow ? [0, 0.3] : [0.4, 0.3], maxDepth: 60, expect: 'nxf1' });
-  // pore, puis enveloppe (moitié gardée, derrière l'axe)
-  const kP = fade(s, 11.5, 16);
+  // pore, puis enveloppe : l'un après l'autre (≥ 2,5 s lisibles chacun), jamais deux pastilles sur la même pièce ;
+  // l'enveloppe sur la tranche de sa double membrane (liserés de la coupe), sinon sur la membrane gardée
+  const kP = fade(s, 11.5, 14.7);
   if (kP > 0) ov.labelAmong(lay.marks.pore, tr('molecules.items.nuclearPore.name'), { alpha: kP, dx: 56, dy: -40, prefer: [0.55, 0.1], maxDepth: 60, expect: 'nuclearPore' });
-  const kE = fade(s, 13, 17);
-  if (kE > 0) ov.labelAmong(lay.marks.envelope, tr('molecules.items.nuclearEnvelope.name'),
+  const kE = fade(s, 14.5, 18);
+  if (kE > 0) ov.labelAmong(lay.marks.membrane.length ? lay.marks.membrane : lay.marks.envelope, tr('molecules.items.nuclearEnvelope.name'),
     { alpha: kE, dx: 40, dy: -40, prefer: narrow ? [0.4, 0.5] : [0.82, 0.55], maxDepth: 60, expect: 'nuclearEnvelope' });
   // barrière FG : dans le canal
   const kF = fade(s, PASS[0] - 0.4, PASS[1] + 0.6);
   if (kF > 0) ov.labelAmong(lay.marks.fg, tr('molecules.items.fgBarrier.name'), { alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
   // côtés de l'enveloppe, une fois la mRNP sortie
-  // (noyau : 0,3 s plus tôt, il sort du champ pendant le mouvement vers le cytoplasme ; ≥ 2,5 s lisibles)
-  const kSn = fade(s, PASS[1] + 0.1, PASS[1] + 4.6);
-  if (kSn > 0) L(_a.copy(lay.pore).add(_b.set(-5.5, 0, 0)).addScaledVector(UP, -lay.gap / 2 - 0.7), tr('chapters.export.labels.nucleusSide'), { kind: 'tag', alpha: kSn });
+  // (noyau : 0,8 s plus tôt, il sort du champ pendant le mouvement vers le cytoplasme ; ≥ 2,5 s lisibles)
+  const kSn = fade(s, PASS[1] - 0.4, PASS[1] + 4.6);
+  // (à droite du pore : à gauche, l'ancre passait sous la colonne de texte au début du mouvement vers le cytoplasme)
+  if (kSn > 0) L(_a.copy(lay.pore).add(_b.set(narrow ? -5.5 : 5.5, 0, 0)).addScaledVector(UP, -lay.gap / 2 - 0.7), tr('chapters.export.labels.nucleusSide'), { kind: 'tag', alpha: kSn });
   const kS = fade(s, PASS[1] + 0.4, PASS[1] + 4.6);
   if (kS > 0) {
     // cytoplasme : à gauche de la mRNP qui en sort (toujours au-dessus de l'enveloppe)

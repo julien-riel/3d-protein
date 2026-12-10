@@ -669,6 +669,113 @@ export function installDebug(a) {
     return { reduced, rows, fails: rows.filter((r) => !r[8]) };
   };
   /**
+   * Sujet nommé de l'étape (rôles) à l'instant courant : ses points nets (cercle de flou ≤ `px`) devant la caméra,
+   * sans limite de rayon ; part hors de l'image (et, à part, celle des points à moins de `radius` du point de
+   * mise au point, par défaut 60 % de la demi-hauteur de l'image à sa profondeur : une longue molécule peut déborder, pas la partie dont parle le texte), part sous l'interface des
+   * points dans l'image, hauteur occupée par les points dans l'image rapportée à la hauteur de la zone libre du
+   * cadrage (framing.rect), point de mise au point hors cadre ou sous l'interface.
+   * Renvoie { n, out, ui, span, main: { n, out, ui } (points près du point net), focus: { out, ui } }.
+   */
+  H.subjectSpan = (roles, { px = 1.6, radius = null } = {}) => {
+    const e = a.engine, cam = e.camera, sh = e.post.shared;
+    e.render();
+    cam.updateMatrixWorld();
+    const fwd = cam.getWorldDirection(new THREE_V());
+    const focus = sh.uFocus.value, range = sh.uRange.value, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
+    const zones = [...a.rig.uiZones];
+    const toNdc = (r) => [(r.left / innerWidth) * 2 - 1, 1 - (r.bottom / innerHeight) * 2, (r.right / innerWidth) * 2 - 1, 1 - (r.top / innerHeight) * 2];
+    for (const sel of ['#column', '.scalebar', '.brand', '.top-actions', '#transport']) {
+      const el = document.querySelector(sel);
+      if (el && !el.hidden && el.offsetParent !== null) zones.push(toNdc(el.getBoundingClientRect()));
+    }
+    const inZ = (x, y) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
+    const rect = a.rig.framing.rect ?? [-1, -1, 1, 1];
+    const m = new THREE.Matrix4(), p = new THREE_V();
+    let n = 0, out = 0, ui = 0, y0 = Infinity, y1 = -Infinity;
+    const main = { n: 0, out: 0, ui: 0, first: 0 }; // first : points nets du premier rôle dans l'image, hors interface
+    const f = a.rig.focus.clone(), fv = f.clone().project(cam);
+    // rayon par défaut : 60 % de la demi-hauteur de l'image à la profondeur du point net (plan serré : petit rayon)
+    radius ??= 0.6 * Math.max(1, f.clone().sub(cam.position).dot(fwd)) * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    const fOut = Math.abs(fv.x) > 1 || Math.abs(fv.y) > 1 || f.clone().sub(cam.position).dot(fwd) <= 0.3;
+    for (const s of a.rig._subjects?.() ?? []) {
+      if (roles && !roles.includes(s.role)) continue;
+      let pts = s.points;
+      if (s.object.isInstancedMesh) {
+        pts = [];
+        for (let i = 0; i < s.object.count; i++) {
+          s.object.getMatrixAt(i, m);
+          if (Math.abs(m.determinant()) < 1e-12) continue;
+          pts.push(new THREE_V().setFromMatrixPosition(m).applyMatrix4(s.object.matrixWorld));
+        }
+      }
+      if (!pts?.length) pts = [s.center];
+      for (const q of pts) {
+        const z = p.copy(q).sub(cam.position).dot(fwd);
+        if (z <= 0.3 || cocK * Math.max(0, Math.abs(z - focus) - range) / z > px) continue;
+        // près du point net, rôle principal (le premier nommé : une molécule voisine qui continue hors champ ne compte pas)
+        const isMain = q.distanceTo(f) <= radius && (!roles || s.role === roles[0]);
+        p.copy(q).project(cam);
+        n++;
+        if (isMain) main.n++;
+        if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) { out++; if (isMain) main.out++; continue; }
+        if (inZ(p.x, p.y)) { if (isMain) main.ui++; ui++; continue; }
+        if (s.role === roles?.[0]) main.first++;
+        y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+      }
+    }
+    main.ui = +(main.ui / Math.max(1, main.n - main.out)).toFixed(3);
+    main.out = +(main.out / Math.max(1, main.n)).toFixed(3);
+    return { n, out: +(out / Math.max(1, n)).toFixed(3), ui: +(ui / Math.max(1, n - out)).toFixed(3), span: y1 > y0 ? +((y1 - y0) / (rect[3] - rect[1])).toFixed(2) : 0, main, focus: { out: fOut, ui: !fOut && inZ(fv.x, fv.y) } };
+  };
+  /**
+   * Début de chaque étape (chapitres qui touchent [t0, t1]) : de −0,2 à +1,0 s autour du début (pas `step`), le
+   * sujet nommé (beats[k].subject) est net (au moins `minN` points), le point de mise au point dans l'image et hors
+   * interface, les points du sujet près de lui hors de l'image au plus `tol`, et, parmi eux, ceux dans l'image sous
+   * l'interface au plus `tol`, et il occupe au moins `minSpan` de la hauteur
+   * libre (subjectSpan). Voile de raccord exclu. Renvoie une ligne par étape : [début, chapitre, étape, pire
+   * instant, n, hors cadre, sous UI (près du point net), hauteur, ok, défaut].
+   */
+  H.stepStartCheck = (t0 = 0, t1 = a.timeline.duration, { step = 0.2, tol = 0.15, minSpan = 0.3, minN = 3 } = {}) => {
+    const tl = a.timeline, rows = [];
+    tl.chapters.forEach((c, i) => {
+      const st = tl.starts[i], en = st + c.duration;
+      if (en <= t0 || st >= t1) return;
+      (c.beats ?? []).forEach((b) => {
+        const g = st + b.at * c.duration;
+        if (g < t0 || g > t1) return;
+        const roles = b.subject ?? null;
+        let worst = null;
+        for (let t = g - 0.2; t <= g + 1.0 + 1e-9; t += step) {
+          if (t < st || t > en) continue; // (avant le début du chapitre : la scène du précédent)
+          a.seek(t);
+          if (a.engine.veil > 0.3) continue;
+          const r = H.subjectSpan(roles);
+          const why = r.n < minN ? 'sujet non net' : roles && r.main.first < 1 ? `${roles[0]} absent` : r.focus.out ? 'foyer hors cadre' : r.focus.ui ? 'foyer sous UI' : r.main.out > tol ? 'hors cadre' : r.main.ui > tol ? 'sous UI' : r.span < minSpan ? 'petit' : '';
+          const score = (why === 'sujet non net' ? 4 : why === 'petit' ? 1 : why ? 2 : 0) + r.main.out + r.main.ui;
+          if (!worst || score > worst.score) worst = { t, r, why, score };
+        }
+        if (!worst) return;
+        rows.push([+g.toFixed(2), c.id, b.id, +worst.t.toFixed(2), worst.r.n, worst.r.main.out, worst.r.main.ui, worst.r.span, !worst.why, worst.why]);
+      });
+    });
+    return rows;
+  };
+  /**
+   * Coût processeur d'un saut (a.seek sans rendu WebGL : chapitres, caméra, étiquettes), image après image de t0
+   * à t1 au pas `dt`. Renvoie { max: [ms, t], p95, median, n }.
+   */
+  H.seekCost = ({ t0 = 0, t1 = a.timeline.duration, dt = 1 / 30 } = {}) => {
+    const list = [];
+    for (let t = t0; t <= t1 + 1e-9; t += dt) {
+      const s = performance.now();
+      a.seek(t, false);
+      list.push([performance.now() - s, t]);
+    }
+    const ms = list.map((x) => x[0]).sort((p, q) => p - q);
+    const mx = list.reduce((m, x) => (x[0] > m[0] ? x : m), [0, 0]);
+    return { max: [+mx[0].toFixed(1), +mx[1].toFixed(2)], p95: +ms[Math.floor(ms.length * 0.95)].toFixed(1), median: +ms[ms.length >> 1].toFixed(1), n: list.length };
+  };
+  /**
    * Durée d'affichage de chaque étiquette : balaie [t0, t1] au pas `step` (sans rendu WebGL) ; une
    * étiquette compte quand son opacité est ≥ `alpha`. Renvoie les plages continues [texte, début, durée],
    * triées par durée croissante (les plus brèves d'abord).
