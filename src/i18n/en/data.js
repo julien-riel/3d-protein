@@ -255,6 +255,7 @@ export default {
   'data.fact.polyATailMedianSteadyState': 'Median poly(A) tail length at steady state (mammalian cells)',
   'data.fact.splicingTime': 'Duration of splicing',
   'data.fact.mrnaExportTotalTime': 'Passage of one mRNA through a nuclear pore',
+  'data.fact.mrnpTravelToPoreTime': 'mRNP journey from transcription to the pore',
   'data.fact.mrnaExportDockingTime': 'mRNA docking at the pore',
   'data.fact.mrnaExportTransportTime': 'Transport through the pore',
   'data.fact.mrnaExportReleaseTime': 'Release on the cytoplasmic side',

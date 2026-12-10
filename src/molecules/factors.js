@@ -36,8 +36,8 @@
  */
 import * as THREE from 'three';
 import { SIZES, nm } from './scale.js';
-import { meshSdf, ellipsoid, sphere, capsule, chain, smoothUnion, subtract, union } from './sdf.js';
-import { sharedGeometry, disposeObject, bodyDrift, clamp01 } from './util.js';
+import { meshSdf, meshSdfSteps, ellipsoid, sphere, capsule, chain, smoothUnion, subtract, union } from './sdf.js';
+import { sharedGeometry, prepareSharedGeometry, disposeObject, bodyDrift, clamp01 } from './util.js';
 import { roleMesh } from './roles.js';
 import { blobGeometry } from '../style/shapes.js';
 
@@ -329,6 +329,12 @@ export function factorGeometry(kind) {
   const s = SHAPES[kind];
   if (!s) throw new Error(`createFactor : type inconnu « ${kind} »`);
   return sharedGeometry(`factor:${kind}:v3`, () => meshSdf(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }));
+}
+
+/** Construit à l'avance la géométrie d'un type de facteur, par tranches de `budgetMs` ms ; vrai si prête. */
+export function prepareFactorGeometry(kind, budgetMs = 3) {
+  const s = SHAPES[kind];
+  return prepareSharedGeometry(`factor:${kind}:v3`, () => meshSdfSteps(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }), budgetMs);
 }
 
 export function createFactor(style, kind, { seed = 41, emphasis = 'actor' } = {}) {

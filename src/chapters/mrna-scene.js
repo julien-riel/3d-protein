@@ -7,6 +7,7 @@ import {
   createDna, createPolII, dnaStateFor, transcriptPath, polIILayout, TRANSCRIPTION_PATH, TRANSCRIPT_SHOWN_NT, CLEAVAGE_DOWNSTREAM_NT, Path,
 } from '../molecules/index.js';
 import { bodyDrift } from '../molecules/util.js';
+import { createRng } from '../core/rng.js';
 import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_RNA_TAIL, GENE_CUT, createGeneArms } from './gene-scene.js';
 
 /** Introns raccourcis à l'écran (intron 1 : 40 nt, intron 2 : 63 nt dessinés ; SCALE_CHEATS intronsShortened). */
@@ -24,6 +25,76 @@ export const PROCESSING_DURATION = 51;
  * l'exon 2 (exonOffset nt après la jonction exon 1 | exon 2). Direction dans le repère du gène.
  */
 export const END_SHOT = Object.freeze({ dir: [0.16, 0.34, 1], dist: 15, distNarrow: 20, exonOffset: 2 });
+
+/**
+ * Marche persistante confinée (fonction pure de la graine) : N pas de `step`, tirée de la tête (y = 0, extrémité 5′)
+ * vers la queue (y = −length), dans un fuseau de rayon variable et irrégulier. Points dans le repère du fuseau
+ * (y : axe, vers la tête ; x, z : écart latéral). Sert à la pelote lâche de l'ARNm (fin du chapitre 2) et au
+ * bâtonnet de la mRNP (chapitre 3).
+ */
+export function confinedWalk(N, step, seed, { length, radius, push = 1.05, pull = 0.45 }) {
+  const R = createRng(seed);
+  const pts = [];
+  const p = new THREE.Vector3(), d = new THREE.Vector3(0.3, -1, 0.2).normalize(), r = new THREE.Vector3();
+  for (let k = 0; k < N; k++) {
+    pts.push(p.clone());
+    // rayon permis : étroit à la tête, plein au milieu, arrondi à la queue ; irrégulier
+    const u = k / (N - 1);
+    const rmax = radius * (0.25 + 0.75 * Math.min(1, k / 45)) * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.85) / 0.15)))) * (0.85 + 0.25 * Math.sin(u * 17 + 1.3));
+    r.set(R.range(-1, 1), R.range(-1, 1), R.range(-1, 1));
+    d.addScaledVector(r, push);
+    // avance le long de l'axe vers la position visée (pas irrégulier : aller-retour local permis)
+    const yT = -length * u;
+    d.y += pull * Math.max(-1, Math.min(1, (yT - p.y) / 0.5));
+    const rr = Math.hypot(p.x, p.z);
+    if (rr > rmax * 0.55) { const k2 = 1.6 * (rr / rmax) ** 2; d.x -= (p.x / rr) * k2; d.z -= (p.z / rr) * k2; }
+    d.normalize();
+    p.addScaledVector(d, step);
+  }
+  return pts;
+}
+
+/**
+ * ARNm mature relâché (fin du chapitre 2, ouverture du chapitre 3) : une fois la Pol II partie, l'ARNm quitte ses
+ * lacets étirés pour une pelote lâche et allongée, entière dans le champ (coiffe 5′ en haut à droite, queue
+ * poly(A) près de la sortie de la Pol II). Repère de la Pol II ; dir/dist (dirNarrow/distNarrow) : plan qui la montre entière.
+ */
+export const LOOSE = Object.freeze({ length: 9.5, radius: 3, seed: 1241, axis: [0.85, 0.5, 0.1], lift: [0, 1.5, 0], dir: [0.16, 0.3, 1], dist: 23,
+  // écran étroit : vue plus en enfilade le long de la pelote (sa longueur projetée tient dans la hauteur libre)
+  dirNarrow: [0.75, 0.55, 0.9], distNarrow: 20 });
+
+/** Points (repère de la Pol II) de la pelote lâche, de l'extrémité 5′ (0) au bout de la queue (N − 1). */
+export function looseCoil(path, N, sp) {
+  const w = confinedWalk(N, sp, LOOSE.seed, { length: LOOSE.length, radius: LOOSE.radius, push: 1.2, pull: 0.3 });
+  const a = new THREE.Vector3(...LOOSE.axis).normalize(); // vers la tête
+  const bx = new THREE.Vector3(0, 0, 1).cross(a).normalize(), bz = new THREE.Vector3().crossVectors(a, bx);
+  // queue près de la sortie de la Pol II (là où finit le pré-ARNm coupé), tête vers le haut et la droite
+  const tail = path.point(DOWNSTREAM_NT * sp, new THREE.Vector3()).add(new THREE.Vector3(...LOOSE.lift));
+  const head = tail.clone().addScaledVector(a, LOOSE.length);
+  return w.map((q) => head.clone().addScaledVector(a, q.y).addScaledVector(bx, q.x).addScaledVector(bz, q.z));
+}
+
+/** Centre (repère de la Pol II) de la pelote lâche : cible du plan qui la montre entière. */
+export function looseCenter(pts) {
+  const c = new THREE.Vector3();
+  for (const p of pts) c.add(p);
+  return c.multiplyScalar(1 / pts.length);
+}
+
+/**
+ * Chemin de l'ARNm (abscisse x, comme `base`) qui passe de `base` à la pelote `pts` (k : 0..1). Nucléotide ι depuis
+ * l'extrémité 5′ : x = s5 − ι·sp. Les points de la pelote sont lus sans copie : fonction pure de k.
+ */
+export function blendedPath(base, pts, s5, sp, k) {
+  const N = pts.length, q = new THREE.Vector3();
+  return new Path((x, o) => {
+    base.point(x, o);
+    if (k <= 0) return o;
+    const u = (s5 - x) / sp, i0 = Math.max(0, Math.min(N - 2, Math.floor(u))), f = Math.max(0, Math.min(1, u - i0));
+    q.subVectors(pts[i0 + 1], pts[i0]).multiplyScalar(f).add(pts[i0]);
+    return o.lerp(q, k);
+  });
+}
 
 /** État de l'ADN au bout du gène : bulle ouverte sous la Pol II (même place qu'au chapitre 1), ou refermée. */
 export const geneEndDnaState = (bubbleOpen = 1) => dnaStateFor({ upstream: GENE_UPSTREAM, transcribed: TRANSCRIPT_SHOWN_NT, bubbleOpen });

@@ -17,7 +17,7 @@
  */
 export {
   SCENE_UNITS_PER_NM, nm, toNm, SIZES, MOLECULE_SIZE_FACT, SCALE_CHEATS,
-  NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, TRANSCRIPT_SHOWN_NT, BETA_CELL_DRAW, CLEAVAGE_DOWNSTREAM_NT,
+  NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, TRANSCRIPT_SHOWN_NT, BETA_CELL_DRAW, CLEAVAGE_DOWNSTREAM_NT, EXPORT_SLOW,
 } from './scale.js';
 export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE, AA_FINISH, aminoAcidOptions } from './roles.js';
 export { Path, straightPath, wavyPath, serpentinePath, releaseGeometry, TubeStrip } from './util.js';
@@ -43,7 +43,7 @@ export {
   createFactor, FACTOR_KINDS, FACTOR_INFO, factorGeometry,
   createCapComplex, createInitiationFactors, createEef1a, createErf1, createSrp, createSec61,
   createSignalPeptidase, createPdi, createPc13, createCpe,
-  createEef2, createErf3, createSpliceosome, createNxf1, createSrpReceptor, TRNA_ARM,
+  createEef2, createErf3, createSpliceosome, createNxf1, createSrpReceptor, prepareFactorGeometry, TRNA_ARM,
 } from './factors.js';
 export { createNuclearPore, createNuclearEnvelope, createErMembrane, createGolgi, createGranule, createBetaCell } from './membranes.js';
 export { createInsulin, insulinTrace, hexamerTrace } from './insulin-mature.js';

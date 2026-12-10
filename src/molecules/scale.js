@@ -161,6 +161,11 @@ const tunnelRange = fact('exitTunnelCapacity').range;
  */
 /** Nucléotides d'ARN dessinés en aval du site de clivage (chapitre 2 ; SCALE_CHEATS cleavageStylized). */
 export const CLEAVAGE_DOWNSTREAM_NT = 70;
+/**
+ * Ralenti de la traversée du pore (chapitre 3 ; SCALE_CHEATS exportPath) : choix de mise en scène. Les durées
+ * d'accrochage, de passage et de libération à l'écran en découlent (faits mrnaExport*Time × EXPORT_SLOW).
+ */
+export const EXPORT_SLOW = 50;
 
 export const SCALE_CHEATS = Object.freeze([
   { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
@@ -221,5 +226,5 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'spliceosomeBlock', params: {} },
   { id: 'cleavageStylized', params: { nt: CLEAVAGE_DOWNSTREAM_NT } },
   { id: 'mrnpCoil', params: {} },
-  { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value } },
+  { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

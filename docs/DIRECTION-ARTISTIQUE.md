@@ -185,6 +185,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |
 | Splicéosome (`spliceosome`) | `#BD4334` | choisie | Brique ; seule masse chaude du noyau |
 | NXF1 (`nxf1`) | `#BD4049` | choisie | Rouge brique ; n'apparaît qu'au pore |
+| Protéines de la mRNP (`mrnpProtein`) | `#9C9488` | choisie | Gris chaud neutre : grains génériques sur la mRNP (chapitre 3) ; distance minimale 0,089 (enveloppe, deutéranopie), membrane voilée contre grains opaques |
 | Intron (`intron`) | `#78A380` | choisie | Sauge éteinte : segment retiré, jamais saturé |
 | Coiffe 5′ (`cap`) | `#8E51B6` | choisie | Perle plus grosse en tête de l'ARNm (§2.2) |
 | ARNr, repère du centre peptidyl-transférase (`rrna`, lueur) | `#B0540E` | choisie | Petit point lumineux dans la 60S |

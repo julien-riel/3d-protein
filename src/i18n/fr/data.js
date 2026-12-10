@@ -255,6 +255,7 @@ export default {
   'data.fact.polyATailMedianSteadyState': 'Longueur médiane de la queue poly(A) à l’équilibre (cellules de mammifères)',
   'data.fact.splicingTime': 'Durée de l’épissage',
   'data.fact.mrnaExportTotalTime': 'Passage d’un ARNm à travers un pore nucléaire',
+  'data.fact.mrnpTravelToPoreTime': 'Trajet de la mRNP, de la transcription au pore',
   'data.fact.mrnaExportDockingTime': 'Ancrage de l’ARNm au pore',
   'data.fact.mrnaExportTransportTime': 'Transport à travers le pore',
   'data.fact.mrnaExportReleaseTime': 'Libération côté cytoplasme',

@@ -10,7 +10,7 @@
  *     barrière FG (filaments désordonnés dans le canal central).
  *     Repère : axe du pore = y ; cytoplasme +y, noyau −y ; centre à l'origine.
  *
- *   createNuclearEnvelope(style, { radius = 40, pores = 4, seed }) → { group, update(state), pores: [{ center }], anchors, pickables, dispose() }
+ *   createNuclearEnvelope(style, { radius = 40, pores = 4, seed, rimAlpha }) → { group, update(state), pores: [{ center }], anchors, pickables, dispose() }
  *     Double membrane en calotte (externe +gap/2, interne −gap/2 ; courbure `curvature`, le bord retombe vers −y)
  *     percée de pores qui traversent les deux membranes, raccordées par la membrane du pore ; pores[k] :
  *     { center, normal, cytoplasmic, nucleoplasmic }.
@@ -161,6 +161,7 @@ function poreParts() {
   return { parts, dims: { R, rc, gap, ringR }, marks };
 }
 
+const _cw = new THREE.Vector3();
 /** centers : Vector3[] ou [{ p, q }] (pore orienté selon la normale de la membrane). */
 function buildPores(style, centers, { seed = 91, rimAlpha } = {}) {
   const { parts, dims, marks } = poreParts();
@@ -183,7 +184,12 @@ function buildPores(style, centers, { seed = 91, rimAlpha } = {}) {
     const d = new THREE.Vector3(dir.x, 0, dir.z).normalize();
     parts.forEach((part, j) => {
       part.poses.forEach((ps, i) => {
-        if (ps.p.x * d.x + ps.p.z * d.z > dims.ringR * 0.3) hideInstance(meshes[j], k * part.poses.length + i);
+        let front = ps.p.x * d.x + ps.p.z * d.z > dims.ringR * 0.3;
+        // pièces centrées sur l'axe : anneau distal du panier (entier, il passerait devant le canal) et filaments FG
+        // partis de la paroi avant (leur −x pointe vers la paroi)
+        if (part.key === 'distal') front = true;
+        if (part.key === 'fg') { _cw.set(-1, 0, 0).applyQuaternion(ps.q); front = _cw.x * d.x + _cw.z * d.z > 0.35; }
+        if (front) hideInstance(meshes[j], k * part.poses.length + i);
       });
       meshes[j].instanceMatrix.needsUpdate = true;
     });
@@ -211,7 +217,7 @@ export function createNuclearPore(style, { seed = 91, rimAlpha = 0.22 } = {}) {
   };
 }
 
-export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95, curvature } = {}) {
+export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95, curvature, rimAlpha } = {}) {
   const R = createRng(seed);
   const { R: poreR, gap, ringR } = poreDims();
   // calotte d'un noyau (rayon de courbure ≈ 2,6 × le rayon du voile) : le bord retombe côté noyau (−y)
@@ -259,7 +265,7 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
   const poreMembranes = style.instanced(poreMem, 'nuclearEnvelope', centers.length);
   poses.forEach((ps, i) => setInstance(poreMembranes, i, ps.p, ps.q, 1));
   poreMembranes.instanceMatrix.needsUpdate = true;
-  const npcs = buildPores(style, poses, { seed });
+  const npcs = buildPores(style, poses, { seed, rimAlpha });
   group.add(outer, inner, poreMembranes, npcs.group);
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   const api = {

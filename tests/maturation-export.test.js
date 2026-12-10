@@ -54,12 +54,12 @@ test('processingState : coiffe, puis épissages, puis coupure, puis queue poly(A
   assert.ok(i1 <= i2);
 });
 
-test('exportState : compaction sur place, puis trajet de la tête (5′) toujours en avant', () => {
-  const L = { basket: 10, entry: 14, out: 35 };
+test('exportState : compaction sur place, errance, puis traversée de la tête (5′) toujours en avant', () => {
+  const L = { h0: 0, basket: 10, entry: 14, out: 35 };
   assert.equal(exportState(0, L).coil, 0);
   assert.equal(exportState(0, L).head, 0);
-  assert.equal(exportState(6.9, L).head, 0, 'immobile pendant la compaction');
-  assert.ok(exportState(6.9, L).coil > 0.99, 'compacte avant le trajet');
+  assert.equal(exportState(6, L).head, 0, 'immobile pendant la compaction');
+  assert.ok(exportState(6, L).coil > 0.99, 'compacte avant le trajet');
   let prev = -1;
   for (const s of times(D3)) {
     const st = exportState(s, L);
@@ -67,9 +67,34 @@ test('exportState : compaction sur place, puis trajet de la tête (5′) toujour
     prev = st.head;
   }
   assert.ok(exportState(D3, L).head >= L.out, 'la mRNP finit entière côté cytoplasme');
-  // NXF1–NXT1 : fixé avant le trajet, détaché seulement dans le cytoplasme
-  assert.ok(exportState(7, L).nxf >= 1);
+  // l'étape « traversée » commence quand la coiffe touche le canal
+  const cross = exportChapter.beats.find((b) => b.id === 'cross').at * D3;
+  assert.ok(Math.abs(exportState(cross, L).head - L.entry) < 1e-6, 'coiffe à l’entrée du canal au début de la traversée');
+  // déroulement partiel dans le canal, puis repli
+  assert.ok(exportState(cross + 0.5, L).unwind > 10);
+  assert.equal(exportState(D3, L).unwind, 0);
+  // protéines et NXF1–NXT1 : fixés avant le trajet, NXF1 détaché seulement dans le cytoplasme
+  assert.ok(exportState(6, L).grains >= 1);
   const cyto = exportChapter.beats.find((b) => b.id === 'cytoplasm').at * D3;
   assert.equal(exportState(cyto, L).release, 0);
   assert.ok(exportState(D3, L).release > 0.99);
+});
+
+test('export : accrochage et décrochage de même durée (faits sourcés), passage du canal bien plus court', async () => {
+  const { fact } = await import('../src/data/facts.js');
+  assert.equal(fact('mrnaExportDockingTime').value, fact('mrnaExportReleaseTime').value);
+  assert.ok(fact('mrnaExportTransportTime').range[1] < fact('mrnaExportDockingTime').value);
+  const cross = exportChapter.beats.find((b) => b.id === 'cross');
+  assert.equal(cross.params.dock, String(fact('mrnaExportDockingTime').value));
+});
+
+test('intron 2 : le codon coupé vient des données et tombe dans le peptide C', async () => {
+  const { GENE, CODONS } = await import('../src/data/insulin.js');
+  const { codonIndex, codonRna } = GENE.intron2Split;
+  const c = CODONS.find((x) => x.index === codonIndex);
+  assert.equal(c.region, 'cPeptide');
+  assert.equal(c.rnaCodon, codonRna);
+  assert.equal(c.intronSplit?.intron, 2);
+  const p = processing.beats.find((b) => b.id === 'intron2').params;
+  assert.deepEqual([p.codon, p.codonRna], [String(codonIndex), codonRna]);
 });

@@ -162,7 +162,7 @@ function start() {
   };
   // chapitre sortant d'un raccord sans voile : ses poses de caméra ne sont qu'enregistrées (départ du raccord),
   // ses étiquettes ne s'affichent pas
-  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing }, overlay: { value: overlay.inert } });
+  ctx.outgoing = Object.create(ctx, { camera: { value: rig.outgoing }, overlay: { value: overlay.outgoing } });
 
   // Interface
   const transport = createTransport({ timeline, chapters: CHAPTERS });
@@ -242,18 +242,30 @@ function start() {
 
   // liste « Dans la scène » : toujours celle du chapitre courant (timeline.index), jamais celle d'un chapitre qui
   // entre ou sort pendant un raccord (en arrière, le chapitre précédent rentre en scène comme sortant)
-  const refreshItems = () => chapterPanel.setItems(itemsOf(timeline.index));
+  let itemsSig = '';
+  const refreshItems = () => {
+    const list = itemsOf(timeline.index), sig = list.map((it) => it.key).join('|');
+    if (sig !== itemsSig) { itemsSig = sig; chapterPanel.setItems(list); }
+  };
   timeline.on('chapter', () => { chapterPanel.render(); refreshItems(); refreshColumn(); });
   // Chaque objet posé dans la scène par un chapitre porte sa portée (rang du chapitre) : pendant un raccord
   // sans voile, deux chapitres sont en scène et chacun ne retire que ce qui lui appartient.
   let rootBefore = null;
-  // objets de la liste « Dans la scène » : ceux du chapitre courant seulement (pas ceux du sortant d'un raccord)
+  // objets de la liste « Dans la scène » : ceux du chapitre courant seulement (pas ceux du sortant d'un raccord),
+  // et seulement s'ils sont montrés (objet et parents visibles ; instance d'échelle non nulle)
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  const _itemM = new THREE.Matrix4();
   const itemsOf = (i) => {
     const keys = new Set();
     for (const [o, k] of picking.entries) {
-      if (picking.scopeOf(o) !== i) continue;
-      if (typeof k === 'string') keys.add(k);
-      else if (o.isInstancedMesh) for (let j = 0; j < o.count; j++) keys.add(k(j));
+      if (picking.scopeOf(o) !== i || !shown(o)) continue;
+      const on = (j) => { o.getMatrixAt(j, _itemM); return Math.abs(_itemM.determinant()) > 1e-12; };
+      if (!o.isInstancedMesh) { keys.add(typeof k === 'string' ? k : k(-1)); continue; }
+      for (let j = 0; j < o.count; j++) {
+        if (!on(j)) continue;
+        if (typeof k === 'string') { keys.add(k); break; }
+        keys.add(k(j));
+      }
     }
     return picking.items().filter((it) => keys.has(it.key));
   };
@@ -261,6 +273,9 @@ function start() {
   timeline.on('enter', (i) => {
     for (const o of engine.root.children) if (!rootBefore?.has(o)) o.userData.chapterScope = i;
     rootBefore = null;
+    // ordre des chapitres dans la scène = ordre du récit, quel que soit l'ordre d'entrée (en arrière, le sortant
+    // entre après l'entrant) : même ordre de dessin des objets translucides, donc même image (tri stable)
+    engine.root.children.sort((p, q) => (p.userData.chapterScope ?? -1) - (q.userData.chapterScope ?? -1));
     picking.scope = null;
     refreshItems();
     refreshColumn();
@@ -343,7 +358,9 @@ function start() {
     const by = new Map(present.map((p) => [p.index, p.presence]));
     for (const o of engine.root.children) {
       const i = o.userData.chapterScope;
-      if (i === undefined) continue;
+      // noPresence : objets qu'un chapitre entrant reprend à l'identique du sortant (raccord exact ; le sortant
+      // cache sa copie) : pleinement présents, sans fondu croisé de deux copies superposées
+      if (i === undefined || o.userData.noPresence) continue;
       const k = by.get(i) ?? 1;
       if (o.userData.presence !== k) { style.setPresence(o, k); o.userData.presence = k; }
     }
@@ -375,12 +392,21 @@ function start() {
   // Boucle : l'image est une fonction du temps de la ligne de temps (sauf caméra libre).
   let needsSync = true;
   let lastSynced = -1;
+  let lastItemsAt = '';
   function step(dt) {
     if (!transport.scrubbing) tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
       overlay.begin();
+      // raccord sans voile : étiquettes et bandeau du chapitre sortant effacés en 0,4 s
+      const outP = timeline.presenceAt(timeline.time).find((p) => p.outgoing);
+      overlay.setOutgoingFade(outP ? 1 - THREE.MathUtils.smoothstep(outP.elapsed, 0, 0.4) : 0);
       const loc = timeline.sync(ctx);
-      chapterPanel.setBeat(beatIndex(loc.chapter, loc.local));
+      const bi = beatIndex(loc.chapter, loc.local);
+      // « Dans la scène » relu à chaque étape et chaque seconde : ce qui est montré change (objets qui entrent ou
+      // sortent, pré-ARNm → ARNm) ; la liste n'est reconstruite que si elle change
+      const sig = `${loc.chapter.id}:${bi}:${Math.floor(timeline.time)}`;
+      if (sig !== lastItemsAt) { lastItemsAt = sig; refreshItems(); }
+      chapterPanel.setBeat(bi);
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque

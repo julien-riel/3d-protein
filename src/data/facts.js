@@ -74,6 +74,7 @@ const RAW = [
   ['mrnaExportDockingTime', 80, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, null],
   ['mrnaExportTransportTime', { range: [5, 20] }, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, null],
   ['mrnaExportReleaseTime', 80, 'ms', 'approx', '§3 étape 3', 'PMID 20844488', true, null],
+  ['mrnpTravelToPoreTime', { range: [5, 40] }, 'min', 'approx', '§3 étape 3 ; §7.1 n° 30', 'PMID 20453848', true, 'abstractOnly'],
   ['nuclearPoreDiameter', { range: [100, 120] }, 'nm', 'approx', '§3 étape 3 ; §5.1', 'PMID 20844488 ; PMID 41943216', true, null],
   ['nuclearPoreChannel', { range: [40, 60] }, 'nm', 'approx', '§3 étape 3 ; §5.1', 'PMID 20844488 ; PMID 41943216', true, null],
   ['nuclearPoreMass', 125, 'MDa', 'approx', '§3 étape 3 ; §5.1', 'PMID 20844488 ; PMID 41943216', true, null],

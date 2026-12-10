@@ -55,6 +55,7 @@ export const PALETTE = Object.freeze({
   cpe: '#D15264',             // carboxypeptidase E
   spliceosome: '#BD4334',     // splicéosome
   nxf1: '#BD4049',            // récepteur d'export NXF1
+  mrnpProtein: '#9C9488',     // protéines génériques de la mRNP (grains neutres, gris chaud)
   // Acides nucléiques, compléments (§2.2 bis)
   intron: '#78A380',          // intron (excisé), vert de sauge éteint
   cap: '#8E51B6',             // coiffe 5' (m7G) : perle plus grosse en tête de l'ARNm

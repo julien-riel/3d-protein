@@ -30,6 +30,9 @@
  *                                  // que sur un transcrit complet (visible = length) : elle suit le clivage en 3′.
  *     highlight: { start, length = 3, amount = 1 },   // mise en évidence d'un codon (indices 0-based)
  *     dim: ['utr5', 'utr3'],       // types de segments désaturés (emphasis 'known') et perles × 0,8
+ *     blend = 0,                   // 0..1 : perles des bases fondues vers la couleur du squelette, et plus petites
+ *                                  // (ARN replié en mRNP : on lit le fil, plus les bases)
+ *     branchGlow = 0,              // 0..1 : point de branchement mis en valeur (perle plus grosse et plus claire)
  *     splice: [{ segment, branch, ligate, gone }],    // épissage d'un intron (docs/SCIENCE.md §3, étape 2) :
  *        branch 0 → 0,5 : le splicéosome rapproche le point de branchement (un A) du site 5′ ;
  *               à 0,5 : 1re transestérification — le 2′-OH du A attaque le site 5′ : l'exon 5′ est libéré,
@@ -111,9 +114,10 @@ export function preMrnaModel({ intronScale = 0.12 } = {}) {
       // le A de branchement (position stylisée) remplace un N, jamais un nucléotide réel
       const br = branchIndex(0, shown - 1) - s.donorRna.length;
       body[br] = 'A';
-      // début lu de l'intron (headRna, après le site donneur) : bases réelles, avant le point de branchement
+      // début lu de l'intron (headRna, après le site donneur) : bases réelles, puis au moins un N avant le A
+      // stylisé (la base réelle qui suit n'est pas un A)
       const head = s.headRna ?? '';
-      for (let k = 0; k < br && s.donorRna.length + k < head.length; k++) body[k] = head[s.donorRna.length + k];
+      for (let k = 0; k < br - 1 && s.donorRna.length + k < head.length; k++) body[k] = head[s.donorRna.length + k];
       seq += s.donorRna + body.join('') + s.acceptorRna;
       for (let k = 0; k < shown; k++) mrnaPos.push(null);
       segments.push({ id: `intron${s.number}`, type: 'intron', from, to: seq.length, realLength: s.length });
@@ -264,6 +268,7 @@ export function createRna(style, {
   bases.name = 'rna:bases';
   neutral.name = 'rna:intronBeads';
   const baseColor = [], dimColor = [], baseKey = [];
+  const backboneColor = instanceColor(style, 'mrna');
   for (let i = 0; i < total; i++) {
     let b = seq[i];
     if (branchAt.has(i)) b = 'A'; // le point de branchement est une adénosine (sa position est stylisée)
@@ -412,6 +417,7 @@ export function createRna(style, {
     const hl = state.highlight;
     const hlA = hl ? clamp01(hl.amount ?? 1) : 0;
     const dim = new Set(state.dim ?? []);
+    const blend = clamp01(state.blend ?? 0), bGlow = clamp01(state.branchGlow ?? 0);
     const radiusOf = (i) => tubeR * (type[i] === 'intron' ? 0.8 : type[i] === 'cds' ? 1.1 : 1) * visibleScale[i];
     // tubes : chaque tronçon jusqu'à son dernier nucléotide visible
     for (const pc of pieces) {
@@ -455,11 +461,13 @@ export function createRna(style, {
       const inHl = hl && i >= hl.start && i < hl.start + (hl.length ?? 3);
       const isBranch = branchAt.has(i);
       // segments atténués (UTR) : couleur désaturée et perles un peu plus petites (lisible sans la couleur)
-      const k = (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO) * v * (inHl ? 1 + 0.3 * hlA : 1) * (isBranch ? 1.3 : 1) * (dim.has(type[i]) ? 0.8 : 1);
+      const k = (PURINES.has(b) ? 1 : PYRIMIDINE_RATIO) * v * (inHl ? 1 + 0.3 * hlA : 1) * (isBranch ? 1.3 + 0.5 * bGlow : 1) * (dim.has(type[i]) ? 0.8 : 1) * (1 - 0.45 * blend);
       c.copy(pos[i]).addScaledVector(nrm[i], R * 1.35 * k + (inHl ? 0.25 * R * hlA : 0));
       setInstance(bases, i, c, q, sc.set(R * k, R * k, R * k));
       tmpCol.copy(dim.has(type[i]) ? dimColor[i] : baseColor[i]);
       if (inHl) tmpCol.multiplyScalar(1 + 0.35 * hlA);
+      if (isBranch && bGlow > 0) tmpCol.multiplyScalar(1 + 0.3 * bGlow);
+      if (blend > 0) tmpCol.lerp(backboneColor, 0.85 * blend);
       bases.setColorAt(i, tmpCol);
     }
     bases.instanceMatrix.needsUpdate = neutral.instanceMatrix.needsUpdate = true;

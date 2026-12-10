@@ -20,7 +20,8 @@
 //       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée, mark : colonne du +1,
 //       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
-// étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit rien (inert).
+// étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes et
+// son bandeau de séquence en fondu (outgoing, setOutgoingFade : 0,4 s), sans note ni barre d'échelle.
 import * as THREE from 'three';
 import { formatNumber } from '../i18n/index.js';
 import { style } from '../style/index.js';
@@ -54,9 +55,10 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   let count = 0;
   let nmPerUnit = null;
   let note = null;
-  let seq = null, seqKey = '';
+  let seq = null, seqKey = '', seqAlpha = 1, outK = 0;
   const spans = [];
   const leaders = [];
+  const placed = []; // étiquettes posées à cette image (doublons de raccord)
 
   const api = {
     label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0, expect = null, away = null } = {}) {
@@ -77,17 +79,29 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     },
     scale(v) { nmPerUnit = v > 0 ? v : null; },
     note(text) { note = text || null; },
-    sequence(o) { seq = o ?? null; },
+    sequence(o) { seq = o ?? null; seqAlpha = 1; },
   };
+
+  /** Vue du chapitre sortant d'un raccord : ses étiquettes et son bandeau s'effacent (opacité × outK). */
+  const fadeOpts = (o) => ({ ...o, alpha: (o?.alpha ?? 1) * outK });
+  const outgoing = {
+    label(p, text, o) { if (outK > 0) api.label(p, text, fadeOpts(o)); },
+    labelAmong(pts, text, o) { if (outK > 0) api.labelAmong(pts, text, fadeOpts(o)); },
+    scale() {}, note() {},
+    sequence(o) { if (outK > 0 && o && !seq) { seq = o; seqAlpha = outK; } },
+  };
+  function setOutgoingFade(k) { outK = Math.max(0, Math.min(1, k)); }
 
   /** Vue inerte (chapitre sortant d'un raccord) : n'écrit rien. */
   const inert = { label() {}, labelAmong() {}, scale() {}, note() {}, sequence() {} };
 
-  function begin() { count = 0; nmPerUnit = null; note = null; seq = null; }
+  function begin() { count = 0; nmPerUnit = null; note = null; seq = null; seqAlpha = 1; }
 
   // Bandeau de séquence : reconstruit seulement quand son contenu change
   function renderSequence() {
     if (!sequenceEl) return;
+    const op = seq && seqAlpha < 1 ? seqAlpha.toFixed(3) : '';
+    if (sequenceEl.style.opacity !== op) sequenceEl.style.opacity = op;
     const key = seq ? JSON.stringify(seq) : '';
     if (key === seqKey) return;
     seqKey = key;
@@ -212,6 +226,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     const zones = panelEl && !panelEl.hidden ? [...uiZones, toNdc(panelEl.getBoundingClientRect())] : uiZones;
     const pushZones = scaleEl.hidden ? zones : [...zones, toNdc(scaleEl.getBoundingClientRect())];
     let used = 0, usedLines = 0;
+    placed.length = 0;
     for (let i = 0; i < count; i++) {
       const it = items[i];
       if (it.among && !pickAmong(it, camera, zones)) continue;
@@ -219,6 +234,12 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       _v.copy(it.p).project(camera);
       if (Math.abs(_v.x) > 1.02 || Math.abs(_v.y) > 1.02) continue;
       const ax = (_v.x + 1) / 2 * W, ay = (1 - _v.y) / 2 * H;
+      // même étiquette au même point (raccord sans voile : sortant qui s'efface, entrant) : une seule, la plus opaque
+      const twin = placed.find((q) => q.text === it.text && Math.abs(q.ax - ax) < 6 && Math.abs(q.ay - ay) < 6);
+      if (twin) {
+        if (it.alpha > twin.alpha) { twin.alpha = it.alpha; twin.el.style.opacity = it.alpha.toFixed(3); if (twin.ln) twin.ln.style.opacity = it.alpha.toFixed(3); }
+        continue;
+      }
       let x = ax + it.dx, y = ay + it.dy;
       if (it.away) {
         // décalage de longueur |dx, dy| à l'opposé du point `away` dans l'image (deux brins voisins : chacun son côté)
@@ -252,8 +273,10 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       el.dataset.leader = it.dx || it.dy ? '1' : '';
       if (it.expect) el.dataset.expect = it.expect; else delete el.dataset.expect;
       if (it.kind === 'base') { el.style.color = it.color ?? ''; el.style.borderColor = ''; } else { el.style.color = ''; el.style.borderColor = it.color ?? ''; }
+      const rec = { text: it.text, ax, ay, alpha: it.alpha, el, ln: null };
+      placed.push(rec);
       if (it.dx || it.dy) {
-        const ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));
+        const ln = rec.ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));
         usedLines++;
         ln.setAttribute('x1', ax.toFixed(1)); ln.setAttribute('y1', ay.toFixed(1));
         ln.setAttribute('x2', x.toFixed(1)); ln.setAttribute('y2', y.toFixed(1));
@@ -267,5 +290,5 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     renderSequence();
   }
 
-  return { api, inert, begin, render, get count() { return count; } };
+  return { api, inert, outgoing, setOutgoingFade, begin, render, get count() { return count; } };
 }

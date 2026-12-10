@@ -4,6 +4,7 @@
 //   ctx.picking.register(mesh, 'chapters.actors.trna');
 //   ctx.picking.register(instanced, (instanceId) => keys[instanceId]);  // une clé par instance
 //   ctx.picking.register(instanced, key, { roleKey: (id) => baseKeys[id] }); // rôle (couleur) par instance
+//   ctx.picking.register(mesh, () => key);  // maillage simple dont le nom change (fonction de l'état courant)
 //   ctx.picking.unregister(mesh);
 // Les inscriptions d'un chapitre sont effacées automatiquement à sa sortie (portée = rang du chapitre :
 // pendant un raccord sans voile, deux chapitres sont inscrits en même temps).
@@ -89,6 +90,7 @@ export class Picking {
     for (const [obj, k] of this.entries) {
       if (typeof k === 'string') add(k, obj);
       else if (obj.isInstancedMesh) for (let i = 0; i < obj.count; i++) add(k(i), obj);
+      else add(k(-1), obj); // maillage simple à clé variable (nom qui change au cours du chapitre)
     }
     return [...out.values()].map(({ key, role }) => ({ key, role })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
