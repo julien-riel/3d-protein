@@ -125,7 +125,8 @@ export function createTranscriptionComplex(style, { upstream = 34, downstream = 
     pol.update({ time: st.time, motion: 0, clamp: st.clamp ?? 1 });
     dna.update(cur.dnaState);
     rna.group.visible = cur.n > 0;
-    if (cur.n > 0) rna.update(cur.rnaState);
+    // mis à jour même invisible : son état (agitation comprise) ne dépend que de l'instant, jamais du passé
+    rna.update(cur.rnaState);
   }
 
   // Ancres (repère du groupe), écrites dans des vecteurs réservés : aucune allocation par image

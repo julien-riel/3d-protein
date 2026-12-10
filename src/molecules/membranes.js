@@ -42,7 +42,7 @@ import { fact } from '../data/facts.js';
 import { SIZES, nm, BETA_CELL_DRAW, GRANULE_PARTICLES, GRANULE_PARTICLE_NM, GOLGI_DRAW_RADIUS } from './scale.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meshSdf, ellipsoid, torus, smoothUnion } from './sdf.js';
-import { sharedGeometry, releaseGeometry, disposeObject, bodyDrift, setInstance, smooth01, clamp01, bumpGrid } from './util.js';
+import { sharedGeometry, releaseGeometry, disposeObject, bodyDrift, setInstance, hideInstance, smooth01, clamp01, bumpGrid } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
 import { roleMesh, roleInstanced } from './roles.js';
 import { ribosomeGeometries, ribosomeLayout } from './ribosome.js';
@@ -129,6 +129,8 @@ function poreParts() {
     }
     return bumpGrid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.13, 6, false), 0.04, 95);
   });
+  // point sur l'axe d'un filament FG (repère du filament), pour y ancrer une étiquette
+  const fgMark = (u) => v3(-(rc + 0.3) + u * (rc * 0.85), Math.sin(u * 7.1) * 0.45, Math.cos(u * 5.3) * 0.5 * u);
   const distal = sharedGeometry('npc:distal', () => bumpGrid(new THREE.TorusGeometry(ringR - 3.6 - 0.4, 0.42, 10, 64).rotateX(Math.PI / 2), 0.08, 94));
   const parts = [
     { key: 'spoke', geo: spoke, poses: [] },
@@ -154,12 +156,14 @@ function poreParts() {
       parts[6].poses.push({ p: v3(0, h, 0), q: qf });
     }
   }
-  return { parts, dims: { R, rc, gap, ringR } };
+  // repères (repère du pore) : points sur les filaments FG, à mi-longueur
+  const marks = { fg: parts[6].poses.flatMap((ps) => [0.35, 0.5].map((u) => fgMark(u).applyQuaternion(ps.q).add(ps.p))) };
+  return { parts, dims: { R, rc, gap, ringR }, marks };
 }
 
 /** centers : Vector3[] ou [{ p, q }] (pore orienté selon la normale de la membrane). */
 function buildPores(style, centers, { seed = 91, rimAlpha } = {}) {
-  const { parts, dims } = poreParts();
+  const { parts, dims, marks } = poreParts();
   const group = new THREE.Group();
   const P = new THREE.Vector3(), Q = new THREE.Quaternion();
   const poses = centers.map((c) => (c.isVector3 ? { p: c, q: new THREE.Quaternion() } : c));
@@ -174,7 +178,17 @@ function buildPores(style, centers, { seed = 91, rimAlpha } = {}) {
     group.add(m);
     return m;
   });
-  return { group, meshes, dims };
+  // vue en coupe : retire les pièces de l'anneau tournées vers dir (repère du pore k) pour montrer le canal
+  const cut = (k, dir) => {
+    const d = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+    parts.forEach((part, j) => {
+      part.poses.forEach((ps, i) => {
+        if (ps.p.x * d.x + ps.p.z * d.z > dims.ringR * 0.3) hideInstance(meshes[j], k * part.poses.length + i);
+      });
+      meshes[j].instanceMatrix.needsUpdate = true;
+    });
+  };
+  return { group, meshes, dims, cut, marks };
 }
 
 export function createNuclearPore(style, { seed = 91, rimAlpha = 0.22 } = {}) {
@@ -226,8 +240,9 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
   outer.name = 'envelope:outer';
   inner.name = 'envelope:inner';
   // membrane du pore : demi-tore qui relie les deux membranes autour de chaque pore (fusion au bord)
-  const poreMem = sharedGeometry(`npc:poreMembrane:${holeR}`, () => {
-    const g = new THREE.TorusGeometry(holeR + gap / 2, gap / 2, 16, 72, Math.PI * 2);
+  // arc : 2π (anneau entier) ou π (vue en coupe : moitié z ≥ 0)
+  const poreMemGeo = (arc) => {
+    const g = new THREE.TorusGeometry(holeR + gap / 2, gap / 2, 16, arc > Math.PI ? 72 : 36, arc);
     g.rotateX(Math.PI / 2);
     // ne garder que la moitié intérieure (face au canal)
     const p = g.attributes.position;
@@ -239,17 +254,52 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
     }
     g.setIndex(keep);
     return g;
-  });
+  };
+  const poreMem = sharedGeometry(`npc:poreMembrane:${holeR}`, () => poreMemGeo(Math.PI * 2));
   const poreMembranes = style.instanced(poreMem, 'nuclearEnvelope', centers.length);
   poses.forEach((ps, i) => setInstance(poreMembranes, i, ps.p, ps.q, 1));
   poreMembranes.instanceMatrix.needsUpdate = true;
   const npcs = buildPores(style, poses, { seed });
   group.add(outer, inner, poreMembranes, npcs.group);
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-  return {
-    group,
+  const api = {
+    group, dims: npcs.dims,
     pores: poses.map((ps) => ({ center: ps.p.clone(), normal: ps.n.clone(),
       cytoplasmic: ps.p.clone().addScaledVector(ps.n, gap / 2 + 2), nucleoplasmic: ps.p.clone().addScaledVector(ps.n, -gap / 2 - 2) })),
+    /** Points sur les filaments FG du pore i (repère de l'enveloppe) : ancrages d'étiquettes. */
+    fgMarks(i) { return npcs.marks.fg.map((p) => p.clone().applyQuaternion(poses[i].q).add(poses[i].p)); },
+    /**
+     * Vue en coupe du pore i : retire la moitié du pore tournée vers dir (repère de l'enveloppe) ; il reste la
+     * moitié opposée de la membrane du pore, qui montre les deux membranes jointes autour du canal. Les deux
+     * membranes sont coupées par un plan parallèle, à sheetCut de l'axe du pore côté dir (une seule coupe par
+     * enveloppe).
+     */
+    cutaway(i, dir, sheetCut = 0) {
+      const d = dir.clone().applyQuaternion(poses[i].q.clone().invert());
+      npcs.cut(i, d);
+      hideInstance(poreMembranes, i);
+      poreMembranes.instanceMatrix.needsUpdate = true;
+      const half = style.mesh(poreMemGeo(Math.PI), 'nuclearEnvelope');
+      half.name = 'envelope:poreMembraneCut';
+      // rotation autour de l'axe du pore : la moitié gardée (z ≥ 0) fait face à −dir
+      half.quaternion.copy(poses[i].q).multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), Math.atan2(d.x, d.z) + Math.PI));
+      half.position.copy(poses[i].p);
+      group.add(half);
+      api.pickables.push([half, 'molecules.items.nuclearEnvelope']);
+      // coupe des deux membranes par un plan de normale dir, à sheetCut de l'axe du pore : la caméra peut passer
+      // du côté noyau au côté cytoplasme sans traverser de membrane
+      const h = dir.clone().projectOnPlane(poses[i].n).normalize(), c = poses[i].p;
+      for (const sheet of [outer, inner]) {
+        const g = sheet.geometry, pos = g.attributes.position, idx = g.index.array, keep = [];
+        for (let t = 0; t < idx.length; t += 3) {
+          let side = 0;
+          for (let k = 0; k < 3; k++) side += (pos.getX(idx[t + k]) - c.x) * h.x + (pos.getZ(idx[t + k]) - c.z) * h.z;
+          if (side <= sheetCut * 3) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+        }
+        g.setIndex(keep);
+        g.computeBoundingSphere();
+      }
+    },
     anchors: { cytoplasmSide: v3(0, 1, 0), nucleusSide: v3(0, -1, 0), curvature: bend },
     update(state = {}) { bodyDrift(state, seed, drift, 0.02); npcs.group.position.copy(drift.p); },
     pickKey: 'molecules.items.nuclearEnvelope',
@@ -257,6 +307,7 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
       ...npcs.meshes.map((m) => [m, m.userData.pickKey])],
     dispose() { disposeObject(group); },
   };
+  return api;
 }
 
 // ── RE rugueux ────────────────────────────────────────────────────────────────────────────────

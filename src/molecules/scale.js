@@ -159,6 +159,9 @@ const tunnelRange = fact('exitTunnelCapacity').range;
  * Tricheries d'échelle délibérées, pour le panneau « simplifications assumées ».
  * Chaque entrée : id ; key (texte i18n, molecules.cheat.<id>) ; params (valeurs insérées dans le texte).
  */
+/** Nucléotides d'ARN dessinés en aval du site de clivage (chapitre 2 ; SCALE_CHEATS cleavageStylized). */
+export const CLEAVAGE_DOWNSTREAM_NT = 70;
+
 export const SCALE_CHEATS = Object.freeze([
   { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
   { id: 'aminoAcidBeads', params: { spacing: AA_SPACING_NM, diameter: 2 * AA_RADIUS_NM } },
@@ -214,4 +217,9 @@ export const SCALE_CHEATS = Object.freeze([
     min: fact('nuclearPoreDiameter').range[0], max: fact('nuclearPoreDiameter').range[1],
     cmin: fact('nuclearPoreChannel').range[0], cmax: fact('nuclearPoreChannel').range[1],
   } },
+  { id: 'processingOrder', params: {} },
+  { id: 'spliceosomeBlock', params: {} },
+  { id: 'cleavageStylized', params: { nt: CLEAVAGE_DOWNSTREAM_NT } },
+  { id: 'mrnpCoil', params: {} },
+  { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

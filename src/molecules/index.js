@@ -17,12 +17,12 @@
  */
 export {
   SCENE_UNITS_PER_NM, nm, toNm, SIZES, MOLECULE_SIZE_FACT, SCALE_CHEATS,
-  NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, TRANSCRIPT_SHOWN_NT, BETA_CELL_DRAW,
+  NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, TRANSCRIPT_SHOWN_NT, BETA_CELL_DRAW, CLEAVAGE_DOWNSTREAM_NT,
 } from './scale.js';
 export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE, AA_FINISH, aminoAcidOptions } from './roles.js';
 export { Path, straightPath, wavyPath, serpentinePath, releaseGeometry, TubeStrip } from './util.js';
 export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } from './dna.js';
-export { createRna, preMrnaModel, nascentTranscript, matureMrnaModel, rnaBonds, branchIndex, BRANCH_MIN } from './rna.js';
+export { createRna, preMrnaModel, nascentTranscript, matureMrnaModel, rnaBonds, spliceShortening, branchIndex, BRANCH_MIN } from './rna.js';
 export { createPolII, polIIGeometries, preparePolIIGeometries, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
 export {
   createTranscriptionComplex, transcriptionDnaSequence, dnaStateFor, TRANSCRIPTION_PATH, TRANSCRIPTION_CENTER,

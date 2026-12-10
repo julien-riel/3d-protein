@@ -5,7 +5,7 @@
 const IDS = [
   'gene', 'dna', 'mrna', 'preMrna', 'templateStrand', 'codingStrand', 'promoter', 'tataBox',
   'transcriptionFactor', 'rnaPolymeraseII', 'transcription', 'exon', 'intron', 'splicing', 'lariat',
-  'branchPoint', 'spliceosome', 'cap5', 'polyATail', 'polyASignal', 'utr', 'nuclearPoreComplex',
+  'branchPoint', 'spliceosome', 'cap5', 'polyATail', 'polyASignal', 'utr', 'nuclearPoreComplex', 'mrnp', 'cleavageSite',
   'codon', 'anticodon', 'readingFrame', 'trna', 'aminoacylTrnaSynthetase', 'ribosome', 'apeSites',
   'startCodon', 'stopCodon', 'elongationFactor', 'releaseFactor', 'peptidylTransferase', 'ribozyme',
   'translation', 'polysome', 'signalPeptide', 'srp', 'sec61Translocon', 'roughEr', 'signalPeptidase',

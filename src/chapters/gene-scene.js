@@ -30,6 +30,15 @@ export const GENE_SHOT = Object.freeze({ target: toGeneFrame([1.2, 0.25, 0]), di
 /** Repères du promoteur (TATA, +1) : au-dessus de leur base, reliés par un trait (chapitres 0 et 1, raccord). */
 export const TAG_OFF = Object.freeze({ dx: 0, dy: -38 });
 
+/**
+ * Sortie de l'ARN naissant, au-delà du canal de la Pol II (repère de la Pol II) : elle remonte au-dessus de la
+ * polymérase pour rester lisible depuis l'avant (chapitres 1 à 3 : même chemin, raccords sans voile).
+ */
+export const GENE_RNA_TAIL = Object.freeze([[-2.1, 2.4, -4.9], [-1.7, 3.1, -4.9], [-0.9, 3.55, -4.8], [0.1, 3.8, -4.7], [1.1, 3.9, -4.6], [2.1, 3.95, -4.5]]);
+
+/** Coupe de la Pol II : ouverte vers les caméras des plans rapprochés (repère de la Pol II). */
+export const GENE_CUT = Object.freeze({ view: [0.1, 0.75, 0.66] });
+
 /** Cône laissé libre autour de la direction de vue (bras de chromatine, décor). */
 export const GENE_CLEAR = Object.freeze({ dir: [0.15, 0.45, 1], angle: 0.55 });
 

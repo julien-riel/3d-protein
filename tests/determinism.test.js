@@ -18,6 +18,7 @@ const { style } = await import('../src/style/index.js');
 const { default: betaCell } = await import('../src/chapters/00-beta-cell.js');
 const { default: transcription } = await import('../src/chapters/01-transcription.js');
 const { default: processing } = await import('../src/chapters/02-processing.js');
+const { default: exportChapter } = await import('../src/chapters/03-export.js');
 
 const f = (v) => (Object.is(v, -0) ? 0 : v).toFixed(9);
 
@@ -42,7 +43,7 @@ function makeApp() {
     });
     return out;
   });
-  const chapters = [betaCell, transcription, processing];
+  const chapters = [betaCell, transcription, processing, exportChapter];
   const timeline = new Timeline(chapters, { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
   // calque d'étiquettes : enregistre ce que les chapitres y écrivent (fait partie de l'empreinte)
   let overlayLog = [];
@@ -144,9 +145,11 @@ function makeApp() {
 test('même instant, même scène : lecture, saut depuis le début, depuis la fin ou depuis ailleurs', () => {
   const app = makeApp();
   const D = app.timeline.duration;
-  // autour des temps forts des chapitres 0 (38 s) et 1 (42 s), et à ±0,5 s des frontières 38 et 80 (raccords sans
-  // voile : la plongée du chapitre 0 finit dans le noyau, comme le chapitre 1 ; 1 → 2 dans le noyau)
-  for (const t of [3, 6.5, 13.5, 21, 24.5, 26, 31.5, 37.5, 38.5, 41, 45, 50.2, 55, 63, 71.5, 79.5, 80.5, 83]) {
+  // autour des temps forts des chapitres 0 (38 s), 1 (42 s), 2 (51 s) et 3, et à ±0,5 s des frontières 38, 80 et
+  // 131 (raccords sans voile : la plongée du chapitre 0 finit dans le noyau, comme le chapitre 1 ; 1 → 2 et 2 → 3
+  // dans le noyau)
+  for (const t of [3, 6.5, 13.5, 21, 24.5, 26, 31.5, 37.5, 38.5, 41, 45, 50.2, 55, 63, 71.5, 79.5, 80.5, 83,
+    89, 96, 99, 104, 110.5, 115.5, 118, 122, 127.5, 130.5, 131.5, 135, 140, 145, 149.5, 152, 156, 160.5]) {
     const played = app.play(Math.max(0, t - 6), t);
     const T = app.timeline.time;
     const fromStart = (app.seek(0), app.seek(T));

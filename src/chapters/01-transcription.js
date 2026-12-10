@@ -15,7 +15,7 @@ import {
 } from '../molecules/index.js';
 import { nucleotideGeometry, setInstance, smooth01 } from '../molecules/util.js';
 import { preparePolIIGeometries } from '../molecules/polymerase.js';
-import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, TAG_OFF, createGeneArms, geneDrift, toGeneFrame } from './gene-scene.js';
+import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, GENE_RNA_TAIL, GENE_CUT, TAG_OFF, createGeneArms, geneDrift, toGeneFrame } from './gene-scene.js';
 
 const DURATION = 42;
 const N_MAX = TRANSCRIPT_SHOWN_NT; // exon 1 (42 nt) puis le début de l'intron 1
@@ -80,7 +80,7 @@ let pre = null; // objets construits à l'avance par prepare() (repris par enter
 function buildComplex(style) {
   return createTranscriptionComplex(style, {
     upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM, maxTranscript: N_MAX, cap: false, cutaway: CUT, finish: 'broad', // coque vue de près
-    rnaTail: [[-2.1, 2.4, -4.9], [-1.7, 3.1, -4.9], [-0.9, 3.55, -4.8], [0.1, 3.8, -4.7], [1.1, 3.9, -4.6], [2.1, 3.95, -4.5]],
+    rnaTail: GENE_RNA_TAIL,
   });
 }
 
@@ -97,8 +97,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const _e = new THREE.Vector3(), _f = new THREE.Vector3();
 const _dr = [0, 0, 0];
 
-// Coupe de la Pol II : ouverte vers les caméras des plans rapprochés (repère de la Pol II)
-const CUT = Object.freeze({ view: [0.1, 0.75, 0.66] });
+const CUT = GENE_CUT; // coupe de la Pol II, ouverte vers les caméras des plans rapprochés
 
 function buildShots(ctx) {
   // plans : promoteur (raccord avec le chapitre 0), ouverture, gros plan sur la base appariée vue d'au-dessus du

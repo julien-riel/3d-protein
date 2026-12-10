@@ -60,9 +60,11 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
     beatBox.hidden = !b;
     if (!b) return;
     const k = `chapters.${c.id}.beats.${b.id}`;
+    // paramètres numériques : séparateurs de la langue (1 431 / 1,431)
+    const params = b.params && Object.fromEntries(Object.entries(b.params).map(([n, v]) => [n, typeof v === 'number' ? formatNumber(v) : v]));
     beatStep.replaceChildren(
-      el('span', { class: 'num', text: t('ui.chapter.beat', { n: beat + 1, total: c.beats.length }) }), ' · ', t(`${k}.title`, b.params));
-    beatText.textContent = t(`${k}.text`, b.params);
+      el('span', { class: 'num', text: t('ui.chapter.beat', { n: beat + 1, total: c.beats.length }) }), ' · ', t(`${k}.title`, params));
+    beatText.textContent = t(`${k}.text`, params);
   }
 
   function renderItems() {

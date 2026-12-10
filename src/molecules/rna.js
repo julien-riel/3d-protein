@@ -41,6 +41,7 @@
  *     wiggle = 0.03,               // amplitude d'ondulation (unités) ; still: [from, to] tronçon immobile (ribosome)
  *   }
  *
+ *   spliceShortening(segments, splice) → nt  recul de l'extrémité 3′ dû à l'épissage (pur ; ancre 3′ fixe : shift − valeur)
  *   rnaBonds(n, total, segments, splice) → [[i, j, kind]]  topologie pure du squelette (testée) :
  *     kind 'chain' (3′-5′), 'branch' (2′-5′ du lasso), 'ligation' (jonction exon-exon).
  *
@@ -148,6 +149,35 @@ function spliceParams(splice, segById) {
     // ordre biologique imposé (phases.js) : ligature après le branchement, départ du lasso après la ligature
     return { a, b, bp: branchIndex(a, b), ...boundSplice(sp) };
   }).filter(Boolean).sort((x, y) => x.a - y.a);
+}
+
+/**
+ * Forme d'un épissage en cours : approche en deux temps, les exons se rapprochent et l'intron se bombe en arc
+ * (gc) ; puis l'arc se referme en lasso autour du point de branchement (g).
+ */
+function spliceShape(sp) {
+  sp.gc = smooth01(sp.branch / (CHEM * 0.5));
+  sp.g = smooth01((sp.branch - CHEM * 0.5) / (CHEM * 0.5));
+  sp.close = smooth01(sp.ligate / CHEM);              // le 3′-OH de l'exon 5′ s'approche du site 3′
+  sp.gap = 1.8 - 0.8 * sp.close;                     // écart exon 5′ / exon 3′ (en pas) : entaille visible
+  sp.L = sp.b - sp.a + 1;
+  return sp;
+}
+
+/**
+ * Raccourcissement (en nucléotides) de l'abscisse de l'extrémité 3′ dû aux épissages en cours (fonction pure) :
+ * le soustraire de `shift` (ancre 'threePrime') garde l'extrémité 3′ immobile pendant que les exons se
+ * rapprochent (épissage pendant que l'ARN est encore tenu par la Pol II). Vaut la longueur dessinée des introns
+ * une fois les exons ligués.
+ */
+export function spliceShortening(segments, splice) {
+  const segById = new Map(segments.map((s) => [s.id, s]));
+  let k = 0;
+  for (const sp of spliceParams(splice, segById)) {
+    spliceShape(sp);
+    k += (sp.L + 1 - sp.gap) * sp.gc;
+  }
+  return k;
 }
 
 /**
@@ -279,15 +309,7 @@ export function createRna(style, {
     const time = state.time ?? 0;
     const still = state.still;
     const sps = spliceParams(state.splice, segById);
-    for (const sp of sps) {
-      // approche en deux temps : les exons se rapprochent, l'intron se bombe en arc (gc) ; puis l'arc
-      // se referme en lasso autour du point de branchement (g)
-      sp.gc = smooth01(sp.branch / (CHEM * 0.5));
-      sp.g = smooth01((sp.branch - CHEM * 0.5) / (CHEM * 0.5));
-      sp.close = smooth01(sp.ligate / CHEM);              // le 3′-OH de l'exon 5′ s'approche du site 3′
-      sp.gap = 1.8 - 0.8 * sp.close;                     // écart exon 5′ / exon 3′ (en pas) : entaille visible
-      sp.L = sp.b - sp.a + 1;
-    }
+    for (const sp of sps) spliceShape(sp);
     // abscisse « linéaire » (en nucléotides) : l'intron replié sort de l'axe, les exons se rapprochent
     const kOf = (i) => {
       let k = i;
