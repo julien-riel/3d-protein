@@ -53,6 +53,10 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
   function renderBeat() {
     const c = chapters[timeline.index];
     const b = c?.beats?.[beat];
+    // écran étroit : à partir de la 2ᵉ étape, l'introduction se replie et le panneau revient en haut (le texte de
+    // l'étape est lisible sans faire défiler)
+    $('chapter').classList.toggle('beyond-intro', beat >= 1);
+    if (matchMedia('(max-width: 760px)').matches) $('column').scrollTop = 0;
     beatBox.hidden = !b;
     if (!b) return;
     const k = `chapters.${c.id}.beats.${b.id}`;

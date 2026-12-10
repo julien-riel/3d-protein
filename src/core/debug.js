@@ -1,6 +1,7 @@
 // Outils de vérification (développement, ou ?debug) : comptes de la foule, pipette, part d'un acteur
 // au-dessus du seuil du bloom, vitesse angulaire de la caméra (angularScan).
 // Chargé à la demande par src/main.js ; jamais utilisé par le rendu.
+import * as THREE from 'three';
 import { linearToOklab, srgbToLinear, hexToSrgb } from '../style/color.js';
 
 const lab = (hex) => linearToOklab(srgbToLinear(hexToSrgb(hex)));
@@ -86,6 +87,54 @@ export function installDebug(a) {
       }
     });
     return res;
+  };
+  /**
+   * Contrôle des étiquettes ancrées (outil de vérification) : pour chaque étiquette à trait de rappel affichée,
+   * un rayon lancé au bout du trait (point d'ancrage) doit toucher d'abord un objet du rôle attendu
+   * (`expect`, option de overlay.label ; « a|b » : l'un ou l'autre ; « key:… » : clé d'information). `rivals` : rôles qui ne doivent pas apparaître à moins de `radius` px
+   * de l'ancre (ex. brin codant près d'une étiquette du brin matrice). Renvoie une ligne par étiquette :
+   * { text, hit, expect, ok, rivalPx } (rivalPx : distance du plus proche rival, null si aucun).
+   */
+  H.labelRays = ({ radius = 25, rivals = { dnaTemplate: ['dnaCoding'], dnaCoding: ['dnaTemplate'] } } = {}) => {
+    a.engine.render();
+    const cam = a.engine.camera;
+    cam.updateMatrixWorld();
+    const rc = new THREE.Raycaster();
+    const W = innerWidth, Hh = innerHeight;
+    const meshes = [];
+    a.engine.root.traverseVisible((o) => {
+      if (!o.isMesh || !o.material?.userData || /:depth$/.test(o.name)) return;
+      if ((o.material.uniforms?.uFade?.value ?? 1) < 0.05) return;
+      meshes.push(o);
+    });
+    const ndc = new THREE.Vector2();
+    const roleAt = (x, y, byKey = false) => {
+      rc.setFromCamera(ndc.set(x / W * 2 - 1, 1 - y / Hh * 2), cam);
+      const h = rc.intersectObjects(meshes, false)[0];
+      if (!h) return null;
+      // instance : rôle porté par sa clé (bases), sinon celui de l'objet ; « key:… » : la clé d'information
+      if (byKey) { const k = a.picking.entries.get(h.object); return `key:${typeof k === 'function' ? k(h.instanceId) : k}`; }
+      return a.picking.roleAt(h.object, h.instanceId) ?? h.object.material.userData.role ?? h.object.name;
+    };
+    const out = [];
+    for (const el of document.querySelectorAll('.ov-label')) {
+      if (el.hidden || !el.dataset.leader || +el.style.opacity < 0.2) continue;
+      const ax = +el.dataset.ax, ay = +el.dataset.ay;
+      const expect = el.dataset.expect ?? null;
+      const r = { text: el.textContent, hit: roleAt(ax, ay, expect?.startsWith('key:')), expect, ok: expect ? null : undefined, rivalPx: null };
+      if (expect) {
+        r.ok = expect.split('|').includes(r.hit);
+        const bad = rivals[expect] ?? [];
+        search: for (let d = 3; d <= radius; d += 3) {
+          for (let k = 0; k < 16; k++) {
+            const ang = (k / 16) * Math.PI * 2;
+            if (bad.includes(roleAt(ax + d * Math.cos(ang), ay + d * Math.sin(ang)))) { r.rivalPx = d; break search; }
+          }
+        }
+      }
+      out.push(r);
+    }
+    return out;
   };
   H.pick = (pts) => {
     a.engine.render();

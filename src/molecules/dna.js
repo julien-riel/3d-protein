@@ -12,7 +12,7 @@
  *   }) → {
  *     group, update(state), pickables, pickKey, pickKeyFor(instanceId), dispose(),
  *     anchors(state?) → { coding5, coding3, template5, template3 } (repère local du groupe),
- *     templateBaseTip(i, state, out), codingBaseTip(i, state, out), axisPoint(i, out),
+ *     templateBaseTip(i, state, out), codingBaseTip(i, state, out), strandPoint(strand, i, state, out), axisPoint(i, out),
  *     layout, length (pb), bpLength (unités par pb)
  *   }
  *
@@ -214,6 +214,8 @@ export function createDna(style, { sequence, path, up = [0, 1, 0], phase = 0, se
     update,
     anchors,
     templateBaseTip: (i, state, out) => baseTip('template', i, state, out),
+    /** Point du squelette d'un brin ('coding' | 'template') au pb i (ancre d'étiquette posée sur le brin). */
+    strandPoint: (strand, i, state = cur.state, out = new THREE.Vector3()) => backbonePoint(P, i, strand, state, opts, out, fr),
     codingBaseTip: (i, state, out) => baseTip('coding', i, state, out),
     axisPoint: (i, out = new THREE.Vector3(), state = cur.state) => P.point((i + (state.shift ?? 0)) * DNA.rise, out),
     pickKey: 'molecules.items.dna',

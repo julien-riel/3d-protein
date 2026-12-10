@@ -3,10 +3,15 @@
 //
 //   ctx.picking.register(mesh, 'chapters.actors.trna');
 //   ctx.picking.register(instanced, (instanceId) => keys[instanceId]);  // une clé par instance
+//   ctx.picking.register(instanced, key, { roleKey: (id) => baseKeys[id] }); // rôle (couleur) par instance
 //   ctx.picking.unregister(mesh);
 // Les inscriptions d'un chapitre sont effacées automatiquement à sa sortie (portée = rang du chapitre :
 // pendant un raccord sans voile, deux chapitres sont inscrits en même temps).
 import * as THREE from 'three';
+
+// une clé de base (…baseA, …rnaBaseU) porte son propre rôle : celui de la base, pas celui du maillage instancié
+// (dont le rôle est celui de la première instance)
+export const roleForKey = (key) => { const m = /[bB]ase([ACGTU])$/.exec(key); return m ? `base${m[1]}` : null; };
 
 export class Picking {
   /**
@@ -17,6 +22,7 @@ export class Picking {
     this.camera = camera;
     this.dom = dom;
     this.entries = new Map(); // objet -> clé ou fonction(instanceId)
+    this.roleKeys = new Map(); // objet -> fonction(instanceId) -> clé qui porte le rôle (si la clé affichée est générale)
     this.scopes = new Map();  // objet -> portée (rang du chapitre qui l'a inscrit)
     this.scope = null;        // portée des prochaines inscriptions (réglée par l'application)
     this.raycaster = new THREE.Raycaster();
@@ -46,8 +52,19 @@ export class Picking {
   on(type, fn) { this._listeners[type].add(fn); return () => this._listeners[type].delete(fn); }
   _emit(type, p) { for (const fn of this._listeners[type]) fn(p); }
 
-  register(object, key) { this.entries.set(object, key); this.scopes.set(object, this.scope); }
-  unregister(object) { this.entries.delete(object); this.scopes.delete(object); }
+  register(object, key, { roleKey = null } = {}) {
+    this.entries.set(object, key); this.scopes.set(object, this.scope);
+    if (roleKey) this.roleKeys.set(object, roleKey); else this.roleKeys.delete(object);
+  }
+  unregister(object) { this.entries.delete(object); this.scopes.delete(object); this.roleKeys.delete(object); }
+
+  /** Rôle (palette) de l'objet ou de son instance sous le pointeur : celui de sa clé de base, sinon de l'objet. */
+  roleAt(object, instanceId) {
+    const k = this.entries.get(object);
+    const key = typeof k === 'function' && instanceId != null ? k(instanceId) : k;
+    const rk = instanceId != null ? this.roleKeys.get(object)?.(instanceId) : null;
+    return roleForKey(rk ?? '') ?? (typeof key === 'string' ? roleForKey(key) : null) ?? object.userData.role ?? null;
+  }
   /** Efface tout, ou seulement les inscriptions d'une portée (chapitre sortant). */
   clear(scope) {
     if (scope === undefined) { this.entries.clear(); this.scopes.clear(); }
@@ -57,15 +74,23 @@ export class Picking {
   /** Portée d'un objet inscrit (rang du chapitre), ou undefined. */
   scopeOf(object) { return this.scopes.get(object); }
 
-  /** Clés d'information distinctes inscrites, avec le rôle de l'objet (liste accessible au clavier). */
+  /** Clés d'information distinctes inscrites, avec le rôle de l'objet (liste accessible au clavier), dans un ordre
+   *  stable (ordre alphabétique des clés). */
   items() {
     const out = new Map();
-    const add = (key, obj) => { if (key && !out.has(key)) out.set(key, { key, role: obj.userData.role ?? null }); };
+    // rôle : celui de la clé (bases), sinon d'un objet simple de préférence (un maillage instancié multicolore
+    // n'a pour rôle que celui de sa première instance)
+    const add = (key, obj) => {
+      if (!key) return;
+      const have = out.get(key);
+      if (have && (have.solid || obj.isInstancedMesh)) return;
+      out.set(key, { key, role: roleForKey(key) ?? obj.userData.role ?? null, solid: !obj.isInstancedMesh });
+    };
     for (const [obj, k] of this.entries) {
       if (typeof k === 'string') add(k, obj);
       else if (obj.isInstancedMesh) for (let i = 0; i < obj.count; i++) add(k(i), obj);
     }
-    return [...out.values()];
+    return [...out.values()].map(({ key, role }) => ({ key, role })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
 
   /** Objets inscrits sous une clé (clés fixes seulement). */

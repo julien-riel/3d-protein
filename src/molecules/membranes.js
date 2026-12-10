@@ -554,7 +554,7 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   }
   pores.instanceMatrix.needsUpdate = true;
   // pore traversé par la caméra (openPore) : caché tant qu'il n'est pas placé
-  const PATH_TUBE = 0.28; // anneau plus fin que les pores du décor : il remplit moins l'image au passage
+  const PATH_TUBE = BETA_CELL_DRAW.pathPoreTube; // anneau plus fin que les pores du décor : il remplit moins l'image au passage
   const pathPore = style.mesh(sharedGeometry('cell:pore:path', () => new THREE.TorusGeometry(1, PATH_TUBE, 20, 64)), 'nuclearPore', { dense: true });
   pathPore.name = 'cell:pathPore';
   pathPore.visible = false;
@@ -664,8 +664,12 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
     dock: smooth01(u / 0.45), fuse: smooth01((u - 0.45) / 0.3), melt: smooth01((u - 0.75) / 0.25),
     spread: smooth01((u - 0.5) / 0.5),
   });
-  // granule dont le geste est nommé (« Exocytose ») : celui du milieu de la série, le plus proche du centre
-  const lead = released.length ? released.reduce((a, r) => (Math.abs(r.j - released.length / 3) < Math.abs(a.j - released.length / 3) ? r : a)) : null;
+  // granule dont le geste est nommé (« Exocytose ») : le dernier de la série
+  const LEAD_AT = released.length - 1;
+  const lead = released.length ? released.reduce((a, r) => (Math.abs(r.j - LEAD_AT) < Math.abs(a.j - LEAD_AT) ? r : a)) : null;
+  // avancement du geste d'un granule libéré : échelonné ; celui du granule nommé couvre presque toute l'étape
+  // (arrimage lent, puis fusion et nuage bien visibles)
+  const relU = (r, rel) => (r === lead ? Math.min(1, Math.max(0, (rel - 0.02) / 1)) : stagger(rel, r.j, released.length));
   function update(state = {}) {
     const time = state.time ?? 0, motion = state.motion ?? 1;
     const rel = state.release ?? 0, re = state.restock ?? 0;
@@ -674,7 +678,7 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       tmp.set(g.p.x + d[0], g.p.y + d[1], g.p.z + d[2]);
       const r = releaseOf.get(i);
       if (r && rel > 0) {
-        const u = stagger(rel, r.j, released.length);
+        const u = relU(r, rel);
         const ph = phases(u);
         // s'arrime, puis s'ouvre dans la membrane plasmique : aplati le long de la normale, élargi dans le plan
         tmp.lerp(r.dock, ph.dock).lerp(r.surf, ph.fuse);
@@ -699,7 +703,7 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
     for (let i = gItems.length; i < granules; i++) { setInstance(gMem, i, tmp.set(0, 0, 0), undefined, 0); setInstance(gCore, i, tmp, undefined, 0); }
     // nuage : les grains s'écartent du pore vers l'extérieur et s'estompent
     cloudItems.forEach((c, k) => {
-      const u = rel > 0 ? stagger(rel, c.r.j, released.length) : 0;
+      const u = rel > 0 ? relU(c.r, rel) : 0;
       const sp = phases(u).spread;
       tmp.copy(c.r.surf).addScaledVector(c.dir, rg * (0.2 + c.reach * sp));
       const on = sp > 0 && sp < 1 ? Math.sin(Math.PI * Math.min(1, sp * 1.6)) ** 0.5 * (1 - sp) : 0;
@@ -716,10 +720,6 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   return {
     group,
     scale: { unitsPerUm, nmPerUnit: 1000 / unitsPerUm },
-    /**
-     * Geste d'exocytose nommé (granule de tête) pour un avancement `release` : écrit le pore dans `out` (repère de
-     * la cellule) et renvoie 0..1 (1 pendant la fusion et la dispersion du nuage).
-     */
     /**
      * Ouvre un pore nucléaire sur le trajet de la caméra : le segment [a, b] (repère de la cellule) traverse
      * l'enveloppe ; un trou de rayon `radius` y est percé et un anneau de pore le borde. Renvoie le point de
@@ -765,10 +765,20 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       pathPore.visible = true;
       return c.clone().add(nucleus.position);
     },
+    /**
+     * Geste d'exocytose nommé (granule de tête) pour un avancement `release` : écrit le pore dans `out` (repère de
+     * la cellule) et renvoie 0..1 (1 pendant la fusion et la dispersion du nuage).
+     */
+    /** Centre courant du granule de tête (sans sa dérive) pendant son arrimage, dans `out` (repère de la cellule). */
+    leadGranule(release, out) {
+      if (!lead) return out.copy(relC);
+      const u = release > 0 ? relU(lead, release) : 0;
+      return out.copy(gItems[lead.i].p).lerp(lead.dock, phases(u).dock);
+    },
     fusion(release, out) {
       if (!lead) return 0;
       out.copy(lead.surf);
-      const u = release > 0 ? stagger(release, lead.j, released.length) : 0;
+      const u = release > 0 ? relU(lead, release) : 0;
       return smooth01((u - 0.35) / 0.12) * (1 - smooth01((u - 0.9) / 0.1));
     },
     anchors: {
@@ -779,6 +789,10 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       restock: fresh.reduce((a, r) => a.add(r.p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, fresh.length)),
       // repères d'étiquettes posés sur des objets : un granule stocké près du site d'exocytose, un granule neuf
       storedGranule: (stored ?? relC).clone(), freshGranule: (fresh[0]?.p ?? golgi.group.position).clone(),
+      // granule dont l'exocytose est nommée : point de fusion sur la membrane et normale sortante
+      fusion: (lead?.surf ?? relC).clone(), fusionNormal: (lead?.n ?? v3(0, 0, 1)).clone(),
+      // ce même granule pendant son arrimage (cadrage : entre sa place et son point d'arrimage)
+      leadGranule: lead ? gItems[lead.i].p.clone().lerp(lead.dock, 0.5) : relC.clone(),
     },
     granuleCount: gItems.length,
     update,

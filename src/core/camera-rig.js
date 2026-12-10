@@ -19,6 +19,7 @@
 //   shotKey(at, position, target)     clé de piste { at, target, dir, dist } pour follow()
 //   project(point, out?)              coordonnées écran (NDC) d'un point dans l'image réelle courante
 //   viewOf(shot)                      { position, target, fov, aspect, framing } pour style.createDecor({ views })
+//   guidedPosition(pos, target, time) position réelle d'un plan guidé (recul, dérive, cadrage ; fonction pure)
 //   framing, uiZones                  lecture seule : cadrage et zones d'interface (NDC)
 // Garde-fou de mise au point : tant que le point focal n'est pas dans la zone sûre (80 % de l'image),
 // la profondeur de mise au point ne va qu'à mi-chemin entre la cible du plan et ce point (focusPoint).
@@ -325,6 +326,35 @@ export class CameraRig {
     return p;
   }
 
+  /** Position guidée avant cadrage : plan + recul sur écran étroit + dérive lente (§5.3), dans `out`. */
+  _guidedBase(position, target, time, out) {
+    const fit = Math.max(1, 0.75 / Math.max(0.2, this.camera.aspect));
+    const tgt = toVec(target, this._gt ??= new THREE.Vector3());
+    toVec(position, out).sub(tgt).multiplyScalar(fit).add(tgt);
+    if (!this.reducedMotion) {
+      out.x += 0.8 * Math.sin((TAU * time) / 150);
+      out.y += 0.45 * Math.sin((TAU * time) / 170 + 1);
+      out.z += 0.6 * Math.sin((TAU * time) / 130 + 2);
+    }
+    return out;
+  }
+
+  /**
+   * Fonction pure : position réelle de la caméra pour un plan guidé (position, cible) au temps global `time` —
+   * recul sur écran étroit, dérive lente et cadrage compris, sans l'évitement de l'interface (acteurs exclus du
+   * cadrage, userData.noFraming). Même calcul que update() ; pour viser un point de passage (chapitre 0).
+   */
+  guidedPosition(position, target, time, fov = 34, out = new THREE.Vector3()) {
+    const p = this._probeGuided ??= new THREE.PerspectiveCamera();
+    p.aspect = this.camera.aspect; p.fov = fov; p.near = this.camera.near; p.far = this.camera.far;
+    p.updateProjectionMatrix();
+    const tgt = toVec(target, new THREE.Vector3());
+    this._guidedBase(position, tgt, time, p.position);
+    p.lookAt(tgt);
+    p.updateMatrixWorld();
+    return this._applyFraming(p, p.position.distanceTo(tgt), out.copy(p.position));
+  }
+
   /** Décale `out` (position de la caméra cam) pour amener sa cible au point de cadrage. */
   _applyFraming(cam, d, out) {
     const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
@@ -425,14 +455,8 @@ export class CameraRig {
       this._keepOutside(v);
     } else {
       // pose guidée : plan du chapitre + recul sur écran étroit + dérive lente (§5.3)
-      const fit = Math.max(1, 0.75 / Math.max(0.2, cam.aspect));
       const g = this._bridgePose();
-      v.position.copy(g.pos).sub(g.target).multiplyScalar(fit).add(g.target);
-      if (!this.reducedMotion) {
-        v.position.x += 0.8 * Math.sin((TAU * time) / 150);
-        v.position.y += 0.45 * Math.sin((TAU * time) / 170 + 1);
-        v.position.z += 0.6 * Math.sin((TAU * time) / 130 + 2);
-      }
+      this._guidedBase(g.pos, g.target, time, v.position);
       v.fov = g.fov;
       v.lookAt(g.target);
       c.target.copy(g.target);

@@ -139,6 +139,10 @@ export function createTranscriptionComplex(style, { upstream = 34, downstream = 
   function baseTip(strand, i, out, q = cur) {
     return toGroup(dna[`${strand}BaseTip`](clampBp(i), q.dnaState, out));
   }
+  /** Squelette d'un brin au pb i (repère du groupe), pour l'état courant ou `q`. */
+  function strand(which, i, out, q = cur) {
+    return toGroup(dna.strandPoint(which, clampBp(i), q.dnaState, out));
+  }
   /** Nucléotide i de l'ARN (0-based) pour l'état courant ou `q`. */
   function rnaBase(i, out, q = cur) {
     return toGroup(rna.nucleotidePosition(i, q.rnaState, out));
@@ -161,7 +165,7 @@ export function createTranscriptionComplex(style, { upstream = 34, downstream = 
   update({});
   return {
     group, pol, dna, rna, upstream, transcriptLength: maxTranscript, model,
-    update, parts, anchors, baseTip, rnaBase, axis,
+    update, parts, anchors, baseTip, strand, rnaBase, axis,
     pickables: [...pol.pickables, ...dna.pickables, ...rna.pickables],
     dispose() { pol.dispose(); dna.dispose(); rna.dispose(); group.removeFromParent(); },
   };

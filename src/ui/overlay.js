@@ -2,20 +2,23 @@
 // (DIRECTION-ARTISTIQUE §7.5 ; SCIENCE.md §5.2 et §5.3). Rendu en DOM : jamais flouté ni dans le bloom.
 //
 // API côté chapitre (ctx.overlay), à appeler dans update(t) à chaque image où l'on veut l'élément :
-//   label(position, text, { kind, color, alpha, dx, dy })
+//   label(position, text, { kind, color, alpha, dx, dy, expect })
 //       position : point monde (Vector3 ou [x, y, z]) ; text : texte déjà traduit (t()).
 //       kind : 'name' (nom d'un acteur, pastille ; au plus 3 à la fois, §7.5), 'end' (5′ / 3′ d'un brin,
 //       petite marque bordée de la couleur du brin), 'base' (lettre d'une base, colorée), 'tag' (repère court :
 //       boîte TATA, +1) ; color : hex (bordure ou lettre) ; alpha : 0..1 (fondu) ;
 //       dx, dy : décalage écran en px (une ligne de rappel relie alors l'étiquette à son point).
+//       expect : rôle (palette) de l'objet désigné, contrôlé par debug.labelRays() (outil de vérification).
+//       away : point (Vector3) ; l'étiquette se place à |dx, dy| px de son ancre, à l'opposé de ce point dans l'image.
 //   labelAmong(points, text, { scale, offset, prefer, maxDepth, … })  étiquette ancrée sur celui des points
 //       candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
 //       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre)
 //   scale(nmPerUnit)   barre d'échelle à la profondeur du point net (nm par unité de scène)
 //   note(text)         mention courte à côté de la barre (facteur de temps, « ralenti ×N »)
-//   sequence({ rows, cursor, mark })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
+//   sequence({ rows, cursor, mark, split })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
 //       rows = [{ label, five, three, color, letters: ['A', 'T', …] }] (lettres alignées colonne à colonne ;
-//       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée, mark : colonne du +1
+//       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée, mark : colonne du +1,
+//       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
 // étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit rien (inert).
 import * as THREE from 'three';
@@ -56,11 +59,12 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
   const leaders = [];
 
   const api = {
-    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0 } = {}) {
+    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0, expect = null, away = null } = {}) {
       if (!(alpha > 0.01) || !text) return;
-      const it = items[count] ??= { p: new THREE.Vector3() };
+      const it = items[count] ??= { p: new THREE.Vector3(), q: new THREE.Vector3() };
       if (Array.isArray(position)) it.p.set(position[0], position[1], position[2]); else it.p.copy(position);
-      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null });
+      if (away) it.q.copy(away);
+      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null, expect, away: !!away });
       count++;
     },
     /** Étiquette posée sur celui des `points` (Vector3, × scale + offset) qui tombe le plus près de `prefer` (NDC)
@@ -99,6 +103,23 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
       m.style.gridColumn = String(seq.mark + 3);
       m.textContent = '+1';
       out.push(m);
+    }
+    // limite entre deux segments (exon | intron) : trait vertical avant la colonne `col`, noms de part et d'autre
+    if (seq.split && seq.split.col > 0 && seq.split.col < n) {
+      const c = seq.split.col + 3;
+      const bar = document.createElement('span');
+      bar.className = 'seq-split';
+      bar.style.gridColumn = String(c);
+      bar.style.gridRow = `1 / ${seq.rows.length + 2}`;
+      const left = document.createElement('span');
+      left.className = 'seq-split-label left';
+      left.style.gridColumn = `${Math.max(3, c - 8)} / ${c}`;
+      left.textContent = seq.split.left;
+      const right = document.createElement('span');
+      right.className = 'seq-split-label right';
+      right.style.gridColumn = `${c} / ${Math.min(n + 3, c + 8)}`;
+      right.textContent = seq.split.right;
+      out.push(bar, left, right);
     }
     seq.rows.forEach((r, ri) => {
       const row = ri + 2;
@@ -175,6 +196,12 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
       if (Math.abs(_v.x) > 1.02 || Math.abs(_v.y) > 1.02) continue;
       const ax = (_v.x + 1) / 2 * W, ay = (1 - _v.y) / 2 * H;
       let x = ax + it.dx, y = ay + it.dy;
+      if (it.away) {
+        // décalage de longueur |dx, dy| à l'opposé du point `away` dans l'image (deux brins voisins : chacun son côté)
+        _w.copy(it.q).project(camera);
+        const ux = ax - (_w.x + 1) / 2 * W, uy = ay - (1 - _w.y) / 2 * H, ul = Math.hypot(ux, uy), L = Math.hypot(it.dx, it.dy);
+        if (ul > 1e-3) { x = ax + (ux / ul) * L; y = ay + (uy / ul) * L; }
+      }
       // jamais sous l'interface (colonne de texte, barre de lecture)
       if (inZones(x / W * 2 - 1, 1 - y / H * 2, zones) || inZones(_v.x, _v.y, zones)) continue;
       const el = spans[used] ??= layer.appendChild(document.createElement('span'));
@@ -186,8 +213,18 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
       if (el.textContent !== it.text || el._cls !== cls) { el.textContent = it.text; el._cls = cls; el._w = el.offsetWidth; }
       const hw = el._w / 2 + 4;
       if (hw * 2 < W) x = Math.min(W - hw, Math.max(hw, x));
+      // jamais à cheval sur l'interface : poussée hors de la zone, du côté de son ancre
+      for (const z of zones) {
+        const zl = (z[0] + 1) / 2 * W, zr = (z[2] + 1) / 2 * W, zt = (1 - z[3]) / 2 * H, zb = (1 - z[1]) / 2 * H;
+        if (y < zt - 10 || y > zb + 10 || x + hw <= zl || x - hw >= zr) continue;
+        x = ax >= (zl + zr) / 2 ? Math.max(x, zr + hw) : Math.min(x, zl - hw);
+      }
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       el.style.opacity = it.alpha.toFixed(3);
+      // point d'ancrage (px) et rôle attendu sous ce point : lus par l'outil de vérification des étiquettes
+      el.dataset.ax = ax.toFixed(1); el.dataset.ay = ay.toFixed(1);
+      el.dataset.leader = it.dx || it.dy ? '1' : '';
+      if (it.expect) el.dataset.expect = it.expect; else delete el.dataset.expect;
       if (it.kind === 'base') { el.style.color = it.color ?? ''; el.style.borderColor = ''; } else { el.style.color = ''; el.style.borderColor = it.color ?? ''; }
       if (it.dx || it.dy) {
         const ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));

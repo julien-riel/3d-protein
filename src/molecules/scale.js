@@ -132,7 +132,11 @@ export const DNA = Object.freeze({
  * poreOfNucleus × rayon du noyau (tube relatif poreTube), ribosomes en icosaèdres de rayon ribosomeOfCell ×
  * rayon de la cellule. Grossis pour rester visibles : SCALE_CHEATS « betaCellDetails » en donne les facteurs.
  */
-export const BETA_CELL_DRAW = Object.freeze({ poreOfNucleus: 0.035, poreTube: 0.45, poreCount: 70, ribosomeOfCell: 0.0075, ribosomeCount: 700 });
+export const BETA_CELL_DRAW = Object.freeze({
+  poreOfNucleus: 0.035, poreTube: 0.45, poreCount: 70, ribosomeOfCell: 0.0075, ribosomeCount: 700,
+  // pore traversé par la caméra (chapitre 0) : rayon du trou en fraction du diamètre de la cellule, tube de l'anneau
+  pathPoreHoleOfCell: 0.01125, pathPoreTube: 0.28,
+});
 /** Particules de proinsuline dessinées dans un granule immature (membranes.js, createGranule). */
 export const GRANULE_PARTICLES = 220;
 /** Particule de proinsuline d'un granule immature : diamètre dessiné (nm), ≈ taille d'une proinsuline repliée. */
@@ -204,4 +208,10 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'transcriptShort', params: { nt: TRANSCRIPT_SHOWN_NT, gene: GENE.primaryTranscriptLength } },
   { id: 'polIIStylized', params: {} },
   { id: 'nucleoplasmSparse', params: {} },
+  { id: 'crossedPore', params: {
+    // diamètre extérieur de l'anneau du pore traversé (arrondi à 10 nm) ; pore et canal réels
+    d: Math.round((SIZES.betaCell.nm * BETA_CELL_DRAW.pathPoreHoleOfCell * 2 * (1 + BETA_CELL_DRAW.pathPoreTube)) / (1 - BETA_CELL_DRAW.pathPoreTube) / 10) * 10,
+    min: fact('nuclearPoreDiameter').range[0], max: fact('nuclearPoreDiameter').range[1],
+    cmin: fact('nuclearPoreChannel').range[0], cmax: fact('nuclearPoreChannel').range[1],
+  } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));
