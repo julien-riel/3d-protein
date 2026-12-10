@@ -54,8 +54,8 @@ function start() {
 
   style._warm();
   const rig = new CameraRig(engine.camera, canvas, { reducedMotion: reduced });
-  // Acteurs présents (classes acteur, enveloppe, lueur ; pas la foule ni les membranes) : la visite guidée
-  // les garde hors de l'interface, la caméra libre n'y entre pas.
+  // Acteurs présents (classes acteur, enveloppe, lueur ; pas la foule ni les membranes) : la caméra libre n'y
+  // entre pas ; le hors-foyer par acteur les lit (focusState).
   const _sphere = new THREE.Sphere();
   function subjectSphere(o) {
     if (o.isInstancedMesh) {
@@ -72,7 +72,7 @@ function start() {
     box.getBoundingSphere(_sphere);
     return _sphere.applyMatrix4(o.matrixWorld);
   }
-  // sommets échantillonnés (monde) : boîte écran serrée de la forme réelle, pour le cadreur (camera-rig)
+  // sommets échantillonnés (monde) : boîte écran serrée de la forme réelle (hors-foyer, outils de contrôle)
   function subjectPoints(o) {
     if (o.isInstancedMesh) return null;
     const pos = o.geometry.attributes.position;
@@ -81,12 +81,10 @@ function start() {
     for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
     return pts;
   }
-  // userData.noFraming (posé par un chapitre sur un groupe) : ce sous-arbre ne commande pas le cadrage
-  // (plongée d'échelle : des acteurs d'échelles très différentes entrent et sortent du champ à chaque image)
   function subjects() {
     const out = [];
     const visit = (o) => {
-      if (!o.visible || o.userData.noFraming) return;
+      if (!o.visible) return;
       const u = o.material?.userData;
       if (o.isMesh && u && u.mask >= 1 && (o.material.uniforms?.uFade?.value ?? 1) >= 0.5) {
         const sp = subjectSphere(o);
@@ -152,7 +150,7 @@ function start() {
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
   // mouvement de caméra) ; mouvement réduit : voile court à chaque frontière, aucun mouvement.
   const VEIL_PEAK = 0.88;
-  const veilOptions = (r) => (r ? { veilIn: 0.2, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
+  const veilOptions = (r) => (r ? { veilIn: 0.1, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
   const timeline = new Timeline(CHAPTERS, veilOptions(reduced));
 
   // Calque des étiquettes 3D, de la barre d'échelle et de la mention de temps (src/ui/overlay.js)
@@ -242,7 +240,10 @@ function start() {
     });
   }
 
-  timeline.on('chapter', () => { chapterPanel.render(); refreshColumn(); });
+  // liste « Dans la scène » : toujours celle du chapitre courant (timeline.index), jamais celle d'un chapitre qui
+  // entre ou sort pendant un raccord (en arrière, le chapitre précédent rentre en scène comme sortant)
+  const refreshItems = () => chapterPanel.setItems(itemsOf(timeline.index));
+  timeline.on('chapter', () => { chapterPanel.render(); refreshItems(); refreshColumn(); });
   // Chaque objet posé dans la scène par un chapitre porte sa portée (rang du chapitre) : pendant un raccord
   // sans voile, deux chapitres sont en scène et chacun ne retire que ce qui lui appartient.
   let rootBefore = null;
@@ -261,7 +262,7 @@ function start() {
     for (const o of engine.root.children) if (!rootBefore?.has(o)) o.userData.chapterScope = i;
     rootBefore = null;
     picking.scope = null;
-    chapterPanel.setItems(itemsOf(i));
+    refreshItems();
     refreshColumn();
   });
   timeline.on('exit', (i) => {
@@ -274,7 +275,7 @@ function start() {
     for (const child of [...engine.root.children]) {
       if (!timeline.live.length || child.userData.chapterScope === i) engine.root.remove(child);
     }
-    chapterPanel.setItems(itemsOf(timeline.index));
+    refreshItems();
   });
   timeline.on('play', (p) => { if (p) motionNote.hidden = true; });
 
@@ -350,11 +351,32 @@ function start() {
     rig.setBridge(present.length > 1 ? { elapsed: cur.elapsed, window: timeline.options.overlap } : null);
   }
 
+  // Mouvement réduit (§5.4) : chaque étape se lance au clic. La lecture s'arrête CUT s avant chaque frontière
+  // d'étape ou de chapitre ; à une frontière d'étape, le chapitre change de plan d'un coup, sous un voile de 2 × CUT
+  // (fonction pure du temps). Les frontières de chapitre ont déjà leur voile (veilOut = CUT).
+  const CUT = 0.1;
+  const chapterStarts = new Set(timeline.starts.slice(1));
+  const beatTimes = [...new Set(CHAPTERS.flatMap((c, i) => (c.beats ?? []).map((b) => timeline.starts[i] + b.at * c.duration)))]
+    .filter((g) => g > 0 && !chapterStarts.has(g));
+  const stops = [...beatTimes, ...chapterStarts].map((g) => g - CUT).sort((p, q) => p - q);
+  const cutVeil = (time) => {
+    let v = 0;
+    for (const g of beatTimes) v = Math.max(v, 1 - THREE.MathUtils.smoothstep(Math.abs(time - g), 0, CUT));
+    return v;
+  };
+  function tick(dt) {
+    const before = timeline.time;
+    timeline.tick(dt);
+    if (!reduced || !timeline.playing) return;
+    const stop = stops.find((g) => g > before + 1e-6);
+    if (stop !== undefined && timeline.time >= stop) { timeline.seek(stop); timeline.pause(); }
+  }
+
   // Boucle : l'image est une fonction du temps de la ligne de temps (sauf caméra libre).
   let needsSync = true;
   let lastSynced = -1;
   function step(dt) {
-    if (!transport.scrubbing) timeline.tick(dt);
+    if (!transport.scrubbing) tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
       overlay.begin();
       const loc = timeline.sync(ctx);
@@ -362,7 +384,7 @@ function start() {
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque
-      engine.veil = VEIL_PEAK * timeline.veilAt(timeline.time);
+      engine.veil = VEIL_PEAK * Math.max(timeline.veilAt(timeline.time), reduced ? cutVeil(timeline.time) : 0);
       engine.grainTime = reduced ? 0 : timeline.time;
       lastSynced = timeline.time;
       needsSync = false;
@@ -402,7 +424,7 @@ function start() {
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
     window.__app = {
       timeline, engine, rig, picking, style,
-      seek: (time) => { timeline.pause(); timeline.seek(time); step(0); engine.render(); },
+      seek: (time, render = true) => { timeline.pause(); timeline.seek(time); step(0); if (render) engine.render(); },
       /** Une image de lecture : avance de dt secondes (horloge de la ligne de temps) puis rend. */
       advance: (dt) => { step(dt); engine.render(); },
       /** Empreinte FNV-1a des pixels de l'image rendue maintenant. */

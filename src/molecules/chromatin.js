@@ -16,6 +16,7 @@
  *     look: { role = 'crowd', emphasis, fiberRole, fiberEmphasis } : rôle et emphase des bras (lien + perles) et des
  *                            // fibres de territoire ; par défaut décor (crowd). Plongée du chapitre 0 : ADN en acteur
  *                            // (rôle dnaCoding), pour que perles et fibres se détachent du fond du noyau
+ *     fadeStart = 0,         // longueur (unités) sur laquelle le départ de chaque bras apparaît en fondu
  *     shareKey,              // facultatif : géométries des bras partagées sous cette clé (mêmes bouts, même graine)
  *     seed,
  *   }) → { group, arms: [{ group, linker, beads }], territory, update(state), pickables, pickKey, dispose(),
@@ -72,7 +73,7 @@ function bumpyTube(pts, radius, { segments, radial = 7, seed = 1, bump = 0.18 })
 
 export function createChromatin(style, {
   ends = [], armLength = 160, beadSpacing = 3.6, fibers = 14, territoryRadius = 600, fiberRadius = 4, look = {}, shareKey = null,
-  clear = {}, seed = 141,
+  clear = {}, seed = 141, fadeStart = 0,
 } = {}) {
   const R = createRng(seed);
   const group = new THREE.Group();
@@ -100,7 +101,16 @@ export function createChromatin(style, {
     const pts = walk(R, p0, d0, Math.ceil(armLength / step), step, { turn: 0.28, keep });
     const arm = new THREE.Group();
     arm.name = `chromatin:arm${a}`;
-    const linker = style.mesh(shared(`linker${a}`, () => bumpyTube(pts, DNA.radius * 0.95, { segments: pts.length * 3, radial: 7, seed: seed + a, bump: 0.12 })), look.role ?? 'crowd', armOpts);
+    const linker = style.mesh(shared(`linker${a}`, () => {
+      const g = bumpyTube(pts, DNA.radius * 0.95, { segments: pts.length * 3, radial: 7, seed: seed + a, bump: 0.12 });
+      // départ du bras en fondu (ADN de liaison lisse raccordé à une double hélice détaillée : pas de cylindre net)
+      if (fadeStart > 0) {
+        const segs = pts.length * 3, n = g.attributes.position.count, f = new Float32Array(n), L = (pts.length - 1) * step;
+        for (let i = 0; i < n; i++) { const x = (Math.floor(i / 8) / segs) * L / fadeStart; f[i] = x >= 1 ? 1 : x * x * (3 - 2 * x); }
+        g.setAttribute('edgeFade', new THREE.BufferAttribute(f, 1));
+      }
+      return g;
+    }), look.role ?? 'crowd', armOpts);
     linker.name = 'chromatin:linker';
     // nucléosomes : un tous les beadSpacing environ, après un premier tronçon d'ADN de liaison nu
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');

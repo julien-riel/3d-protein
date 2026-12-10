@@ -6,7 +6,7 @@
  *   polIILayout() → ancres locales, pures :
  *     dnaAxis (+x : sens d'avancée, vers l'aval), activeSite, dnaPath[] (aval +x → amont, avec coude),
  *     rnaChannel[] (du site actif vers la sortie), rnaExit, rnaExitDir, clamp (pince mobile)
- *   createPolII(style, { seed, emphasis, seeThrough, cutaway }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
+ *   createPolII(style, { seed, emphasis, seeThrough, cutaway, finish }) → { group, mesh, layout, update(state), anchor(name, state?, out), pickables, dispose() }
  *   seeThrough : coque translucide (option du style, liseré atténué) qui laisse voir l'ADN et l'ARN dans le sillon
  *   cutaway : { view: [x, y, z] } → coque ouverte en façade : rien de la Pol II entre une caméra placée dans la
  *     direction `view` (repère local) et la bulle (brins écartés, hybride, début du canal de sortie)
@@ -140,14 +140,14 @@ export function preparePolIIGeometries(view = null, budgetMs = 3) {
   return true;
 }
 
-export function createPolII(style, { seed = 61, emphasis = 'actor', seeThrough = false, cutaway = null } = {}) {
+export function createPolII(style, { seed = 61, emphasis = 'actor', seeThrough = false, cutaway = null, finish } = {}) {
   const L = polIILayout();
   const { core: coreGeo, clamp: clampGeo } = polIIGeometries(cutaway?.view ?? null);
   const group = new THREE.Group();
   group.name = 'polII';
   const body = new THREE.Group();
   group.add(body);
-  const shell = seeThrough ? { emphasis, seeThrough: true, rimAlpha: 0.12 } : { emphasis };
+  const shell = { ...(seeThrough ? { emphasis, seeThrough: true, rimAlpha: 0.12 } : { emphasis }), finish };
   const core = style.mesh(coreGeo, 'rnaPolII', shell);
   const clamp = style.mesh(clampGeo, 'rnaPolII', shell);
   core.name = 'polII:core';

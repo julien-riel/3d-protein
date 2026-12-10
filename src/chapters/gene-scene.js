@@ -27,6 +27,9 @@ export const toGeneFrame = (a) => new THREE.Vector3(...a).applyQuaternion(GENE_F
  */
 export const GENE_SHOT = Object.freeze({ target: toGeneFrame([1.2, 0.25, 0]), dir: SHOT_DIR.toArray(), dist: 11 });
 
+/** Repères du promoteur (TATA, +1) : au-dessus de leur base, reliés par un trait (chapitres 0 et 1, raccord). */
+export const TAG_OFF = Object.freeze({ dx: 0, dy: -38 });
+
 /** Cône laissé libre autour de la direction de vue (bras de chromatine, décor). */
 export const GENE_CLEAR = Object.freeze({ dir: [0.15, 0.45, 1], angle: 0.55 });
 
@@ -51,7 +54,7 @@ export function createGeneArms(style, dna, { seed = 141 } = {}) {
       { point: p0.toArray(), dir: p0.clone().sub(p0b).normalize().toArray() },
       { point: p1.toArray(), dir: p1.clone().sub(p1b).normalize().toArray() },
     ],
-    armLength: 150, fibers: 0, clear: { ...GENE_CLEAR, radius: 10 }, seed, shareKey: `geneArms:${seed}`,
+    armLength: 150, fibers: 0, clear: { ...GENE_CLEAR, radius: 10 }, seed, shareKey: `geneArms:${seed}`, fadeStart: 6,
     look: { role: 'dnaCoding', emphasis: 'known' }, // ADN en acteur (perles et lien lisibles sur le fond du noyau)
   });
 }

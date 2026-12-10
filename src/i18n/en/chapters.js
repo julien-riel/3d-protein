@@ -17,7 +17,6 @@ export default {
       },
       labels: {
         gene: 'INS gene',
-        chromosome: 'Chromosome {chr} · {band}',
         newGranules: 'New granules',
       },
     },

@@ -15,7 +15,7 @@ import {
 } from '../molecules/index.js';
 import { nucleotideGeometry, setInstance, smooth01 } from '../molecules/util.js';
 import { preparePolIIGeometries } from '../molecules/polymerase.js';
-import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, createGeneArms, geneDrift, toGeneFrame } from './gene-scene.js';
+import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, TAG_OFF, createGeneArms, geneDrift, toGeneFrame } from './gene-scene.js';
 
 const DURATION = 42;
 const N_MAX = TRANSCRIPT_SHOWN_NT; // exon 1 (42 nt) puis le début de l'intron 1
@@ -23,6 +23,7 @@ const N_SLOW = 10;                 // nucléotides ajoutés au ralenti, en gros 
 
 // Temps forts (secondes) ; `at` des beats = fraction de la durée
 const S = { promoter: 0, open: 6.5, pairing: 11, elongate: 24.5, transcript: 33 };
+const BEATS = Object.values(S);
 const STEP = (S.elongate - S.pairing) / N_SLOW; // ≈ 1,35 s par nucléotide au ralenti
 const FLY = 0.55;  // part du pas : vol du NTP jusqu'au site actif
 const TRANS = 0.7; // part du pas : début de la translocation (avancée d'un pb)
@@ -71,11 +72,14 @@ let b = null;   // objets du chapitre (enter → exit)
 let pre = null; // objets construits à l'avance par prepare() (repris par enter)
 
 // complexe : Pol II, ADN du gène (TATA … +1 … exon 1 … intron 1), ARN naissant (sans coiffe : chapitre 2) ;
-// la sortie de l'ARN remonte au-dessus de la polymérase pour rester lisible depuis l'avant
+// la sortie de l'ARN remonte au-dessus de la polymérase pour rester lisible depuis l'avant ; elle prolonge le canal
+// de sortie (≈ z −4,7 au bout du chemin de transcriptPath) sans revenir vers la caméra (pas d'épingle au bout 5′).
+// Puis elle passe à l'horizontale au-dessus de la Pol II : les bases (côté +y du chemin) restent tournées vers la
+// caméra, placée au-dessus ; sur un tronçon vertical, elles seraient cachées derrière le squelette
 function buildComplex(style) {
   return createTranscriptionComplex(style, {
-    upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM, maxTranscript: N_MAX, cap: false, cutaway: CUT,
-    rnaTail: [[-1.7, 1.6, -2.6], [-1.7, 2.8, -2.0], [-1.2, 3.8, -1.2], [-0.4, 4.5, -0.6], [0.6, 4.9, -0.3]],
+    upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM, maxTranscript: N_MAX, cap: false, cutaway: CUT, finish: 'broad', // coque vue de près
+    rnaTail: [[-2.1, 2.4, -4.9], [-1.7, 3.1, -4.9], [-0.9, 3.55, -4.8], [0.1, 3.8, -4.7], [1.1, 3.9, -4.6], [2.1, 3.95, -4.5]],
   });
 }
 
@@ -255,13 +259,18 @@ export default {
 
     b.decor.update(frame.seconds, motion);
 
-    // caméra : piste de plans (vitesse angulaire bornée) ; mise au point sur l'acteur du temps fort
-    ctx.camera.follow(b.shots, s, { instant: ctx.reducedMotion });
-    // mise au point (repère de la scène) : +1, site suivant, site actif, puis l'exon 1 dont parle le texte
-    if (s < S.open) ctx.camera.setFocus(W(_c.copy(A.plusOne)));
-    else if (s < S.elongate + 1) ctx.camera.setFocus(W(_c.copy(A.nextSite)));
-    else if (s < S.transcript || !A.hasRna) ctx.camera.setFocus(W(_c.copy(A.activeSite).lerp(A.hasRna ? A.rna3 : A.activeSite, 0.2)));
-    else ctx.camera.setFocus(W(cx.rnaBase(GENE.segments[0].length - 6, _c, q))); // près de la jonction exon 1 | intron 1
+    // caméra : piste de plans (vitesse angulaire bornée) ; en mouvement réduit, le plan fixe de l'étape (coupe franche)
+    if (ctx.reducedMotion) {
+      const k = b.shots[Math.min(b.shots.length - 1, 1 + BEATS.filter((x) => s >= x).length - 1)];
+      ctx.camera.setShot(v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), k.target);
+    } else ctx.camera.follow(b.shots, s);
+    // mise au point (repère de la scène), en fondu de 1 s d'une cible à la suivante : +1, site suivant, site actif,
+    // puis l'exon 1 dont parle le texte
+    W(_c.copy(A.plusOne));
+    _c.lerp(W(_d.copy(A.nextSite)), smoothstep(S.open - 0.5, S.open + 0.5, s));
+    _c.lerp(W(_d.copy(A.activeSite).lerp(A.hasRna ? A.rna3 : A.activeSite, 0.2)), smoothstep(S.elongate + 0.5, S.elongate + 1.5, s));
+    if (A.hasRna) _c.lerp(W(cx.rnaBase(GENE.segments[0].length - 6, _d, q)), smoothstep(S.transcript - 0.5, S.transcript + 0.5, s)); // jonction exon 1 | intron 1
+    ctx.camera.setFocus(_c);
 
     labels(s, st, q, A, ctx);
   },
@@ -290,8 +299,10 @@ function apartBp(i0, span, q, view) {
   return best;
 }
 const _s1 = new THREE.Vector3(), _s2 = new THREE.Vector3(), _vd = new THREE.Vector3();
-// base matrice au pb i, près de son squelette (le bout de la base est couvert par le nucléotide apparié)
-const baseOn = (i, q) => b.cx.strand('template', i, _a, q).lerp(b.cx.baseTip('template', i, _g, q), 0.15);
+// base matrice au pb i : ancre sur son squelette ; la lettre se place à l'opposé du bout de la base (côté où
+// arrive le nucléotide d'ARN), son trait ne croise jamais la paire
+const baseOn = (i, q) => b.cx.strand('template', i, _a, q);
+const baseTipOf = (i, q) => W(b.cx.baseTip('template', i, _g, q));
 // point du repère du gène → scène (support tourné et agité)
 const W = (v) => b.holder.localToWorld(v);
 
@@ -314,10 +325,10 @@ const EXON_OFF = Object.freeze({ dx: 46, dy: -44 });
 const INTRON_OFF = Object.freeze({ dx: 54, dy: 40 });
 const DONOR_OFF = Object.freeze({ dx: -40, dy: 42 });
 
-// Au plus 4 étiquettes à la fois (grille DA) :
-//   promoteur : TATA, +1, Pol II · ouverture : brins codant et matrice, polarités 3′/5′ du brin matrice ·
-//   appariement : base matrice, nucléotide apparié, « brin matrice, lu 3′ → 5′ », 5′ de l'ARN (ou « NTP ») ·
-//   élongation : hybride, 5′ et 3′ de l'ARN · transcrit : exon 1, intron 1, 5′ de l'ARN
+// Au plus 3 étiquettes à la fois (DIRECTION-ARTISTIQUE §7.5) :
+//   promoteur : TATA, +1, Pol II · ouverture : brins codant et matrice, puis trois polarités ·
+//   appariement : base matrice, nucléotide apparié, « NTP » (1er nucléotide) puis « brin matrice, lu 3′ → 5′ » ·
+//   élongation : hybride, 5′ et 3′ de l'ARN · transcrit : exon 1, intron 1 et son GU
 function labels(s, st, q, A, ctx) {
   const ov = ctx.overlay;
   const tr = ctx.t, formatNumber = ctx.formatNumber;
@@ -332,8 +343,8 @@ function labels(s, st, q, A, ctx) {
   // promoteur : boîte TATA et +1 (présents dès le raccord avec le chapitre 0) ; la polymérase nommée à son arrivée
   const kProm = fade(s, -1, S.open + 0.8);
   if (kProm > 0) {
-    L(_a.copy(A.tata).add(_f.set(0, 0.55, 0)), tr('molecules.sheet.tata', { from: signed(box.from), to: signed(box.to) }), { kind: 'tag', alpha: kProm });
-    L(_b.copy(A.plusOne).add(_f.set(0, 0.55, 0)), '+1', { kind: 'tag', alpha: kProm });
+    L(_a.copy(A.tata), tr('molecules.sheet.tata', { from: signed(box.from), to: signed(box.to) }), { kind: 'tag', alpha: kProm, ...TAG_OFF });
+    L(_b.copy(A.plusOne), '+1', { kind: 'tag', alpha: kProm, ...TAG_OFF });
   }
   const kPol = fade(s, 2, S.open);
   if (kPol > 0) L(_c.copy(A.activeSite).add(_f.set(0.9, 1.6 + 7 * st.polDrop, 0.5)), tr('molecules.items.rnaPolII.name'), { alpha: kPol });
@@ -352,18 +363,19 @@ function labels(s, st, q, A, ctx) {
     ov.label(_b, tr('molecules.items.templateStrand.name'), { color: strandColor.template, alpha: kNames, ...NAME_OFF, away: _a, expect: 'dnaTemplate' });
   }
   if (kEnds > 0) {
-    // brin codant 5′→3′ (pb croissants), brin matrice 3′→5′ : antiparallèles
-    const lo = apartBp(q.active - 16, 4, q, view), hi = apartBp(q.active + 20, 4, q, view);
-    for (const [i, c5, t5] of [[lo, '5′', '3′'], [hi, '3′', '5′']]) {
-      W(cx.strand('coding', i, _a, q)); W(cx.strand('template', i, _b, q));
-      ov.label(_a, c5, { kind: 'end', color: strandColor.coding, alpha: kEnds, ...END_OFF, away: _b, expect: 'dnaCoding' });
-      ov.label(_b, t5, { kind: 'end', color: strandColor.template, alpha: kEnds, ...END_OFF, away: _a, expect: 'dnaTemplate' });
-    }
+    // brin codant 5′→3′ (pb croissants), brin matrice 3′→5′ : antiparallèles. Trois marques au plus : 5′ du brin
+    // codant et 3′ du brin matrice en amont (face à face), 5′ du brin matrice en aval (sens de lecture)
+    const lo = apartBp(q.active - 20, 4, q, view), hi = apartBp(q.active + 20, 4, q, view);
+    W(cx.strand('coding', lo, _a, q)); W(cx.strand('template', lo, _b, q));
+    ov.label(_a, '5′', { kind: 'end', color: strandColor.coding, alpha: kEnds, ...END_OFF, away: _b, expect: 'dnaCoding' });
+    ov.label(_b, '3′', { kind: 'end', color: strandColor.template, alpha: kEnds, ...END_OFF, away: _a, expect: 'dnaTemplate' });
+    W(cx.strand('coding', hi, _a, q)); W(cx.strand('template', hi, _b, q));
+    ov.label(_b, '5′', { kind: 'end', color: strandColor.template, alpha: kEnds, ...END_OFF, away: _a, expect: 'dnaTemplate' });
   }
 
   // appariement : base matrice et nucléotide qui s'y apparie (couleurs des bases) ; brin matrice nommé avec son
   // sens de lecture, sur son squelette du côté de l'appariement ; 3′ de l'ARN (l'extrémité qui s'allonge)
-  const kPair = fade(s, S.pairing - 0.3, S.elongate + 0.9);
+  const kPair = fade(s, S.pairing + STEP, S.elongate + 0.9);
   if (kPair > 0) {
     // un peu en amont de la base lue (la lettre de la base matrice occupe ses abords)
     W(cx.strand('template', q.active - 4, _a, q)); W(cx.strand('coding', q.active - 4, _b, q));
@@ -374,27 +386,36 @@ function labels(s, st, q, A, ctx) {
     const dnaLetter = COMPLEMENT_DNA[b.coding?.[up + k]] ?? null; // brin matrice = complément du brin codant
     const rnaLetter = b.rnaSeq[k];
     const kL = 1 - smoothstep(S.elongate, S.elongate + 0.6, s);
-    // pendant le vol : la paire précédente s'efface, puis la nouvelle base matrice apparaît (jamais deux à la fois)
+    // pendant le vol : le nucléotide précédent s'efface, puis la nouvelle base matrice apparaît (jamais deux à la fois)
     const fl = st.flying ? st.fly : 1;
+    // le NTP part de derrière la coque de la Pol II (canal d'entrée) : visible à partir de ≈ 40 % du vol (mesuré)
+    const kSeen = st.flying ? smooth01((st.fly - 0.45) / 0.15) : 1;
+    // base matrice : nommée pendant le vol du NTP qui vient s'y apparier, effacée à son arrivée (le nucléotide
+    // incorporé couvre alors son squelette : le trait tomberait sur l'ARN)
+    const kTpl = st.flying ? 1 - smooth01((st.fly - 0.8) / 0.15) : 0;
     const kOld = st.flying && k > 0 ? 1 - smooth01(fl / 0.35) : 0;
     const kNew = st.flying && k > 0 ? smooth01((fl - 0.35) / 0.3) : 1;
     if (kOld > 0) {
-      const pl = b.rnaSeq[k - 1], dl = COMPLEMENT_DNA[b.coding?.[up + k - 1]];
-      if (dl) L(baseOn(up + k - 1, q), dl, { kind: 'base', color: P[`base${dl}`], alpha: kL * kOld, ...TPL_OFF, expect: `${BASE_ROLE[dl]}|dnaTemplate` });
-      if (A.hasRna && RNA_LETTER[pl]) L(_b.copy(A.rna3), pl, { kind: 'base', color: P[`base${pl}`], alpha: kL * kOld, ...RNA_OFF, expect: BASE_ROLE[pl] });
+      const pl = b.rnaSeq[k - 1];
+      if (A.hasRna && RNA_LETTER[pl]) L(_b.copy(A.rna3), pl, { kind: 'base', color: P[`base${pl}`], alpha: kL * kOld, ...RNA_OFF, away: W(cx.strand('template', up + k - 1, _e, q)), expect: BASE_ROLE[pl] });
     } else {
-      if (dnaLetter) L(baseOn(up + k, q), dnaLetter, { kind: 'base', color: P[`base${dnaLetter}`], alpha: kL * kNew, ...TPL_OFF, expect: `${BASE_ROLE[dnaLetter]}|dnaTemplate` });
-      // le NTP en vol, puis le nucléotide incorporé (3′ de l'ARN)
+      if (dnaLetter) L(baseOn(up + k, q), dnaLetter, { kind: 'base', color: P[`base${dnaLetter}`], alpha: kL * kNew * kTpl, ...TPL_OFF, away: baseTipOf(up + k, q), expect: `${BASE_ROLE[dnaLetter]}|dnaTemplate` });
+      // le NTP en vol (nommé seulement une fois sorti de derrière la coque de la Pol II), puis le nucléotide
+      // incorporé (3′ de l'ARN)
       const pos = st.flying ? _b.copy(b.ntpPos) : A.hasRna ? _b.copy(A.rna3) : null;
-      if (pos && RNA_LETTER[rnaLetter]) L(pos, rnaLetter, { kind: 'base', color: P[`base${rnaLetter}`], alpha: kL * kNew, ...RNA_OFF, expect: st.flying ? 'key:molecules.items.ntp' : BASE_ROLE[rnaLetter] });
+      if (pos && RNA_LETTER[rnaLetter]) L(pos, rnaLetter, { kind: 'base', color: P[`base${rnaLetter}`], alpha: kL * kNew * kSeen, ...RNA_OFF, away: W(cx.strand('template', up + k, _e, q)), expect: st.flying ? 'key:molecules.items.ntp' : BASE_ROLE[rnaLetter] });
     }
-    if (!A.hasRna && st.flying) L(_c.copy(b.ntpPos), tr('molecules.items.ntp.name'), { alpha: kL, dx: 56, dy: -60, expect: 'key:molecules.items.ntp' });
+    // premier NTP : nommé (le brin matrice ne l'est qu'ensuite : trois étiquettes au plus)
+    if (!A.hasRna && st.flying) L(_c.copy(b.ntpPos), tr('molecules.items.ntp.name'), { alpha: kL * kSeen, dx: 56, dy: -60, expect: 'key:molecules.items.ntp' });
   }
 
   // extrémités de l'ARN : 3′ dès 2 nt (appariement, élongation), 5′ à l'élongation et au transcrit
   if (A.hasRna) {
-    L(_a.copy(A.rna5), '5′', { kind: 'end', color: strandColor.rna, alpha: smoothstep(S.elongate + 0.6, S.elongate + 1.2, s), ...RNA5_OFF, expect: BASE_ROLE[b.rnaSeq[0]] });
-    if (q.n >= 2) L(_b.copy(A.rna3), '3′', { kind: 'end', color: strandColor.rna, alpha: fade(s, S.pairing, S.transcript + 0.4), ...RNA3_OFF, expect: BASE_ROLE[b.rnaSeq[q.n - 1]] });
+    const k5 = fade(s, S.elongate + 0.6, S.transcript + 0.4);
+    // ancre poussée vers le bout de la chaîne : le 2e nucléotide, plus proche de la caméra, couvre le bord intérieur
+    // du premier
+    if (k5 > 0 && q.n >= 3) L(_a.copy(A.rna5).sub(cx.rnaBase(1, _g, q)).multiplyScalar(0.2).add(A.rna5), '5′', { kind: 'end', color: strandColor.rna, alpha: k5, ...RNA5_OFF, away: W(cx.rnaBase(2, _e, q)), expect: `${BASE_ROLE[b.rnaSeq[0]]}|mrna` });
+    if (q.n >= 2) L(_b.copy(A.rna3), '3′', { kind: 'end', color: strandColor.rna, alpha: fade(s, S.elongate + 0.6, S.transcript + 0.4), ...RNA3_OFF, expect: BASE_ROLE[b.rnaSeq[q.n - 1]] });
   }
 
   // élongation : l'hybride ARN-ADN ; ensemble : exon 1 et début de l'intron 1 sur le transcrit
@@ -438,8 +459,9 @@ function sequenceBand(ov, tr, q, st, strandColor, WINDOW) {
       { label: tr('molecules.items.templateStrand.name'), five: '3′', three: '5′', color: strandColor.template, letters: cols.map((i) => COMPLEMENT_DNA[dnaAt(i)] ?? 'N') },
       { label: tr('chapters.transcription.seq.rna'), five: '5′', three: '3′', color: strandColor.rna, letters: cols.map((i) => (i >= 0 && i < q.n ? b.rnaSeq[i] : ' ')) },
     ],
-    // cadre : la position en cours d'appariement (ou le dernier nt)
-    cursor: cols.indexOf(st.k < N_MAX ? st.k : N_MAX - 1),
+    // cadre : la position en cours d'appariement (ou le dernier nt) ; il avance quand la nouvelle base matrice
+    // s'affiche en 3D (milieu du vol du NTP), pas au départ du vol
+    cursor: cols.indexOf(st.k >= N_MAX ? N_MAX - 1 : st.flying && st.k > 0 && st.fly < 0.5 ? st.k - 1 : st.k),
     // repère du +1 : première colonne du transcrit
     mark: cols.indexOf(0),
     // limite exon 1 | intron 1 (entre +42 et +43)

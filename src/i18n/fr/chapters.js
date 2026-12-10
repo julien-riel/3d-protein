@@ -19,7 +19,6 @@ export default {
       },
       labels: {
         gene: 'Gène INS',
-        chromosome: 'Chromosome {chr} · {band}',
         newGranules: 'Granules neufs',
       },
     },

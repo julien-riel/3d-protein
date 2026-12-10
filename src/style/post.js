@@ -196,16 +196,28 @@ void main() {
 // Masque des acteurs (blanc = acteur qui peut recevoir le liseré, noir = décor), avec occlusion.
 const MASK_VERT = /* glsl */`
 #include <common>
+#ifdef USE_EDGE_FADE
+attribute float edgeFade;
+varying float vEdge;
+#endif
 void main() {
   vec3 p = position;
+  #ifdef USE_EDGE_FADE
+    vEdge = edgeFade;
+  #endif
   #ifdef USE_INSTANCING
     p = (instanceMatrix * vec4(p, 1.0)).xyz;
   #endif
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 // r : 1 acteur (liseré possible), 0 décor ; g : repère de survol / sélection (§7.2), 0..1.
-const maskMaterial = (v, hl = 0) => new THREE.ShaderMaterial({
-  vertexShader: MASK_VERT, fragmentShader: `void main(){ gl_FragColor = vec4(${v.toFixed(1)}, ${hl.toFixed(3)}, 0.0, 1.0); }`,
+// fade : géométrie à bords fondus (attribut edgeFade) : la partie presque effacée n'entre pas dans le masque, sinon
+// le liseré dessine le contour d'un objet devenu invisible (bras de chromatine au départ du gène)
+const maskMaterial = (v, hl = 0, fade = false) => new THREE.ShaderMaterial({
+  defines: fade ? { USE_EDGE_FADE: '' } : {},
+  vertexShader: MASK_VERT,
+  fragmentShader: `${fade ? 'varying float vEdge;' : ''}
+void main(){ ${fade ? 'if (vEdge < 0.5) discard;' : ''} gl_FragColor = vec4(${v.toFixed(1)}, ${hl.toFixed(3)}, 0.0, 1.0); }`,
 });
 
 export class PostPipeline {
@@ -222,6 +234,7 @@ export class PostPipeline {
     this.maskRT = new THREE.WebGLRenderTarget(1, 1);
     this.maskOn = maskMaterial(1);
     this.maskOff = maskMaterial(0);
+    this.maskFade = [maskMaterial(0, 0, true), maskMaterial(1, 0, true)];
     this._clear = new THREE.Color();
     this._hidden = [];
     this._swapped = [];
@@ -408,7 +421,8 @@ export class PostPipeline {
       if (o.userData.background || mask === -1 || (u?.uFade && u.uFade.value < 0.5)) { hidden.push(o); return; }
       swapped.push(o, o.material);
       const hl = u?.uHighlight?.value ?? 0;
-      o.material = hl > 0 ? this._hlMask(mask === 1 ? 1 : 0, hl) : mask === 1 ? this.maskOn : this.maskOff;
+      const fade = !!o.geometry?.getAttribute('edgeFade') && !o.isInstancedMesh;
+      o.material = hl > 0 ? this._hlMask(mask === 1 ? 1 : 0, hl) : fade ? this.maskFade[mask === 1 ? 1 : 0] : mask === 1 ? this.maskOn : this.maskOff;
     });
     for (const o of hidden) o.visible = false;
     const fog = scene.fog;
@@ -436,6 +450,6 @@ export class PostPipeline {
     for (const rt of [this.sceneRT, this.halfA, this.halfB, this.lowA, this.lowB, this.fullA, this.maskRT]) rt.dispose();
     this.bloom.dispose();
     this.quad.dispose();
-    for (const m of [this.preMat, this.gatherMat, this.preLowMat, this.gatherLowMat, this.compMat, this.gradeMat, this.maskOn, this.maskOff]) m.dispose();
+    for (const m of [this.preMat, this.gatherMat, this.preLowMat, this.gatherLowMat, this.compMat, this.gradeMat, this.maskOn, this.maskOff, ...this.maskFade]) m.dispose();
   }
 }

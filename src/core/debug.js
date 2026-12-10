@@ -261,6 +261,68 @@ export function installDebug(a) {
     return { max: +max.toFixed(2), at, over };
   };
   /**
+   * Sauts de caméra et d'étiquettes en lecture : parcourt [t0, t1] au pas `dt` (1/60 s, sans rendu WebGL) et
+   * mesure, d'une image à la suivante :
+   *   - move : déplacement de la caméra rapporté à sa distance au point focal (limite `move`, 3 %) ;
+   *   - rate : vitesse angulaire (°/s, limite `rate`, 30) ;
+   *   - scale : variation relative des nm par pixel de la barre d'échelle (limite `scale`, 5 %) ;
+   *   - labels : nombre d'étiquettes visibles (opacité ≥ 0,2 ; limite `labels`, 3).
+   * Voile au-dessus de `veil` exclu (changement de lieu). Asynchrone (rend la main toutes les 240 images).
+   * Renvoie { frames, max: { move, rate, scale, labels } (valeur et instant), over: { move: [[t, valeur]…], … } }.
+   */
+  H.cameraScan = async ({ t0 = 0, t1 = 80, dt = 1 / 60, move = 0.03, rate = 30, scale = 0.05, labels = 3, veil = 0.02 } = {}) => {
+    const cam = a.engine.camera;
+    const nmPerPx = () => {
+      const el = document.querySelector('.scalebar');
+      if (!el || el.hidden) return null;
+      const bar = el.querySelector('i'), txt = el.querySelector('span:not(.scalebar-note)');
+      if (!bar || bar.hidden) return null;
+      const m = /([\d.,]+)\s*(µm|nm)/.exec(txt.textContent.replace(/\s/g, ' '));
+      const w = parseFloat(bar.style.width);
+      if (!m || !(w > 0)) return null;
+      return parseFloat(m[1].replace(',', '.')) * (m[2] === 'µm' ? 1000 : 1) / w;
+    };
+    const countLabels = () => [...document.querySelectorAll('.ov-label')].filter((el) => !el.hidden && +el.style.opacity >= 0.2).length;
+    const max = { move: [0, null], rate: [0, null], scale: [0, null], labels: [0, null] };
+    const over = { move: [], rate: [], scale: [], labels: [] };
+    let prev = null, n = 0;
+    const steps = Math.round((t1 - t0) / dt);
+    for (let k = 0; k <= steps; k++) {
+      const t = t0 + k * dt;
+      a.seek(t, false);
+      // repère mis à l'échelle (plongée du chapitre 0, groupe « world ») : déplacement mesuré dans ce repère
+      const world = a.engine.root.getObjectByName('world');
+      const inv = world ? world.matrixWorld.clone().invert() : null;
+      const p = cam.position.clone(), f = a.rig.focusPoint.clone();
+      if (inv) { p.applyMatrix4(inv); f.applyMatrix4(inv); }
+      const cur = { p, q: cam.quaternion.clone(), d: p.distanceTo(f), s: nmPerPx(), v: a.engine.veil, w: world };
+      if (prev && prev.w !== world) prev = null; // changement de repère (raccord) : pas de comparaison
+      const L = countLabels();
+      const tt = +t.toFixed(3);
+      if (L > max.labels[0]) max.labels = [L, tt];
+      if (L > labels) over.labels.push([tt, L]);
+      if (prev && cur.v <= veil && prev.v <= veil) {
+        const mv = cur.p.distanceTo(prev.p) / Math.max(1e-6, prev.d);
+        const rt = (prev.q.angleTo(cur.q) * 180) / Math.PI / dt;
+        const sc = cur.s && prev.s ? Math.abs(cur.s / prev.s - 1) : 0;
+        for (const [key, val, lim] of [['move', mv, move], ['rate', rt, rate], ['scale', sc, scale]]) {
+          if (val > max[key][0]) max[key] = [+val.toFixed(4), tt];
+          if (val > lim) over[key].push([tt, +val.toFixed(3)]);
+        }
+      }
+      prev = cur;
+      n++;
+      if (n % 240 === 0) await new Promise((r) => setTimeout(r, 0));
+    }
+    // instants consécutifs regroupés en plages [début, fin, pire valeur]
+    const runs = (list) => list.reduce((acc, [t, v]) => {
+      const last = acc[acc.length - 1];
+      if (last && t - last[1] <= dt * 1.5 + 1e-6) { last[1] = t; last[2] = Math.max(last[2], v); } else acc.push([t, t, v]);
+      return acc;
+    }, []);
+    return { frames: n, max, over: Object.fromEntries(Object.entries(over).map(([k, l]) => [k, runs(l)])) };
+  };
+  /**
    * Pipette au centre d'un acteur (moyenne d'un carré de 2r+1 px autour du centre projeté, ou du
    * point [x, y] donné) comparée à l'hex de son rôle : distance OKLab et écart de teinte (°).
    */

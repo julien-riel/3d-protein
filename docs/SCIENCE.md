@@ -633,7 +633,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 22. La coiffe 5′ est posée pendant la transcription, quand l'ARN atteint 20 à 30 nt ; elle n'est montrée qu'au chapitre suivant.
 23. La transcription n'est montrée que sur les 48 premiers nucléotides (exon 1, 42 nt, puis le début de l'intron 1) ; le reste du gène (1 431 pb au total) est une ellipse.
 24. La forme de l'ARN polymérase II est stylisée (taille réelle, 15–16 nm) ; elle est ouverte en façade pour laisser voir la bulle de transcription, et le trajet de sortie de l'ARN est relevé pour rester lisible.
-25. Le pore nucléaire que traverse la caméra au chapitre 0 est encore agrandi (≈ 500 nm de diamètre extérieur dessiné au lieu de 100–120 nm) et dessiné vide : en réalité, son canal central (≈ 40–60 nm) est rempli de nucléoporines (barrière FG) qui trient ce qui entre et sort [PMID 20844488]. Ce n'est pas un passage libre, et l'ADN ne quitte jamais le noyau.
+25. Le pore nucléaire que traverse la caméra au chapitre 0 est encore agrandi (≈ 500 nm de diamètre extérieur dessiné au lieu de 100–120 nm) et dessiné vide : en réalité, son canal central (≈ 40–60 nm) est rempli de nucléoporines (barrière FG) qui trient ce qui entre et sort [PMID 20844488 ; canal ≈ 40–60 nm et barrière FG : PMID 41943216]. Ce n'est pas un passage libre, et l'ADN ne quitte jamais le noyau.
 
 ### 7.2 Simplifications inacceptables (erreurs factuelles, bloquantes)
 

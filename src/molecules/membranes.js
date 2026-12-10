@@ -535,15 +535,13 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   const pole = v3(Rc * 0.62, -Rc * 0.38, -Rc * 0.12);
 
   const cellGeo = sharedGeometry(`cell:${Rc}`, () => blobGeometry({ detail: 48, seed: 13, radii: [Rc, Rc * 0.86, Rc * 0.92], lobes: [{ dir: [1, 0.3, 0.2], amp: Rc * 0.06, width: 0.3 }], bumps: [{ freq: 1.1, amp: 0.035 }, { freq: 2.6, amp: 0.012 }] }));
-  const cutGeo = sharedGeometry(`cell:half:${Rc}`, () => cutaway(cellGeo.clone(), CUT, 0));
-  const membrane = roleMesh(style, cutGeo, 'plasmaMembrane');
-  membrane.name = 'cell:membrane';
+  // membrane plasmique : demi-cellule (coupe), percée au point de fusion du granule de tête (plus bas)
   // noyau opaque (enveloppe nucléaire), pas un voile : premier repère de la scène
   const nucGeo = sharedGeometry(`cell:nucleus:${Rn}`, () => blobGeometry({ detail: 36, seed: 17, radii: [Rn, Rn * 0.9, Rn * 0.95], bumps: [{ freq: 1.3, amp: 0.025 }] }));
   const nucleus = style.mesh(nucGeo, 'nuclearEnvelope', { class: 'actor', dense: true });
   nucleus.position.copy(nucleusCenter);
   nucleus.name = 'cell:nucleus';
-  group.add(membrane, nucleus);
+  group.add(nucleus);
 
   // pores nucléaires en points, sur la face visible du noyau
   const poreN = BETA_CELL_DRAW.poreCount;
@@ -596,6 +594,20 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   golgi.group.rotation.set(0.2, 0.3, -1.1);
   group.add(golgi.group);
 
+  // Granules neufs (reconstitution) : amas en spirale (angle d'or) devant la face trans du Golgi, d'où ils
+  // bourgeonnent (côté opposé au noyau et au RE), sans chevauchement
+  const toTrans = v3(0, 1, 0).applyEuler(golgi.group.rotation).normalize();
+  const fresh = [];
+  {
+    const e1 = v3(0, 0, 1).cross(toTrans).normalize(), e2 = toTrans.clone().cross(e1).normalize();
+    for (let j = 0; j < exocytosis; j++) {
+      const a = j * 2.39996, rad = Rc * 0.034 * Math.sqrt(j + 0.5);
+      const side = e1.clone().multiplyScalar(Math.cos(a) * rad).addScaledVector(e2, Math.sin(a) * rad);
+      fresh.push({ p: golgi.group.position.clone().addScaledVector(toTrans, Rc * (0.16 + 0.015 * (j % 3))).add(side), seed: hash32(seed, 900 + j) });
+    }
+  }
+  const freshC = fresh.reduce((a, r) => a.add(r.p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, fresh.length));
+
   // Granules dorés : regroupés au pôle de sécrétion (diamètre relatif réel ; nombre réduit)
   // instances : granules stockés, puis `exocytosis` granules neufs (reconstitution des stocks)
   const slots = granules + exocytosis;
@@ -613,81 +625,147 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
     if (p.distanceTo(pole) > Rc * (0.35 + 0.4 * R.next())) continue; // densité décroissante depuis le pôle
     if (p.distanceTo(nucleusCenter) < Rn * 1.55 + rg) continue;      // hors du noyau et du RE
     if (p.distanceTo(golgi.group.position) < Rc * 0.18) continue;
+    if (p.distanceTo(freshC) < Rc * 0.13) continue;                  // les granules neufs seuls dans leur plan
     if (gItems.some((q) => q.p.distanceTo(p) < rg * 2.2)) continue;
     gItems.push({ p, seed: hash32(seed, gItems.length) });
   }
   group.add(gMem, gCore);
-  // Exocytose : les granules les plus proches de la membrane, côté pôle, s'y arriment puis fusionnent (le cœur
-  // sort et se disperse) ; reconstitution : autant de granules neufs naissent près du Golgi, côté pôle.
+
+  // Exocytose : les granules les plus proches de la membrane, côté pôle, s'y arriment puis s'y fondent. Le granule
+  // de tête (montré de près) s'ouvre en Ω dans la membrane plasmique (membrane continue), son cœur sort par le pore
+  // et se dissout dehors, puis sa membrane s'aplatit dans la membrane plasmique.
   const cellR = v3(Rc, Rc * 0.86, Rc * 0.92);
-  const surf = (p, out) => { // point de la membrane (ellipsoïde approché) dans la direction de p
+  const approxSurf = (p, out) => { // point de la membrane (ellipsoïde approché) dans la direction de p
     const k = 1 / Math.sqrt((p.x / cellR.x) ** 2 + (p.y / cellR.y) ** 2 + (p.z / cellR.z) ** 2);
     return out.copy(p).multiplyScalar(k * 0.97);
   };
-  // granules libérés : près de la membrane et du pôle de sécrétion
-  // (sur le pourtour vu de face : la fusion se lit de profil, pas sur la paroi du fond)
-  const released = gItems.map((g, i) => ({ i, d: surf(g.p, new THREE.Vector3()).distanceTo(g.p) + 0.3 * g.p.distanceTo(pole) + 0.4 * Rc * Math.abs(g.p.clone().normalize().z) }))
+  // vrai point de la membrane (bosses comprises) et sa normale, dans la direction de p
+  const probe = new THREE.Mesh(cellGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const ray = new THREE.Raycaster();
+  const trueSurf = (p) => {
+    ray.set(new THREE.Vector3(), p.clone().normalize());
+    const h = ray.intersectObject(probe, false)[0];
+    if (!h) return { p: approxSurf(p, new THREE.Vector3()), n: p.clone().normalize() };
+    const n = h.face.normal.clone().normalize();
+    if (n.dot(p) < 0) n.negate();
+    return { p: h.point.clone(), n };
+  };
+  // granules libérés : sur le pourtour vu de face (la fusion se lit de profil, pas sur la paroi du fond)
+  const released = gItems.map((g, i) => ({ i, d: approxSurf(g.p, new THREE.Vector3()).distanceTo(g.p) + 0.3 * g.p.distanceTo(pole) + 0.4 * Rc * Math.abs(g.p.clone().normalize().z) }))
     .sort((a, b) => a.d - b.d).slice(0, Math.min(exocytosis, gItems.length))
     .map((r, j) => {
-      const p = gItems[r.i].p, n = p.clone().normalize(), m = surf(p, new THREE.Vector3());
-      // q : repère local dont l'axe z est la normale de la membrane (granule aplati dans la membrane)
-      return { i: r.i, j, n, surf: m, dock: m.clone().addScaledVector(n, -rg * 0.9), q: new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), n) };
+      const { p: m, n } = trueSurf(gItems[r.i].p);
+      return { i: r.i, j, n, surf: m, dock: m.clone().addScaledVector(n, -rg) }; // dock : centre du granule tangent
     });
-  // nuage de contenu libéré : quelques grains par granule fusionné, qui s'écartent du pore et s'estompent
-  const CLOUD = 12;
+  probe.material.dispose();
+  // granule de tête : le dernier de la série ; posé juste sous la membrane, les granules qui le gênent retirés
+  const lead = released[released.length - 1] ?? null;
+  const hidden = new Set();
+  if (lead) {
+    gItems[lead.i].p.copy(lead.surf).addScaledVector(lead.n, -rg * 2.3);
+    gItems.forEach((g, i) => {
+      if (i === lead.i) return;
+      const d = Math.min(g.p.distanceTo(gItems[lead.i].p), g.p.distanceTo(lead.surf));
+      if (d < rg * 3.4) hidden.add(i);
+    });
+  }
+  const releaseOf = new Map(released.filter((r) => r !== lead && !hidden.has(r.i)).map((r) => [r.i, r]));
+
+  // Ω : poche (membrane du granule) et nappe de membrane plasmique autour, surfaces de révolution d'axe y (normale
+  // sortante), au point de fusion ; la membrane de la cellule est percée là (la nappe la remplace)
+  const PATCH = rg * 3.4;
+  const omega = new THREE.Group();
+  omega.name = 'cell:exocytosis';
+  const pocket = lathe(36, 56), sheet = lathe(14, 56);
+  const pocketMesh = style.mesh(pocket.geometry, 'granuleMembrane');
+  pocketMesh.name = 'cell:exocytosisPocket';
+  const sheetMesh = roleMesh(style, sheet.geometry, 'plasmaMembrane');
+  sheetMesh.name = 'cell:exocytosisMembrane';
+  // la poche est masquée par son groupe : la présence (style.setPresence) réécrit la visibilité des maillages
+  const pocketGroup = new THREE.Group();
+  pocketGroup.add(pocketMesh);
+  omega.add(pocketGroup, sheetMesh);
+  if (lead) {
+    omega.position.copy(lead.surf);
+    omega.quaternion.setFromUnitVectors(v3(0, 1, 0), lead.n);
+    group.add(omega);
+  }
+  const cutKey = `cell:half:${Rc}:${lead ? lead.surf.toArray().map((x) => x.toFixed(3)).join(',') : '-'}`;
+  const membrane = roleMesh(style, sharedGeometry(cutKey, () => {
+    const g = cutaway(cellGeo.clone(), CUT, 0);
+    return lead ? punch(g, lead.surf, PATCH * 0.97) : g;
+  }), 'plasmaMembrane');
+  membrane.name = 'cell:membrane';
+  group.add(membrane);
+  const pr = new Float32Array(36), py = new Float32Array(36), sr = new Float32Array(14), sy = new Float32Array(14);
+  /** Profil de l'Ω : sphère de rayon rho centrée à −h sous la membrane (h = rho : granule tangent, fermé). */
+  function shapeOmega(rho, h) {
+    const th0 = Math.acos(Math.max(-1, Math.min(1, -h / rho)));
+    for (let i = 0; i < 36; i++) { const th = (th0 * i) / 35; pr[i] = rho * Math.sin(th); py[i] = -h - rho * Math.cos(th); }
+    const a = Math.max(pr[35], 1e-4);
+    for (let i = 0; i < 14; i++) { sr[i] = a + (PATCH - a) * (i / 13) ** 1.6; sy[i] = 0; }
+    pocket.set(pr, py);
+    sheet.set(sr, sy);
+  }
+  shapeOmega(rg, rg);
+
+  // contenu libéré : grains qui sortent du pore et s'écartent dans l'espace extracellulaire en s'estompant
+  const CLOUD = 16;
   const RC = createRng(hash32(seed, 4242));
-  const cloudItems = released.flatMap((r) => Array.from({ length: CLOUD }, () => {
-    const t = v3(RC.range(-1, 1), RC.range(-1, 1), RC.range(-1, 1)).projectOnPlane(r.n).normalize();
-    return { r, dir: r.n.clone().multiplyScalar(RC.range(0.35, 1)).addScaledVector(t, RC.range(0.3, 1.1)).normalize(), reach: RC.range(2.2, 4), size: RC.range(0.7, 1.2) };
-  }));
+  const cloudItems = lead ? Array.from({ length: CLOUD }, () => {
+    const t = v3(RC.range(-1, 1), RC.range(-1, 1), RC.range(-1, 1)).projectOnPlane(lead.n).normalize();
+    return { dir: lead.n.clone().multiplyScalar(RC.range(0.6, 1)).addScaledVector(t, RC.range(0.1, 0.9)).normalize(), reach: RC.range(1.6, 3.2), size: RC.range(0.7, 1.2), lag: RC.range(0, 0.25) };
+  }) : [];
   const cloud = style.instanced(sharedGeometry('cell:cloud', () => new THREE.IcosahedronGeometry(1, 1)), 'granuleCore', Math.max(1, cloudItems.length));
   cloud.name = 'cell:exocytosisCloud';
-  const releaseOf = new Map(released.map((r) => [r.i, r]));
-  const fresh = [];
-  {
-    // amas en spirale (angle d'or) du côté du pôle : granules distincts, sans chevauchement
-    const toPole = pole.clone().sub(golgi.group.position).normalize();
-    const e1 = v3(0, 0, 1).cross(toPole).normalize(), e2 = toPole.clone().cross(e1).normalize();
-    for (let j = 0; j < exocytosis; j++) {
-      const a = j * 2.39996, rad = Rc * 0.034 * Math.sqrt(j + 0.5);
-      const side = e1.clone().multiplyScalar(Math.cos(a) * rad).addScaledVector(e2, Math.sin(a) * rad);
-      fresh.push({ p: golgi.group.position.clone().addScaledVector(toPole, Rc * (0.2 + 0.015 * (j % 3))).add(side), seed: hash32(seed, 900 + j) });
-    }
-  }
   const coreRatio = SIZES.granuleCore.nm / SIZES.granule.nm;
-  const tmp = new THREE.Vector3(), out = new THREE.Vector3(), sc = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), _core = new THREE.Vector3();
   const d = [0, 0, 0];
   const stagger = (k, j, n) => smooth01(k * (1 + 0.5) - (j / Math.max(1, n)) * 0.5); // départs échelonnés
-  // phases d'un granule libéré (u de 0 à 1) : arrimage, fusion (pore qui s'ouvre, granule aplati dans la
-  // membrane), puis membrane incorporée ; le cœur se dissout à moins d'un rayon du pore ; le nuage s'écarte
+  // phases du granule de tête (u de 0 à 1) : arrimage, ouverture du pore (Ω), sortie du cœur, dissolution,
+  // nuage, aplatissement de sa membrane dans la membrane plasmique
   const phases = (u) => ({
-    dock: smooth01(u / 0.45), fuse: smooth01((u - 0.45) / 0.3), melt: smooth01((u - 0.75) / 0.25),
-    spread: smooth01((u - 0.5) / 0.5),
+    dock: smooth01(u / 0.25), open: smooth01((u - 0.25) / 0.2), out: smooth01((u - 0.4) / 0.25),
+    dissolve: smooth01((u - 0.55) / 0.2), spread: smooth01((u - 0.5) / 0.5), flat: smooth01((u - 0.72) / 0.28),
   });
-  // granule dont le geste est nommé (« Exocytose ») : le dernier de la série
-  const LEAD_AT = released.length - 1;
-  const lead = released.length ? released.reduce((a, r) => (Math.abs(r.j - LEAD_AT) < Math.abs(a.j - LEAD_AT) ? r : a)) : null;
-  // avancement du geste d'un granule libéré : échelonné ; celui du granule nommé couvre presque toute l'étape
-  // (arrimage lent, puis fusion et nuage bien visibles)
-  const relU = (r, rel) => (r === lead ? Math.min(1, Math.max(0, (rel - 0.02) / 1)) : stagger(rel, r.j, released.length));
+  // Ω à l'avancement u : la poche s'ouvre (h : rho → 0,72 rho), puis s'aplatit à aire constante (rho · H = 2 rg²)
+  const omegaAt = (ph) => {
+    const h0 = rg * (1 - 0.28 * ph.open);
+    if (ph.flat <= 0) return [rg, h0];
+    const H = (rg + h0) + (0.22 * rg - (rg + h0)) * ph.flat; // profondeur de la poche
+    const rho = (2 * rg * rg) / H;
+    return [rho, H - rho];
+  };
+  let lastOmega = '';
   function update(state = {}) {
     const time = state.time ?? 0, motion = state.motion ?? 1;
     const rel = state.release ?? 0, re = state.restock ?? 0;
     gItems.forEach((g, i) => {
+      if (hidden.has(i)) { setInstance(gMem, i, tmp.set(0, 0, 0), undefined, 0); setInstance(gCore, i, tmp, undefined, 0); return; }
       drift3(time, g.seed, rg * 0.4 * motion, 0.1, d);
       tmp.set(g.p.x + d[0], g.p.y + d[1], g.p.z + d[2]);
+      if (lead && i === lead.i) {
+        // granule de tête : il rejoint la membrane ; dès l'ouverture, sa membrane devient la poche de l'Ω
+        const ph = phases(rel);
+        tmp.copy(g.p).lerp(lead.dock, ph.dock);
+        setInstance(gMem, i, tmp, undefined, ph.open > 0 ? 0 : rg);
+        const [rho, h] = omegaAt(ph);
+        // cœur : au centre du granule, puis au-dehors par le pore, où il se dissout (pH neutre)
+        _core.copy(tmp).addScaledVector(lead.n, (rg + rg * 0.9) * ph.out);
+        setInstance(gCore, i, _core, undefined, Math.max(1e-4, rg * coreRatio * (1 - 0.25 * ph.out) * (1 - ph.dissolve)));
+        const key = `${rho.toFixed(4)}:${h.toFixed(4)}`;
+        if (key !== lastOmega) { shapeOmega(rho, h); lastOmega = key; }
+        pocketGroup.visible = ph.open > 0;
+        return;
+      }
       const r = releaseOf.get(i);
       if (r && rel > 0) {
-        const u = relU(r, rel);
-        const ph = phases(u);
-        // s'arrime, puis s'ouvre dans la membrane plasmique : aplati le long de la normale, élargi dans le plan
-        tmp.lerp(r.dock, ph.dock).lerp(r.surf, ph.fuse);
-        const k = rg * (1 - ph.melt);
-        setInstance(gMem, i, tmp, r.q, sc.set(k * (1 + 0.6 * ph.fuse), k * (1 + 0.6 * ph.fuse), k * (1 - 0.8 * ph.fuse)));
-        // le cœur cristallin se dissout dès l'ouverture du pore (pH neutre) : il avance vers le pore et disparaît
-        // à moins d'un rayon de granule de celui-ci
-        out.copy(tmp).addScaledVector(r.n, rg * 0.5 * ph.fuse);
-        setInstance(gCore, i, out, undefined, rg * coreRatio * (1 - ph.fuse));
+        // autres granules libérés (hors du plan rapproché) : arrimage puis fusion, sans détail
+        const u = stagger(rel, r.j, released.length);
+        tmp.lerp(r.dock, smooth01(u / 0.45));
+        const k = rg * (1 - smooth01((u - 0.5) / 0.4));
+        setInstance(gMem, i, tmp, undefined, Math.max(k, 1e-4));
+        setInstance(gCore, i, tmp, undefined, Math.max(k * coreRatio * (1 - smooth01((u - 0.45) / 0.2)), 1e-4));
         return;
       }
       setInstance(gMem, i, tmp, undefined, rg);
@@ -701,13 +779,13 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       setInstance(gCore, granules + j, tmp, undefined, rg * coreRatio * k);
     });
     for (let i = gItems.length; i < granules; i++) { setInstance(gMem, i, tmp.set(0, 0, 0), undefined, 0); setInstance(gCore, i, tmp, undefined, 0); }
-    // nuage : les grains s'écartent du pore vers l'extérieur et s'estompent
+    // nuage : les grains sortent du pore vers l'extérieur et s'estompent
+    const sp0 = lead ? phases(rel).spread : 0;
     cloudItems.forEach((c, k) => {
-      const u = rel > 0 ? relU(c.r, rel) : 0;
-      const sp = phases(u).spread;
-      tmp.copy(c.r.surf).addScaledVector(c.dir, rg * (0.2 + c.reach * sp));
-      const on = sp > 0 && sp < 1 ? Math.sin(Math.PI * Math.min(1, sp * 1.6)) ** 0.5 * (1 - sp) : 0;
-      setInstance(cloud, k, tmp, undefined, rg * 0.2 * c.size * on);
+      const sp = smooth01((sp0 - c.lag) / (1 - c.lag));
+      tmp.copy(lead.surf).addScaledVector(c.dir, rg * (0.3 + c.reach * sp));
+      const on = sp > 0 && sp < 1 ? Math.sin(Math.PI * Math.min(1, sp * 2)) ** 0.5 * (1 - sp) : 0;
+      setInstance(cloud, k, tmp, undefined, Math.max(1e-4, rg * 0.17 * c.size * on));
     });
     gMem.instanceMatrix.needsUpdate = gCore.instanceMatrix.needsUpdate = cloud.instanceMatrix.needsUpdate = true;
     golgi.update(state);
@@ -716,7 +794,10 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
   update({});
   // granule stocké le plus proche du site d'exocytose (repère d'étiquette posé sur un objet réel)
   const relC = released.reduce((a, r) => a.add(r.dock), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, released.length));
-  const stored = gItems.filter((g, i) => !releaseOf.has(i)).reduce((a, g) => (!a || g.p.distanceTo(relC) < a.distanceTo(relC) ? g.p : a), null);
+  const stored = gItems.filter((g, i) => !releaseOf.has(i) && !hidden.has(i) && (!lead || i !== lead.i)).reduce((a, g) => (!a || g.p.distanceTo(relC) < a.distanceTo(relC) ? g.p : a), null);
+  // repères : membrane plasmique sur la nappe, le long de sa trace dans la coupe (côté +x) ; dehors devant le pore
+  const side = lead ? lead.n.clone().cross(v3(0, 0, 1)).normalize() : v3(1, 0, 0);
+  if (side.x < 0) side.negate();
   return {
     group,
     scale: { unitsPerUm, nmPerUnit: 1000 / unitsPerUm },
@@ -765,43 +846,87 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
       pathPore.visible = true;
       return c.clone().add(nucleus.position);
     },
-    /**
-     * Geste d'exocytose nommé (granule de tête) pour un avancement `release` : écrit le pore dans `out` (repère de
-     * la cellule) et renvoie 0..1 (1 pendant la fusion et la dispersion du nuage).
-     */
     /** Centre courant du granule de tête (sans sa dérive) pendant son arrimage, dans `out` (repère de la cellule). */
     leadGranule(release, out) {
       if (!lead) return out.copy(relC);
-      const u = release > 0 ? relU(lead, release) : 0;
-      return out.copy(gItems[lead.i].p).lerp(lead.dock, phases(u).dock);
+      return out.copy(gItems[lead.i].p).lerp(lead.dock, phases(release).dock);
     },
+    /**
+     * Geste d'exocytose du granule de tête pour un avancement `release` : écrit le pore dans `out` (repère de la
+     * cellule) et renvoie 0..1 (1 de l'ouverture du pore à la dispersion du nuage).
+     */
     fusion(release, out) {
       if (!lead) return 0;
       out.copy(lead.surf);
-      const u = release > 0 ? relU(lead, release) : 0;
-      return smooth01((u - 0.35) / 0.12) * (1 - smooth01((u - 0.9) / 0.1));
+      return smooth01((release - 0.25) / 0.1) * (1 - smooth01((release - 0.9) / 0.1));
     },
     anchors: {
       nucleus: nucleusCenter.clone(), nucleusRadius: Rn, golgi: golgi.group.position.clone(), pole: pole.clone(),
-      er: nucleusCenter.clone().add(v3(Rn * 1.3, Rn * 0.3, Rn * 0.6)), radius: Rc,
-      // exocytose : centre des points d'arrimage ; reconstitution : centre des granules neufs
-      release: released.reduce((a, r) => a.add(r.dock), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, released.length)),
-      restock: fresh.reduce((a, r) => a.add(r.p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, fresh.length)),
+      er: nucleusCenter.clone().add(v3(Rn * 1.3, Rn * 0.3, Rn * 0.6)), radius: Rc, granuleRadius: rg,
+      // reconstitution : centre des granules neufs
+      restock: freshC.clone(),
       // repères d'étiquettes posés sur des objets : un granule stocké près du site d'exocytose, un granule neuf
       storedGranule: (stored ?? relC).clone(), freshGranule: (fresh[0]?.p ?? golgi.group.position).clone(),
-      // granule dont l'exocytose est nommée : point de fusion sur la membrane et normale sortante
+      // granule de tête : point de fusion sur la membrane, normale sortante, place de départ ; membrane plasmique
+      // (sur la nappe, de côté) et espace extracellulaire (devant le pore)
       fusion: (lead?.surf ?? relC).clone(), fusionNormal: (lead?.n ?? v3(0, 0, 1)).clone(),
-      // ce même granule pendant son arrimage (cadrage : entre sa place et son point d'arrimage)
-      leadGranule: lead ? gItems[lead.i].p.clone().lerp(lead.dock, 0.5) : relC.clone(),
+      leadGranule: lead ? gItems[lead.i].p.clone() : relC.clone(),
+      plasmaMembrane: (lead?.surf ?? relC).clone().addScaledVector(side, PATCH * 0.6),
+      extracellular: (lead?.surf ?? relC).clone().addScaledVector(lead?.n ?? v3(0, 0, 1), rg * 2).addScaledVector(side, rg * 1.4),
     },
     granuleCount: gItems.length,
     update,
     pickKey: 'molecules.items.betaCell',
     pickables: [[membrane, 'molecules.items.betaCell'], [nucleus, 'molecules.items.nucleus'], [er, 'molecules.items.erMembrane'],
-      [gMem, 'molecules.items.granule'], [gCore, 'molecules.items.granule'], [cloud, 'molecules.items.exocytosis'], [pores, 'molecules.items.nuclearPore'], [pathPore, 'molecules.items.nuclearPore'], [ribos, 'molecules.items.erMembrane'], ...golgi.pickables],
+      [gMem, 'molecules.items.granule'], [gCore, 'molecules.items.granule'], [cloud, 'molecules.items.exocytosis'], [pocketMesh, 'molecules.items.exocytosis'], [sheetMesh, 'molecules.items.betaCell'], [pores, 'molecules.items.nuclearPore'], [pathPore, 'molecules.items.nuclearPore'], [ribos, 'molecules.items.erMembrane'], ...golgi.pickables],
     dispose() {
       if (nucleus.geometry !== nucGeo) releaseGeometry(nucGeo); // forme entière gardée pour openPore
       disposeObject(group);
+    },
+  };
+}
+
+/** Retire les triangles dont le centre est à moins de r du point c (trou dans une membrane). */
+function punch(g, c, r) {
+  const p = g.attributes.position;
+  const idx = g.index.array, keep = [];
+  const m = new THREE.Vector3(), t = new THREE.Vector3();
+  for (let i = 0; i < idx.length; i += 3) {
+    m.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) m.add(t.fromBufferAttribute(p, idx[i + k]));
+    if (m.multiplyScalar(1 / 3).distanceTo(c) >= r) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  g.setIndex(keep);
+  return g;
+}
+
+/**
+ * Surface de révolution d'axe y, à profil variable : `np` points de profil, `seg` secteurs (raccord sans couture).
+ * set(r, y) : rayons et hauteurs du profil (tableaux de np valeurs) ; normales recalculées.
+ */
+function lathe(np, seg) {
+  const geometry = new THREE.BufferGeometry();
+  const pos = new Float32Array(np * seg * 3);
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const idx = [];
+  for (let j = 0; j < seg; j++) {
+    const j1 = (j + 1) % seg;
+    for (let i = 0; i < np - 1; i++) { const a = j * np + i, b = j1 * np + i; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  }
+  geometry.setIndex(idx);
+  const cs = Array.from({ length: seg }, (_, j) => [Math.cos((j / seg) * Math.PI * 2), Math.sin((j / seg) * Math.PI * 2)]);
+  return {
+    geometry,
+    set(r, y) {
+      let R = 0;
+      for (let j = 0; j < seg; j++) for (let i = 0; i < np; i++) {
+        const o = (j * np + i) * 3;
+        pos[o] = r[i] * cs[j][0]; pos[o + 1] = y[i]; pos[o + 2] = r[i] * cs[j][1];
+        R = Math.max(R, Math.hypot(r[i], y[i]));
+      }
+      geometry.attributes.position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      (geometry.boundingSphere ??= new THREE.Sphere()).set(new THREE.Vector3(), R);
     },
   };
 }

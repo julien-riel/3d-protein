@@ -67,8 +67,9 @@
  *   class: 'actor' | …      force la classe (ex. une perle de chaîne en 'glow' le temps d'un geste)
  *   dense: true             objet compact (perles serrées, petites molécules) : opacité 0,92, liseré réduit, ombre propre
  *                           marquée (wrap 0,25), écrit la profondeur
- *   finish: 'matte'|'smooth' fini de surface quel que soit le rôle (lentille chimie sur des perles à couleur
- *                           par instance : 'matte' = hydrophobe, sans reflet, liseré 0,6 ; 'smooth' = polaire)
+ *   finish: 'matte'|'smooth'|'broad' fini de surface quel que soit le rôle (lentille chimie sur des perles à couleur
+ *                           par instance : 'matte' = hydrophobe, sans reflet, liseré 0,6 ; 'smooth' = polaire ;
+ *                           'broad' = grande coque vue de près : relief large, reflet et bords éclairés baissés)
  *   relief: 0..1            facteur du micro-relief de la classe (0 : surface lisse, sans hachurage ;
  *                           conseillé pour les perles de nucléotides et d'acides aminés)
  *   rim: nombre             intensité (lumière) du liseré de Fresnel (défaut de la classe : acteur 1,6, lueur 0,9,
@@ -139,6 +140,9 @@ function color(role, { emphasis = 'actor' } = {}) {
 const FINISH = Object.freeze({
   matte: { spec: 0, rim: 0.6, micro: 0, semEdge: 0 },
   smooth: { spec: 0.85, micro: 0, specCap: 0.8 }, // reflet net d'une surface polaire, lisible contre le mat
+  // grande coque vue de près (Pol II en gros plan) : relief à grains ≈ 3 × plus larges (pas de « papier froissé »),
+  // reflet et bords éclairés baissés (pas de traits blancs sur la moitié de l'image)
+  broad: { microFreq: 4, spec: 0.2, specCap: 0.12, semEdge: 0.05 },
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,

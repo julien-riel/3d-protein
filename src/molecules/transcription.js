@@ -10,7 +10,7 @@
  *     5′ du brin codant en amont) et pb du chemin qui passe sous le site actif.
  *   dnaStateFor({ upstream, transcribed, translocation, bubbleOpen, bubbleWidth, time }) → état de l'ADN (pur) :
  *     glissement (la polymérase avance vers l'aval, donc vers le 5′ du brin matrice) et bulle.
- *   createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed, rnaTail, seeThrough })
+ *   createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed, rnaTail, seeThrough, cutaway, finish })
  *     seeThrough : Pol II en coque translucide (createPolII), pour lire l'appariement dans le sillon
  *     cutaway : { view } Pol II ouverte en façade (createPolII) : la bulle se voit sans coque devant elle
  *     rnaTail : points ([x,y,z], repère de la Pol II) ajoutés au chemin de sortie de l'ARN (transcrit long lisible)
@@ -78,12 +78,12 @@ export function dnaStateFor({ upstream = 34, transcribed = 0, translocation = 1,
   return { time, motion: 0, shift: TRANSCRIPTION_CENTER - at, bubble: { center: at - 2, width: bubbleWidth, open: bubbleOpen } };
 }
 
-export function createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed = 71, rnaTail = null, seeThrough = false, cutaway = null } = {}) {
+export function createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed = 71, rnaTail = null, seeThrough = false, cutaway = null, finish } = {}) {
   const group = new THREE.Group();
   group.name = 'transcription';
   const body = new THREE.Group();
   group.add(body);
-  const pol = createPolII(style, { seeThrough, cutaway });
+  const pol = createPolII(style, { seeThrough, cutaway, finish }); // finish : fini de la coque (option du style)
   const dna = createDna(style, { sequence: transcriptionDnaSequence({ upstream, downstream }), path: TRANSCRIPTION_PATH });
   const model = nascentTranscript(maxTranscript);
   const rna = createRna(style, { ...model, cap, pickKey: 'molecules.items.preMrna' });

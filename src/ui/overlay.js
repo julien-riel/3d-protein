@@ -110,14 +110,16 @@ export function createOverlay(root, { sequenceEl = null } = {}) {
       const bar = document.createElement('span');
       bar.className = 'seq-split';
       bar.style.gridColumn = String(c);
-      bar.style.gridRow = `1 / ${seq.rows.length + 2}`;
+      bar.style.gridRow = `2 / ${seq.rows.length + 2}`;
+      // noms des segments sur la ligne du haut ; à gauche, ils peuvent déborder sur les colonnes des noms et des
+      // extrémités (vides sur cette ligne) : jamais tronqués sur écran étroit
       const left = document.createElement('span');
       left.className = 'seq-split-label left';
-      left.style.gridColumn = `${Math.max(3, c - 8)} / ${c}`;
+      left.style.gridColumn = `${Math.max(1, c - 8)} / ${c}`;
       left.textContent = seq.split.left;
       const right = document.createElement('span');
       right.className = 'seq-split-label right';
-      right.style.gridColumn = `${c} / ${Math.min(n + 3, c + 8)}`;
+      right.style.gridColumn = `${c} / ${Math.min(n + 4, c + 8)}`;
       right.textContent = seq.split.right;
       out.push(bar, left, right);
     }
