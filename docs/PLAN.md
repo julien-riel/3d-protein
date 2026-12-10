@@ -45,6 +45,22 @@ Un jalon par bloc ; chacun est jouable seul dès qu'il est commité.
 | D4 | Accessibilité, mode mouvement réduit, repli sans WebGL, performance |
 | D5 | Revue finale complète (esthétique et scientifique) sur l'ensemble du parcours |
 
+### Défauts connus, reportés au jalon D4/D5
+
+Jalon C2 clos à 72,5/100 en esthétique (seuil 75, six passes) et 97/100 en science. Restent à traiter :
+
+- **Mobile, export (134–159 s)** : la mRNP passe sous le panneau (19 à 49 % du sujet) ; pore réduit à des fragments à l'arrimage ; coiffe sous l'en-tête à la traversée ; enveloppe nucléaire non nommée.
+- **Bureau, pore (143,5–151 s)** : moitié gauche du pore sous le panneau ; viser l'axe du canal au milieu de la zone libre.
+- **Repli de l'ARNm (125,1–125,7 s)** : trop rapide (0,6 s) ; l'étaler sur 2 à 3 s.
+- **Étape « pré-ARNm complet » (87–95 s)** : Pol II nette à la place du pré-ARNm ; brins parallèles lus comme plusieurs ARN ; images sans sujet à 93 et 105–106 s.
+- **Queue poly(A) (122–125 s)** : poly(A) polymérase nommée mais non montrée ; queue petite et hors foyer au début de l'étape.
+- **Couleurs à l'écran** : splicéosome (98,5 s), coiffe, Pol II légèrement hors tolérance selon le plan.
+- **« Dans la scène »** : ne tient pas compte de l'occlusion ni de la netteté.
+- **Mouvement réduit** : 107,84 s (3,9 % sous l'interface), plan fixe large à 98,5 s, fin du chapitre 1 à 79,88 s.
+- **Divers** : anneaux du pore et nucléosomes trop clairs hors foyer ; entrée du chapitre 2 à 80 s (36 à 65 ms) ; palier de qualité de départ instable ; « boîte TATA » au bord gauche en mobile à 45 s.
+- **Chapitres 0–1** : 3′ de l'ARN non nommé pendant le vol du NTP ; « NTP » trop bref ; Pol II en coupe lue comme deux objets ; à-coups 66,4–68,3 s et écart lecture/saut à 66–70 s ; sujet net ne correspondant pas au texte à 20 s ; chromatine trop petite à 27 s ; étiquettes mal ancrées à 17, 60,5 et 66 s.
+- **Socle** : estompage de sélection sur horloge réelle ; géométries de `prepare` non libérées ; chunk de plus de 900 kB.
+
 ## Risques
 
 | Risque | Parade |
