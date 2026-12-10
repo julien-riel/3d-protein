@@ -157,7 +157,13 @@ function poreParts() {
     }
   }
   // repères (repère du pore) : points sur les filaments FG, à mi-longueur
-  const marks = { fg: parts[6].poses.flatMap((ps) => [0.35, 0.5].map((u) => fgMark(u).applyQuaternion(ps.q).add(ps.p))) };
+  // centres des pièces pleines (anneaux nucléaire et cytoplasmique, rayons, panier) : le rayon qui y vise touche le pore
+  const marks = {
+    fg: parts[6].poses.flatMap((ps) => [0.35, 0.5].map((u) => fgMark(u).applyQuaternion(ps.q).add(ps.p))),
+    ring: [parts[0], parts[1], parts[2]].flatMap((part) => part.poses.map((ps) => ps.p.clone()))
+      // et trois points de chaque montant du panier (sur l'axe du tube : points de sa courbe)
+      .concat(parts[4].poses.flatMap((ps) => [[-0.6, -2.4, 0], [-2.0, -5.0, 0], [-3.0, -6.3, 0]].map((c) => v3(...c).applyQuaternion(ps.q).add(ps.p)))),
+  };
   return { parts, dims: { R, rc, gap, ringR }, marks };
 }
 
@@ -274,6 +280,8 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
       cytoplasmic: ps.p.clone().addScaledVector(ps.n, gap / 2 + 2), nucleoplasmic: ps.p.clone().addScaledVector(ps.n, -gap / 2 - 2) })),
     /** Points sur les filaments FG du pore i (repère de l'enveloppe) : ancrages d'étiquettes. */
     fgMarks(i) { return npcs.marks.fg.map((p) => p.clone().applyQuaternion(poses[i].q).add(poses[i].p)); },
+    /** Centres des pièces pleines du pore i (anneaux, rayons, panier ; repère de l'enveloppe) : ancrages d'étiquettes. */
+    ringMarks(i) { return npcs.marks.ring.map((p) => p.clone().applyQuaternion(poses[i].q).add(poses[i].p)); },
     /**
      * Vue en coupe du pore i : retire la moitié du pore tournée vers dir (repère de l'enveloppe) ; il reste la
      * moitié opposée de la membrane du pore, qui montre les deux membranes jointes autour du canal. Les deux

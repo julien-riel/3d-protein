@@ -155,14 +155,15 @@ function layoutOf(sc) {
   const L = { h0: at(start), basket: at(basket), entry: at(entry), out: at(exit) + 5 };
   L.near = L.basket - REDUCED_TRAVEL; // départ de l'errance en mouvement réduit
   // points candidats des étiquettes (monde) : membrane interne (moitié gardée), anneau du pore, filaments FG
-  const ring = (r, h, n = 24) => Array.from({ length: n }, (_, k) => {
-    const a = (k / n) * Math.PI * 2;
-    return pore.clone().add(v3(Math.cos(a) * r, 0, Math.sin(a) * r)).addScaledVector(UP, h);
-  });
   const back = (p) => _p.subVectors(p, pore).setY(0).dot(CUT_DIR) < -0.5;
   const marks = {
     envelope: sheetPoints(env, q, pore, ringR + gap + 7, ringR + gap + 16).filter(back),
-    pore: ring(ringR + 0.6, -gap / 2 - 1.0).filter(back),
+    // centres des pièces pleines gardées par la coupe (anneaux, rayons, panier), sur les côtés : jamais l'axe creux
+    // ni un interstice, ni les pièces du fond (éteintes par la brume, derrière l'axe vu de la caméra)
+    pore: env.ringMarks(0).map((p) => p.applyQuaternion(q).add(env.group.position)).filter((p) => {
+      const d = _p.subVectors(p, pore).setY(0).dot(CUT_DIR);
+      return d < ringR * 0.3 && d > -ringR * 0.25; // (la coupe retire les pièces au-delà de 0,3 × ringR)
+    }),
     fg: env.fgMarks(0).map((p) => p.applyQuaternion(q).add(env.group.position)).filter((p) => _p.subVectors(p, pore).setY(0).dot(CUT_DIR) < -0.3),
   };
   cutArms(sc, env, q);
@@ -283,9 +284,12 @@ function buildShots(ctx, sc, lay) {
   // un mouvement dure ≥ 2,2 s (CAMERA_MIN_MOVE) : chaque clé vise où sera la mRNP à son arrivée
   const M = 2.2;
   const shots = [
-    gk(S.mrnp, looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),
+    gk(S.mrnp, narrow ? looseView.clone().add(v3(...LOOSE.aimNarrow)) : looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),
     // présentation : la pelote formée, coiffe en tête (35–60 % de la hauteur)
-    gk(COIL[0] + 0.4, rod(COIL[1]).lerp(head(COIL[1]), 0.15), [0.1, 0.3, 1], 24 * F),
+    // (écran étroit : vue plus plongeante, cadrée sur le bâtonnet entier de la fin du repliement au départ :
+    // la coiffe sous l'encadré de l'échelle)
+    narrow ? fk(COIL[0] + 0.4, along([COIL[1], TRAVEL[0]]), toGeneFrame([0.1, 0.6, 1]), 24 * F)
+      : gk(COIL[0] + 0.4, rod(COIL[1]).lerp(head(COIL[1]), 0.15), [0.1, 0.3, 1], 24 * F),
     // errance : la caméra suit la mRNP (trajet sinueux)
     wk(TRAVEL[0], rod(TRAVEL[0] + M), [0.05, -0.05, 1], 25 * F),
     wk(TRAVEL[0] + M, rod(TRAVEL[0] + 2 * M), [0.1, -0.1, 1], 25 * F),
@@ -306,7 +310,9 @@ function buildShots(ctx, sc, lay) {
     // libération côté cytoplasme : la tête et le bâtonnet ; puis départ de NXF1–NXT1 (vers la droite), la tête
     // suivie jusqu'à la fin du chapitre ; le dernier plan arrive avant le départ de NXF1–NXT1 (1 s de calme avant)
     fk(PASS[1] - 0.2, [...ring(lay.gap / 2), ...along([PASS[1], REL[0] + 2, REL[1]])], narrow ? [0.12, 0.5, 1] : [0.12, 0.06, 1], 24 * F),
-    fk(END_MOVE, [...along([REL[1], DURATION]), ...nxfEnd()], narrow ? [0.12, 0.5, 1] : [0.12, 0.12, 1], 25 * F),
+    // (grand écran : caméra à hauteur de la mRNP, l'enveloppe presque par la tranche ; l'anneau cytoplasmique du
+    // pore, flou et clair, n'occupe plus le tiers inférieur)
+    fk(END_MOVE, [...along([REL[1], DURATION]), ...nxfEnd()], narrow ? [0.12, 0.5, 1] : [0.12, -0.02, 1], 25 * F),
   ];
   // mouvement réduit : un plan fixe par étape (le plan de l'errance montre tout le trajet jusqu'au pore)
   const travelFixed = wk(0, rod(9.6), [0.08, -0.08, 1], 36 * F);
@@ -545,6 +551,36 @@ function facingNt(ctx, ms, out) {
   return onDrawn(bi, 0.05, ms, out);
 }
 const MRNP_PTS = Array.from({ length: 10 }, () => new THREE.Vector3());
+// lobes de NXF1–NXT1 (repère du facteur, src/molecules/factors.js) : domaine NTF2 et NXT1, loin de l'ARN
+const NXF_LOBES = [new THREE.Vector3(0.78, 0.82, 0.05), new THREE.Vector3(1.05, 0.7, 0.28)];
+const _n = new THREE.Vector3();
+const NXF_POOL = Array.from({ length: 4 }, () => new THREE.Vector3()), NXF_SCORE = [0, 0, 0, 0], NXF_PTS = [];
+/**
+ * Lobes de NXF1–NXT1 qui dépassent de la pelote dans l'image : écart (dans le plan de l'image) au nucléotide
+ * dessiné le plus proche, sans être derrière lui ; garde ceux qui dépassent au moins à 60 % du meilleur (l'étiquette
+ * choisit ensuite, parmi eux, celui qui est hors interface).
+ */
+function nxfLobes(nt) {
+  const n = b.sc.rna.length;
+  let k = 0, best = 0;
+  for (const f of b.sc.nxf) for (const lobe of NXF_LOBES) {
+    const l = f.group.localToWorld(NXF_POOL[k].copy(lobe));
+    let d2 = Infinity, dz = 0;
+    for (let i = 0; i < n; i += 6) {
+      // écart dans le plan de l'image (direction de vue des plans du chapitre, TO_CAMERA : fonction du temps seul)
+      const r = nt(i, _n).sub(l);
+      const along = r.dot(TO_CAMERA);
+      const e = r.lengthSq() - along * along;
+      if (e < d2) { d2 = e; dz = -along; } // dz > 0 : le lobe est devant ce nucléotide
+    }
+    NXF_SCORE[k] = Math.sqrt(d2) + 0.5 * Math.min(dz, 1);
+    best = Math.max(best, NXF_SCORE[k]);
+    k++;
+  }
+  NXF_PTS.length = 0;
+  for (let j = 0; j < k; j++) if (NXF_SCORE[j] >= 0.6 * best) NXF_PTS.push(NXF_POOL[j]);
+  return NXF_PTS;
+}
 const ON_RNA = 'key:molecules.items.mrna|key:molecules.items.polyA|key:molecules.items.mrnpProtein';
 
 // Au plus 3 étiquettes à la fois ; chaque terme du texte de l'étape reste ≥ 2,5 s.
@@ -570,7 +606,7 @@ function labels(s, st, ms, ctx) {
   }
   // NXF1–NXT1 : fixé, puis qui se détache
   const kN = st.grains * (fade(s, 4, 8.5) + fade(s, S.cytoplasm, NXF_OFF[1] + 2.5));
-  if (kN > 0.02) L(nxf[0].group.getWorldPosition(_c), tr('molecules.items.nxf1.name'), { alpha: Math.min(1, kN), dx: 46, dy: -44, expect: 'nxf1' });
+  if (kN > 0.02) ov.labelAmong(nxfLobes(nt), tr('molecules.items.nxf1.name'), { alpha: Math.min(1, kN), dx: 46, dy: -44, prefer: narrow ? [0, 0.3] : [0.4, 0.3], maxDepth: 60, expect: 'nxf1' });
   // pore, puis enveloppe (moitié gardée, derrière l'axe)
   const kP = fade(s, 11.5, 16);
   if (kP > 0) ov.labelAmong(lay.marks.pore, tr('molecules.items.nuclearPore.name'), { alpha: kP, dx: 56, dy: -40, prefer: [0.55, 0.1], maxDepth: 60, expect: 'nuclearPore' });
@@ -581,9 +617,11 @@ function labels(s, st, ms, ctx) {
   const kF = fade(s, PASS[0] - 0.4, PASS[1] + 0.6);
   if (kF > 0) ov.labelAmong(lay.marks.fg, tr('molecules.items.fgBarrier.name'), { alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
   // côtés de l'enveloppe, une fois la mRNP sortie
+  // (noyau : 0,3 s plus tôt, il sort du champ pendant le mouvement vers le cytoplasme ; ≥ 2,5 s lisibles)
+  const kSn = fade(s, PASS[1] + 0.1, PASS[1] + 4.6);
+  if (kSn > 0) L(_a.copy(lay.pore).add(_b.set(-5.5, 0, 0)).addScaledVector(UP, -lay.gap / 2 - 0.7), tr('chapters.export.labels.nucleusSide'), { kind: 'tag', alpha: kSn });
   const kS = fade(s, PASS[1] + 0.4, PASS[1] + 4.6);
   if (kS > 0) {
-    L(_a.copy(lay.pore).add(_b.set(-7, 0, 0)).addScaledVector(UP, -lay.gap / 2 - 2.5), tr('chapters.export.labels.nucleusSide'), { kind: 'tag', alpha: kS });
     // cytoplasme : à gauche de la mRNP qui en sort (toujours au-dessus de l'enveloppe)
     const top = lay.pore.y + lay.gap / 2 + 3;
     _c.copy(b.RP[Math.round(b.RP.length * 0.2)]).add(_b.set(-5, 0, 0));

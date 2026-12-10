@@ -572,9 +572,18 @@ export function installDebug(a) {
    * par le chapitre (l'élément dont parle le texte) et, autour de lui (à moins de `radius` unités), les points
    * nets (cercle de flou ≤ `px`) des acteurs : sommets échantillonnés, ou centres des instances d'un InstancedMesh.
    * Mesure la part de ces points hors de l'image (|NDC| > 1) et sous une zone d'interface (zones du cadrage,
-   * panneau, encadré de la barre d'échelle). Renvoie { focus: { out, ui }, n, out, ui, worst: rôle, list }.
+   * panneau, encadré de la barre d'échelle). Si l'étape courante nomme son sujet (beats[k].subject : rôles), seuls
+   * ces rôles comptent : un autre acteur net près du point focal ne suffit pas (roles : liste imposée ; null : tous).
+   * Renvoie { focus: { out, ui }, n, out, ui, worst: rôle, list, roles }.
    */
-  H.frameCheck = ({ px = 1.6, radius = 5 } = {}) => {
+  H.beatSubject = (t = a.timeline.time) => {
+    const { chapter: c, local } = a.timeline.locate(t);
+    const beats = c.beats ?? [];
+    let k = -1;
+    beats.forEach((g, i) => { if (g.at <= local + 1e-9) k = i; });
+    return beats[k]?.subject ?? null;
+  };
+  H.frameCheck = ({ px = 1.6, radius = 5, roles = H.beatSubject() } = {}) => {
     const e = a.engine, cam = e.camera, sh = e.post.shared;
     e.render();
     cam.updateMatrixWorld();
@@ -594,6 +603,7 @@ export function installDebug(a) {
     const list = [];
     let N = 0, OUT = 0, UI = 0;
     for (const s of a.rig._subjects?.() ?? []) {
+      if (roles && !roles.includes(s.role)) continue;
       let pts = s.points;
       if (s.object.isInstancedMesh) {
         pts = [];
@@ -620,12 +630,13 @@ export function installDebug(a) {
     list.sort((x, y) => y.out + y.ui - x.out - x.ui);
     return {
       focus: { out: fOut, ui: !fOut && inZ(fv.x, fv.y) }, n: N,
-      out: +(OUT / Math.max(1, N)).toFixed(3), ui: +(UI / Math.max(1, N)).toFixed(3), worst: list[0]?.role ?? null, list,
+      out: +(OUT / Math.max(1, N)).toFixed(3), ui: +(UI / Math.max(1, N)).toFixed(3), worst: list[0]?.role ?? (roles ? `sujet absent (${roles.join(', ')})` : null), list, roles,
     };
   };
   /**
    * Mouvement réduit (§5.4) : pour chaque étape des chapitres qui touchent [t0, t1], au début (après le voile de
-   * coupe) et à la fin (avant l'arrêt), le sujet net doit être entier dans l'image et hors interface (frameCheck).
+   * coupe) et à la fin (avant l'arrêt), le sujet net doit être entier dans l'image et hors interface (frameCheck) ;
+   * le sujet : les rôles que nomme l'étape (beats[k].subject), sinon tout acteur net près du point focal.
    * Une étape coupée en plans fixes successifs (chapter.reducedCuts) : chaque plan vérifié (« début* », « fin* »).
    * À lancer avec prefers-reduced-motion actif. Renvoie { reduced, rows: [[t, chapitre, étape, 'début'|'fin',
    * points nets du sujet, pire rôle (ou foyer hors cadre / sous l'interface), part hors cadre, part sous
@@ -648,7 +659,7 @@ export function installDebug(a) {
           for (const [when, t] of [[e ? 'début*' : 'début', edges[e] + 0.15], [e + 2 < edges.length ? 'fin*' : 'fin', edges[e + 1] - 0.12]]) {
             if (t < t0 || t > t1) continue;
             a.seek(t);
-            const r = H.frameCheck({ px, radius });
+            const r = H.frameCheck({ px, radius, roles: c.beats?.[k]?.subject ?? null });
             const ok = r.n > 0 && !r.focus.out && !r.focus.ui && r.out <= tol && r.ui <= tol;
             rows.push([+t.toFixed(2), c.id, c.beats?.[k]?.id ?? '', when, r.n, r.focus.out ? 'foyer hors cadre' : r.focus.ui ? 'foyer sous UI' : r.worst, r.out, r.ui, ok]);
           }

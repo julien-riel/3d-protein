@@ -163,7 +163,7 @@ Toute nouvelle couleur doit repasser ce test.
 | U / SRP ; ARNm / SRP ; 60S / SRP | Traduction | Forme unique du SRP (bâtonnet coudé), étiquette à son arrivée |
 | U / peptide C ; 60S / peptide C | Traduction | Le peptide C est montré coloré surtout dans le RE et le Golgi ; pendant la traduction, il porte une étiquette |
 | ARNt / peptide signal | Traduction | Forme en L contre chapelet ; le peptide signal porte une étiquette quand il émerge |
-| NXF1–NXT1 / ARNm (mRNP) | Export | Mesuré à l'écran en deutéranopie (revue C2) : la mRNP repliée, ivoire voilé, et NXF1 se confondent. NXF1–NXT1 est agrandi (×1,4, ≈ 13 nm) : haltère à deux lobes nettement plus grosse que les grains de la mRNP, posée en saillie sur la pelote, nommée à la fixation et au départ |
+| NXF1–NXT1 / ARNm (mRNP) | Export | Mesuré à l'écran en deutéranopie (revues C2) : la mRNP repliée, ivoire voilé, et NXF1 vert tendre se confondaient. NXF1 assombri (`#277A55`, clarté 0,52 contre 0,90 pour l'ARNm et 0,67 pour les grains) : il se lit plus sombre que la pelote dans toutes les visions. NXF1–NXT1 est agrandi (×1,4, ≈ 13 nm) : haltère à deux lobes nettement plus grosse que les grains de la mRNP, posée en saillie sur la pelote, nommée à la fixation et au départ, l'étiquette sur le lobe qui dépasse |
 | Coiffe / ARN pol II ; coiffe / brin codant | Maturation de l'ARN, export | Paires relevées en décembre (groupes « Maturation de l'ARN » et « Export » ajoutés à `palette_check.py`) : la coiffe est une perle en tête du fil d'ARN, nommée « Coiffe 5′ » ; la Pol II est une masse de plusieurs unités ; le brin codant est un ruban dans la double hélice |
 | U / pore nucléaire ; enveloppe / brin matrice ; protéines de la mRNP / enveloppe | Export | Échelle et lieu : une perle de 0,1 ou un grain sur la pelote contre l'anneau du pore et la membrane, qui n'entrent dans le champ qu'au pore, loin du gène |
 | ARN en aval dégradé (`rnaDegraded`) / brin codant ; / intron ; / C (tritanopie) | Maturation (coupure) | Fil fin sans bases colorées, rattaché à la Pol II et qui se défait ; les introns sont déjà partis ; le brin codant est un ruban dans la double hélice |
@@ -188,7 +188,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | PC1/3 et PC2 (`pc13`) | `#736DC3` | imposée | |
 | Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |
 | Splicéosome (`spliceosome`) | `#BD4334` | choisie | Brique ; seule masse chaude du noyau |
-| NXF1 (`nxf1`) | `#90C986` | choisie | Vert tendre ; n'apparaît qu'au pore. Ancien `#BD4049` (rouge brique) trop proche du splicéosome `#BD4334` (distance OKLab 0,024–0,032 selon la vision, revue C2 passe 3) ; teinte déplacée vers le vert, la plus éloignée de tous les rôles du noyau et du pore et de l'ARNt `#B7317E` (distance minimale 0,096, G en deutéranopie) |
+| NXF1 (`nxf1`) | `#277A55` | choisie | Vert sapin (OKLCH L 0,52, C 0,10, teinte 160°) ; n'apparaît qu'au pore. Historique : `#BD4049` (rouge brique) trop proche du splicéosome `#BD4334` (0,024–0,032, revue C2 passe 3) ; puis `#90C986` (vert tendre, L 0,78) qui, à l'écran en deutéranopie, prenait le même crème que le fil d'ARNm (revue C2 passe 4). Assombri : écart de clarté net avec l'ARNm (−0,38 en deutéranopie) et les grains de la mRNP (−0,15) ; distance minimale aux rôles de l'export 0,091 (G, protanopie), 0,18 en vision normale (grains) |
 | Protéines de la mRNP (`mrnpProtein`) | `#9C9488` | choisie | Gris chaud neutre : grains génériques sur la mRNP (chapitre 3) ; distance minimale 0,089 (enveloppe, deutéranopie), membrane voilée contre grains opaques |
 | Intron (`intron`) | `#78A380` | choisie | Sauge éteinte : segment retiré, jamais saturé |
 | ARN en aval du site de clivage (`rnaDegraded`) | `#A3A0A6` | choisie | Gris neutre : ARN transcrit après le site, qui part avec la Pol II et se dégrade (chapitre 2) ; ni bases colorées ni sauge de l'intron |
@@ -291,7 +291,7 @@ la foule devient lisible et vole l'attention.
 |---|---|---|---|---|
 | Bloom (intensité / rayon / seuil) | 0,75 / 0,7 / 0,55 | 0,8 / 0,7 / 0,75, genou doux 0,1 | 0,5 / 0,6 / 0,7 | Seuls les reflets et les lueurs dépassent le seuil ; jamais une surface entière. 09 : seuil relevé de 0,55 à 0,75 (revue 3) pour que les couleurs claires (ARNm, SRP, chaîne A) s'affichent à leur hex sans alimenter le halo |
 | Grain | 0,025 | 0,032 | 0,06 | Grain animé, jamais au-dessus de 0,06 |
-| Aberration chromatique | 0,25 | 0,25 | 0,15 | Uniquement en bord de cadre |
+| Aberration chromatique | 0,25 | 0,25 | 0,15 | Uniquement en bord de cadre, sur le flou : nulle jusqu'à 0,3 de distance au centre (en fraction de l'image), pleine à 0,6 et au-delà (revue C2 passe 4 : visible sur le pore jusqu'au tiers de l'image) |
 | Vignette | 0,5 | 0,5 | 0,55 | Couleur `#010812` |
 | Contour d'encre (intensité / épaisseur en px) | 0 | 0,7 / 1,5 | 0,95 / 2,1 | Couleur `#03111B` (09) ou `#020A10` (10) ; acteurs nets uniquement |
 | Rendu des tons | ACES, exposition 1,25 | ACES 1,25 | ACES 1,2 | |

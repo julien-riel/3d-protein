@@ -141,8 +141,8 @@ void main() {
   float zc = linZ(texture2D(tDepth, uv).x);
   float blurW = smoothstep(0.5, 1.6, abs(cocAt(zc)) * uCocScale); // 0 net, 1 flou
   vec3 col;
-  if (uChroma > 0.0) { // aberration chromatique : vers les bords, et seulement sur ce qui est flou
-    vec2 off = dc * uChroma * 0.012 * blurW;
+  if (uChroma > 0.0) { // aberration chromatique : en bord de cadre seulement (nulle sur le tiers central), et sur ce qui est flou
+    vec2 off = dc * uChroma * 0.012 * blurW * smoothstep(0.3, 0.6, length(dc));
     col = vec3(texture2D(tColor, uv + off).r, texture2D(tColor, uv).g, texture2D(tColor, uv - off).b);
   } else col = texture2D(tColor, uv).rgb;
 

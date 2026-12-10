@@ -54,7 +54,7 @@ export const PALETTE = Object.freeze({
   pc13: '#736DC3',            // prohormone convertases PC1/3 et PC2
   cpe: '#D15264',             // carboxypeptidase E
   spliceosome: '#BD4334',     // splicéosome
-  nxf1: '#90C986',            // récepteur d'export NXF1 (vert tendre : loin du splicéosome brique et de l'ARNt)
+  nxf1: '#277A55',            // récepteur d'export NXF1 (vert sapin, sombre : se détache de la pelote ivoire en deutéranopie)
   mrnpProtein: '#9C9488',     // protéines génériques de la mRNP (grains neutres, gris chaud)
   // Acides nucléiques, compléments (§2.2 bis)
   intron: '#78A380',          // intron (excisé), vert de sauge éteint

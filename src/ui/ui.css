@@ -390,8 +390,9 @@ details.cheats li + li { margin-top: 4px; }
   .resume, .notice { bottom: auto; top: calc(var(--top) + 4px); }
   .art-link { display: none; }
   .scalebar { bottom: auto; top: calc(var(--top) + 4px); font-size: 12px; padding: 4px 8px; gap: 8px; max-width: calc(100vw - 2 * var(--gap)); }
-  /* facteur de temps long (« Accéléré : en réalité … ») : sur deux lignes plutôt que hors de l'écran */
-  .scalebar-note { min-width: 0; text-align: right; }
+  /* facteur de temps : sur sa propre ligne, au-dessus du trait (jamais barré par lui), retour à la ligne permis */
+  .scalebar { flex-wrap: wrap; justify-content: flex-end; row-gap: 3px; }
+  .scalebar .scalebar-note { flex: 0 0 100%; min-width: 0; text-align: right; white-space: normal; }
   .beat { margin-top: 10px; }
   .beat-text { font-size: 14px; line-height: 1.4; }
   /* fondu du texte qui dépasse plus court : la dernière ligne de l'étape reste lisible */

@@ -70,11 +70,14 @@ export function confinedWalk(N, step, seed, { length, radius, push = 1.05, pull 
 /**
  * ARNm mature relâché (fin du chapitre 2, ouverture du chapitre 3) : une fois la Pol II partie, l'ARNm quitte ses
  * lacets étirés pour une pelote lâche et allongée, entière dans le champ (coiffe 5′ en haut à droite, queue
- * poly(A) près de la sortie de la Pol II). Repère de la Pol II ; dir/dist (dirNarrow/distNarrow) : plan qui la montre entière.
+ * poly(A) près de la sortie de la Pol II). Repère de la Pol II ; dir/dist (dirNarrow/distNarrow, aimNarrow) : plan qui la montre entière.
  */
 export const LOOSE = Object.freeze({ length: 9.5, radius: 3, seed: 1241, axis: [0.85, 0.5, 0.1], lift: [0, 1.5, 0], dir: [0.16, 0.3, 1], dist: 23,
   // écran étroit : vue plus en enfilade le long de la pelote (sa longueur projetée tient dans la hauteur libre)
-  dirNarrow: [0.75, 0.55, 0.9], distNarrow: 20 });
+  dirNarrow: [0.75, 0.55, 0.9], distNarrow: 20,
+  // écran étroit : visée relevée (repère de la scène) ; la pelote descend dans la zone libre, la coiffe sous
+  // l'encadré de l'échelle (revue C2 passe 4)
+  aimNarrow: [0, 1.2, 0] });
 
 /** Points (repère de la Pol II) de la pelote lâche, de l'extrémité 5′ (0) au bout de la queue (N − 1). */
 export function looseCoil(path, N, sp) {

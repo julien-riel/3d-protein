@@ -20,8 +20,9 @@
 //       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée, mark : colonne du +1,
 //       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
-// étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes et
-// son bandeau de séquence en fondu (outgoing, setOutgoingFade : 0,4 s), sans note ni barre d'échelle.
+// étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes,
+// en fondu (outgoing, setOutgoingFade : 0,4 s), sans bandeau de séquence (il est dans le panneau, déjà celui de
+// l'entrant), ni note ni barre d'échelle.
 import * as THREE from 'three';
 import { formatNumber } from '../i18n/index.js';
 import { style } from '../style/index.js';
@@ -82,13 +83,14 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     sequence(o) { seq = o ?? null; seqAlpha = 1; },
   };
 
-  /** Vue du chapitre sortant d'un raccord : ses étiquettes et son bandeau s'effacent (opacité × outK). */
+  /** Vue du chapitre sortant d'un raccord : ses étiquettes s'effacent (opacité × outK). */
   const fadeOpts = (o) => ({ ...o, alpha: (o?.alpha ?? 1) * outK });
   const outgoing = {
     label(p, text, o) { if (outK > 0) api.label(p, text, fadeOpts(o)); },
     labelAmong(pts, text, o) { if (outK > 0) api.labelAmong(pts, text, fadeOpts(o)); },
     scale() {}, note() {},
-    sequence(o) { if (outK > 0 && o && !seq) { seq = o; seqAlpha = outK; } },
+    // (pas de bandeau : il est dans le panneau du chapitre, qui est déjà celui de l'entrant)
+    sequence() {},
   };
   function setOutgoingFade(k) { outK = Math.max(0, Math.min(1, k)); }
 

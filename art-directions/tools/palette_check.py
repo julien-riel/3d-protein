@@ -29,7 +29,7 @@ PALETTE = {
     'PC1/3': '#736DC3', 'CPE': '#D15264', 'zinc': '#BFE6F0',
     # maturation de l'ARN et export (noyau, pore)
     'coiffe': '#8E51B6', 'intron': '#78A380', 'ARN degrade': '#A3A0A6', 'spliceosome': '#BD4334',
-    'NXF1': '#90C986', 'proteines mRNP': '#9C9488', 'pore nucleaire': '#B8C4D6', 'enveloppe nucleaire': '#7FA3C8',
+    'NXF1': '#277A55', 'proteines mRNP': '#9C9488', 'pore nucleaire': '#B8C4D6', 'enveloppe nucleaire': '#7FA3C8',
 }
 
 # Roles that appear together on screen.

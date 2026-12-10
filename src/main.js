@@ -258,7 +258,14 @@ function start() {
   const _itemM = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _itemS = new THREE.Sphere();
   const ITEMS_DEPTH = 48; // plans les plus larges : sujet à ≈ 40 unités (brouillard compensé sur les sujets)
   // sphère englobante d'un objet (non instancié) ou d'une instance : dans le cône de vision et assez près
-  const sphereIn = () => _frustum.intersectsSphere(_itemS) && _itemS.center.distanceTo(engine.camera.position) - _itemS.radius < ITEMS_DEPTH;
+  // (petit objet : son centre dans l'image ; une sphère qui ne fait qu'effleurer le bord ne compte pas)
+  const _itemC = new THREE.Vector3();
+  const sphereIn = () => {
+    if (!_frustum.intersectsSphere(_itemS) || _itemS.center.distanceTo(engine.camera.position) - _itemS.radius >= ITEMS_DEPTH) return false;
+    if (_itemS.radius >= 8) return true;
+    _itemC.copy(_itemS.center).project(engine.camera);
+    return Math.abs(_itemC.x) <= 0.97 && Math.abs(_itemC.y) <= 0.97 && _itemC.z < 1;
+  };
   const inView = (o) => {
     const g = o.geometry;
     if (!g) return true;
@@ -335,6 +342,8 @@ function start() {
   // Cadrage : l'acteur net se place du côté opposé au panneau de texte (§5.3).
   // Zones de l'écran couvertes par l'interface (NDC) : la recherche de plans évite d'y mettre un acteur.
   let wasNarrow = null;
+  // bas de l'encadré d'échelle sur écran étroit, facteur de temps compris (deux lignes : facteur, puis trait)
+  const NARROW_SCALE_BOTTOM = 106;
   // bords de la barre d'échelle (repli si elle est cachée)
   const scaleRect = () => { const e = document.querySelector('.scalebar'); const r = e?.getBoundingClientRect(); return r && r.height > 0 ? r : null; };
   const scaleTop = (fallback) => (scaleRect() ? scaleRect().top - 8 : fallback);
@@ -362,10 +371,13 @@ function start() {
       const maxH = mh.endsWith('%') ? (parseFloat(mh) / 100) * H : parseFloat(mh);
       const colTop = Number.isFinite(maxH) ? Math.min(col.top, col.bottom - maxH) : col.top;
       zones.push(toNdc({ left: 0, right: W, top: colTop, bottom: tr.top }));
+      // encadré d'échelle (en haut, sous les boutons) à sa hauteur maximale : facteur de temps sur sa ligne, au-dessus
+      // du trait (ui.css) ; zone réservée qu'il soit affiché ou non au moment du calcul (cadrage déterministe)
+      const scaleBand = { left: 0, right: W, top: 56, bottom: NARROW_SCALE_BOTTOM };
+      zones.push(toNdc(scaleBand));
       const top = 56, bottom = colTop;
-      // zone libre des plans fixes : sous la barre d'échelle (en haut, sous les boutons ; son facteur de temps peut
-      // tenir sur deux lignes)
-      rig.setFraming({ x: 0, y: 1 - ((top + bottom) / 2 / H) * 2, rect: toNdc({ left: 12, right: W - 12, top: Math.max(112, scaleBottom(112)), bottom: bottom - 8 }) });
+      // zone libre des plans fixes : sous l'encadré d'échelle
+      rig.setFraming({ x: 0, y: 1 - ((top + bottom) / 2 / H) * 2, rect: toNdc({ left: 12, right: W - 12, top: Math.max(scaleBand.bottom + 8, scaleBottom(0)), bottom: bottom - 8 }) });
     }
     rig.setUiZones(zones);
     // « Dans la scène » ouvert par défaut sur grand écran, replié sur écran étroit
