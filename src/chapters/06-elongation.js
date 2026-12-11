@@ -662,7 +662,8 @@ export default {
       ctx.camera.setShot(v3(...p.position), p.target);
     }
     ctx.camera.setFocus(focusPoint(s, _fp), { range: focusRange(s) });
-    labels(s, ctx);
+    // raccord vers le chapitre 7 : il reprend ces étiquettes au même endroit (pas de doublon)
+    if (!frame.outgoing) labels(s, ctx);
   },
 
   exit() {

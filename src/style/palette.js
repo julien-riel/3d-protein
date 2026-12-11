@@ -51,7 +51,7 @@ export const PALETTE = Object.freeze({
   srpReceptor: '#80AAD7',     // récepteur du SRP (membrane du RE)
   aars: '#ADC1A9',            // aminoacyl-ARNt synthétases
   pdi: '#8A6E97',             // protéine disulfure isomérase
-  signalPeptidase: '#C2673B', // signal peptidase
+  signalPeptidase: '#7A3E9D', // signal peptidase (C5 : violet, distinct de la chaîne B qu'elle touche)
   pc13: '#736DC3',            // prohormone convertases PC1/3 et PC2
   cpe: '#D15264',             // carboxypeptidase E
   spliceosome: '#BD4334',     // splicéosome

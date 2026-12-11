@@ -14,7 +14,7 @@ import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
 import { erTargetingClosingShot } from './07-er-targeting.js';
 import { RIBO_VIEW } from './translation-scene.js';
 import {
-  DUR7, DUR8, S8, ELLIPSIS8, erState, buildErScene, disposeErScene, poseEr, chainPath, L, W, N, G, EXIT, MEMBRANE_VIEW, chP, POINTS,
+  DUR7, DUR8, S8, ELLIPSIS8, erState, buildErScene, disposeErScene, poseEr, chainPath, ribAway, L, W, N, G, EXIT, MEMBRANE_VIEW, chP, POINTS,
   CYCLES, SIGNAL, RATE, codon, ELL_FROM, ELL_TO, LAST_N, STOP_N, CUT_SITE, LEAD_CODONS,
 } from './er-scene.js';
 import { registerErPicking, erDecor, erLabels, erBand } from './er-chapter.js';
@@ -35,30 +35,36 @@ let pre = null;
 // ── Plans ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const DECODE_VIEW = [-0.4, 0.4, 0.82];
 const BOND_VIEW = [0.05, 0.3, 1];
-/** Vue depuis la lumière : dans le plan (y, N), un peu au-delà de la membrane (membrane en bas de l'image). */
+const RELEASE_VIEW = [0.55, 0.35, 0.76];
+// coupure : dans le plan de la membrane (bicouche horizontale), tournée de 15° vers −G (complexe en arrière du site)
+const CUT_VIEW = MEMBRANE_VIEW.clone().multiplyScalar(Math.cos(0.26)).addScaledVector(G, -Math.sin(0.26)).normalize().toArray();
+/** Vue depuis la lumière : dans le plan (y, N), 22° au-delà de la membrane (membrane en bas de l’image). */
 const LUMEN_VIEW = (() => {
   const d0 = v3(0, 1, 0).addScaledVector(N, -N.y).normalize();
   const a = THREE.MathUtils.degToRad(22);
   return d0.multiplyScalar(Math.cos(a)).addScaledVector(N, Math.sin(a)).normalize().toArray();
 })();
-/** Vue de la coupure : depuis la lumière, en biais, du côté de Sec61 (le complexe signal peptidase ne la cache pas). */
-const CUT_VIEW = MEMBRANE_VIEW.clone().multiplyScalar(0.7).addScaledVector(N, 0.55).addScaledVector(G, 0.55).normalize().toArray();
 const sitePts = () => [L.anticodon.E, L.anticodon.A, L.cca.P, L.cca.A, L.ptc.clone().add(v3(0, 0.3, 0)), v3(L.sites.E.x - 0.2, -0.25, 0), v3(L.sites.A.x + 0.35, -0.25, 0), L.ccaAT, L.ccaAT.clone().add(v3(0.45, 0.2, 0.35))].map(W);
 const releasePts = () => [...sitePts(), W(L.ccaAT.clone().add(v3(1.0, 0.6, 0.9)))];
 const bondPts = () => [L.cca.P, L.cca.A, L.ptc.clone().add(v3(0, 0.3, 0)), L.cca.P.clone().add(v3(-0.1, -0.7, 0)), L.cca.A.clone().add(v3(0.1, -0.7, 0))].map(W);
-const channelPts = () => [chP(-1.8, 0, -0.9), chP(1.8, 0, -0.9), chP(0, 0, 2.2), chP(-1.6, 0, 2.0), EXIT.clone().addScaledVector(N, -0.6)];
-const recyclePts = () => [chP(-3, 0, -0.45), chP(3, 0, -0.45), chP(0, 0, 2.0), W(v3(0, 0.3, 0)), W(v3(0, 3.0, 0))];
+// (avec la position des sous-unités à la fin de l'étape : elles restent dans le plan en s'éloignant)
+const recyclePts = () => [chP(-3, 0, -0.45), chP(3, 0, -0.45), chP(0, 0, 2.0), W(v3(0, 0.3, 0)), W(v3(0, 3.0, 0)), W(v3(0, 1.5, 0)).add(ribAway(g0 + S.lumen))];
+const recycleNarrowPts = () => [chP(0, 0, 1.2), W(v3(0, 3.0, 0)), W(v3(-2.0, 1.2, 0)), W(v3(2.0, 1.2, 0)), W(v3(0, -1.8, 0))];
 /** Résidus de la partie mûre (25 à 110) à l'instant x du chapitre, et le canal : cadrage de la lumière. */
+const LUMEN_FOCUS = chP(-0.4, 0, 1.6);
 const lumenPts = (x) => {
   const st = erState(g0 + x), { posAt } = chainPath(st, W(L.cca.P));
   const pts = [chP(-1.0, 0, -0.5), chP(1.0, 0, -0.5)];
   if (posAt) for (let p = SIGNAL.end + 1; p <= LAST_N; p += 4) pts.push(posAt(p, new THREE.Vector3()));
   return pts;
 };
-const cutPts = () => { const c = CUT_SITE(0); return [c, POINTS.spc, chP(0.6, 0, 0.0), c.clone().addScaledVector(N, 1.0), chP(-0.6, 0, 1.6)]; };
+// coupure : le site au centre, la bicouche de part et d'autre (peptide signal dans la membrane), un peu de lumière
+const cutPts = () => { const c = CUT_SITE(0); return [c, c.clone().addScaledVector(G, -1.4), c.clone().addScaledVector(G, 1.4), c.clone().addScaledVector(N, 1.1), c.clone().addScaledVector(N, -1.5)]; };
 
 function buildShots(ctx) {
-  const F = narrowOf(ctx) ? 0.85 : 1;
+  const narrow = narrowOf(ctx), F = narrow ? 0.85 : 1;
+  // écran étroit : la boucle entière ne tient pas avant le brouillard ; on cadre sa partie proche du canal (point net)
+  const lumenSel = (pts) => (narrow ? pts.filter((p) => p.distanceTo(LUMEN_FOCUS) < 2.6) : pts);
   const fk = (at, pts, dir, minDist, margin = 0.06, place = 'cytoplasm') => {
     const k = ctx.camera.fitShot(pts, v3(...dir).normalize(), { minDist: fogSafeDist(ctx, place, minDist * F), maxDist: fogSafeDist(ctx, place, 60), margin });
     return { at, target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
@@ -70,30 +76,36 @@ function buildShots(ctx) {
   const before = [closing];
   const after = [
     decode,
-    fk(S.release, releasePts(), DECODE_VIEW, 4.8, 0.06),
-    fk(S.hydrolysis - 0.6, bondPts(), BOND_VIEW, 3.6, 0.12),
-    fk(S.hydrolysis + 1.6, channelPts(), MEMBRANE_VIEW.toArray(), 5, 0.08),
-    fk(S.recycle, recyclePts(), MEMBRANE_VIEW.toArray(), 7, 0.04),
-    fk(S.lumen - 2.5, lumenPts(S.lumen + 2), LUMEN_VIEW, 5.5, 0.06, 'erLumen'),
-    fk(S.cleave - 0.6, cutPts(), CUT_VIEW, 5, 0.1, 'erLumen'),
-    fk(S.proinsulin, lumenPts(DURATION), LUMEN_VIEW, 5.5, 0.06, 'erLumen'),
+    // (vu du côté du site A : eRF3, posé devant eRF1 vu de face, ne le cache pas)
+    fk(S.release - 0.4, releasePts(), RELEASE_VIEW, 4.8, 0.1),
+    // (écran étroit : eRF1 et l'ARNt entiers, ribosome seul, lumière vue le long de la boucle)
+    fk(S.hydrolysis - 0.6, narrow ? [...bondPts(), W(L.anticodon.P), W(L.anticodon.A)] : bondPts(), BOND_VIEW, 3.6, 0.12),
+    fk(narrow ? S.recycle - 1.2 : S.recycle, narrow ? recycleNarrowPts() : recyclePts(), MEMBRANE_VIEW.toArray(), 7, 0.04),
+    fk(S.lumen - 1.1, lumenSel(lumenPts(S.lumen + 2)), LUMEN_VIEW, 4, 0.06, 'erLumen'),
+    // (vue de la coupe, presque dans le plan de la membrane : le complexe, en arrière, ne cache pas le site)
+    fk(S.cleave - 0.6, cutPts(), CUT_VIEW, 4.5, 0.1, 'erLumen'),
+    fk(S.proinsulin - 2.5, lumenSel([...lumenPts(S.proinsulin), ...lumenPts(DURATION)]), LUMEN_VIEW, 4, 0.06, 'erLumen'),
   ];
-  const reducedShots = [after[0], after[0], after[1], after[2], after[4], after[5], after[6], after[7]];
+  const reducedShots = [after[0], after[0], after[1], after[2], after[3], after[4], after[5], after[6]];
   const views = [...before, ...after].map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { before, after, views, reducedShots };
 }
 
+const _ra = new THREE.Vector3();
 function focusPoint(s, out, reduced = false) {
   // (mouvement réduit : l'étape « derniers codons » est vue au site A, où les codons sont lus)
   if (s < ELLIPSIS8 && !reduced) return out.copy(chP(-0.4, 0, 0.9)).lerp(chP(0.2, 0, 0.1), 0.4);
   out.copy(W(v3(L.sites.A.x * 0.5, 0.75, 0.15)));
-  out.lerp(W(L.ptc.clone().lerp(L.cca.P, 0.4)), sm((s - S.hydrolysis + 0.6) / CAMERA_MIN_MOVE) * (1 - sm((s - S.hydrolysis - 1.6) / CAMERA_MIN_MOVE)));
-  out.lerp(chP(0, 0, 0.3), sm((s - S.hydrolysis - 1.6) / CAMERA_MIN_MOVE));
-  out.lerp(chP(-0.4, 0, 1.6), sm((s - LUMEN_AT) / CAMERA_MIN_MOVE));
-  out.lerp(CUT_SITE(0), sm((s - S.cleave + 0.6) / CAMERA_MIN_MOVE) * (1 - sm((s - S.proinsulin) / CAMERA_MIN_MOVE)));
+  out.lerp(W(L.ptc.clone().lerp(L.cca.P, 0.4)), sm((s - S.hydrolysis + 0.6) / CAMERA_MIN_MOVE) * (1 - sm((s - S.recycle) / CAMERA_MIN_MOVE)));
+  out.lerp(chP(0, 0, 0.3), sm((s - S.recycle) / CAMERA_MIN_MOVE));
+  // (mouvement réduit : plan fixe ; le point net suit les sous-unités qui s'éloignent)
+  if (reduced && s < S.lumen) out.lerp(W(v3(0, 1.2, 0)).add(ribAway(g0 + s, _ra)), sm((s - S.recycle) / CAMERA_MIN_MOVE));
+  // (mouvement réduit : le point net change aux coupes, au début des étapes)
+  out.lerp(LUMEN_FOCUS, reduced ? +(s >= S.lumen) : sm((s - LUMEN_AT) / CAMERA_MIN_MOVE));
+  out.lerp(CUT_SITE(0), reduced ? +(s >= S.cleave && s < S.proinsulin) : sm((s - S.cleave + 0.6) / CAMERA_MIN_MOVE) * (1 - sm((s - S.proinsulin + 2.5) / CAMERA_MIN_MOVE)));
   return out;
 }
-const focusRange = (s) => (s < ELLIPSIS8 ? 1.0 : s < S.hydrolysis + 1.6 ? 0.8 : s < S.recycle ? 1.0 : s < LUMEN_AT ? 2.2 : 1.4);
+const focusRange = (s, reduced = false) => (s < ELLIPSIS8 ? 1.0 : s < S.recycle ? 0.8 : s < LUMEN_AT ? (reduced ? 3.2 : 2.2) : 1.4);
 
 const SUBJECT = {
   last: ['chainB', 'trna'], stop: ['mrna', 'trna'], release: ['trna', 'erf1'], hydrolysis: ['erf1', 'trna'],
@@ -135,7 +147,8 @@ export default {
     const decorL = pre?.decorL ?? erDecor(ctx, r.views, 1806, { lumen: true });
     pre = null;
     group.add(decor.group, decorL.group);
-    b = { group, holder, sc, decor, decorL, ...r, fixed: [], cs: null, ms: null, st: null };
+    const erRibs = ['er:40S', 'er:60S'].map((n) => sc.er.group.getObjectByName(n));
+    b = { group, holder, sc, decor, decorL, erRibs, ...r, fixed: [], cs: null, ms: null, st: null };
   },
 
   prepare(ctx, budget = 3) {
@@ -184,13 +197,23 @@ export default {
         [sc.erf1.group, sc.erf3.group, sc.trnas.get(LAST_N).group], [sc.erf1.group, sc.ptc, sc.chain.group], [sc.rib.group, sc.sec61.group],
         [sc.chain.group, sc.sec61.group], [sc.spc.group, sc.chain.group], [sc.chain.group],
       ][bi] ?? [sc.chain.group];
+      // (écran étroit : plan fixe en grand champ, la boucle de la lumière entière ; libération plus serrée)
+      const narrow = narrowOf(ctx), key = b.reducedShots[bi];
       b.fixed[bi] ??= fitBeatShots(ctx, {
-        owners, s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: b.reducedShots[bi],
-        maxDist: fogSafeDist(ctx, s >= LUMEN_AT ? 'erLumen' : 'cytoplasm', 60), radius: bi >= 5 ? 3 : bi === 2 || bi === 3 ? 1.6 : 2.2, depth: 2.5,
+        owners, s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: narrow && bi === 2 ? { ...key, dist: key.dist * 0.8 } : key,
+        maxDist: fogSafeDist(ctx, bi >= 5 ? 'erLumen' : 'cytoplasm', 60),
+        radius: (narrow ? [4.2, 2.2, 1.6, 1.6, 3.5, 7, 5.5, 7] : [4.2, 2.2, 1.6, 1.6, 2.6, 4.2, 5.5, 2.2])[bi] ?? 3, depth: bi >= 5 ? 4 : 2.5,
         pose: (x) => { pose(x); return focusPoint(x, new THREE.Vector3(), true); },
       });
     }
     pose(s);
+    // raccord avec le chapitre 7 : grande sous-unité estompée comme à sa fin, jusqu'à la coupe de l'ellipse
+    if (s < ELLIPSIS8) ctx.style.setPresence(b.sc.rib.large, 0.45);
+    // libération : la chaîne dans le tunnel, vive, est estompée tant qu'eRF1 est le sujet
+    ctx.style.setPresence(b.sc.chain.group, 1 - 0.5 * sm((s - S.release + 0.5) / 1.0) * (1 - sm((s - S.hydrolysis + 1.2) / 1.0)));
+    // côté lumière : les ribosomes arrimés au RE (côté cytosol, derrière la membrane) sont retirés une fois la
+    // caméra dans la lumière (pas de fondu : leur matériau est partagé avec le ribosome du sujet)
+    for (const m of b.erRibs) m.visible = s < S.lumen + 0.9;
     if (frame.presence < 1) ctx.style.setPresence(b.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -199,7 +222,7 @@ export default {
       const p = s < ELLIPSIS8 ? trackPose(b.before, s) : trackPose(b.after, s);
       ctx.camera.setShot(v3(...p.position), p.target);
     }
-    ctx.camera.setFocus(focusPoint(s, _fp, ctx.reducedMotion), { range: focusRange(s) });
+    ctx.camera.setFocus(focusPoint(s, _fp, ctx.reducedMotion), { range: focusRange(s, ctx.reducedMotion) });
     labels(s, ctx);
   },
 
@@ -219,19 +242,19 @@ const _fp = new THREE.Vector3();
 const C109 = CYCLES[CYCLES.length - 2], C110 = CYCLES[CYCLES.length - 1];
 const loc = (g) => g - g0;
 const WIN = {
-  incoming109: [loc(C109.start) + 0.3, loc(C109.end) - 0.2],
-  incoming110: [loc(C110.start) + 0.3, loc(C110.end) + 0.2],
+  incoming109: [loc(C109.start) + 0.1, loc(C109.end) + 0.3],
+  incoming110: [loc(C110.start) + 0.1, loc(C110.end) + 0.4],
   stop: [S.stop - 0.4, S.release + 0.8],
   trnaP: [S.stop + 0.6, S.release - 0.2],
-  erf1: [S.release + 3.6, S.hydrolysis + 0.4],
-  erf3: [S.release + 0.9, S.release + 4.2],
-  ggq: [S.hydrolysis - 0.6, S.hydrolysis + 2.6],
-  trnaP2: [S.hydrolysis + 1.0, S.recycle - 0.2],
+  erf1: [S.release + 1.8, S.hydrolysis + 0.4],
+  erf3: [S.release + 0.9, S.release + 4.6],
+  ggq: [S.hydrolysis - 0.6, S.hydrolysis + 3.0],
+  trnaP2: [S.hydrolysis + 0.8, S.hydrolysis + 4.3],
   released: [S.hydrolysis + 1.8, S.recycle + 0.8],
-  subunits: [S.recycle + 0.4, LUMEN_AT - 0.4],
+  subunits: [S.recycle + 0.1, S.recycle + 3.5],
   signalMembrane: [S.recycle + 1.2, S.cleave - 0.2],
   lumen: [LUMEN_AT + 1.4, S.cleave - 0.6],
-  spc: [S.lumen + 3.6, S.cleave + 2.6],
+  spc: [S.lumen + 3.6, S.cleave + 0.6],
   cutSite: [S.cleave + 0.6, S.proinsulin - 0.4],
   signalCut: [S.cleave + 2.0, S.cleave + 4.8],
   proinsulin: [S.proinsulin + 0.4, DURATION + 1],
@@ -245,7 +268,8 @@ function labels(s, ctx) {
   const win = {};
   for (const [k, w] of Object.entries(WIN)) win[k] = w;
   erLabels(ctx, b, s, win, 'termination', ALIAS);
-  erBand(ctx, b);
+  // le ribosome parti, plus de lecture : pas de bandeau
+  if (b.st.gone < 0.5) erBand(ctx, b);
   const tr = ctx.t;
   const c = CYCLES[b.st.el.cycle];
   let note;

@@ -190,7 +190,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | Récepteur du SRP (`srpReceptor`) | `#80AAD7` | choisie | Bleu doux, dans la membrane du RE à côté du translocon |
 | Aminoacyl-ARNt synthétase (`aars`) | `#ADC1A9` | imposée | |
 | PDI (`pdi`) | `#8A6E97` | imposée | |
-| Signal peptidase (`signalPeptidase`) | `#C2673B` | imposée | |
+| Signal peptidase (`signalPeptidase`) | `#7A3E9D` | imposée | C5 : violet foncé (était #C2673B, orange confondu avec la chaîne B qu'elle touche au site de coupure) ; ARNt et eRF1, proches en daltonisme, ne sont jamais à l'écran avec elle |
 | PC1/3 et PC2 (`pc13`) | `#736DC3` | imposée | |
 | Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |
 | Splicéosome (`spliceosome`) | `#BD4334` | choisie | Brique ; seule masse chaude du noyau |
