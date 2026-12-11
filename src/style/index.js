@@ -143,20 +143,26 @@ const FINISH = Object.freeze({
   // grande coque vue de près (Pol II en gros plan) : relief à grains ≈ 3 × plus larges (pas de « papier froissé »),
   // reflet et bords éclairés baissés (pas de traits blancs sur la moitié de l'image)
   broad: { microFreq: 4, spec: 0.2, specCap: 0.12, semEdge: 0.05 },
+  // petite perle claire isolée et nommée (méthionine, adénosine de l'ATP) : modelé plus plein, son centre éclairé
+  // atteint l'hex (revue C3 passe 2 : −0,06 à −0,08 en clarté sinon, « gris »)
+  lit: { core: 0.95, wrap: 1.0, lit: 1.05 },
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,
   // 60S : plus opaque, pour que la pipette lise l'hex malgré la transparence (§8.2) ; chroma de classe (un
   // relèvement ne sert à rien : l'hex est choisi dans le gamut que le rendu des tons sait afficher, §3.7)
-  ribosome60S: { opacity: 0.62 },
+  // (closeFade : en gros plan, micro-relief, reflet et bords fondus ; revue C3 passe 2 : « film plastique froissé »)
+  ribosome60S: { opacity: 0.62, closeFade: true },
   // ARNt : ombre propre adoucie (wrap) : son côté à l'ombre ne se fond plus dans le fond sombre ; la pipette du
   // centre éclairé reste à l'hex (revue C3 passe 1 : contraste 2,0–2,5:1 → ≈ 3:1)
-  trna: { wrap: 1.2 },
+  // (liseré, reflet et bords « SEM » bas : l'ARNt est fin, presque tout son corps est vu en incidence rasante et
+  // le liseré l'éclaircissait au-dessus de son hex selon son orientation ; revue C3 passe 2)
+  trna: { wrap: 1.2, rim: 0.35, spec: 0.3, semEdge: 0.04, closeFade: true },
   // 40S : coque claire vue de près, sa pipette sortait trop claire (+0,04 à +0,10 en clarté) et pâle (−0,02 à −0,05
   // de chroma), avec un aspect de « papier froissé » (revue C3 passe 1) : couleur du corps baissée, chroma relevée,
   // grain large et liseré plus bas (« broad », comme la Pol II)
   // (gain : le rouge du corps baissé, la pipette tirait vers le violet : #4E9AEE au lieu de #2F9EE8)
-  ribosome40S: { lit: 0.83, chroma: 1.24, rim: 0.8, ...FINISH.broad, spec: 0.1, back: 0.5 },
+  ribosome40S: { lit: 0.83, chroma: 1.24, rim: 0.8, ...FINISH.broad, spec: 0.1, back: 0.5, closeFade: true },
   // splicéosome : coque plus opaque (la coque translucide virait au saumon pâle). Plus de chroma ni de clarté
   // propres : réglées sur un splicéosome à moitié flou (désaturé, brouillard non compensé), elles le rendaient trop
   // clair et trop saturé une fois net (écran étroit : ΔE 0,07–0,12). Fini « broad » (grande coque vue de près,
@@ -208,7 +214,7 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   // profondeur ; sinon, trié avant le cœur (centres presque confondus), il le cache entièrement
   if (cls === 'glow' && opacity !== undefined && opacity < p.opacity) m.depthWrite = false;
   m.name = `style:${role}`;
-  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthPass, depthWrite: m.depthWrite };
+  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthPass, depthWrite: m.depthWrite, closeFade: !!q.closeFade };
   return m;
 }
 
@@ -306,6 +312,21 @@ export const style = {
   material,
   mesh,
   instanced,
+  /**
+   * Cadre de mise en évidence (codon, paires de bases) : boîte unité invisible à l'image ; seul son contour
+   * #FFD166 (§7.2) est dessiné, par-dessus ce qui la cache, quand setHighlight(cadre, v > 0). Placer et
+   * dimensionner par position, quaternion et scale ; dispose() de sa géométrie et de son matériau.
+   */
+  highlightFrame() {
+    const m = mesh(new THREE.BoxGeometry(1, 1, 1), 'mrna');
+    m.material.colorWrite = false;
+    m.material.depthWrite = false;
+    m.material.depthTest = false;
+    m.userData.hlOnTop = true;
+    m.renderOrder = 10;
+    m.frustumCulled = false;
+    return m;
+  },
   createDecor: (options) => createDecor(style, options),
   /** Luminance (linéaire) de la couleur de base de l'acteur au foyer ; 0 : pas de limite relative. */
   /**
@@ -363,8 +384,12 @@ export const style = {
    * voile entre deux chapitres). Appelé par l'application ; sous 0,5 l'objet n'écrit plus la profondeur
    * et ne reçoit plus de liseré. À 0, il est masqué.
    */
-  setPresence(object, k = 1) {
+  setPresence(object, k0 = 1) {
+    // userData.fade (0..1) d'un objet : fondu propre, posé par son chapitre, multiplié à la présence de tout son
+    // sous-arbre (ainsi un fondu propre survit au fondu de présence d'un raccord, quel que soit l'ordre des appels)
+    const fadeOf = (o) => { let f = 1; for (let p = o; p && p !== object.parent; p = p.parent) f *= p.userData?.fade ?? 1; return f; };
     object?.traverse?.((o) => {
+      const k = k0 * fadeOf(o);
       const u = o.material?.uniforms?.uFade;
       if (u) {
         u.value = k;

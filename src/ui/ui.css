@@ -357,6 +357,13 @@ details.cheats li + li { margin-top: 4px; }
 .fallback li p { margin: 10px 0 0; }
 .fallback li .more { color: var(--text-2); }
 
+/* Écrans de bureau peu hauts : avec le bandeau de séquence, le chapitre garde son étape lisible sans être
+   recouvert (l'introduction se replie à partir de la 2ᵉ étape, comme sur écran étroit ; bandeau resserré) */
+@media (min-width: 761px) and (max-height: 860px) {
+  .column:has(.seq:not([hidden])) .chapter.beyond-intro .essential { display: none; }
+  .seq { padding: 5px 10px 7px; grid-template-rows: 1em; }
+}
+
 /* ── Écrans étroits : texte en bas, scène en haut ─────────────── */
 @media (max-width: 760px) {
   :root { --gap: 12px; --top: 56px; --transport-h: 86px; --col: auto; }

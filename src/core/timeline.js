@@ -181,6 +181,7 @@ export class Timeline {
    */
   isContinuous(i) {
     if (!(this.options.overlap > 0) || i <= 0 || i >= this.chapters.length) return false;
+    if (this.chapters[i].cut) return false; // le chapitre demande une coupe sous voile (chapitre provisoire)
     const a = this._placeList(i - 1), b = this._placeList(i);
     if (!a.length || !b.length) return false;
     return a[a.length - 1][1] === b[0][1];

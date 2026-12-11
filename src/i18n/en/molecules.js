@@ -10,7 +10,7 @@ export default {
       baseT: { name: 'Thymine (T)', summary: 'Pyrimidine found only in DNA; it pairs with adenine (A).' },
       baseG: { name: 'Guanine (G)', summary: 'Purine; it pairs with cytosine (C).' },
       baseC: { name: 'Cytosine (C)', summary: 'Pyrimidine; it pairs with guanine (G).' },
-      baseI: { name: 'Inosine (I)', summary: 'Modified base (deaminated adenine) at the first anticodon position of some tRNAs; it pairs with U, C or A.' },
+      baseI: { name: 'Inosine (I)', summary: 'Modified base, made by deaminating an adenine (A34) of the tRNA; at the first anticodon position of some tRNAs, it pairs with U, C or A.' },
       rnaBaseA: { name: 'Adenine (A)', summary: 'RNA purine; it pairs with U.' },
       rnaBaseU: { name: 'Uracil (U)', summary: 'Pyrimidine found only in RNA, in place of thymine; it pairs with A.' },
       rnaBaseG: { name: 'Guanine (G)', summary: 'RNA purine; it pairs with C.' },

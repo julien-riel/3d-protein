@@ -79,6 +79,8 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       api.label(_zero, text, o);
       if (count > before) Object.assign(items[count - 1], { among: points, amScale: scale, amOffset: offset, prefer, maxDepth });
     },
+    /** Voile courant (0..1) : l'opacité des étiquettes est multipliée par 1 − voile. */
+    veil: 0,
     scale(v) { nmPerUnit = v > 0 ? v : null; },
     note(text) { note = text || null; },
     sequence(o) { seq = o ?? null; seqAlpha = 1; },
@@ -257,7 +259,8 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       // ancre au bord de l'image : retirée à moins de 24 px d'un bord, en fondu de 32 à 24 px (l'objet sort du champ)
       const edge = Math.min(ax, W - ax, ay, H - ay);
       if (edge < EDGE_PX) continue;
-      const alpha = it.alpha * Math.min(1, (edge - EDGE_PX) / EDGE_FADE);
+      // (sous le voile d'une coupe, les étiquettes s'effacent avec l'image : × (1 − voile))
+      const alpha = it.alpha * Math.min(1, (edge - EDGE_PX) / EDGE_FADE) * (1 - api.veil);
       // même étiquette au même point (raccord sans voile : sortant qui s'efface, entrant) : une seule, la plus opaque
       const twin = placed.find((q) => q.text === it.text && Math.abs(q.ax - ax) < 6 && Math.abs(q.ay - ay) < 6);
       if (twin) {

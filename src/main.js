@@ -100,6 +100,17 @@ function start() {
   // profondeur, post.js) -> flou 0..1. L'acteur net est celui au plus petit écart ; style.setFocus règle
   // la désaturation et la luminance des acteurs flous d'après lui. Fonction pure de l'état courant.
   const _fwd = new THREE.Vector3(), _q = new THREE.Vector3(), _p = new THREE.Vector3(), _im = new THREE.Matrix4();
+  // gros plan (rôles closeFade) : au-delà de ~45 % de la hauteur de l'image, micro-relief, reflet et bords fondus
+  // (sinon la matière se lit comme un film plastique froissé). Fonction pure de la pose courante.
+  function closeState(list) {
+    for (const s of list) {
+      const u = s.object.material.uniforms?.uClose;
+      if (!u || !s.object.material.userData.closeFade) continue;
+      const b = rig._box(engine.camera, s.center, s.radius, s.points);
+      const h = b ? (Math.min(b.y1, 1) - Math.max(b.y0, -1)) / 2 : 0;
+      u.value = THREE.MathUtils.smoothstep(h, 0.35, 0.55);
+    }
+  }
   function focusState() {
     const cam = engine.camera, sh = engine.post.shared;
     cam.updateMatrixWorld(); // pose posée par rig.update à l'instant même
@@ -112,7 +123,8 @@ function start() {
     };
     const entries = [];
     let sharp = null;
-    for (const s of subjects()) {
+    const list = subjects();
+    for (const s of list) {
       if (s.object.isInstancedMesh) {
         // InstancedMesh : centres des instances dans le champ ; le flou de chaque instance est décidé dans le
         // shader (style.setFocus, plan transmis) ; ici, l'écart de l'objet (instance la plus nette) pour le
@@ -144,7 +156,7 @@ function start() {
       if (!sharp || e.gap < sharp.gap) sharp = e;
     }
     if (sharp) sharp.oof = 0; // l'acteur net n'est jamais traité comme flou
-    return { entries, sharp: sharp?.object ?? null, plane: { distance: fz, range, cocK } };
+    return { entries, sharp: sharp?.object ?? null, plane: { distance: fz, range, cocK }, list };
   }
   const picking = new Picking(engine.camera, canvas);
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
@@ -503,8 +515,9 @@ function start() {
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
     if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
+    overlay.api.veil = engine.veil;
     overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
-    { const f = focusState(); style.setFocus(f.entries, f.sharp, f.plane); }
+    { const f = focusState(); style.setFocus(f.entries, f.sharp, f.plane); closeState(f.list); }
     picking.update();
     transport.update();
   }

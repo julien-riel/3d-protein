@@ -10,7 +10,7 @@ export default {
       baseT: { name: 'Thymine (T)', summary: 'Pyrimidine propre à l’ADN ; elle s’apparie avec l’adénine (A).' },
       baseG: { name: 'Guanine (G)', summary: 'Purine ; elle s’apparie avec la cytosine (C).' },
       baseC: { name: 'Cytosine (C)', summary: 'Pyrimidine ; elle s’apparie avec la guanine (G).' },
-      baseI: { name: 'Inosine (I)', summary: 'Base modifiée (adénine désaminée) en 1re position de l’anticodon de certains ARNt ; elle s’apparie à U, C ou A.' },
+      baseI: { name: 'Inosine (I)', summary: 'Base modifiée, issue de la désamination d’une adénine (A34) de l’ARNt ; en 1re position de l’anticodon de certains ARNt, elle s’apparie à U, C ou A.' },
       rnaBaseA: { name: 'Adénine (A)', summary: 'Purine de l’ARN ; elle s’apparie avec U.' },
       rnaBaseU: { name: 'Uracile (U)', summary: 'Pyrimidine propre à l’ARN, à la place de la thymine ; elle s’apparie avec A.' },
       rnaBaseG: { name: 'Guanine (G)', summary: 'Purine de l’ARN ; elle s’apparie avec C.' },

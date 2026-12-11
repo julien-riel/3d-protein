@@ -71,7 +71,9 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
     items.hidden = sceneItems.length === 0;
     list.replaceChildren(...sceneItems.map(({ key, role }) => el('li', {},
       el('button', { type: 'button', class: 'chip', onclick: () => onSelectItem(key, role) },
-        role && style.palette[role] ? el('span', { class: 'sw', style: { background: style.palette[role] } }) : null,
+        // 'bases' : objet fait de perles de plusieurs bases (anticodon) : pastille en quartiers de leurs couleurs
+        role === 'bases' ? el('span', { class: 'sw', style: { background: `conic-gradient(${['baseA', 'baseU', 'baseG', 'baseC'].map((r, i) => `${style.palette[r]} ${i * 25}% ${(i + 1) * 25}%`).join(', ')})` } })
+          : role && style.palette[role] ? el('span', { class: 'sw', style: { background: style.palette[role] } }) : null,
         t(`${key}.name`)))));
   }
 

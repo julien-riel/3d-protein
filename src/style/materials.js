@@ -194,6 +194,8 @@ vec3 perturbNormal(vec3 pos, vec3 n, float h) {
 uniform float uSemEdge;
 #endif
 uniform float uSpecCap;
+// gros plan (0..1, réglé par l'application pour les rôles closeFade) : micro-relief, reflet et bords fondus
+uniform float uClose;
 void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(vV);
@@ -204,7 +206,7 @@ void main() {
     // sinon il se lit comme des paillettes
     vec3 q = vObj * uMicroFreq;
     float cell = length(fwidth(q));
-    float microFade = 1.0 - smoothstep(0.3, 0.8, cell);
+    float microFade = (1.0 - smoothstep(0.3, 0.8, cell)) * (1.0 - uClose);
     float g = abs(vnoise3(q) - 0.5) * 2.0 + 0.5 * abs(vnoise3(q * 2.3 + 7.1) - 0.5) * 2.0;
     N = perturbNormal(-vV, N, g * uMicroAmp * microFade);
   #endif
@@ -226,12 +228,12 @@ void main() {
   // couleurs claires : reflet modéré (spec effectif <= ~0,4)
   sp *= mix(1.0, 0.45, vW) * mix(1.0, uGain, 0.7);
   // plafond : le reflet ne dépasse pas specCap (0,25 par défaut) × la luminance de la couleur de base (pas de plaque blanche)
-  sp = min(sp, uSpecCap * lumB(base));
+  sp = min(sp, uSpecCap * lumB(base)) * (1.0 - 0.6 * uClose);
   // corps (diffus) : couleur compensée ; lumière transmise, liseré et bords : couleur d'origine modérée
   vec3 rb = vRimBase;
   vec3 c = (base * (0.18 + 0.82 * wrap) * uCore + rb * back + rb * fr * uRim) * uGain;
   #ifdef USE_SEM_EDGE
-    c += mix(rb, vec3(1.0), 0.6) * pow(1.0 - ndv, 3.0) * uSemEdge * uGain;
+    c += mix(rb, vec3(1.0), 0.6) * pow(1.0 - ndv, 3.0) * uSemEdge * uGain * (1.0 - uClose);
   #endif
   // bicouche (membranes, option) : second liseré fin, en retrait du contour
   float band = uBilayer * exp(-pow((ndv - 0.32) / 0.07, 2.0));
@@ -366,7 +368,7 @@ export function jellyMaterial(p) {
     uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 },
     uCenterK: { value: centerK(p.glow ? { ...p, opacity: Math.max(p.opacity, CLASS_PARAMS.glow.opacity) } : p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
     uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 }, uOofDim: { value: p.oofDim ?? 1 },
-    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) },
+    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) }, uClose: { value: 0 },
   }]);
   uniforms.uFocus = FOCUS_UNIFORM; // partagé (merge copie les valeurs)
   const defines = {};

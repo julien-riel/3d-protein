@@ -238,7 +238,7 @@ export function anticodonFor(codon) {
  * Anticodons réels de quelques ARNt humains (docs/SCIENCE.md §3 étape 4) : `gene` est l'anticodon codé par le
  * gène (5'→3', GtRNAdb, génome hg38), `mature` celui de l'ARNt mûr, base 34 modifiée comprise (I : inosine,
  * désamination de A34 par ADAT2/ADAT3 ; Torres et al. 2015, PMID 25916855). Aucun gène d'ARNt-Ala d'anticodon GGC
- * chez l'humain : le codon GCC est lu par l'ARNt-Ala(AGC), dont l'inosine 34 s'apparie au C (appariement bancal).
+ * jugé fonctionnel chez l'humain (ensemble de haute confiance de GtRNAdb) : le codon GCC est lu par l'ARNt-Ala(AGC), dont l'inosine 34 s'apparie au C (appariement bancal).
  */
 export const HUMAN_TRNA = Object.freeze({
   AlaGCC: Object.freeze({ aa: 'A', codon: 'GCC', gene: 'AGC', mature: 'IGC' }),

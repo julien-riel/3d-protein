@@ -20,7 +20,7 @@ const _d2 = [0, 0, 0];
  * @param {Array<object>} [o.membranes] { role, info, radius, width, height, distance, tiltX?, tiltY?, layers? }
  * @param {Array<number>} [o.shots]    ordre des acteurs mis au point (indices) ; par défaut tous, dans l'ordre
  */
-export function createPlaceholderChapter({ id, duration, place, seed = 1, actors, membranes = [], shots }) {
+export function createPlaceholderChapter({ id, duration, place, seed = 1, actors, membranes = [], shots, cut, veilPeak }) {
   let built = null;
 
   // Géométries : décrites par des fonctions pures (mêmes tirages que l'entrée), construites à l'avance
@@ -176,7 +176,7 @@ export function createPlaceholderChapter({ id, duration, place, seed = 1, actors
   }
 
   const chapter = {
-    id, duration, place, provisional: true,
+    id, duration, place, provisional: true, cut, veilPeak,
 
     enter(ctx) {
       const { style, root } = ctx;

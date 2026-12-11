@@ -11,6 +11,7 @@
  *     seed,
  *     emphasis = 'actor', dense = false,  // dense : corps opaque (devant une coque claire)
  *     finish, rim, rimAlpha,              // options de style du corps (ex. 'matte' : liseré clair réduit)
+ *     aminoAcidFinish,                    // finition de l'acide aminé (ex. 'lit')
  *   }) → { group, update(state), anchors, anchor(name, state?, out), pickables, pickKey, dispose(), anticodon }
  *
  *   Repère local : anticodon (base du milieu) à l'origine, bases de l'anticodon vers −y, alignées sur +x
@@ -98,7 +99,7 @@ export function trnaPose(anticodonPos, ccaTarget, elbowHint, out = new THREE.Qua
   return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
-export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, aminoAcid, aminoAcidRole, withEef1a = false, seed = 51, emphasis = 'actor', dense = false, finish, rim, rimAlpha } = {}) {
+export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, aminoAcid, aminoAcidRole, withEef1a = false, seed = 51, emphasis = 'actor', dense = false, finish, rim, rimAlpha, aminoAcidFinish } = {}) {
   if (!isRna(codon) || codon.length !== 3) throw new Error('createTrna : codon d\'ARN de 3 nt attendu');
   const aa = aminoAcid ?? translate(codon);
   if (aa === '*') throw new Error('createTrna : aucun ARNt ne lit un codon stop (eRF1 le reconnaît)');
@@ -153,7 +154,7 @@ export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, amino
   // Acide aminé porté
   const aaRole = aminoAcidRole ?? AA_CLASS_ROLE[aminoAcidClass(aa)];
   const aaGeo = aminoAcidGeometry(AA_SHAPE[aminoAcidClass(aa)]);
-  const aaMesh = roleMesh(style, aaGeo, aaRole, aminoAcidOptions(AA_SHAPE[aminoAcidClass(aa)]));
+  const aaMesh = roleMesh(style, aaGeo, aaRole, { ...aminoAcidOptions(AA_SHAPE[aminoAcidClass(aa)]), ...(aminoAcidFinish && { finish: aminoAcidFinish }) });
   aaMesh.name = 'trna:aminoAcid';
   aaMesh.position.copy(L.aminoAcid);
   body.add(aaMesh);
@@ -203,7 +204,7 @@ export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, amino
   }
   update({});
 
-  ac.userData.legendRole = 'textTertiary'; // bases de toutes couleurs : pastille neutre dans « Dans la scène »
+  ac.userData.legendRole = 'bases'; // bases de toutes couleurs : pastille en quartiers dans « Dans la scène »
   const pickables = [[mesh, 'molecules.items.trna'], [ac, (i) => (i < 3 ? 'molecules.items.anticodon' : 'molecules.items.trna')], [aaMesh, 'molecules.items.aminoAcid']];
   if (eef) pickables.push(...eef.pickables);
   return {

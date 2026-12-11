@@ -422,7 +422,7 @@ export class PostPipeline {
       swapped.push(o, o.material);
       const hl = u?.uHighlight?.value ?? 0;
       const fade = !!o.geometry?.getAttribute('edgeFade') && !o.isInstancedMesh;
-      o.material = hl > 0 ? this._hlMask(mask === 1 ? 1 : 0, hl) : fade ? this.maskFade[mask === 1 ? 1 : 0] : mask === 1 ? this.maskOn : this.maskOff;
+      o.material = hl > 0 ? this._hlMask(mask === 1 ? 1 : 0, hl, !!o.userData.hlOnTop) : fade ? this.maskFade[mask === 1 ? 1 : 0] : mask === 1 ? this.maskOn : this.maskOff;
     });
     for (const o of hidden) o.visible = false;
     const fog = scene.fog;
@@ -438,10 +438,11 @@ export class PostPipeline {
     for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
   }
 
-  _hlMask(v, hl) {
-    const key = `${v}:${Math.round(hl * 100)}`;
+  _hlMask(v, hl, onTop = false) {
+    const key = `${v}:${Math.round(hl * 100)}:${onTop ? 1 : 0}`;
     this._hlMasks ??= new Map();
-    if (!this._hlMasks.has(key)) this._hlMasks.set(key, maskMaterial(v, Math.round(hl * 100) / 100));
+    // onTop : cadre de mise en évidence (style.highlightFrame), dessiné par-dessus les objets qui le cachent
+    if (!this._hlMasks.has(key)) { const m = maskMaterial(v, Math.round(hl * 100) / 100); if (onTop) { m.depthTest = false; m.depthWrite = false; } this._hlMasks.set(key, m); }
     return this._hlMasks.get(key);
   }
 

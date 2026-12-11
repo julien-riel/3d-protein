@@ -17,17 +17,18 @@ import { aminoAcidGeometry, nucleotideGeometry, setInstance, disposeObject } fro
 import { roleMesh } from '../molecules/roles.js';
 import { fogSafeDist } from './mrna-scene.js';
 import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
+import { initiationOpeningShot } from './05-initiation.js';
 import { CHARGING_DURATION, TRNAI_SEED, TRNA_LOOK, TRNAI_QUAT, HANDOFF, TRNAI_BOUND } from './translation-scene.js';
 
 const DURATION = CHARGING_DURATION;
-const S = { pool: 0, activate: 4.5, reject: 10, recognize: 14.5, transfer: 19.5, release: 23.5 };
+const S = { pool: 0, activate: 4.5, reject: 10, recognize: 14.3, transfer: 19.5, release: 23.5 }; // (recognize : dès que l’ARNt-Ala est sorti)
 const BEATS = Object.values(S);
 // gestes (secondes du chapitre) ; chaque geste clé est précédé d'environ 1 s de calme (DIRECTION-ARTISTIQUE §5.2)
 const ATP_IN = [5.0, 7.0], MET_IN = [5.2, 7.2];
 const REACT = 7.5;              // liaison Met–AMP : le pyrophosphate se détache
 const PPI_OUT = [9.2, 13.6];    // (il reste un instant près du site, nommé, puis part)
-const WRONG_IN = [9.4, 11.4], WRONG_TEST = 12.9, WRONG_OUT = [12.9, 14.1];
-const RIGHT_IN = [14.2, 16.6];
+const WRONG_IN = [9.4, 11.4], WRONG_TEST = 12.6, WRONG_OUT = [12.6, 13.8];
+const RIGHT_IN = [13.9, 16.6];   // (entre dès que l’ARNt-Ala est sorti : dans le cadre dès l’étape « Le bon ARNt »)
 const MOVE_MET = [20.2, 21.4];  // la méthionine passe de l'AMP au A terminal de l'ARNt
 const AMP_OUT = [22.0, 24.4];
 const RELEASE = [24.6, 27.4];
@@ -35,7 +36,7 @@ const RELEASE = [24.6, 27.4];
 // faits affichés (src/data) : codon initiateur, ARNt rejeté = celui du codon 2 de l'ARNm d'INS (Ala, GCC)
 const INIT_ANTICODON = complementRna(START_CODON); // aligné base à base sous AUG, lu 3′ → 5′
 const WRONG_CODON = CODONS[1].rnaCodon;
-// anticodon réel de l'ARNt-Ala qui lit GCC (inosine en 34 ; aucun ARNt-Ala GGC chez l'humain), aligné 3′→5′ sous le codon
+// anticodon réel de l'ARNt-Ala qui lit GCC (inosine en 34 ; aucun ARNt-Ala GGC jugé fonctionnel chez l'humain), aligné 3′→5′ sous le codon
 const ALA_TRNA = HUMAN_TRNA.AlaGCC;
 if (ALA_TRNA.codon !== WRONG_CODON) throw new Error('chapitre 4 : le codon 2 d\'INS n\'est plus GCC (src/data)');
 const WRONG_ANTICODON = ALA_TRNA.mature.split('').reverse().join('');
@@ -57,7 +58,8 @@ const narrowOf = (ctx) => (ctx.camera.camera?.aspect ?? 1.6) < 1;
 // ── Repère de la MetRS (local) : celui de l'ARNt fixé (anticodon à l'origine, extrémité CCA en +y, coude en +z) ──
 // site actif : adénosine de l'ATP, phosphates α, β, γ, méthionine (en avant de la poche où se loge l'extrémité CCA)
 const SITE = {
-  aden: v3(0.62, 1.52, 0.24), pa: v3(0.43, 1.43, 0.3), pb: v3(0.41, 1.25, 0.4), pg: v3(0.45, 1.08, 0.48),
+  // (phosphates au contact les uns des autres, ≈ 2 × PHOS_R entre centres : une chaînette, pas quatre objets)
+  aden: v3(0.62, 1.52, 0.24), pa: v3(0.43, 1.43, 0.3), pb: v3(0.42, 1.339, 0.351), pg: v3(0.442, 1.246, 0.394),
   met: v3(0.2, 1.37, 0.32),
 };
 const ATP_FROM = v3(1.55, 0.55, 1.05);   // l'ATP arrive de la droite, en avant
@@ -146,7 +148,7 @@ function buildScene(style) {
   const syn = createSynthetase(style, { seed: 1402 });
   frame.add(syn.group);
   const cls = aminoAcidClass(MET);
-  const met = roleMesh(style, aminoAcidGeometry(AA_SHAPE[cls]), AA_CLASS_ROLE[cls], aminoAcidOptions(AA_SHAPE[cls]));
+  const met = roleMesh(style, aminoAcidGeometry(AA_SHAPE[cls]), AA_CLASS_ROLE[cls], { ...aminoAcidOptions(AA_SHAPE[cls]), finish: 'lit' });
   met.name = 'charging:met';
   met.scale.setScalar(AA_RADIUS);
   // visibilité portée par des groupes : le fondu de présence d'un raccord rend visibles tous les maillages
@@ -154,7 +156,7 @@ function buildScene(style) {
   metG.add(met);
   frame.add(metG);
   // ATP : adénosine (perle de la base A) et trois phosphates (petites perles ivoire du squelette de l'ARN)
-  const aden = style.mesh(nucleotideGeometry(), 'baseA', DENSE);
+  const aden = style.mesh(nucleotideGeometry(), 'baseA', { ...DENSE, finish: 'lit' });
   aden.name = 'charging:adenosine';
   const phosGeo = style.shapes.blobGeometry({ detail: 3, seed: 1403, radii: [1, 0.94, 0.97], bumps: [{ freq: 2.4, amp: 0.05 }] });
   const phos = style.instanced(phosGeo, 'mrna', 3, DENSE);
@@ -210,6 +212,8 @@ function buildShots(ctx, sc) {
     fk(17.2, [...at(20, ['trnaR', 'met', 'aden']), ...at(23.6, ['aden', 'pa']), ...at(20, ['syn'])], [-0.35, 0.3, 0.95], 3.8),
     // libération : le Met-ARNtᵢ rejoint la pose de passage (direction proche du premier plan du chapitre 5)
     fk(22.8, [...at(24, ['syn', 'trnaR']), ...at(DURATION, ['trnaR'])], [-0.3, 0.32, 1], 4.4, 0.13),
+    // fin de la libération : recul jusqu'au premier plan du chapitre 5 (le 43S y apparaîtra sur place)
+    { at: 25.2, ...initiationOpeningShot(ctx) },
   ];
   // mouvement réduit : plan d'origine de chaque étape (la direction et la distance minimale)
   const reducedShots = [shots[0], shots[1], shots[2], shots[3], shots[4], shots[5]];
@@ -243,11 +247,14 @@ export default {
     const sc = pre?.sc ?? buildScene(style);
     group.add(sc.frame);
     ctx.picking.register(sc.syn.mesh, 'molecules.items.metRs');
-    ctx.picking.register(sc.met, () => (b?.st?.charged ? 'molecules.items.aminoAcid' : b?.st?.bonded ? 'molecules.items.metAmp' : 'molecules.items.methionine'));
-    ctx.picking.register(sc.aden, () => (b?.st?.amp > 0 || b?.st?.transfer >= 1 ? 'molecules.items.amp' : b?.st?.bonded ? 'molecules.items.metAmp' : 'molecules.items.atp'));
-    ctx.picking.register(sc.phos, (id) => (b?.st?.bonded && id > 0 ? 'molecules.items.pyrophosphate' : b?.st?.amp > 0 ? 'molecules.items.amp' : b?.st?.bonded ? 'molecules.items.metAmp' : 'molecules.items.atp'));
+    // (la méthionine garde son nom une fois sur l'ARNt : même perle, même nom aux chapitres 4 et 5)
+    ctx.picking.register(sc.met, () => (b?.st?.bonded && !b?.st?.charged ? 'molecules.items.metAmp' : 'molecules.items.methionine'));
+    // (après le transfert, l'adénosine et son phosphate sont l'AMP, plus le Met-AMP)
+    ctx.picking.register(sc.aden, () => (b?.st?.amp > 0 || b?.st?.transfer >= 0.5 ? 'molecules.items.amp' : b?.st?.bonded ? 'molecules.items.metAmp' : 'molecules.items.atp'));
+    ctx.picking.register(sc.phos, (id) => (b?.st?.bonded && id > 0 ? 'molecules.items.pyrophosphate' : b?.st?.amp > 0 || b?.st?.transfer >= 0.5 ? 'molecules.items.amp' : b?.st?.bonded ? 'molecules.items.metAmp' : 'molecules.items.atp'));
     for (const [o, k] of sc.wrong.pickables) ctx.picking.register(o, k);
-    for (const [o, k] of sc.right.pickables) ctx.picking.register(o, k === 'molecules.items.trna' ? 'molecules.items.initiatorTrna' : typeof k === 'function' ? (i) => (k(i) === 'molecules.items.trna' ? 'molecules.items.initiatorTrna' : k(i)) : k);
+    const KEY4 = { 'molecules.items.trna': 'molecules.items.initiatorTrna', 'molecules.items.aminoAcid': 'molecules.items.methionine' };
+    for (const [o, k] of sc.right.pickables) ctx.picking.register(o, KEY4[k] ? KEY4[k] : typeof k === 'function' ? (i) => (k(i) === 'molecules.items.trna' ? 'molecules.items.initiatorTrna' : k(i)) : k);
     const r = buildShots(ctx, sc);
     const decor = pre?.decor ?? buildDecor(ctx, r.shots, r.views);
     pre = null;
@@ -296,6 +303,9 @@ export default {
     pose(s, frame, ctx);
     // raccord sans voile avec le chapitre 5 : il reprend le Met-ARNtᵢ à l'identique ; cette copie se cache
     b.sc.right.group.visible = !frame.outgoing && b.sc.right.group.visible;
+    // la MetRS s'efface avant la frontière (pas de fantôme pendant l'arrivée du 43S)
+    b.sc.syn.group.userData.fade = 1 - smoothstep(RELEASE[1] - 0.2, DURATION - 0.3, s);
+    ctx.style.setPresence(b.sc.syn.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
       ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target, kb.fov);
@@ -410,15 +420,15 @@ function labels(s, ctx) {
   if (kM > 0) ov.label(W(sc.met.position), tr('chapters.trnaCharging.labels.met'), { alpha: kM, dx: 46, dy: -40, expect: 'aaHydrophobic' });
   const kA = fade(s, 1.2, REACT + 0.1);
   if (kA > 0) ov.label(W(sc.aden.position), tr('chapters.trnaCharging.labels.atp'), { alpha: kA, dx: 48, dy: 40, expect: 'baseA|mrna' });
-  const kMA = fade(s, REACT - 0.2, S.reject + 0.3);
+  const kMA = fade(s, REACT - 0.5, S.reject + 0.3);
   if (kMA > 0) ov.label(W(sc.met.position), tr('chapters.trnaCharging.labels.metAmp'), { alpha: kMA, dx: -50, dy: -42, expect: 'aaHydrophobic|baseA|mrna' });
   // PPi nommé une fois sorti de la poche (avant, il n'est vu qu'à travers l'enzyme)
-  const kP = fade(s, PPI_OUT[0] + 0.2, PPI_OUT[0] + 3.4); // fini avant que le PPi ne s’efface (dernier cinquième de sa sortie)
+  const kP = fade(s, PPI_OUT[0] - 0.1, PPI_OUT[0] + 3.4); // fini avant que le PPi ne s’efface (dernier cinquième de sa sortie)
   if (kP > 0) ov.label(W(_d.copy(b.P.pb)), tr('chapters.trnaCharging.labels.ppi'), { alpha: kP, dx: 40, dy: 34, expect: 'mrna' });
   // ARNt de l'alanine : nommé, puis son anticodon non reconnu
-  const kW = fade(s, WRONG_IN[0] + 0.3, WRONG_OUT[0] + 0.1); // éteint avant que l'ARNt rejeté ne gagne le bord haut
+  const kW = fade(s, WRONG_IN[0], WRONG_OUT[0] + 0.1); // éteint avant que l'ARNt rejeté ne gagne le bord haut
   if (kW > 0 && sc.wrong.group.visible) ov.label(trnaPoint(sc.wrong, 'elbow'), tr('chapters.trnaCharging.labels.wrongTrna'), { alpha: kW, dx: -54, dy: -40, expect: ON_TRNA });
-  const kWa = fade(s, S.reject + 0.3, WRONG_OUT[0] + 1.3); // après le départ du nom du Met-AMP (≤ 3 étiquettes)
+  const kWa = fade(s, S.reject + 0.3, WRONG_OUT[0] + 1.6); // après le départ du nom du Met-AMP (≤ 3 étiquettes)
   if (kWa > 0 && sc.wrong.group.visible) ov.label(trnaPoint(sc.wrong, 'anticodon'), tr('chapters.trnaCharging.labels.wrongAnticodon', { anticodon: WRONG_ANTICODON }), { alpha: kWa, kind: 'tag', dx: narrow ? 40 : -60, dy: 40, expect: ON_TRNA });
   // ARNt initiateur : nommé, son anticodon, son extrémité 3′
   const kI = fade(s, RIGHT_IN[0] + 0.3, S.transfer + 0.5);
@@ -428,7 +438,7 @@ function labels(s, ctx) {
   const kC = fade(s, RIGHT_IN[1] - 0.2, MOVE_MET[1] + 0.9);
   if (kC > 0) ov.label(trnaPoint(sc.right, 'cca'), tr('chapters.trnaCharging.labels.cca'), { alpha: kC, kind: 'tag', dx: narrow ? 50 : -64, dy: -30, expect: ON_TRNA });
   // AMP qui part
-  const kAmp = fade(s, MOVE_MET[0] + 0.6, AMP_OUT[0] + 2.0);
+  const kAmp = fade(s, MOVE_MET[0] + 0.3, AMP_OUT[0] + 2.0);
   if (kAmp > 0) ov.label(W(sc.aden.position), tr('chapters.trnaCharging.labels.amp'), { alpha: kAmp, dx: 44, dy: 36, expect: 'baseA|mrna' });
   // Met-ARNtᵢ chargé
   const kQ = fade(s, MOVE_MET[1] + 0.9, DURATION + 1);

@@ -25,8 +25,7 @@ export const LOAD_P = 14;
 
 /** Graine et options de style de l'ARNt initiateur (mêmes aux deux chapitres : raccord exact). */
 export const TRNAI_SEED = 1401;
-// liseré fort : l’ARNt, sombre, se détache du fond sombre du cytoplasme (contraste ≥ 3:1 visé, revue C3)
-export const TRNA_LOOK = Object.freeze({ dense: true, rim: 3, rimAlpha: 0.8 });
+export const TRNA_LOOK = Object.freeze({ dense: true, aminoAcidFinish: 'lit' });
 
 const L = ribosomeLayout();
 /** Orientation de l'ARNt initiateur au site P (repère du ribosome = monde, sans rotation du ribosome). */

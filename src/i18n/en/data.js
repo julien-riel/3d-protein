@@ -382,7 +382,7 @@ export default {
   'data.glossary.anticodon.term': "Anticodon",
   'data.glossary.anticodon.definition': "tRNA triplet complementary to the codon.",
   'data.glossary.inosine.term': "Inosine (I)",
-  'data.glossary.inosine.definition': "Modified base (deaminated adenine) at the first anticodon position of some tRNAs; it pairs with U, C or A.",
+  'data.glossary.inosine.definition': "Modified base, made by deaminating an adenine (A34) of the tRNA; at the first anticodon position of some tRNAs, it pairs with U, C or A.",
   'data.glossary.readingFrame.term': "Reading frame",
   'data.glossary.readingFrame.definition': "Partition of the mRNA into successive codons from the AUG.",
   'data.glossary.trna.term': "Transfer RNA (tRNA)",
