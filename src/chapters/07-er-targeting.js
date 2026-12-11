@@ -65,7 +65,8 @@ function buildShots(ctx) {
     fk(S.srp - 0.3, srpPts(), VIEW, 7, 0.08),
     fk(S.target, dockPts(), VIEW, 9, 0.06),
     fk(S.transfer, [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], VIEW, 6, 0.08),
-    fk(S.open, channelPts(), VIEW, 4.2, 0.1),
+    // (après le départ de la SRP, nommé dans le plan du transfert)
+    fk(S.open + 1.2, channelPts(), VIEW, 4.2, 0.1),
     { at: S.resume, ...erTargetingClosingShot(ctx) },
   ];
   // (mouvement réduit : un plan fixe par étape ; la SRP entière dès son arrivée)
@@ -85,11 +86,12 @@ function focusPoint(s, out) {
 }
 const focusRange = (s) => 1.0 + 0.6 * sm((s - S.target) / CAMERA_MIN_MOVE) * (1 - sm((s - S.transfer) / CAMERA_MIN_MOVE));
 
-// textes : faits affichés (src/data)
+// sujet de chaque étape : le premier rôle est le rôle principal (l'acteur que le texte annonce)
 const SUBJECT = {
-  signal: ['chainB', 'ribosome60S'], srp: ['chainB', 'srp'], pause: ['srp', 'ribosome60S'],
-  target: ['srp', 'ribosome60S', 'erMembrane'], transfer: ['sec61', 'srp'], open: ['chainB', 'sec61'], resume: ['sec61', 'chainB'],
+  signal: ['chainB', 'ribosome60S'], srp: ['srp', 'chainB'], pause: ['srp', 'ribosome60S'],
+  target: ['srp', 'erMembrane', 'ribosome60S'], transfer: ['sec61', 'srp'], open: ['chainB', 'sec61'], resume: ['chainB', 'sec61'],
 };
+// textes : faits affichés (src/data)
 const BEAT_PARAMS = {
   signal: { n: String(SIGNAL_OUT_CODON), signal: String(SIGNAL.end), next: codon(SIGNAL_OUT_CODON + 1).rnaCodon, hFrom: String(SIGNAL_REGIONS.h.from), hTo: String(SIGNAL_REGIONS.h.to) },
   srp: { nt: String(fact('srpRnaLength').value), proteins: String(fact('srpProteins').value) },
@@ -130,7 +132,7 @@ export default {
 
   prepare(ctx, budget = 3) {
     if (b) return true;
-    for (const k of ['eef1a', 'eef2', 'srp', 'sec61', 'srpReceptor', 'signalPeptidase']) if (!prepareFactorGeometry(k, budget)) return false;
+    for (const k of ['eef1a', 'eef2', 'srp', 'sec61', 'sec61Core', 'srpReceptor', 'signalPeptidase']) if (!prepareFactorGeometry(k, budget)) return false;
     if (!prepareRibosomeGeometry({ cutaway: { view: [...RIBO_VIEW] } }, budget)) return false;
     pre ??= {};
     if (!pre.sc) { pre.sc = buildErScene(ctx.style, { srp: true, release: false }); return false; }
@@ -190,8 +192,9 @@ export default {
     // raccord sans voile vers le chapitre 8 : il reprend toutes les molécules à l'identique ; ce chapitre cache les siennes
     b.holder.visible = !frame.outgoing;
     b.sc.env.visible = !frame.outgoing;
-    // canal et chaîne : la grande sous-unité, grande masse claire hors du sujet, est estompée
+    // canal et chaîne : les sous-unités, grandes masses claires hors du sujet (souvent floues), sont estompées
     ctx.style.setPresence(b.sc.rib.large, 1 - 0.55 * sm((s - S.open + 1.5) / 1.5));
+    ctx.style.setPresence(b.sc.rib.small, 1 - 0.5 * sm((s - S.open + 1.5) / 1.5));
     ctx.style.setPresence(b.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -201,7 +204,8 @@ export default {
       ctx.camera.setShot(v3(...p.position), p.target);
     }
     ctx.camera.setFocus(focusPoint(s, _fp), { range: focusRange(s) });
-    labels(s, ctx);
+    // (raccord vers le chapitre 8 : il reprend les étiquettes et le bandeau)
+    if (!frame.outgoing) labels(s, ctx);
   },
 
   exit() {
@@ -221,20 +225,21 @@ const WIN = {
   signal: [-1, S.srp + 3.0],
   nTerm: [-1, S.srp + 0.4],
   exit: [-1, 2.8],
-  srp: [S.srp + 1.6, S.pause + 0.4],
+  srp: [S.srp + 0.4, S.pause + 0.4],
   m: [S.srp + 3.4, S.pause + 1.0],
   alu: [S.pause + 1.8, S.target + 0.2],
   factorSite: [S.pause + 1.8, S.target + 0.2],
   aEmpty: [S.pause + 0.4, S.target - 0.6],
   er: [S.target + 1.2, S.transfer - 0.2],
-  sr: [S.target + 2.4, S.transfer + 2.2],
-  srp54: [S.target + 3.6, S.transfer],
-  gtp: [S.transfer, S.transfer + 3.4],
-  sec61: [S.transfer + 3.9, S.open + 2.6],
-  srpLeave: [S.transfer + 0.4, S.transfer + 3.8],
+  sr: [S.target + 2.4, S.transfer + 0.6],
+  srp54: [S.target + 3.6, S.transfer + 2.6],
+  // transfert : Sec61 nommé dès que le ribosome s'y pose, puis GTP hydrolysés et départ de la SRP
+  sec61: [S.transfer + 0.6, S.open + 2.4],
+  gtp: [S.transfer + 2.8, S.transfer + 6.2],
+  srpLeave: [S.transfer + 3.6, S.open + 1.0],
   gate: [S.open + 2.6, S.resume + 0.2],
-  signalIn: [S.open + 1.2, S.resume - 1.4],
-  plug: [S.open + 0.4, S.open + 4.0],
+  signalIn: [S.open + 2.0, S.resume - 1.0],
+  plug: [S.open + 0.8, S.open + 4.8],
   lumen: [S.resume + 0.4, DURATION + 1],
   cytosol: [S.resume + 0.4, DURATION + 1],
   chainIn: [S.resume + 1.8, DURATION + 1],
@@ -247,7 +252,7 @@ function labels(s, ctx) {
   // temps : durée non chiffrée (reconnaissance, adressage), pause déclarée, puis ralenti des cycles
   let note;
   const c = CYCLES[b.st.el.cycle];
-  if (s >= S.pause && s < S.open + 0.5) note = tr('ui.chapter.elongationPaused');
+  if (s >= S.pause && s < CYCLES[0].from) note = tr('ui.chapter.elongationPaused');
   else if (c && s >= c.start - 0.4 && s < DURATION) note = tr('ui.chapter.slowedBy', { x: ctx.formatNumber(Math.round(c.d * RATE)) });
   else note = tr('ui.chapter.timeUnquantified');
   ctx.overlay.note(note);

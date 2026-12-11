@@ -2,7 +2,8 @@
  * Facteurs et enzymes : formes simples, distinguables par la SILHOUETTE (pas seulement la couleur).
  *
  * ─── API ──────────────────────────────────────────────────────────────────────────────────────
- *   createFactor(style, kind, { seed, emphasis, dense }) → {   // dense : corps opaque (lu au travers d'une coque, ex. la 60S)
+ *   createFactor(style, kind, { seed, emphasis, dense, seeThrough }) → {   // dense : corps opaque (lu au travers d'une coque, ex. la 60S) ;
+ *                                                               // seeThrough : coque dont le contenu reste visible (style)
  *     group, mesh, kind, update(state), anchors (repère local : { nom: Vector3 }), anchor(nom, state?, out),
  *     pickKey, pickables, dispose()
  *   }
@@ -21,7 +22,9 @@
  *   srp                bâtonnet courbe, moulé sur la 60S : SRP54 (ancre mDomain = origine, domaine NG : ancre ng) —
  *                      ARN 7SL — domaine Alu (ancre alu) ; repère parallèle à celui du ribosome (pose liée : translation seule)
  *   sec61              tonneau d'hélices dans la membrane (membrane : y ∈ [−0,45 ; 0,45], cytosol +y),
- *                      canal central (ancres cytosolicMouth, lumenalMouth), porte latérale (lateralGate)
+ *                      canal central (ancres cytosolicMouth, lumenalMouth), porte latérale (lateralGate) ;
+ *   sec61Core          le même sans les deux hélices de la porte (sec61Rod(k), k de SEC61_GATE_RODS) : la scène les
+ *                      pose à part pour ouvrir la porte
  *   signalPeptidase    hélices transmembranaires + tête catalytique côté lumière (ancre activeSite)
  *   pdi                U continu à quatre domaines a-b-b′-a′ (ancres activeSiteA, activeSiteA2, cleft)
  *   pc13               allongée : domaine catalytique avec sillon, col, domaine P en tonneau dans l'axe (ancre activeSite)
@@ -52,6 +55,27 @@ const SRP_RNA = [[0, 0.01, -0.01], [0.31, 0.08, 0.09], [0.61, 0.13, 0.19], [0.9,
 const SRP_ALU = SRP_RNA[SRP_RNA.length - 1];
 const SRP_NG = [-0.58, 0.18, 0.02];    // domaine NG de SRP54, à côté du domaine M, du côté de la membrane
 const SRP_GROOVE = [0.11, 0.29, 0.31]; // sillon du domaine M, tourné vers le peptide signal
+// Sec61 : anneau de 10 hélices (porte latérale : l'hélice 0 manque), hélices β et γ, boucles cytosoliques
+const SEC61_ANCHORS = { cytosolicMouth: v3(0, 0.55, 0), lumenalMouth: v3(0, -0.55, 0), lateralGate: v3(0.42, 0, 0.13) };
+/** Hélices de part et d'autre de la porte latérale (rangs dans l'anneau). */
+export const SEC61_GATE_RODS = Object.freeze([1, 9]);
+/** Hélice k de l'anneau de Sec61 (repère du facteur) : extrémités et rayon. */
+export function sec61Rod(k) {
+  const a = (k / 10) * Math.PI * 2 + 0.3;
+  const r = 0.44, tilt = 0.12 * Math.sin(k * 1.7);
+  return { a: [Math.cos(a) * r - tilt, -0.45, Math.sin(a) * r], b: [Math.cos(a) * r + tilt, 0.45, Math.sin(a) * r + tilt * 0.5], radius: 0.12 };
+}
+function sec61Sdf(skip) {
+  const rods = [];
+  for (let k = 0; k < 10; k++) {
+    if (skip.includes(k)) continue;
+    const h = sec61Rod(k);
+    rods.push(capsule(h.a, h.b, h.radius));
+  }
+  rods.push(capsule([0.78, -0.4, 0.3], [0.72, 0.42, 0.38], 0.09), capsule([-0.2, -0.42, -0.78], [-0.12, 0.42, -0.72], 0.09)); // β, γ
+  rods.push(ellipsoid([-0.1, 0.52, 0.05], [0.42, 0.12, 0.36])); // boucles cytosoliques
+  return smoothUnion(0.12, ...rods);
+}
 /**
  * Bras accepteur / tige T de l'ARNt, dans le repère de l'ARNt (mêmes formules que trnaLayout, trna.js) :
  * along = du coude vers l'extrémité acceptrice ; out = côté extérieur du L ; cross = along × out.
@@ -168,20 +192,16 @@ const SHAPES = {
   },
   sec61: {
     role: 'sec61', pickKey: 'molecules.items.sec61',
-    sdf: () => {
-      const rods = [];
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * Math.PI * 2 + 0.3;
-        if (k === 0) continue; // porte latérale : espace entre deux hélices
-        const r = 0.44, tilt = 0.12 * Math.sin(k * 1.7);
-        rods.push(capsule([Math.cos(a) * r - tilt, -0.45, Math.sin(a) * r], [Math.cos(a) * r + tilt, 0.45, Math.sin(a) * r + tilt * 0.5], 0.12));
-      }
-      rods.push(capsule([0.78, -0.4, 0.3], [0.72, 0.42, 0.38], 0.09), capsule([-0.2, -0.42, -0.78], [-0.12, 0.42, -0.72], 0.09)); // β, γ
-      rods.push(ellipsoid([-0.1, 0.52, 0.05], [0.42, 0.12, 0.36])); // boucles cytosoliques
-      return smoothUnion(0.12, ...rods);
-    },
+    sdf: () => sec61Sdf([0]),
     bounds: [[-0.85, -0.65, -0.95], [0.95, 0.7, 0.75]],
-    anchors: { cytosolicMouth: v3(0, 0.55, 0), lumenalMouth: v3(0, -0.55, 0), lateralGate: v3(0.42, 0, 0.13) },
+    anchors: SEC61_ANCHORS,
+  },
+  // Sec61 sans les deux hélices de la porte latérale (dessinées à part pour l'ouvrir : SEC61_GATE_RODS)
+  sec61Core: {
+    role: 'sec61', pickKey: 'molecules.items.sec61',
+    sdf: () => sec61Sdf([0, ...SEC61_GATE_RODS]),
+    bounds: [[-0.85, -0.65, -0.95], [0.95, 0.7, 0.75]],
+    anchors: SEC61_ANCHORS,
   },
   signalPeptidase: {
     role: 'signalPeptidase', pickKey: 'molecules.items.signalPeptidase',
@@ -353,14 +373,14 @@ export function prepareFactorGeometry(kind, budgetMs = 3) {
   return prepareSharedGeometry(`factor:${kind}:v3`, () => meshSdfSteps(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }), budgetMs);
 }
 
-export function createFactor(style, kind, { seed = 41, emphasis = 'actor', dense = false } = {}) {
+export function createFactor(style, kind, { seed = 41, emphasis = 'actor', dense = false, seeThrough = false } = {}) {
   const s = SHAPES[kind];
   if (!s) throw new Error(`createFactor : type inconnu « ${kind} »`);
   const group = new THREE.Group();
   group.name = `factor:${kind}`;
   const body = new THREE.Group();
   group.add(body);
-  const mesh = roleMesh(style, factorGeometry(kind), s.role, { emphasis, ...(dense && { dense: true }) });
+  const mesh = roleMesh(style, factorGeometry(kind), s.role, { emphasis, ...(dense && { dense: true }), ...(seeThrough && { seeThrough: true }) });
   mesh.name = kind;
   body.add(mesh);
   const extra = (s.parts ?? []).map((pt) => {

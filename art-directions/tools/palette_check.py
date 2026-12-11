@@ -24,7 +24,7 @@ PALETTE = {
     'peptide signal': '#9AA0A8', 'chaine B': '#F59E2A', 'peptide C': '#D0B0FF',
     'chaine A': '#89EA66', 'pont S-S': '#FFFFFF', 'paire dibasique': '#2A55B8',
     # facteurs et enzymes (bibliotheque de molecules, section 2.9)
-    'eIF': '#D48490', 'eEF1A': '#CCB987', 'eEF2': '#9179BB', 'eRF1': '#9E6D57', 'eRF3': '#D1D486',
+    'eIF': '#D48490', 'eEF1A': '#CCB987', 'eEF2': '#9179BB', 'eRF1': '#9E6D57', 'eRF3': '#C9AE86',
     'aaRS': '#ADC1A9', 'recepteur SRP': '#80AAD7', 'signal peptidase': '#7A3E9D', 'PDI': '#8A6E97',
     'PC1/3': '#736DC3', 'CPE': '#D15264', 'zinc': '#BFE6F0',
     # maturation de l'ARN et export (noyau, pore)

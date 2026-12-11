@@ -1,7 +1,7 @@
 // Outils communs aux chapitres 7 et 8 : « Dans la scène » (picking), décor, étiquettes et bandeau de séquence.
 import * as THREE from 'three';
 import { smoothstep } from '../core/math.js';
-import { SEQUENCES, MRNA } from '../data/insulin.js';
+import { SEQUENCES, MRNA, REGIONS } from '../data/insulin.js';
 import { REGION_ROLE } from '../molecules/index.js';
 import { L, W, N, EXIT, chP, CAP, SIGNAL, codon, pCenter, trnaFor, aligned, STOP_N, LAST_N, SIGNAL_REGIONS, RIB } from './er-scene.js';
 
@@ -35,6 +35,7 @@ export function registerErPicking(ctx, sc, getCs) {
   for (const k of ['srp', 'erf1', 'erf3', 'sec61', 'sr', 'spc']) if (sc[k]) for (const [o, key] of sc[k].pickables) ctx.picking.register(o, key);
   if (sc.er) for (const [o, key] of sc.er.pickables) ctx.picking.register(o, key);
   if (sc.plug) ctx.picking.register(sc.plug, 'molecules.items.sec61');
+  for (const m of sc.gateRods ?? []) ctx.picking.register(m, 'molecules.items.sec61');
 }
 
 /** Décor (foule) : rien dans la membrane ni au-delà, côté lumière (la membrane s'approche à travers cette zone). */
@@ -58,6 +59,8 @@ const ON_CHAIN = 'chainB';
 const ON_RNA = 'mrna|baseA|baseU|baseC|baseG';
 const ON_TRNA = 'trna|baseA|baseU|baseC|baseG|aaHydrophobic|aaPolar|aaBasic|aaAcidic|aaCysteine|chainB';
 const SRP_BODY = v3(1.44, 0.13, 0.6); // repère de la SRP : milieu de l'ARN 7SL
+/** Milieu d'une région de la préproinsuline (src/data). */
+const mid = (id) => { const r = REGIONS.find((x) => x.id === id).prepro; return Math.round((r.start + r.end) / 2); };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 /**
@@ -91,31 +94,41 @@ function specs(ctx, b, k) {
     gtp: () => srpOn && { p: at(sc.srp, sc.srp.anchors.ng), text: L_('gtpHydrolysed'), o: { kind: 'tag', dx: narrow ? -20 : -110, dy: 52, expect: 'srp|srpReceptor' } },
     sec61: () => sc.sec61 && { p: chP(-0.5, -0.15, 0.1, off), text: L_('sec61'), o: { dx: narrow ? -50 : -110, dy: -30, expect: 'sec61' } },
     // (ancre sur le domaine NG, côté membrane : le corps, en partant, passe derrière la 60S)
-    srpLeave: () => srpOn && { p: at(sc.srp, sc.srp.anchors.ng), text: L_('srpLeaves'), o: { kind: 'tag', dx: 60, dy: -40, expect: 'srp' } },
+    // (domaine M de SRP54, qui a lâché le peptide signal : le trait ne finit pas sur lui)
+    srpLeave: () => srpOn && { p: at(sc.srp, sc.srp.anchors.mDomain), text: L_('srpLeaves'), o: { kind: 'tag', dx: 60, dy: -40, expect: 'srp' } },
     gate: () => sc.sec61 && { p: chP(0.62, 0.05, 0.05, off), text: L_('lateralGate'), o: { dx: narrow ? 50 : 110, dy: -20, expect: `sec61|erMembrane|${ON_CHAIN}` } },
-    signalIn: () => res(SIGNAL_REGIONS.n.to - 2, _a) && { p: _a, text: L_('signalLoop'), o: { dx: narrow ? 40 : 100, dy: -50, expect: ON_CHAIN } },
+    signalIn: () => res(SIGNAL_REGIONS.n.to - 2, _a) && { p: _a, text: L_('signalLoop'), o: { dx: narrow ? 70 : 160, dy: narrow ? -90 : -80, expect: ON_CHAIN } },
     plug: () => sc.plug?.visible && { p: sc.plug.getWorldPosition(_b), text: L_('plug'), o: { kind: 'tag', dx: -90, dy: 40, expect: 'sec61' } },
     lumen: () => sc.er && { p: chP(-2.4, 0.3, 2.0, off), text: L_('lumen'), o: { kind: 'tag', dx: 0, dy: 0, expect: '' } },
-    cytosol: () => sc.er && { p: chP(-2.6, 0.3, -1.4, off), text: L_('cytosol'), o: { kind: 'tag', dx: 0, dy: 0, expect: '' } },
+    // (côté porte latérale, hors du panneau de texte)
+    cytosol: () => sc.er && { p: chP(2.6, 0.3, -1.4, off), text: L_('cytosol'), o: { kind: 'tag', dx: 0, dy: 0, expect: '' } },
     chainIn: () => res(SIGNAL.end + Math.max(3, Math.floor((outN - SIGNAL.end) / 2)), _a) && { p: _a, text: L_('chainInLumen'), o: { dx: narrow ? 50 : 100, dy: -40, expect: `${ON_CHAIN}|sec61` } },
     // chapitre 8
     // (ancre sur la 3e base du codon, la plus éloignée de l'ARNt du site P)
     stop: () => sc.rna.group.visible && { p: nt(pCenter(STOP_N) + 1, _b), text: L_('stopCodon', { codon: codon(STOP_N).rnaCodon }), o: { kind: 'tag', dx: 50, dy: 54, expect: ON_RNA } },
-    trnaP: () => { const t = sc.trnas.get(LAST_N); return t?.group.visible && { p: t.group.localToWorld(t.anchor('elbow', undefined, _b)), text: L_(st.release >= 0.5 ? 'trnaFree' : 'trnaChain', { aa: codon(LAST_N).aa3, anticodon: aligned(trnaFor(LAST_N).mature) }), o: { dx: -100, dy: -40, expect: ON_TRNA } }; },
+    trnaP: () => { const t = sc.trnas.get(LAST_N); return t?.group.visible && { p: t.group.localToWorld(t.anchor('elbow', undefined, _b)), text: L_(st.release >= 0.5 ? 'trnaFree' : 'trnaChain', { aa: codon(LAST_N).aa3, anticodon: aligned(trnaFor(LAST_N).mature) }), o: { dx: narrow ? -100 : -170, dy: narrow ? -40 : -70, expect: ON_TRNA } }; },
     // (ancre sur le domaine qui lit le codon stop, au site A : eRF3 ne le cache pas)
     erf1: () => sc.erf1?.group.visible && { p: at(sc.erf1, v3(0, 0.25, 0)), text: L_('erf1'), o: { dx: narrow ? 50 : 110, dy: 40, expect: 'erf1' } },
     erf3: () => sc.erf3?.group.visible && st.erf.off3 < 0.8 && { p: at(sc.erf3, v3(0, 0, 0)), text: L_('erf3'), o: { dx: narrow ? 50 : 110, dy: 34, expect: 'erf3' } },
     ggq: () => sc.ptc.visible && { p: sc.ptc.getWorldPosition(_b), text: L_('ggq'), o: { dx: -110, dy: -50, expect: `rrna|erf1|${ON_CHAIN}` } },
-    released: () => cs.visible > 0 && { p: res(Math.min(Math.floor(outN), Math.round((SIGNAL.end + 1 + LAST_N) / 2)), _a) ?? W(L.ptc), text: L_('released'), o: { kind: 'tag', dx: 80, dy: 30, expect: ON_CHAIN } },
-    subunits: () => sc.rib.group.visible && { p: sc.rib.large.localToWorld(v3(0.2, 2.9, 0.4)), text: L_('subunits'), o: { dx: 90, dy: -40, expect: 'ribosome60S|ribosome40S' } },
-    signalMembrane: () => res(SIGNAL_REGIONS.n.from + 2, _a) && { p: _a, text: L_(st.cut ? 'signalCut' : 'signalInMembrane'), o: { dx: narrow ? 40 : 100, dy: 40, expect: ON_CHAIN } },
+    // (sur l'extrémité C, qui coulisse dans le tunnel puis dans le canal)
+    released: () => cs.visible > 0 && { p: sc.chain.anchors(cs).cTerminus, text: L_('released'), o: { kind: 'tag', dx: narrow ? 40 : 90, dy: 30, expect: `${ON_CHAIN}|ribosome60S|sec61` } },
+    subunits: () => sc.rib.group.visible && { p: sc.rib.small.localToWorld(v3(0, -0.9, 0.3)), text: L_('subunits'), o: { dx: narrow ? 40 : 90, dy: 40, expect: 'ribosome40S|mrna' } },
+    large60S: () => sc.rib.group.visible && { p: sc.rib.large.localToWorld(v3(0.2, 2.4, 0.4)), text: L_('large60S'), o: { dx: narrow ? -40 : -100, dy: -40, expect: 'ribosome60S' } },
+    // (ancre dans la région h, dans la porte latérale : visible dans le plan de la coupure)
+    signalMembrane: () => res(SIGNAL_REGIONS.h.from + 4, _a) && { p: _a, text: L_(st.cut ? 'signalCut' : 'signalInMembrane'), o: { dx: narrow ? 40 : 100, dy: 40, expect: ON_CHAIN + '|sec61' } },
     incoming: () => { const t = sc.trnas.get(el.k + 1); return t?.group.visible && el.arrive > 0.3 && { p: t.group.localToWorld(t.anchor('elbow', undefined, _b)), text: tr('chapters.elongation.labels.trna', { aa: codon(el.k + 1).aa3, anticodon: aligned(trnaFor(el.k + 1).mature) }), o: { dx: narrow ? 40 : 110, dy: narrow ? 74 : -38, expect: ON_TRNA } }; },
     // (ancre sur la tête, du côté opposé au site actif : la chaîne passe devant le site actif)
     spc: () => sc.spc?.group.visible && { p: at(sc.spc, v3(-0.25, -0.65, -0.2)), text: L_('signalPeptidase'), o: { dx: narrow ? 40 : -60, dy: narrow ? -50 : 80, expect: 'signalPeptidase' } },
-    cutSite: () => res(SIGNAL.end + 1, _a) && { p: _a, text: L_('cutSite', { a: codon(SIGNAL.end).aa3, ia: String(SIGNAL.end), b: codon(SIGNAL.end + 1).aa3, ib: String(SIGNAL.end + 1) }), o: { kind: 'tag', dx: narrow ? 20 : 90, dy: 50, expect: ON_CHAIN } },
-    proinsulin: () => res(60, _a) && { p: _a, text: L_('proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 40 : 110, dy: -40, expect: ON_CHAIN } },
-    nPhe: () => res(SIGNAL.end + 1, _a) && { p: _a, text: L_('nEnd', { aa: codon(SIGNAL.end + 1).aa3 }), o: { kind: 'end', dx: -40, dy: -30, color: pal[REGION_ROLE[codon(SIGNAL.end + 1).region]], expect: ON_CHAIN } },
-    cAsn: () => res(LAST_N, _a) && { p: _a, text: L_('cEnd', { aa: codon(LAST_N).aa3 }), o: { kind: 'end', dx: 40, dy: 30, color: pal[REGION_ROLE[codon(LAST_N).region]], expect: ON_CHAIN } },
+    cutSite: () => res(SIGNAL.end + 1, _a) && { p: _a, text: L_('cutSite', { a: codon(SIGNAL.end).aa3, ia: String(SIGNAL.end), b: codon(SIGNAL.end + 1).aa3, ib: String(SIGNAL.end + 1) }), o: { kind: 'tag', dx: narrow ? 20 : 90, dy: 50, expect: ON_CHAIN + '|signalPeptidase' } },
+    // (écran étroit : ancre sur le flanc de la chaîne B, le haut de l'anneau passe sous la note d'échelle)
+    proinsulin: () => res(narrow ? mid('bChain') : 60, _a) && { p: _a, text: L_('proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 50 : 110, dy: -40, expect: ON_CHAIN } },
+    // (extrémités : marques de part et d'autre de l'anneau, hors des perles et du canal)
+    nPhe: () => res(SIGNAL.end + 1, _a) && { p: _a, text: L_('nEnd', { aa: codon(SIGNAL.end + 1).aa3 }), o: { kind: 'end', dx: narrow ? -50 : -90, dy: -24, color: pal[REGION_ROLE[codon(SIGNAL.end + 1).region]], expect: ON_CHAIN } },
+    cAsn: () => res(LAST_N, _b) && { p: _b, text: L_('cEnd', { aa: codon(LAST_N).aa3 }), o: { kind: 'end', dx: narrow ? 50 : 90, dy: -24, color: pal[REGION_ROLE[codon(LAST_N).region]], expect: ON_CHAIN } },
+    // noms des chaînes B et A sur la proinsuline (milieu de chaque région, numérotation préproinsuline)
+    chainBName: () => res(mid('bChain'), _a) && { p: _a, text: L_('chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN } },
+    chainAName: () => res(mid('aChain'), _a) && { p: _a, text: L_('chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN } }, // (toute la chaîne : un seul maillage, rôle chainB)
   };
 }
 

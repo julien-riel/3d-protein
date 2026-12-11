@@ -39,6 +39,12 @@ export function interpolate(str, params) {
   return str.replace(/\{(\w+)\}/g, (m, k) => (params[k] ?? m));
 }
 
+/** Paramètres d'un texte : les nombres passent par `fmt` (format de la langue), le reste est gardé tel quel
+ * (une plage « 1–6 » n'est pas un nombre). */
+export function formatParams(params, fmt) {
+  return Object.fromEntries(Object.entries(params ?? {}).map(([k, v]) => [k, typeof v === 'number' ? fmt(v) : String(v)]));
+}
+
 /** Contenu d'un module de dictionnaire : export par défaut, sinon réunion des exports nommés. */
 export function moduleDict(mod) {
   if (mod?.default && typeof mod.default === 'object') return mod.default;

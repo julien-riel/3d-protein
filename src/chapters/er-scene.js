@@ -17,7 +17,7 @@ import { SIGNAL_REGIONS } from '../data/signal-peptide.js';
 import {
   createRna, createRibosome, createTrna, createEef2, createPolypeptide, createFactor, createErMembrane,
   ribosomeLayout, aSiteDelivery, elongationCycle, trnaPose, straightPath, Path, TUNNEL_CAPACITY, FACTOR_INFO,
-  NT_SPACING, AA_SPACING, REGION_ROLE, AA_SHAPE, aminoAcidOptions,
+  NT_SPACING, AA_SPACING, REGION_ROLE, AA_SHAPE, aminoAcidOptions, SEC61_GATE_RODS, sec61Rod,
 } from '../molecules/index.js';
 import { TERMINATION_ELLIPSIS, TRANSLOCATION_CODONS_SHOWN, TERMINATION_LEAD_CODONS } from '../molecules/scale.js';
 import { disposeObject } from '../molecules/util.js';
@@ -36,7 +36,7 @@ export const DUR8 = 58;
 export const S7 = { signal: 0, srp: 4.5, pause: 10.5, target: 15.5, transfer: 22.5, open: 28.5, resume: 38 };
 /** Début du chapitre 8 : la chaîne continue d'entrer (codons lus à l'écran) jusqu'après le raccord sans voile (5,5 s). */
 const SH8 = 4.6;
-export const S8 = { last: 0, stop: 10 + SH8, release: 14.5 + SH8, hydrolysis: 21 + SH8, recycle: 25.5 + SH8, lumen: 29.6 + SH8, cleave: 37 + SH8, proinsulin: 43.5 + SH8 };
+export const S8 = { last: 0, stop: 10 + SH8, release: 14.5 + SH8, hydrolysis: 21 + SH8, recycle: 26.4 + SH8, lumen: 30.4 + SH8, cleave: 37.4 + SH8, proinsulin: 43.8 + SH8 };
 const T8 = (x) => DUR7 + x; // horloge commune
 const T8s = (x) => T8(SH8 + x); // repères d'après l'ellipse
 /** Horloge d'agitation : celle des chapitres 4 à 6, prolongée (ch. 6 : 54 s). */
@@ -70,7 +70,7 @@ export const LEAD_CODONS = [CH7_LAST, CH7_LAST + TERMINATION_LEAD_CODONS];  // k
 export const ELL_FROM = TERMINATION_ELLIPSIS.from, ELL_TO = TERMINATION_ELLIPSIS.to; // 77 à 108 lus hors champ
 if (ELL_FROM !== LEAD_CODONS[1] + 1 || ELL_TO !== LAST_N - 2) throw new Error('er-scene : ellipse du chapitre 8 incohérente');
 export const CYCLES = [
-  ...Array.from({ length: OPEN_CODONS[1] - OPEN_CODONS[0] }, (_, i) => cyc(OPEN_CODONS[0] + i, 29.0 + 1.5 * i, 1.5)),
+  ...Array.from({ length: OPEN_CODONS[1] - OPEN_CODONS[0] }, (_, i) => cyc(OPEN_CODONS[0] + i, S7.open + 1.5 * i, 1.5)),
   ...Array.from({ length: RESUME_CODONS[1] - RESUME_CODONS[0] }, (_, i) => cyc(RESUME_CODONS[0] + i, S7.resume + 1.0 * i, 1.0)),
   ...Array.from({ length: LEAD_CODONS[1] - LEAD_CODONS[0] }, (_, i) => cyc(LEAD_CODONS[0] + i, T8(0.3 + 1.0 * i), 1.0)),
   // coupe de l'ellipse : le cycle qui a lu ELL_TO est achevé d'un coup
@@ -135,7 +135,7 @@ export const channelCoords = (p, off = 0) => {
 };
 export const SEC61_R = 0.62;     // rayon de l'anneau d'hélices (axe → bord extérieur des hélices de la porte)
 export const APPROACH = 4.5;     // distance d'approche de la membrane (unités, le long de N) : la membrane reste dans le plan
-const HOVER_TRANSFER = 0.6;      // ribosome posé sur Sec61, avant l'insertion du peptide signal
+export const HOVER_TRANSFER = 0.6;      // ribosome posé sur Sec61, avant l'insertion du peptide signal
 const SPAN = 0.27;               // pas d'un acide aminé (AA_SPACING)
 
 // SRP : posée sur la 60S (repère parallèle au ribosome, origine au domaine M)
@@ -152,8 +152,10 @@ const SRP_PIVOT_AXIS = (() => {
   return alu.clone().cross(out).normalize();
 })();
 const SRP_LIFT = 0.6; // rad (signe : le domaine Alu s'écarte de la surface)
-const SRP_FROM = MEMBRANE_VIEW.clone().multiplyScalar(5).addScaledVector(G, 6).addScaledVector(N, -2); // arrivée
-const SRP_AWAY = N.clone().multiplyScalar(-2).addScaledVector(G, 3).addScaledVector(MEMBRANE_VIEW, 1.5);    // départ (côté opposé au panneau)
+const SRP_FROM = MEMBRANE_VIEW.clone().multiplyScalar(3).addScaledVector(G, 3.6).addScaledVector(N, -1.2); // arrivée
+// départ (côté opposé au panneau) : court, la SRP reste dans le plan le temps d'être nommée, puis s'efface
+// (vers la caméra : le domaine NG passe devant la 60S, pas derrière)
+const SRP_AWAY = N.clone().multiplyScalar(-0.8).addScaledVector(G, 1.3).addScaledVector(MEMBRANE_VIEW, 1.2);
 // récepteur de la SRP : rotation propre autour de −N (corps hors de l'empreinte du ribosome)
 const SR_YAW = 2.2;
 const QSR = QM.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), SR_YAW));
@@ -202,8 +204,9 @@ const QSPC = (() => {
   const dir = (105 * Math.PI) / 180;
   return QM.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), ang - (dir + Math.PI) + 0));
 })();
-// (site actif juste derrière la chaîne, vu de la coupe : la chaîne passe devant le complexe)
-const SPC_POS = CUT_SITE(0).addScaledVector(WD, 0.75).sub(SPC_ANCH.activeSite.clone().applyQuaternion(QSPC));
+// (site actif au contact du site de coupure, juste derrière et sous la chaîne vue de la coupe : la chaîne passe
+// devant, la coupure et l'écart qui s'ouvre restent visibles au-dessus du complexe)
+const SPC_POS = CUT_SITE(0).addScaledVector(WD, 0.3).addScaledVector(N, -0.32).sub(SPC_ANCH.activeSite.clone().applyQuaternion(QSPC));
 const SPC_FROM = (() => { const d = SPC_POS.clone().sub(CENTER); d.addScaledVector(N, -d.dot(N)); return d.normalize().multiplyScalar(2.5); })();
 
 // ── État (fonction pure de l'horloge commune g) ────────────────────────────────────────────────────────────────
@@ -211,7 +214,8 @@ const SPC_FROM = (() => { const d = SPC_POS.clone().sub(CENTER); d.addScaledVect
  * État de la scène à l'instant g (secondes depuis le début du chapitre 7).
  * hold : peptide signal tenu par SRP54 (pelote de sortie → pelote serrée) ; srp : arrivée, pivot du domaine Alu
  * (dock), départ ; off : distance de la membrane à sa place d'arrimage (approche + hauteur du ribosome au-dessus
- * de Sec61, hover) ; insert : insertion du peptide signal en boucle ; plug : bouchon de Sec61 écarté ;
+ * de Sec61, hover) ; engage : peptide signal cédé par SRP54, engagé dans l'entrée du canal ; insert : insertion
+ * du peptide signal en boucle ; gate : porte latérale qui s'ouvre ; plug : bouchon de Sec61 écarté ;
  * erf : arrivée d'eRF1·eRF3·GTP, accommodation d'eRF1, départ d'eRF3 ; release : hydrolyse de la liaison
  * chaîne–ARNt ; push : glissement de la chaîne libérée (résidus) ; split : séparation des sous-unités ; gone :
  * départ du ribosome ; spc : arrivée de la signal peptidase ; cut : coupure ; signalAway : peptide signal coupé
@@ -219,31 +223,38 @@ const SPC_FROM = (() => { const d = SPC_POS.clone().sub(CENTER); d.addScaledVect
  */
 export function erState(g) {
   const el = elongAt(g);
-  const hover = HOVER_SR - (HOVER_SR - HOVER_TRANSFER) * ramp(g, 24.5, 27.5) - HOVER_TRANSFER * ramp(g, 33.5, 38.5);
+  // transfert (Connolly 1991) : le ribosome se pose sur Sec61 et le peptide signal s'engage dans le canal, PUIS les
+  // deux GTP sont hydrolysés, la SRP et son récepteur se séparent et la SRP repart
+  const hover = HOVER_SR - (HOVER_SR - HOVER_TRANSFER) * ramp(g, 22.8, 25.0) - HOVER_TRANSFER * ramp(g, 33.5, 38.5);
   const approach = APPROACH * (1 - ramp(g, 15.8, 21.0));
   const hydro = ramp(g, T8(S8.hydrolysis), T8(S8.hydrolysis + 1.4));
   const st = {
     g, el,
     hold: ramp(g, 5.6, 9.2),
-    srp: { arrive: ramp(g, 4.6, 7.8), dock: ramp(g, 11.0, 13.6), leave: ramp(g, 24.0, 29.0) },
-    sr: { bound: ramp(g, 19.6, 21.0), away: ramp(g, 24.0, 27.0) },
+    srp: { arrive: ramp(g, 2.0, 5.6), dock: ramp(g, 11.0, 13.6), leave: ramp(g, 26.2, 29.8) },
+    sr: { bound: ramp(g, 19.6, 21.0), away: ramp(g, 26.2, 28.8) },
+    engage: ramp(g, 24.4, 26.2),
     hover, off: approach + hover,
     insert: ramp(g, 29.0, 38.0),
-    plug: ramp(g, 29.6, 32.6),
+    gate: ramp(g, 28.8, 31.2),
+    plug: ramp(g, 29.4, 32.4),
     mrnaBend: ramp(g, 11.0, 15.0),
-    erf: { arrive: ramp(g, T8(S8.release), T8(S8.release + 2.2)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
+    erf: { arrive: ramp(g, T8(S8.release - 2.2), T8(S8.release + 0.6)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
     release: hydro,
     glow: ramp(g, T8(S8.hydrolysis - 0.4), T8(S8.hydrolysis + 0.4)) * (1 - ramp(g, T8(S8.hydrolysis + 2.6), T8(S8.hydrolysis + 3.4))),
-    push: (CAP + 8) * ramp(g, T8s(22.4), T8s(25.6)),
-    split: ramp(g, T8s(25.5), T8s(28.5)),
-    gone: ramp(g, T8s(26.0), T8s(31.0)),
-    spc: ramp(g, T8s(32.0), T8s(35.5)),
-    spcLeave: ramp(g, T8s(40.0), T8s(43.0)),
-    cut: g >= T8s(38.6) ? 1 : 0,
-    cutFlash: ramp(g, T8s(38.0), T8s(38.6)) * (1 - ramp(g, T8s(39.4), T8s(40.4))),
-    signalAway: ramp(g, T8s(39.4), T8s(42.5)),
-    signalFade: ramp(g, T8s(41.0), T8s(43.5)),
-    free: ramp(g, T8s(43.5), T8s(47.0)),
+    // la chaîne libérée coulisse dans le tunnel, puis dans Sec61 (plan élargi après l'hydrolyse)
+    push: (CAP + 8) * ramp(g, T8s(23.2), T8s(26.2)),
+    split: ramp(g, T8s(26.4), T8s(29.0)),
+    gone: ramp(g, T8s(26.8), T8s(31.6)),
+    spc: ramp(g, T8s(32.4), T8s(35.9)),
+    // coupure : la signal peptidase au contact du site, un temps de calme, puis la brèche d'une perle s'ouvre
+    cut: g >= T8s(39.0) ? 1 : 0,
+    cutFlash: ramp(g, T8s(38.4), T8s(39.0)) * (1 - ramp(g, T8s(39.8), T8s(40.8))),
+    signalAway: ramp(g, T8s(40.0), T8s(42.4)),
+    spcLeave: ramp(g, T8s(42.6), T8s(45.4)),
+    // peptide signal coupé : il reste dans la membrane, grisé et estompé (jamais effacé à l'écran)
+    signalFade: ramp(g, T8s(41.6), T8s(44.0)),
+    free: ramp(g, T8s(44.0), T8s(47.4)),
   };
   // chaîne : longueur (résidus synthétisés), glissement fractionnaire (transfert peptidyle, puis libération)
   st.chainLen = el.chain;
@@ -267,16 +278,16 @@ export function outsideSlots(st, vf, spiralAt) {
   const B = chP(sB[0], sB[1], sB[2], off);
   // boucle de la partie mûre : de B (résidu 25) à A (bas du pore), longueur lam
   const lam = (pE - (SIGNAL.end + 1)) * SPAN - lPore;
-  const loop = st.insert > 0 ? loopShape(B, A, lam, st.free) : null;
+  const loop = st.insert > 0 ? loopShape(B, A, lam, st.free, st.g) : null;
   const at = (p, P) => {
     const o = Math.max(0, pE - p);
-    P.copy(spiralAt(o, _sp)).lerp(heldSlot(o, _h), st.hold);
+    P.copy(spiralAt(o, _sp)).lerp(heldSlot(o, _h, st.engage), st.hold);
     if (st.insert > 0) {
       if (p <= SIGNAL.end) {
         const s = signalSlot(Math.max(1, Math.round(p)));
         chP(s[0], s[1], s[2], off, _s);
         // peptide signal coupé : il quitte la porte latérale vers la bicouche (au-delà de la porte, +G)
-        if (st.signalAway > 0) _s.addScaledVector(G, 0.9 * st.signalAway).addScaledVector(WD, -0.2 * st.signalAway);
+        if (st.signalAway > 0) _s.addScaledVector(G, 0.26 * st.signalAway).addScaledVector(N, -0.12 * st.signalAway);
       } else if (o * SPAN <= lPore && st.push < CAP + 1) _s.copy(EXIT).addScaledVector(N, o * SPAN);
       else loop(1 - Math.max(0, o * SPAN - lPore) / Math.max(lam, 1e-6), _s);
       // cible côté lumière hors de l'anneau : passage par le canal (à la hauteur de la cible, rayon ≤ 0,4), puis
@@ -310,23 +321,29 @@ export function outsideSlots(st, vf, spiralAt) {
 }
 const _sp = new THREE.Vector3();
 const _h = new THREE.Vector3(), _s = new THREE.Vector3(), _via = new THREE.Vector3(), _pa = new THREE.Vector3();
-/** Pelote serrée tenue par le domaine M de SRP54 : axe le long de G, juste au-delà de la sortie du tunnel. */
-function heldSlot(o, out) {
+/**
+ * Pelote serrée tenue par le domaine M de SRP54 : axe le long de G, juste au-delà de la sortie du tunnel.
+ * engage (0..1) : SRP54 la cède, elle s'engage dans l'entrée côté cytosol de Sec61 (resserrée, sur l'axe du canal).
+ */
+function heldSlot(o, out, engage = 0) {
   const phi = o * 0.95;
-  return out.copy(EXIT).addScaledVector(N, 0.36 - 0.24 * Math.cos(phi)).addScaledVector(WD, 0.24 * Math.sin(phi)).addScaledVector(G, -0.28 + 0.56 * Math.min(1, o / 23));
+  const w = engage * sm(Math.min(1, o / 5)), k = 1 - 0.4 * w;
+  return out.copy(EXIT).addScaledVector(N, 0.36 - 0.24 * Math.cos(phi) + 0.4 * w).addScaledVector(WD, k * 0.24 * Math.sin(phi)).addScaledVector(G, k * (-0.28 + 0.56 * Math.min(1, o / 23)));
 }
 /**
  * Boucle de la partie mûre dans la lumière, de B (t = 0) à A (t = 1), de longueur lam : épingle qui descend dans la
  * lumière (le long de N), s'élargit à mesure qu'elle s'allonge (échelle κ réglée par dichotomie sur la longueur).
+ * Ovale plus haut que large (il tient aussi sur un écran étroit), tracé irrégulier, légère agitation (fonction de g).
  */
-function loopShape(B, A, lam, free) {
+function loopShape(B, A, lam, free, g = 0) {
   const chord = B.distanceTo(A);
   const pt = (t, k, out) => {
     const th = 2 * Math.PI * t;
+    const env = Math.sin(th / 2), a = 0.07 * Math.min(1, k * 2);
     out.copy(B).lerp(A, t)
-      .addScaledVector(N, 2.8 * k * (1 - Math.cos(th)) / 2)
-      .addScaledVector(G, -2.8 * k * Math.sin(th))
-      .addScaledVector(WD, 1.6 * k * Math.sin(1.5 * th) * Math.sin(th / 2));
+      .addScaledVector(N, 4.0 * k * (1 - Math.cos(th)) / 2 + 0.25 * k * Math.sin(3 * th) * env + a * Math.sin(4 * th + 0.9 * g) * env)
+      .addScaledVector(G, -2.0 * k * Math.sin(th) + 0.3 * k * Math.sin(2 * th) * (1 - Math.cos(th)) / 2 + a * Math.sin(3 * th + 0.7 * g + 1) * env)
+      .addScaledVector(WD, 1.6 * k * Math.sin(1.5 * th) * env + 0.2 * k * Math.sin(2.5 * th) + a * Math.sin(5 * th + 1.1 * g + 2) * env);
     // proinsuline libre : elle s'écarte de la membrane, en se resserrant
     if (free > 0) out.addScaledVector(N, 0.45 * free * Math.sin(Math.PI * Math.min(1, t * 1.1)) + 0.15 * free);
     return out;
@@ -441,14 +458,33 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
     sc.er.group.quaternion.copy(QM);
     sc.er.group.position.copy(CENTER).sub(v3(0, sc.er.surfaceY(0), 0).applyQuaternion(QM));
     env.add(sc.er.group);
-    sc.sec61 = createFactor(style, 'sec61', { seed: 1921 });
+    // Sec61 : coque translucide dessinée AVANT la chaîne (les résidus dans le canal gardent leur teinte), sa
+    // profondeur écrite après ; les deux hélices de la porte latérale à part (elles s'écartent)
+    sc.sec61 = createFactor(style, 'sec61Core', { seed: 1921, seeThrough: true });
     sc.sec61.group.quaternion.copy(Q61);
     sc.sec61.group.position.copy(CENTER);
+    sc.gateRods = SEC61_GATE_RODS.map((k) => {
+      const h = sec61Rod(k), a = v3(...h.a), b = v3(...h.b);
+      const m = style.mesh(new THREE.CapsuleGeometry(h.radius, a.distanceTo(b), 4, 10), 'sec61', { seeThrough: true });
+      m.name = `sec61:gate${k}`;
+      m.quaternion.setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize());
+      const ang = (k / 10) * Math.PI * 2 + 0.3, side = k < 5 ? 1 : -1;
+      // ouverture : vers l'extérieur de l'anneau et en s'écartant de la porte
+      m.userData.rest = a.clone().add(b).multiplyScalar(0.5);
+      m.userData.open = v3(Math.cos(ang), 0, Math.sin(ang)).multiplyScalar(0.12).add(v3(-Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(0.11 * side));
+      sc.sec61.mesh.parent.add(m);
+      return m;
+    });
+    for (const m of [sc.sec61.mesh, ...sc.gateRods]) {
+      m.renderOrder = -0.5;
+      for (const c of m.children) if (c.userData.depthProxy) c.renderOrder = 1.2;
+    }
     env.add(sc.sec61.group);
-    // bouchon : petite hélice qui ferme le canal côté lumière ; déplacé par le peptide signal
-    sc.plug = style.mesh(new THREE.IcosahedronGeometry(1, 2), 'sec61');
+    // bouchon : courte hélice (opaque, plus sombre que la coque) qui ferme le canal côté lumière ; le peptide signal
+    // l'écarte, hors de l'anneau, côté lumière
+    sc.plug = style.mesh(new THREE.CapsuleGeometry(0.1, 0.24, 4, 10), 'sec61', { dense: true });
     sc.plug.name = 'sec61:plug';
-    sc.plug.scale.set(0.17, 0.13, 0.17);
+    sc.plug.quaternion.setFromUnitVectors(v3(0, 1, 0), G);
     env.add(sc.plug);
     sc.sr = createFactor(style, 'srpReceptor', { seed: 1931 });
     sc.sr.group.quaternion.copy(QSR);
@@ -475,9 +511,10 @@ const AT_FRONT = v3(0.12, 0, 0.35);
 const EEF2_AWAY = v3(1.6, 0.9, 2.4);
 const ERF3_AWAY = v3(1.8, 1.2, 2.2);
 const RIB_AWAY = N.clone().negate().multiplyScalar(5).addScaledVector(MEMBRANE_VIEW, -1.5);
-/** Déplacement du ribosome qui quitte la membrane (recyclage), à l'instant g. */
+/** Déplacement de la 40S (avec l'ARNm et l'ARNt) qui quitte la membrane (recyclage), à l'instant g ; la 60S reste. */
 export const ribAway = (g, out = new THREE.Vector3()) => out.copy(RIB_AWAY).multiplyScalar(sm(erState(g).gone));
 const X = v3(1, 0, 0), DOWN = v3(0, -1, 0);
+const _away = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 
 function cyclePose(el) {
@@ -497,13 +534,22 @@ export function poseEr(sc, st, ctx) {
   const time = CLOCK0 + st.g;
   const el = st.el;
   const out = { st };
-  // ribosome : arrimé, puis ses sous-unités se séparent et quittent la membrane (recyclage)
+  // ribosome : arrimé, puis ses sous-unités se séparent (recyclage) : la 40S quitte la membrane avec l'ARNm et
+  // l'ARNt ; la 60S reste liée au translocon (Seiser et Nicchitta 2000), puis s'estompe (§7.1 n° 37)
   const away = sm(st.gone);
-  sc.rib.group.position.copy(RIB).addScaledVector(RIB_AWAY, away);
+  sc.rib.group.position.copy(RIB);
   sc.rib.update({ time, motion, assembly: 1 - 0.75 * st.split });
+  sc.rib.large.position.set(0, 0, 0);
+  sc.rib.large.quaternion.identity();
+  sc.rib.small.position.addScaledVector(RIB_AWAY, away);
+  _away.copy(RIB_AWAY).multiplyScalar(away);
   const riboGone = st.gone >= 1;
-  const kRib = 1 - sm((st.gone - 0.75) / 0.25);
-  for (const o of [sc.rib.group, sc.rna.group]) ctx.style.setPresence(o, kRib);
+  // (effacée avant le plan de la lumière : elle ne finit pas sous la barre de lecture)
+  const kRib = 1 - sm((st.gone - 0.45) / 0.3);
+  out.kSmall = kRib;
+  out.kLarge = 1 - sm((st.gone - 0.55) / 0.45);
+  for (const o of [sc.rib.small, sc.rna.group]) ctx.style.setPresence(o, kRib);
+  ctx.style.setPresence(sc.rib.large, out.kLarge);
   sc.rib.group.visible = !riboGone;
   // ARNm
   const pc = AUG_CENTER + el.shift;
@@ -514,7 +560,7 @@ export function poseEr(sc, st, ctx) {
     path: rnaPath(st.mrnaBend), highlight: { start: pCenter(Math.min(STOP_N, el.k + 1 + (el.translocate >= 3 ? 1 : 0))) - 1, length: 3, amount: 1 },
   };
   sc.rna.update(ms);
-  sc.rna.group.position.copy(sc.rib.group.position).sub(RIB);
+  sc.rna.group.position.copy(_away);
   sc.rna.group.visible = !riboGone;
   out.ms = ms;
 
@@ -533,10 +579,10 @@ export function poseEr(sc, st, ctx) {
   }
   // l'ARNt du site P à la terminaison reste en place (désacylé après l'hydrolyse)
   if (incoming && el.arrive > 0.001) {
-    incoming.group.position.copy(W(o.aAc));
+    incoming.group.position.copy(W(o.aAc)).add(_away);
     incoming.group.quaternion.copy(trnaPose(o.aAc, o.aCca, o.d.elbowHint, _q));
     const peptidyl = el.transferred && st.release < 0.5 ? 1 : 0;
-    incoming.update({ time, motion, charged: el.transferred ? (st.release >= 0.5 ? 0 : 1) : 1, peptidyl, eef1a: el.eef1a, visible: sm(el.arrive / 0.15), anticodonAxis: X, anticodonDown: DOWN });
+    incoming.update({ time, motion, charged: el.transferred ? (st.release >= 0.5 ? 0 : 1) : 1, peptidyl, eef1a: el.eef1a, visible: sm(el.arrive / 0.15) * kRib, anticodonAxis: X, anticodonDown: DOWN });
     incoming.group.visible = !riboGone;
   }
   for (const [n, h] of sc.shade) {
@@ -558,10 +604,10 @@ export function poseEr(sc, st, ctx) {
     if (on) {
       const d = aSiteDelivery({ arrive: e.arrive, accommodate: e.accommodate }, L);
       const ac = d.anticodon.clone(), top = d.cca.clone().addScaledVector(AT_FRONT, sm(e.arrive) * (1 - sm(e.accommodate)));
-      sc.erf1.group.position.copy(W(ac)).add(sc.rib.group.position).sub(RIB);
+      sc.erf1.group.position.copy(W(ac)).add(_away);
       sc.erf1.group.quaternion.copy(trnaPose(ac, top, d.elbowHint, _q));
       sc.erf1.update({ time, motion, visible: sm(e.arrive / 0.2) });
-      ctx.style.setPresence(sc.erf1.group, 1 - sm(e.leave));
+      ctx.style.setPresence(sc.erf1.group, (1 - sm(e.leave)) * kRib);
       sc.erf1.group.updateMatrixWorld(true);
       const site = sc.erf1.group.localToWorld(sc.erf1.anchor('erf3Site', undefined, _b));
       sc.erf3.group.position.copy(site).sub(_c.copy(FACTOR_INFO.erf3.anchors.erf1Site).applyQuaternion(sc.erf1.group.quaternion)).addScaledVector(ERF3_AWAY, sm(e.off3));
@@ -587,7 +633,7 @@ export function poseEr(sc, st, ctx) {
       sc.srp.group.quaternion.copy(tilt).multiply(qFrom);
       sc.srp.group.position.copy(SRP_M).addScaledVector(SRP_FROM, 1 - sm(s.arrive)).addScaledVector(SRP_AWAY, sm(s.leave));
       sc.srp.update({ time, motion, visible: 1 });
-      ctx.style.setPresence(sc.srp.group, Math.min(sm(s.arrive / 0.4), 1 - sm((s.leave - 0.6) / 0.4)));
+      ctx.style.setPresence(sc.srp.group, Math.min(sm(s.arrive / 0.4), 1 - sm((s.leave - 0.8) / 0.2)));
     }
   }
 
@@ -597,7 +643,8 @@ export function poseEr(sc, st, ctx) {
     sc.er.update({ time, motion });
     sc.sec61.update({ time, motion: motion * 0.5 });
     // bouchon : au centre du canal, poussé côté lumière et de côté quand le peptide signal s'insère
-    chP(0, 0, 0, 0, sc.plug.position).addScaledVector(N, 0.62 * st.plug).addScaledVector(WD, -0.32 * st.plug).addScaledVector(G, -0.15 * st.plug);
+    chP(0, 0, 0.12, 0, sc.plug.position).addScaledVector(N, 0.62 * st.plug).addScaledVector(WD, 0.42 * st.plug).addScaledVector(G, -0.35 * st.plug);
+    for (const m of sc.gateRods) m.position.copy(m.userData.rest).addScaledVector(m.userData.open, sm(st.gate));
     // récepteur : apparié à SRP54 (domaines NG), puis, le GTP hydrolysé, il s'écarte dans la membrane
     sc.sr.group.position.copy(SR_BASE).addScaledVector(SR_OUT, 2.6 * sm(st.sr.away));
     sc.sr.update({ time, motion: motion * 0.6 });
@@ -628,7 +675,10 @@ export function poseEr(sc, st, ctx) {
   const cs = {
     time, motion, anchor: 'cTerminus', visible, shift: shift + pushed, path,
     tunnel: { length: tunnelLen, capacity: CAP, head: 2, headSpacing: AA_SPACING * 1.5 }, wiggle: 0.01, colorBy: 'region',
-    cut: st.cut ? [SIGNAL.end] : [], hide: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: signalFade }] : [],
+    cut: st.cut ? [SIGNAL.end] : [],
+    // (peptide signal coupé : grisé, perles un peu réduites ; il reste à l'écran, dans la membrane)
+    hide: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.3 * signalFade }] : [],
+    dim: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.75 * signalFade }] : [],
   };
   sc.chain.update(cs);
   sc.chain.group.visible = visible > 0;

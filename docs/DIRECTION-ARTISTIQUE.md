@@ -186,7 +186,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | eEF1A (`eef1a`) | `#CCB987` | imposée | |
 | eEF2 (`eef2`) | `#9179BB` | choisie | Lilas grisé, entre 40S et ARNt |
 | eRF1 (`erf1`) | `#9E6D57` | imposée | |
-| eRF3 (`erf3`) | `#D1D486` | choisie | Paille claire ; toujours collé à eRF1 |
+| eRF3 (`erf3`) | `#C9AE86` | choisie | Chamois ; toujours collé à eRF1. C5 reprise 1 : remplace `#D1D486` (paille claire), confondue avec la chaîne A en deutéranopie (ΔE 0,027 → 0,101) ; proche d'eEF1A (même famille de GTPases), jamais à l'écran en même temps |
 | Récepteur du SRP (`srpReceptor`) | `#80AAD7` | choisie | Bleu doux, dans la membrane du RE à côté du translocon |
 | Aminoacyl-ARNt synthétase (`aars`) | `#ADC1A9` | imposée | |
 | PDI (`pdi`) | `#8A6E97` | imposée | |

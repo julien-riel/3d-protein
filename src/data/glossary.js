@@ -8,7 +8,7 @@ const IDS = [
   'branchPoint', 'spliceosome', 'cap5', 'polyATail', 'polyASignal', 'utr', 'nuclearPoreComplex', 'mrnp', 'cleavageSite',
   'codon', 'anticodon', 'inosine', 'readingFrame', 'trna', 'aminoacylTrnaSynthetase', 'ribosome', 'apeSites',
   'startCodon', 'stopCodon', 'elongationFactor', 'releaseFactor', 'peptidylTransferase', 'ribozyme',
-  'translation', 'polysome', 'signalPeptide', 'srp', 'sec61Translocon', 'roughEr', 'signalPeptidase',
+  'translation', 'polysome', 'signalPeptide', 'srp', 'sec61Translocon', 'roughEr', 'signalPeptidase', 'cytosol',
   'cotranslationalTranslocation', 'preproinsulin', 'proinsulin', 'cPeptide', 'abChains',
   'disulfideBond', 'pdi', 'molecularChaperone', 'golgi', 'tgn', 'secretoryGranule',
   'prohormoneConvertase', 'carboxypeptidaseE', 'immatureMatureGranule', 'des3132Proinsulin',

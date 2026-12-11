@@ -770,6 +770,8 @@ export function installDebug(a) {
    * l'interface au plus `tol`, et il occupe au moins `minSpan` de la hauteur
    * libre (subjectSpan). Voile de raccord exclu. Renvoie une ligne par étape : [début, chapitre, étape, pire
    * instant, n, hors cadre, sous UI (près du point net), hauteur, ok, défaut].
+   * Le PREMIER rôle de beats[k].subject est le rôle principal : au moins un de ses points nets doit être dans
+   * l'image, hors interface (défaut « <rôle> absent ») ; les chapitres le placent en tête (revue C5).
    */
   H.stepStartCheck = (t0 = 0, t1 = a.timeline.duration, { step = 0.2, tol = 0.15, minSpan = 0.3, minN = 3 } = {}) => {
     const tl = a.timeline, rows = [];

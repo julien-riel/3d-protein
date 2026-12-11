@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
-import { flatten, mergeDictionaries, moduleDict, detectLang, interpolate, createI18n } from '../src/i18n/core.js';
+import { flatten, mergeDictionaries, moduleDict, detectLang, interpolate, createI18n, formatParams } from '../src/i18n/core.js';
 import { CHAPTER_MANIFEST } from '../src/chapters/manifest.js';
 
 const root = new URL('../src/i18n/', import.meta.url);
@@ -90,4 +90,17 @@ test('t() : interpolation, repli et changement de langue', () => {
   assert.equal(i18n.t('ui.chapter.position', { n: 2, total: 11 }), 'Chapter 2 of 11');
   assert.equal(i18n.t('clé.absente'), 'clé.absente');
   assert.equal(interpolate('{a}-{b}', { a: 1 }), '1-{b}');
+});
+
+test('simplifications assumées : aucun « NaN », « undefined » ni paramètre non remplacé, FR et EN', async () => {
+  const { SCALE_CHEATS } = await import('../src/molecules/scale.js');
+  for (const [lang, d] of [['fr', fr], ['en', await load('en')]]) {
+    const map = mergeDictionaries(d.sources).map;
+    const fmt = (n) => new Intl.NumberFormat(lang).format(n);
+    for (const c of SCALE_CHEATS) {
+      const text = interpolate(map.get(c.key), formatParams(c.params, fmt));
+      assert.equal(typeof text, 'string', `${lang} ${c.key} absent`);
+      assert.ok(!/NaN|undefined|\{\w+\}/.test(text), `${lang} ${c.key} : ${text}`);
+    }
+  }
 });

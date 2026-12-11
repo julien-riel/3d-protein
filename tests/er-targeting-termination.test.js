@@ -112,6 +112,11 @@ test('ordre des événements', () => {
     hold: first((s) => s.hold > 0.5),
     dock: first((s) => s.srp.dock > 0.5),
     srBound: first((s) => s.sr.bound > 0.5),
+    // transfert (Connolly et al. 1991) : le ribosome se pose sur Sec61, le peptide signal s'engage dans le canal,
+    // PUIS les GTP sont hydrolysés (SRP et récepteur se séparent) et la SRP repart
+    onSec61: first((s) => s.hover <= ER.HOVER_TRANSFER + 1e-6),
+    engage: first((s) => s.engage > 0.5),
+    srSplit: first((s) => s.sr.away > 0.05),
     srpLeave: first((s) => s.srp.leave > 0.5),
     // l'élongation reprend et pousse le peptide signal dans le canal
     resume: first((s) => s.el.k > SIGNAL_OUT_CODON - 1),
@@ -133,6 +138,11 @@ test('ordre des événements', () => {
   for (const g of times()) if (g < CYCLES[0].from) assert.equal(erState(g).el.k, SIGNAL_OUT_CODON - 1);
   // la SRP est partie avant la reprise de l'élongation
   assert.ok(ev.srpLeave < ev.resume);
+  // le peptide signal n'est jamais sans prise : SRP54 le tient jusqu'à ce qu'il soit engagé dans le canal
+  for (const g of times(4000)) {
+    const s = erState(g);
+    if (s.srp.leave > 0 || s.sr.away > 0) assert.ok(s.engage >= 1, `g = ${g.toFixed(2)} : SRP qui part avant l'engagement du peptide signal`);
+  }
 });
 
 test('déterminisme : même état, quel que soit l’ordre des appels', () => {

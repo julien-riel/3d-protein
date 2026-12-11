@@ -176,6 +176,9 @@ const ROLE_PARAMS = Object.freeze({
   // pore nucléaire : ses anneaux, grands et clairs, passent souvent flous au premier plan (cytoplasme) : assombris
   // hors foyer (×0,55 à plein flou), pas d'aplat blanc devant la mRNP (revue C2 passe 5)
   nuclearPore: { oofDim: 0.55 },
+  // récepteur de la SRP : face éclairée tournée vers la caméra pendant l'amarrage, sa pipette sortait trop claire
+  // (ΔE 0,05–0,06, clarté +0,05 ; revue C5) : couleur du corps baissée
+  srpReceptor: { lit: 0.85 },
 });
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {

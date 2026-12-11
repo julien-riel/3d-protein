@@ -103,6 +103,8 @@ function start() {
   // gros plan (rôles closeFade) : au-delà de ~45 % de la hauteur de l'image, micro-relief, reflet et bords fondus
   // (sinon la matière se lit comme un film plastique froissé). Fonction pure de la pose courante.
   function closeState(list) {
+    // hors liste (fondu sous 0,5, caché) : remis à 0, sinon la valeur dépendrait des images précédentes
+    engine.root.traverse((o) => { const u = o.material?.uniforms?.uClose; if (u) u.value = 0; });
     for (const s of list) {
       const u = s.object.material.uniforms?.uClose;
       if (!u || !s.object.material.userData.closeFade) continue;
