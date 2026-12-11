@@ -2,7 +2,7 @@
  * Facteurs et enzymes : formes simples, distinguables par la SILHOUETTE (pas seulement la couleur).
  *
  * ─── API ──────────────────────────────────────────────────────────────────────────────────────
- *   createFactor(style, kind, { seed, emphasis }) → {
+ *   createFactor(style, kind, { seed, emphasis, dense }) → {   // dense : corps opaque (lu au travers d'une coque, ex. la 60S)
  *     group, mesh, kind, update(state), anchors (repère local : { nom: Vector3 }), anchor(nom, state?, out),
  *     pickKey, pickables, dispose()
  *   }
@@ -338,14 +338,14 @@ export function prepareFactorGeometry(kind, budgetMs = 3) {
   return prepareSharedGeometry(`factor:${kind}:v3`, () => meshSdfSteps(s.sdf(), { bounds: s.bounds, res: 72, bumps: PROTEIN_BUMPS, seed: kind.length * 7 + 3 }), budgetMs);
 }
 
-export function createFactor(style, kind, { seed = 41, emphasis = 'actor' } = {}) {
+export function createFactor(style, kind, { seed = 41, emphasis = 'actor', dense = false } = {}) {
   const s = SHAPES[kind];
   if (!s) throw new Error(`createFactor : type inconnu « ${kind} »`);
   const group = new THREE.Group();
   group.name = `factor:${kind}`;
   const body = new THREE.Group();
   group.add(body);
-  const mesh = roleMesh(style, factorGeometry(kind), s.role, { emphasis });
+  const mesh = roleMesh(style, factorGeometry(kind), s.role, { emphasis, ...(dense && { dense: true }) });
   mesh.name = kind;
   body.add(mesh);
   const extra = (s.parts ?? []).map((pt) => {

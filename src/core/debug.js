@@ -669,11 +669,13 @@ export function installDebug(a) {
    * coupe) et à la fin (avant l'arrêt), le sujet net doit être entier dans l'image et hors interface (frameCheck) ;
    * le sujet : les rôles que nomme l'étape (beats[k].subject), sinon tout acteur net près du point focal.
    * Une étape coupée en plans fixes successifs (chapter.reducedCuts) : chaque plan vérifié (« début* », « fin* »).
+   * Taille : hauteur occupée par le sujet nommé (subjectSpan) au moins `minSpan` de la zone libre (0 : non
+   * contrôlée ; le sujet du chapitre 6 est contrôlé à 0,35).
    * À lancer avec prefers-reduced-motion actif. Renvoie { reduced, rows: [[t, chapitre, étape, 'début'|'fin',
-   * points nets du sujet, pire rôle (ou foyer hors cadre / sous l'interface), part hors cadre, part sous
-   * l'interface, ok]], fails }.
+   * points nets du sujet, pire rôle (ou foyer hors cadre / sous l'interface, ou « petit »), part hors cadre, part
+   * sous l'interface, ok, hauteur]], fails }.
    */
-  H.reducedCheck = (t0 = 0, t1 = a.timeline.duration, { tol = 0.02, px = 1.6, radius = 5 } = {}) => {
+  H.reducedCheck = (t0 = 0, t1 = a.timeline.duration, { tol = 0.02, px = 1.6, radius = 5, minSpan = 0 } = {}) => {
     const tl = a.timeline, rows = [];
     const reduced = a.rig.reducedMotion;
     tl.chapters.forEach((c, i) => {
@@ -690,9 +692,12 @@ export function installDebug(a) {
           for (const [when, t] of [[e ? 'début*' : 'début', edges[e] + 0.15], [e + 2 < edges.length ? 'fin*' : 'fin', edges[e + 1] - 0.12]]) {
             if (t < t0 || t > t1) continue;
             a.seek(t);
-            const r = H.frameCheck({ px, radius, roles: c.beats?.[k]?.subject ?? null });
-            const ok = r.n > 0 && !r.focus.out && !r.focus.ui && r.out <= tol && r.ui <= tol;
-            rows.push([+t.toFixed(2), c.id, c.beats?.[k]?.id ?? '', when, r.n, r.focus.out ? 'foyer hors cadre' : r.focus.ui ? 'foyer sous UI' : r.worst, r.out, r.ui, ok]);
+            const roles = c.beats?.[k]?.subject ?? null;
+            const r = H.frameCheck({ px, radius, roles });
+            const span = H.subjectSpan(roles, { px }).span;
+            const small = minSpan > 0 && span < minSpan;
+            const ok = r.n > 0 && !r.focus.out && !r.focus.ui && r.out <= tol && r.ui <= tol && !small;
+            rows.push([+t.toFixed(2), c.id, c.beats?.[k]?.id ?? '', when, r.n, r.focus.out ? 'foyer hors cadre' : r.focus.ui ? 'foyer sous UI' : small ? 'petit' : r.worst, r.out, r.ui, ok, span]);
           }
         }
       });

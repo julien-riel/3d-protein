@@ -168,6 +168,8 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .seq[hidden] { display: none; }
 .seq-label { grid-column: 1; font: 400 13px/1.1 var(--sans); color: var(--text-2); padding: 0 8px 0 6px; border-left: 3px solid; white-space: nowrap; }
 .seq-end { grid-column: 2; font: 600 13px/1 var(--mono); color: var(--text-2); text-align: center; }
+/* défilement : les extrémités 5′ / 3′ masquent la lettre qui glisse sous elles (fond du bandeau, au-dessus) */
+.seq-end { position: relative; z-index: 1; background: inherit; align-self: stretch; display: grid; place-items: center; }
 .seq-base { text-align: center; }
 .seq-base-large { font-weight: 700; font-size: 19px; }
 .seq-mark { grid-row: 1; font: 13px/1 var(--mono); color: var(--text-2); text-align: left; white-space: nowrap; }
@@ -370,10 +372,13 @@ details.cheats li + li { margin-top: 4px; }
 .fallback li p { margin: 10px 0 0; }
 .fallback li .more { color: var(--text-2); }
 
-/* Écrans de bureau peu hauts : avec le bandeau de séquence, le chapitre garde son étape lisible sans être
-   recouvert (l'introduction se replie à partir de la 2ᵉ étape, comme sur écran étroit ; bandeau resserré) */
-@media (min-width: 761px) and (max-height: 860px) {
+/* Écrans de bureau peu hauts (jusqu'à 940 px : 1440 × 900 compris) : avec le bandeau de séquence, le chapitre
+   garde son étape et sa liste « Dans la scène » lisibles, sans passer sous le bandeau (l'introduction se replie à
+   partir de la 2ᵉ étape, comme sur écran étroit) ; bandeau resserré sous 860 px */
+@media (min-width: 761px) and (max-height: 940px) {
   .column:has(.seq:not([hidden])) .chapter.beyond-intro .essential { display: none; }
+}
+@media (min-width: 761px) and (max-height: 860px) {
   .seq { padding: 5px 10px 7px; grid-template-rows: 1em; }
 }
 

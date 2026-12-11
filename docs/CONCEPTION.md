@@ -22,7 +22,7 @@ L'insuline est une protéine sécrétée. Son parcours dépasse donc le schéma 
 | 3 | Export | Pore nucléaire | L'ARNm mature traverse le pore vers le cytoplasme |
 | 4 | Charge des ARNt | Cytoplasme | Une aminoacyl-ARNt synthétase accroche le bon acide aminé à son ARNt |
 | 5 | Initiation | Cytoplasme | La petite sous-unité balaie l'ARNm, trouve AUG, la grande sous-unité s'assemble |
-| 6 | Élongation | Cytoplasme | Cycles d'élongation dans le cytosol jusqu'à la sortie du peptide signal (≈ 55–65 codons, valeur déduite, `SCIENCE.md` §3 étape 6) ; sites A, P, E ; les ARNt entrent, la liaison peptidique se forme, le ribosome avance |
+| 6 | Élongation | Cytoplasme | Cycles d'élongation dans le cytosol jusqu'à la sortie du peptide signal (≈ 54–64 codons, valeur déduite, `SCIENCE.md` §3 étape 6) ; sites A, P, E ; les ARNt entrent, la liaison peptidique se forme, le ribosome avance |
 | 7 | Adressage au RE | Membrane du RE | Le peptide signal (24 acides aminés) sort, la SRP le reconnaît, le ribosome s'arrime au translocon Sec61 ; l'élongation se poursuit sur le RE jusqu'au codon 110 (109 cycles au total depuis le chapitre 6) ; la chaîne entre dans le RE à mesure qu'elle s'allonge |
 | 8 | Terminaison | Face cytosolique du RE, puis lumière du RE | Codon stop UAG, facteur de terminaison eRF1 (une protéine, pas un ARNt), fin de la synthèse ; une fois la chaîne passée côté lumière, la signal peptidase coupe le peptide signal : il reste la proinsuline (86 acides aminés) |
 | 9 | Repliement | Lumière du RE | La proinsuline se replie ; trois ponts disulfure se forment (B7–A7, B19–A20, A6–A11) avec l'aide de la PDI. Repliement stylisé : aucune structure expérimentale de la proinsuline native n'a été déterminée (2KQP est un analogue) |
