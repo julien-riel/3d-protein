@@ -152,10 +152,17 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .beat-text { margin: 6px 0 0; font-size: 16px; line-height: 1.5; max-width: 62ch; }
 /* Bandeau de séquence compact (§7.4) : brins alignés colonne à colonne, cadre sur la position en cours */
 .seq {
-  --cols: 15; position: relative; margin: 0; padding: 8px 10px; background: #07141c; border: 1px solid var(--border); border-radius: 4px;
-  display: grid; grid-template-columns: max-content 1.4em repeat(var(--cols), 1.1em) 1.6em; grid-auto-rows: 1.3em;
+  --cols: 15; --colw: 17.6px; position: relative; /* colonne en px (1,1 em à 16 px) : même pas pour toutes les tailles de texte */ margin: 0; padding: 8px 10px; background: #07141c; border: 1px solid var(--border); border-radius: 4px;
+  display: grid; grid-template-columns: max-content 1.4em repeat(var(--cols), var(--colw)) 1.6em; grid-auto-rows: 1.3em;
   align-items: center; column-gap: 1px; font: 600 16px/1 var(--mono); overflow-x: auto; flex: 0 0 auto;
   justify-content: start;
+}
+/* Bureau : bandeau posé en bas de la colonne (hauteur maximale de la colonne) ; sa place ne dépend pas de la
+   longueur du texte ni de la liste « Dans la scène », qui change au fil de l'étape (revue C4 : E-18) */
+@media (min-width: 761px) {
+  .column:has(.seq:not([hidden])) { height: calc(100% - var(--top) - var(--transport-h) - var(--band-h) - 2 * var(--gap)); pointer-events: none; }
+  .column:has(.seq:not([hidden])) > * { pointer-events: auto; } /* l'espace entre panneau et bandeau laisse passer le pointeur */
+  .column .seq { margin-top: auto; }
 }
 /* hors du panneau qui défile : toujours visible, même sur mobile */
 .seq[hidden] { display: none; }
@@ -169,6 +176,11 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .seq-split-label { grid-row: 1; font: 12px/1 var(--sans); color: var(--text-2); white-space: nowrap; overflow: hidden; }
 .seq-split-label.left { text-align: right; padding-right: 4px; }
 .seq-split-label.right { text-align: left; padding-left: 4px; }
+/* défilement fractionnaire (lettres, +1) sous le cadre et les repères fixes ; colonnes d'entrée et de sortie en fondu */
+.seq-scroll { transform: translateX(calc(var(--off, 0) * -1 * (var(--colw) + 1px))); }
+.seq-first { opacity: calc(1 - var(--off, 0)); }
+.seq-last { opacity: var(--off, 0); }
+.seq-site { grid-row: 1; font: 12px/1 var(--sans); color: var(--text-2); text-align: center; white-space: nowrap; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
 .seq-cursor { border: 1.5px solid var(--text); border-radius: 3px; align-self: stretch; margin: -1px -1px; pointer-events: none; }
 details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; max-width: 62ch; }
 details.cheats li + li { margin-top: 4px; }
@@ -408,7 +420,7 @@ details.cheats li + li { margin-top: 4px; }
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
   }
-  .seq { font-size: 16px; grid-template-columns: max-content 1.2em repeat(var(--cols), 1em) 1.3em; padding: 5px 6px; grid-auto-rows: 1.2em; }
+  .seq { --colw: 16px; font-size: 16px; grid-template-columns: max-content 1.2em repeat(var(--cols), var(--colw)) 1.3em; padding: 5px 6px; grid-auto-rows: 1.2em; }
   .seq-label { padding: 0 6px 0 4px; }
 }
 

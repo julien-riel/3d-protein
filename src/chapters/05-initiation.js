@@ -190,13 +190,15 @@ export function initiationOpeningShot(ctx) {
  * Dernier plan du chapitre (le 80S entier, sites P et A, l'ARNm côté 3′) : le chapitre 6 commence sur ce même plan
  * (raccord sans mouvement de caméra). Fonction pure de l'image (format).
  */
-export function initiationClosingShot(ctx) {
+export function initiationClosingShot(ctx, { world = false } = {}) {
   const st = initiationState(DURATION);
   const p = ribosomePosition(st), dx = scanShift(DURATION);
   const pts = [...SMALL_BOX.map((q) => q.clone().add(p)), ...LARGE_BOX.map((q) => q.clone().add(p)),
     ...[AUG_CENTER - 2, AUG_CENTER + 16].map((i) => v3(ntX(i), 0, 0))].map((q) => q.add(v3(-dx, 0, 0)));
   const F = narrowOf(ctx) ? 0.85 : 1;
   const k = ctx.camera.fitShot(pts, v3(...END_VIEW).normalize(), { minDist: fogSafeDist(ctx, 'cytoplasm', 7 * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin: 0.06 });
+  // world : dans le repère de la scène (décalage du balayage rajouté, comme dans update) — plan du chapitre 6
+  if (world) k.target[0] += dx;
   return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
 }
 

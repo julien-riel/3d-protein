@@ -423,9 +423,9 @@ test('textes français : apostrophe typographique et prime (5′, 3′), jamais 
 test("chronologie : l'élongation se poursuit sur le RE ; la terminaison commence côté cytosol", async () => {
   const { manifestEntry } = await import('../src/chapters/manifest.js');
   assert.deepEqual(manifestEntry('termination').place, [[0, 'cytoplasm'], [0.6, 'erLumen']]);
-  assert.match(frChapters.chapters.elongation.more, /55e–65e codon/);
+  assert.match(frChapters.chapters.elongation.more, /54e–64e codon/);
   assert.match(frChapters.chapters.erTargeting.more, /codon 110/);
-  assert.match(SCIENCE, /55–65 codons \(\*\*déduction\*\*/);
+  assert.match(SCIENCE, /54–64 codons \(\*\*déduction\*\*/);
 });
 
 // ---------------------------------------------------------------- i18n

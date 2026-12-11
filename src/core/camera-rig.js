@@ -3,7 +3,8 @@
 //
 // API côté chapitre (ctx.camera) :
 //   setShot(position, target, fov?)   pose guidée de l'image courante (Vector3 ou [x, y, z])
-//   setFocus(point)                   point net (Vector3 ou [x, y, z]) : la mise au point suit sa profondeur
+//   setFocus(point, { range })        point net (Vector3 ou [x, y, z]) : la mise au point suit sa profondeur ;
+//                                     range : demi-profondeur de la zone nette (défaut : post.js dof.range)
 //   scoreShot(shot, subjects)         note d'un plan candidat (0 = parfait), à minimiser au choix des plans :
 //       shot = { position, target, fov? } ; subjects = [{ position, radius, role }] avec role
 //       'target' (acteur net du plan), 'next' (cible du plan suivant : doit déjà être dans la zone sûre
@@ -53,6 +54,7 @@ export class CameraRig {
     this.shotTarget = new THREE.Vector3();
     this.shotFov = 34;
     this.focus = new THREE.Vector3();
+    this.focusRange = null; // demi-profondeur de la zone nette (unités) ; null : réglage par défaut (post.js)
     this.focusPoint = new THREE.Vector3(); // point focal effectif (après garde-fou), lu par le moteur
     this.uiZones = []; // rectangles NDC [x0, y0, x1, y1] occupés par l'interface
     this._focusObj = null;
@@ -383,7 +385,8 @@ export class CameraRig {
     this.shotFov = fov;
   }
 
-  setFocus(point) { toVec(point, this.focus); }
+  /** Point net ; range : demi-profondeur de la zone nette (unités), à redonner à chaque image (défaut sinon). */
+  setFocus(point, { range = null } = {}) { toVec(point, this.focus); this.focusRange = range; }
 
   /** Revient à la trajectoire guidée (fondu de 1,2 s ; instantané en mouvement réduit). */
   resume() {

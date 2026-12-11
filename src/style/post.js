@@ -338,13 +338,14 @@ export class PostPipeline {
    * Rend une image.
    * @param {THREE.Scene} scene
    * @param {THREE.Camera} camera
-   * @param {object} o  focus (distance en espace vue), time (s, pour le grain), veil (0..1), veilColor (THREE.Color)
+   * @param {object} o  focus (distance en espace vue), range (demi-profondeur nette ; défaut dof.range), time (s, pour le grain), veil (0..1), veilColor (THREE.Color)
    */
-  render(scene, camera, { focus, time, veil = 0, veilColor = null }) {
+  render(scene, camera, { focus, range = null, time, veil = 0, veilColor = null }) {
     const r = this.renderer, q = this.quad, s = this.shared;
     s.uNear.value = camera.near;
     s.uFar.value = camera.far;
     s.uFocus.value = focus;
+    s.uRange.value = range ?? this.settings.dof.range;
     const maxR = (hh, k) => Math.min(18 / k, Math.max(2, this.settings.dof.maxBlur * hh));
     s.uMaxR.value = maxR(s.uHalfH.value, 1);
     this.low.uMaxR.value = maxR(this.low.uHalfH.value, this.lowScale);

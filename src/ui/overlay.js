@@ -16,11 +16,14 @@
 //   scale(nmPerUnit)   barre d'échelle à la profondeur du point net (nm par unité de scène)
 //   note(text)         mention courte à côté de la barre (facteur de temps, « ralenti ×N »)
 //   sequence({ rows, cursor, mark, split })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
-//       rows = [{ label, five, three, color, letters: ['A', 'T', …], plain }] (lettres alignées colonne à colonne ;
-//       plain : lettres d'acides aminés, sans couleur de base ;
+//       rows = [{ label, five, three, color, letters: ['A', 'T', …], plain, colors }] (lettres alignées colonne à colonne ;
+//       plain : lettres d'acides aminés, sans couleur de base ; colors : teinte hex par lettre (contraste AA gardé) ;
 //       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée (cursorSpan colonnes,
 //       1 par défaut : un codon = 3), mark : colonne du +1,
 //       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
+//       scroll : défilement fractionnaire (0..1 colonne, vers la gauche) des lettres et du +1 ; la première colonne
+//         s'efface et la dernière (colonne de réserve) apparaît à mesure ; cadre et repères `sites` restent fixes
+//       sites : [{ col, span, text }] repères fixes sur la ligne du haut (sites E, P, A du ribosome)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
 // étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes,
 // en fondu (outgoing, setOutgoingFade : 0,4 s), sans bandeau de séquence (il est dans le panneau, déjà celui de
@@ -32,6 +35,12 @@ import { style } from '../style/index.js';
 const BASE_HEX = { A: 'baseA', T: 'baseT', G: 'baseG', C: 'baseC', U: 'baseU', I: 'baseI' };
 
 const SVG = 'http://www.w3.org/2000/svg';
+// rapport de contraste WCAG entre deux couleurs hex
+const relLum = (hex) => {
+  const v = parseInt(hex.slice(1), 16), c = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrastRatio = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const _v = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -108,7 +117,10 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     if (!sequenceEl) return;
     const op = seq && seqAlpha < 1 ? seqAlpha.toFixed(3) : '';
     if (sequenceEl.style.opacity !== op) sequenceEl.style.opacity = op;
-    const key = seq ? JSON.stringify(seq) : '';
+    // défilement fractionnaire : variable CSS seule, sans reconstruire le bandeau
+    const off = seq?.scroll ? String(+seq.scroll.toFixed(3)) : '';
+    if (sequenceEl.style.getPropertyValue('--off') !== off) { if (off) sequenceEl.style.setProperty('--off', off); else sequenceEl.style.removeProperty('--off'); }
+    const key = seq ? JSON.stringify({ ...seq, scroll: seq.scroll != null }) : '';
     if (key === seqKey) return;
     seqKey = key;
     sequenceEl.hidden = !seq;
@@ -117,9 +129,18 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     const n = Math.max(...seq.rows.map((r) => r.letters.length));
     sequenceEl.style.setProperty('--cols', String(n));
     const out = [];
+    const scroll = seq.scroll != null;
+    const edge = (c) => (!scroll ? '' : c === 0 ? ' seq-scroll seq-first' : c === n - 1 ? ' seq-scroll seq-last' : ' seq-scroll');
+    for (const st of seq.sites ?? []) {
+      const e = document.createElement('span');
+      e.className = 'seq-site';
+      e.style.gridColumn = `${st.col + 3} / span ${st.span ?? 1}`;
+      e.textContent = st.text;
+      out.push(e);
+    }
     if (seq.mark >= 0) {
       const m = document.createElement('span');
-      m.className = 'seq-mark';
+      m.className = `seq-mark${edge(seq.mark)}`;
       m.style.gridColumn = String(seq.mark + 3);
       m.textContent = '+1';
       out.push(m);
@@ -157,13 +178,20 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       out.push(lab, five);
       r.letters.forEach((ch, c) => {
         const e = document.createElement('span');
-        e.className = `seq-base${c >= seq.cursor && c < seq.cursor + (seq.cursorSpan ?? 1) ? ' cur' : ''}`;
+        e.className = `seq-base${c >= seq.cursor && c < seq.cursor + (seq.cursorSpan ?? 1) ? ' cur' : ''}${edge(c)}`;
         e.style.gridRow = String(row);
         e.style.gridColumn = String(c + 3);
         // plain : lettres d'acides aminés (code à une lettre), jamais colorées comme des bases (A, C, G, U…)
         const role = r.plain ? null : BASE_HEX[ch];
         e.textContent = ch === 'N' && !r.plain ? '·' : ch;
         if (role) e.style.color = pal[role];
+        // colors : teinte par lettre (lentille des segments) ; sous le contraste AA (4,5:1) sur le fond du bandeau,
+        // lettre en couleur de texte soulignée de la teinte
+        const tint = r.colors?.[c];
+        if (tint && ch !== ' ') {
+          if (contrastRatio(tint, style.ui.sequenceBand) >= 4.5) e.style.color = tint;
+          else e.style.boxShadow = `inset 0 -3px 0 ${tint}`;
+        }
         if (ch === 'I' && !r.plain) e.classList.add('seq-base-large'); // teinte sombre : grand texte gras (contraste AA ≥ 3:1)
         out.push(e);
       });
@@ -204,6 +232,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   }
   const EDGE_PX = 24; // distance minimale (px) d'une ancre au bord de l'image
   const EDGE_FADE = 8; // largeur (px) du fondu, au-delà de EDGE_PX
+  const PILL_GAP = 12; // + 4 px de marge des demi-tailles : pastille à ≥ 16 px des bords de l'image
   const inZones = (x, y, zones) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
   // pastille (centre x, y ; demi-tailles hw, hh, marge de 4 px comprise) à moins de 8 px d'une zone (NDC → px)
   const ZONE_GAP = 4;
@@ -288,7 +317,8 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       // largeur relue seulement quand le texte change : l'étiquette reste entière dans l'image (écran étroit)
       if (el.textContent !== it.text || el._cls !== cls) { el.textContent = it.text; el._cls = cls; el._w = el.offsetWidth; el._h = el.offsetHeight; }
       const hw = el._w / 2 + 4;
-      if (hw * 2 < W) x = Math.min(W - hw, Math.max(hw, x));
+      // pastille entière à ≥ 16 px des bords de l'image (4 px de marge comprise dans hw, hh)
+      if (hw * 2 + 2 * PILL_GAP < W) x = Math.min(W - hw - PILL_GAP, Math.max(hw + PILL_GAP, x));
       // jamais à cheval sur l'interface : poussée hors de la zone, du côté de son ancre
       for (const z of pushZones) {
         const zl = (z[0] + 1) / 2 * W, zr = (z[2] + 1) / 2 * W, zt = (1 - z[3]) / 2 * H, zb = (1 - z[1]) / 2 * H;
@@ -308,14 +338,14 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         }
         if (!moved) break;
       }
-      y = Math.min(H - hh, Math.max(hh, y));
+      y = Math.min(H - hh - PILL_GAP, Math.max(hh + PILL_GAP, y));
       // jamais sous l'interface (en-tête, boutons, panneau, barre de lecture, barre d'échelle) : pastille entière à
       // 8 px au moins de chaque zone mesurée à cette image ; sinon retournée de l'autre côté de son ancre, sinon
       // retirée
       if (hitsZone(x, y, hw, hh, pushZones, W, H) || hitsPlaced(x, y, hw, hh)) {
         let ok = false;
         for (const [fx, fy] of FLIPS) {
-          const nx = Math.min(W - hw, Math.max(hw, ax + (x - ax) * fx)), ny = Math.min(H - hh, Math.max(hh, ay + (y - ay) * fy));
+          const nx = Math.min(W - hw - PILL_GAP, Math.max(hw + PILL_GAP, ax + (x - ax) * fx)), ny = Math.min(H - hh - PILL_GAP, Math.max(hh + PILL_GAP, ay + (y - ay) * fy));
           if (!hitsZone(nx, ny, hw, hh, pushZones, W, H) && !hitsPlaced(nx, ny, hw, hh)) { x = nx; y = ny; ok = true; break; }
         }
         if (!ok) { el.hidden = true; used--; continue; }

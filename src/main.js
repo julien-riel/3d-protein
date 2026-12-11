@@ -116,7 +116,7 @@ function start() {
     cam.updateMatrixWorld(); // pose posée par rig.update à l'instant même
     cam.getWorldDirection(_fwd);
     const fz = _q.copy(rig.focusPoint).sub(cam.position).dot(_fwd);
-    const range = engine.post.settings.dof.range, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
+    const range = rig.focusRange ?? engine.post.settings.dof.range, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
     const cocOf = (p) => {
       const z = Math.max(0.1, _q.copy(p).sub(cam.position).dot(_fwd));
       return cocK * Math.max(0, Math.abs(z - fz) - range) / z;
@@ -518,6 +518,7 @@ function start() {
     engine.scene.updateMatrixWorld(); // sujets à jour avant le cadrage : une seule passe après un saut
     if (rig.update(timeline.time, dt)) engine.invalidate();
     engine.focusPoint.copy(rig.focusPoint);
+    engine.focusRange = rig.focusRange;
     if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
     overlay.api.veil = engine.veil;
     overlay.render(engine.camera, rig.focusPoint, rig.uiZones);

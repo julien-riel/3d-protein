@@ -347,6 +347,37 @@ export function installDebug(a) {
     return { frames: n, max, over: Object.fromEntries(Object.entries(over).map(([k, l]) => [k, runs(l)])) };
   };
   /**
+   * Point net dans l'image, à chaque pas de t0 à t1 (s, temps global ; pas dt) : le point de mise au point du
+   * chapitre (rig.focus, avant le garde-fou) doit rester dans l'image (|x|, |y| ≤ `inside`, NDC ; devant la caméra) et hors des
+   * zones d'interface (rig.uiZones). Voile au-dessus de `veil` exclu (coupe, changement de lieu).
+   * Renvoie { frames, worst: [marge minimale au bord (NDC), t], out: [[début, fin, pire |x|ou|y|]…], ui: [[début, fin]…] }.
+   */
+  H.focusScan = async ({ t0 = 0, t1 = 80, dt = 0.1, inside = 0.95, veil = 0.02 } = {}) => {
+    const cam = a.engine.camera, p = new THREE.Vector3();
+    const out = [], ui = [];
+    let worst = [Infinity, null], n = 0;
+    const steps = Math.round((t1 - t0) / dt);
+    for (let k = 0; k <= steps; k++) {
+      const t = t0 + k * dt, tt = +t.toFixed(3);
+      a.seek(t, false);
+      n++;
+      if (n % 60 === 0) await new Promise((r) => setTimeout(r, 0));
+      if (a.engine.veil > veil) continue;
+      cam.updateMatrixWorld();
+      p.copy(a.rig.focus).project(cam); // point net demandé par le chapitre (avant le garde-fou)
+      const m = Math.max(Math.abs(p.x), Math.abs(p.y));
+      if (1 - m < worst[0]) worst = [+(1 - m).toFixed(3), tt];
+      if (m > inside || p.z >= 1) out.push([tt, +m.toFixed(3)]);
+      else if (a.rig.uiZones.some((z) => p.x >= z[0] && p.x <= z[2] && p.y >= z[1] && p.y <= z[3])) ui.push([tt, 0]);
+    }
+    const runs = (list) => list.reduce((acc, [t, v]) => {
+      const last = acc[acc.length - 1];
+      if (last && t - last[1] <= dt * 1.5 + 1e-6) { last[1] = t; last[2] = Math.max(last[2], v); } else acc.push([t, t, v]);
+      return acc;
+    }, []);
+    return { frames: n, worst, out: runs(out), ui: runs(ui).map(([s, e]) => [s, e]) };
+  };
+  /**
    * Pipette au centre d'un acteur (moyenne d'un carré de 2r+1 px autour du centre projeté, ou du
    * point [x, y] donné) comparée à l'hex de son rôle : distance OKLab et écart de teinte (°).
    */

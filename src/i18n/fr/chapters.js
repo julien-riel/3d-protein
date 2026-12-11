@@ -129,10 +129,10 @@ export default {
       title: 'Élongation',
       where: 'Cytoplasme',
       essential: 'Chaque codon est reconnu par l’anticodon d’un ARNt chargé. La protéine se construit de l’extrémité N vers l’extrémité C, du premier AUG jusqu’au codon stop.',
-      more: 'La liaison peptidique est catalysée par l’ARN ribosomique : le ribosome est un ribozyme. De nombreux ARNt incorrects sont essayés et rejetés avant que le bon soit accepté. Vers le 55e–65e codon (valeur déduite), le peptide signal sort du ribosome : la suite de l’élongation se déroule contre le RE.',
+      more: 'La liaison peptidique est catalysée par l’ARN ribosomique : le ribosome est un ribozyme. De nombreux ARNt incorrects sont essayés et rejetés avant que le bon soit accepté. Vers le 54e–64e codon (valeur déduite), le peptide signal sort du ribosome : la suite de l’élongation peut se poursuivre contre le RE (voie de la SRP, chapitre suivant). Le rythme d’environ 5,6 acides aminés par seconde a été mesuré dans des cellules de souris (Ingolia et al., 2011).',
       beats: {
         ready: { title: 'Le ribosome prêt', text: 'Le ribosome 80S offre trois sites aux ARNt : A (aminoacyl), P (peptidyl) et E (sortie). Le Met-ARNtᵢ occupe le site P, sur l’AUG ; le site A, vide, fait face au codon 2, {codon} ({aa}). L’ARNm est lu de 5′ vers 3′, codon par codon.' },
-        trial: { title: 'Des ARNt essayés et rejetés', text: 'Des ARNt chargés arrivent au site A, chacun tenu par eEF1A·GTP, et leur anticodon est comparé au codon {codon}. Celui de l’ARNt-{aa1} (3′-{ac1}-5′) ne s’apparie pas ; celui de l’ARNt-{aa2} (3′-{ac2}-5′) non plus, à une base près. Tous deux repartent avec eEF1A. De nombreux ARNt incorrects sont ainsi essayés avant le bon.' },
+        trial: { title: 'Des ARNt essayés et rejetés', text: 'Des ARNt chargés arrivent au site A, chacun tenu par eEF1A·GTP, et leur anticodon est comparé au codon {codon}. Celui de l’ARNt-{aa1} (3′-{ac1}-5′) ne forme aucune paire Watson-Crick avec lui ; celui de l’ARNt-{aa2} (3′-{ac2}-5′) non plus, à une base près. Tous deux repartent avec eEF1A. De nombreux ARNt incorrects sont ainsi essayés avant le bon.' },
         decode: { title: 'Le bon anticodon', text: 'L’ARNt de l’alanine arrive à son tour avec eEF1A·GTP. Son anticodon 3′-{anticodon}-5′ s’apparie au codon 5′-{codon}-3′ : G–C, C–G, puis C•I. L’inosine (I), à l’extrémité 5′ de l’anticodon, s’apparie aussi à U ou A (appariement bancal) : cet ARNt lit plusieurs codons de l’alanine.' },
         accommodate: { title: 'GTP hydrolysé, ARNt accommodé', text: 'L’appariement correct déclenche l’hydrolyse du GTP d’eEF1A : eEF1A·GDP se détache. L’ARNt pivote alors dans le site A (accommodation) : son extrémité CCA, qui porte l’alanine, rejoint le centre peptidyl-transférase de la grande sous-unité.' },
         bond: { title: 'La liaison peptidique', text: 'Le centre peptidyl-transférase, fait d’ARN ribosomique (ARNr 28S), catalyse la liaison peptidique : le ribosome est un ribozyme. La méthionine quitte l’ARNt du site P et se lie à l’alanine de l’ARNt du site A. La chaîne passe ainsi du site P au site A ; elle s’allonge par son extrémité C.' },
@@ -140,9 +140,9 @@ export default {
         release: { title: 'Sortie par le site E', text: 'L’ARNt initiateur, déchargé, quitte le ribosome par le site E. Le ribosome est prêt pour le cycle suivant, un codon plus loin.' },
         faster: { title: 'Cycle après cycle', text: 'Le même cycle se répète, plus vite : un ARNt incorrect essayé et rejeté, puis le bon. Codon {c3} : ARNt-{a3} ; codon {c4} : ARNt-{a4}. Le bandeau montre les anticodons réels des ARNt présents.' },
         accelerate: { title: 'Le rythme s’accélère', text: 'Codons {from} à {to} : le rythme se rapproche de la réalité, environ {rate} acides aminés par seconde dans une cellule de mammifère. La chaîne naissante s’allonge dans le tunnel de sortie de la grande sous-unité, extrémité N en tête.' },
-        emerge: { title: 'Le peptide signal sort du tunnel', text: 'Ellipse : les codons {from} à {to} sont lus hors champ. Le tunnel abrite environ {capacity} acides aminés ; vers le codon {n} (valeur déduite : {min} à {max}), les {signal} acides aminés du peptide signal en sont sortis, extrémité N en tête. Ils vont être reconnus au chapitre suivant.' },
+        emerge: { title: 'Le peptide signal sort du tunnel', text: 'Ellipse : les codons {from} à {to} sont lus hors champ. Le tunnel abrite environ {capacity} acides aminés (valeur retenue) ; vers le codon {n} (valeur déduite : {min} à {max}), les {signal} acides aminés du peptide signal en sont sortis, extrémité N en tête. Ils vont être reconnus au chapitre suivant.' },
       },
-      seq: { mrna: 'ARNm', anticodons: 'Anticodons', chain: 'Chaîne' },
+      seq: { mrna: 'ARNm', anticodons: 'Anticodons', chain: 'Chaîne', siteE: 'site E', siteP: 'site P', siteA: 'site A' },
       labels: {
         trialTrna: 'ARNt-{aa} · 3′-{anticodon}-5′',
         mismatch: 'Codon {codon} : non apparié',
@@ -165,7 +165,7 @@ export default {
       title: 'Adressage au RE',
       where: 'Membrane du RE',
       essential: 'L’insuline doit sortir de la cellule. Le début de la protéine porte une « étiquette d’adresse », le peptide signal, qui conduit le ribosome jusqu’au RE.',
-      more: 'Quand le peptide signal sort du ribosome (vers le 55e–65e codon, valeur déduite), la SRP le reconnaît et le ribosome s’arrime au translocon Sec61 ; l’élongation se poursuit jusqu’au codon 110 et la chaîne entre dans le RE à mesure qu’elle s’allonge. Cette voie de la SRP, pendant la traduction, n’est pas la seule : une partie des préproinsulines entre dans le RE après la traduction, par une voie qui dépend de Sec62.',
+      more: 'Quand le peptide signal sort du ribosome (vers le 54e–64e codon, valeur déduite), la SRP le reconnaît et le ribosome s’arrime au translocon Sec61 ; l’élongation se poursuit jusqu’au codon 110 et la chaîne entre dans le RE à mesure qu’elle s’allonge. Cette voie de la SRP, pendant la traduction, n’est pas la seule : une partie des préproinsulines entre dans le RE après la traduction, par une voie qui dépend de Sec62.',
     },
     termination: {
       title: 'Terminaison',

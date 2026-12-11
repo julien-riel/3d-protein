@@ -23,9 +23,11 @@
  *     anchor = 'nTerminus',        // 'cTerminus' : le dernier résidu visible est en s = 0 (au PTC) et la chaîne
  *                                  // s'étend le long du chemin vers son extrémité N (sortie du tunnel)
  *     shift, path,                 // glissement (résidus) et chemin de remplacement
- *     tunnel: { length, capacity }, // avec anchor 'cTerminus' : les `capacity` derniers résidus tiennent dans les
+ *     tunnel: { length, capacity, head, headSpacing }, // avec anchor 'cTerminus' : les `capacity` derniers résidus tiennent dans les
  *                                  // `length` premières unités du chemin (tunnel du ribosome, compactés et réduits) ;
- *                                  // les autres suivent au pas normal (voir ribosome.js : tunnelLength, TUNNEL_CAPACITY)
+ *                                  // les autres suivent au pas normal (voir ribosome.js : tunnelLength, TUNNEL_CAPACITY) ;
+                                 // head (0 par défaut) : les `head` derniers gardent leur taille, au pas headSpacing
+                                 // (défaut : pas normal ; plus grand : le bâtonnet de la liaison se voit entre les perles)
  *     fold = 0,                    // 0 étendue → 1 repliée (interpolation entre les deux jeux de positions ;
  *                                  // les perles rétrécissent vers la taille d'un Cα si `folded` est à l'échelle réelle)
  *     colorBy = 'region',          // 'region' (lentille par défaut, §2.4) | 'class' (lentille « chimie », §2.5)
@@ -236,13 +238,18 @@ export function createPolypeptide(style, {
     const amp = (state.wiggle ?? 0.02) * (state.motion ?? 1);
     const time = state.time ?? 0;
     const tun = cAnchor ? state.tunnel : null;
-    const tStep = tun ? tun.length / Math.max(1, tun.capacity) : spacing;
+    // head : les `head` derniers résidus (au PTC, avant l'entrée du tunnel) gardent le pas et la taille normaux
+    const hStep = tun?.headSpacing ?? spacing;
+    const head = tun ? Math.min(tun.head ?? 0, tun.capacity - 1, Math.floor(tun.length / hStep)) : 0;
+    const tStep = tun ? (tun.length - head * hStep) / Math.max(1, tun.capacity - head) : spacing;
+    const kTun = Math.min(1, 0.35 + tStep / spacing);
     for (let i = 0; i < n; i++) {
       let s, k = 1;
       if (tun) {
         // compactage dans le tunnel : les `capacity` derniers résidus occupent `length` unités
         const j = last - i + shift;
-        if (j <= tun.capacity) { s = j * tStep; k = Math.min(1, 0.35 + tStep / spacing); } else s = tun.length + (j - tun.capacity) * spacing;
+        if (j <= head) s = j * hStep;
+        else if (j <= tun.capacity) { s = head * hStep + (j - head) * tStep; k = kTun + (1 - kTun) * clamp01(head + 1 - j); } else s = tun.length + (j - tun.capacity) * spacing;
       } else s = (cAnchor ? last - i + shift : i - shift) * spacing;
       frameAt(P, s, upV, fr);
       pos[i].copy(fr.p);

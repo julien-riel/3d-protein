@@ -84,7 +84,10 @@ test('occupation des sites : l’ARNt entre au site A, passe en P ; le porteur p
       const ow = cyclePose(elongationState(s));
       assert.ok(ow.w, 'essai visible');
       assert.ok(ow.w.anticodon.distanceTo(L.anticodon.A) < ow.w.anticodon.distanceTo(L.anticodon.P));
-      assert.ok(ow.w.anticodon.distanceTo(L.anticodon.A) < 0.5, `essai ${w.key} au site A`);
+      assert.ok(ow.w.anticodon.distanceTo(L.anticodon.A) < 0.6, `essai ${w.key} au site A`);
+      // non apparié : anticodon tenu au-dessus de la position d'appariement, côté opposé au site P
+      assert.ok(ow.w.anticodon.y - L.anticodon.A.y > 0.15, `essai ${w.key} non apparié`);
+      assert.ok(ow.w.anticodon.x > L.anticodon.A.x, `essai ${w.key} écarté du site P`);
       // pendant l'essai, l'ARNt correct n'est pas encore arrivé
       assert.equal(elongationState(s).arrive, 0);
     }
@@ -138,6 +141,11 @@ test('chaîne : croît d’un résidu par liaison peptidique (N→C), jamais ne 
 test('sortie du peptide signal : codon 59, dans la fourchette déduite du dossier', () => {
   const [lo, hi] = fact('signalEmergesAfterCodons').range;
   assert.ok(SIGNAL_OUT_CODON >= lo && SIGNAL_OUT_CODON <= hi, `${SIGNAL_OUT_CODON}`);
+  // fourchette = peptide signal (24 aa) + capacité du tunnel (30–40 aa) ; fenêtre de la SRP = reste de la CDS
+  const tun = fact('exitTunnelCapacity').range;
+  assert.deepEqual([lo, hi], [24 + tun[0], 24 + tun[1]]);
+  const n = CODONS.filter((c) => c.aa1 !== '*').length;
+  assert.deepEqual(fact('srpWindowCodons').range, [n - hi, n - lo]);
 });
 
 test('déterminisme : même état, quel que soit l’ordre des appels', () => {

@@ -127,10 +127,10 @@ export default {
       title: 'Elongation',
       where: 'Cytoplasm',
       essential: 'Each codon is recognised by the anticodon of a charged tRNA. The protein is built from the N-terminus to the C-terminus, from the first AUG to the stop codon.',
-      more: 'The peptide bond is catalyzed by ribosomal RNA: the ribosome is a ribozyme. Many incorrect tRNAs are tried and rejected before the right one is accepted. Around codon 55–65 (an inferred value), the signal peptide emerges from the ribosome: the rest of elongation takes place at the ER.',
+      more: 'The peptide bond is catalysed by ribosomal RNA: the ribosome is a ribozyme. Many incorrect tRNAs are tried and rejected before the right one is accepted. Around codon 54–64 (an inferred value), the signal peptide emerges from the ribosome: the rest of elongation can continue at the ER (the SRP pathway, next chapter). The pace of about 5.6 amino acids per second was measured in mouse cells (Ingolia et al., 2011).',
       beats: {
         ready: { title: 'The ribosome is ready', text: 'The 80S ribosome offers tRNAs three sites: A (aminoacyl), P (peptidyl) and E (exit). The Met-tRNAᵢ sits in the P site, on the AUG; the empty A site faces codon 2, {codon} ({aa}). The mRNA is read from 5′ to 3′, codon by codon.' },
-        trial: { title: 'tRNAs tried and rejected', text: 'Charged tRNAs reach the A site, each held by eEF1A·GTP, and their anticodon is checked against codon {codon}. The anticodon of tRNA-{aa1} (3′-{ac1}-5′) does not pair; neither does that of tRNA-{aa2} (3′-{ac2}-5′), off by one base. Both leave with eEF1A. Many incorrect tRNAs are tried like this before the right one.' },
+        trial: { title: 'tRNAs tried and rejected', text: 'Charged tRNAs reach the A site, each held by eEF1A·GTP, and their anticodon is checked against codon {codon}. The anticodon of tRNA-{aa1} (3′-{ac1}-5′) forms no Watson–Crick pair with it; neither does that of tRNA-{aa2} (3′-{ac2}-5′), off by one base. Both leave with eEF1A. Many incorrect tRNAs are tried like this before the right one.' },
         decode: { title: 'The right anticodon', text: 'The alanine tRNA arrives in turn with eEF1A·GTP. Its anticodon 3′-{anticodon}-5′ pairs with codon 5′-{codon}-3′: G–C, C–G, then C•I. Inosine (I), at the 5′ end of the anticodon, can also pair with U or A (wobble pairing): this tRNA reads several alanine codons.' },
         accommodate: { title: 'GTP hydrolysed, tRNA accommodated', text: 'Correct pairing triggers hydrolysis of the GTP bound to eEF1A: eEF1A·GDP comes off. The tRNA then swings into the A site (accommodation): its CCA end, carrying the alanine, reaches the peptidyl transferase centre of the large subunit.' },
         bond: { title: 'The peptide bond', text: 'The peptidyl transferase centre, made of ribosomal RNA (28S rRNA), catalyses the peptide bond: the ribosome is a ribozyme. The methionine leaves the P-site tRNA and bonds to the alanine of the A-site tRNA. The chain thus moves from the P site to the A site; it grows at its C-terminus.' },
@@ -138,9 +138,9 @@ export default {
         release: { title: 'Exit through the E site', text: 'The uncharged initiator tRNA leaves the ribosome through the E site. The ribosome is ready for the next cycle, one codon further on.' },
         faster: { title: 'Cycle after cycle', text: 'The same cycle repeats, faster: one incorrect tRNA tried and rejected, then the right one. Codon {c3}: tRNA-{a3}; codon {c4}: tRNA-{a4}. The sequence strip shows the real anticodons of the tRNAs present.' },
         accelerate: { title: 'The pace picks up', text: 'Codons {from} to {to}: the pace gets closer to reality, about {rate} amino acids per second in a mammalian cell. The nascent chain grows into the exit tunnel of the large subunit, N-terminus first.' },
-        emerge: { title: 'The signal peptide leaves the tunnel', text: 'Time skip: codons {from} to {to} are read off screen. The tunnel holds about {capacity} amino acids; around codon {n} (an inferred value: {min} to {max}), the {signal} amino acids of the signal peptide have come out of it, N-terminus first. They are recognised in the next chapter.' },
+        emerge: { title: 'The signal peptide leaves the tunnel', text: 'Time skip: codons {from} to {to} are read off screen. The tunnel holds about {capacity} amino acids (the value used here); around codon {n} (an inferred value: {min} to {max}), the {signal} amino acids of the signal peptide have come out of it, N-terminus first. They are recognised in the next chapter.' },
       },
-      seq: { mrna: 'mRNA', anticodons: 'Anticodons', chain: 'Chain' },
+      seq: { mrna: 'mRNA', anticodons: 'Anticodons', chain: 'Chain', siteE: 'E site', siteP: 'P site', siteA: 'A site' },
       labels: {
         trialTrna: 'tRNA-{aa} · 3′-{anticodon}-5′',
         mismatch: 'Codon {codon}: no pairing',
@@ -163,7 +163,7 @@ export default {
       title: 'Targeting to the ER',
       where: 'ER membrane',
       essential: 'Insulin has to leave the cell. The beginning of the protein carries an “address label”, the signal peptide, which brings the ribosome to the ER.',
-      more: 'When the signal peptide emerges from the ribosome (around codon 55–65, an inferred value), SRP recognises it and the ribosome docks on the Sec61 translocon; elongation continues up to codon 110 and the chain enters the ER as it grows. This SRP pathway, during translation, is not the only one: some preproinsulin enters the ER after translation, through a pathway that depends on Sec62.',
+      more: 'When the signal peptide emerges from the ribosome (around codon 54–64, an inferred value), SRP recognises it and the ribosome docks on the Sec61 translocon; elongation continues up to codon 110 and the chain enters the ER as it grows. This SRP pathway, during translation, is not the only one: some preproinsulin enters the ER after translation, through a pathway that depends on Sec62.',
     },
     termination: {
       title: 'Termination',

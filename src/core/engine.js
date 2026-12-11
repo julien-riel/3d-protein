@@ -42,6 +42,7 @@ export class Engine {
     this.post = new PostPipeline(renderer);
 
     this.focusPoint = new THREE.Vector3();
+    this.focusRange = null; // demi-profondeur de la zone nette (null : réglage de post.js)
     this.veil = 0;
     this.grainTime = 0;
 
@@ -100,7 +101,7 @@ export class Engine {
     const t0 = performance.now();
     this.camera.updateMatrixWorld();
     this.post.render(this.scene, this.camera, {
-      focus: this.focusDepth(), time: this.grainTime, veil: this.veil, veilColor: this.ambience.fogColor,
+      focus: this.focusDepth(), range: this.focusRange, time: this.grainTime, veil: this.veil, veilColor: this.ambience.fogColor,
     });
     this._dirty = false;
     this.frameMs = performance.now() - t0;
