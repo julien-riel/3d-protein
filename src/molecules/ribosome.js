@@ -135,7 +135,7 @@ export function peptidylAttach(transfer = 0, L = ribosomeLayout(), { accommodate
 
 const BUMPS = [{ freq: 1.4, amp: 0.07 }, { freq: 3.6, amp: 0.045 }, { freq: 8, amp: 0.025, billow: true }];
 
-function smallSubunitSdf() {
+export function smallSubunitSdf() {
   const body = ellipsoid([0.3, -0.8, 0.25], [1.95, 0.72, 1.35]);
   // tête : derrière l'ARNm (z < 0) et plus haute que lui ; le corps et l'épaule sont devant (z > 0)
   const head = ellipsoid([-0.35, -0.12, -1.0], [1.45, 0.58, 0.62]);
@@ -152,7 +152,7 @@ function smallSubunitSdf() {
   return f;
 }
 
-function largeSubunitSdf(L, { cutaway = false, view = null } = {}) {
+export function largeSubunitSdf(L, { cutaway = false, view = null } = {}) {
   const core = ellipsoid([0, 1.6, -0.2], [2.35, 1.5, 2.0]);
   const cp = ellipsoid([0.15, 2.92, -0.25], [0.72, 0.52, 0.72]);                // protubérance centrale
   const l1 = capsule([-1.85, 1.85, 0.2], [-2.55, 2.4, 0.7], 0.45, 0.3);         // tige L1

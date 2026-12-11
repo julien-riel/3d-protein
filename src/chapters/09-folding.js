@@ -5,6 +5,9 @@ import { createPlaceholderChapter } from './placeholder.js';
 export default createPlaceholderChapter({
   ...manifestEntry('folding'),
   seed: 190,
+  // provisoire : ses formes ne prolongent pas la proinsuline du chapitre 8 ; coupe sous un voile presque complet
+  cut: true,
+  veilPeak: 0.985,
   actors: [
     { role: 'chainB', info: 'chainB', size: 1.3, radii: [1.3, 0.7, 0.7] },
     { role: 'cPeptide', info: 'cPeptide', size: 1.2, radii: [1.4, 0.6, 0.65] },

@@ -1,17 +1,238 @@
-// Chapitre 7 — Adressage au RE (cytoplasme, face de la membrane du RE). PROVISOIRE : remplacé au jalon C5.
+// Chapitre 7 — Adressage au RE. Raccord sans voile avec le chapitre 6 : ARNm, ribosome 80S, ARNt du site P et chaîne
+// naissante (peptide signal sorti du tunnel au codon 59) sont repris à l'identique. La SRP reconnaît le peptide signal
+// (SRP54), son domaine Alu atteint le site des facteurs d'élongation (pause) ; le complexe est conduit au récepteur
+// de la SRP sur la membrane du RE (GTP) ; le ribosome passe sur le translocon Sec61 ; le peptide signal s'insère en
+// boucle et ouvre la porte latérale ; l'élongation reprend et la chaîne entre dans la lumière du RE par le canal.
+// docs/SCIENCE.md §3 étape 6, §7.1 n° 35 et 36. Scène et état partagés avec le chapitre 8 : er-scene.js.
+import * as THREE from 'three';
 import { manifestEntry } from './manifest.js';
-import { createPlaceholderChapter } from './placeholder.js';
+import { trackPose, CAMERA_MIN_MOVE } from '../core/math.js';
+import { fact } from '../data/facts.js';
+import { SEQUENCES, MRNA } from '../data/insulin.js';
+import { prepareFactorGeometry, prepareRibosomeGeometry, SCENE_UNITS_PER_NM, REGION_ROLE } from '../molecules/index.js';
+import { fogSafeDist } from './mrna-scene.js';
+import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
+import { elongationClosingShot } from './06-elongation.js';
+import { RIBO_VIEW } from './translation-scene.js';
+import {
+  DUR7, S7, erState, buildErScene, disposeErScene, poseEr, L, W, N, G, WD, EXIT, CENTER, MEMBRANE_VIEW, chP, POINTS,
+  CYCLES, SIGNAL, SIGNAL_OUT_CODON, OPEN_CODONS, RESUME_CODONS, RATE, codon, pCenter, trnaFor, aligned, CAP, APPROACH,
+  SIGNAL_REGIONS,
+} from './er-scene.js';
+import { registerErPicking, erDecor, erLabels, erBand } from './er-chapter.js';
 
-export default createPlaceholderChapter({
+const DURATION = DUR7;
+const S = S7;
+const BEATS = Object.values(S);
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const narrowOf = (ctx) => (ctx.camera.camera?.aspect ?? 1.6) < 1;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const sm = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+
+let b = null;
+let pre = null;
+
+// ── Plans ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const VIEW = MEMBRANE_VIEW.toArray();
+// sortie du tunnel et peptide signal (vue de l'avant, d'en haut : celle de la fin du chapitre 6, tournée vers la membrane)
+const SIGNAL_VIEW = v3(-0.1, 0.75, 0.66).normalize().toArray();
+const signalPts = () => [EXIT, EXIT.clone().addScaledVector(N, 1.6), EXIT.clone().addScaledVector(N, 0.7).addScaledVector(G, 1.0), EXIT.clone().addScaledVector(N, 0.7).addScaledVector(G, -1.0), POINTS.srpM, W(L.ptc)];
+const srpPts = () => [...signalPts(), POINTS.srpNg, POINTS.alu, POINTS.factorSite, W(L.anticodon.A)];
+// membrane arrimée (centre de Sec61), récepteur, ribosome
+const dockPts = () => [chP(-3.2, 0, -0.45), chP(3.2, 0, -0.45), chP(0, 0, 1.2), POINTS.srBase, W(L.anticodon.A), W(v3(0, 0.5, 0)), POINTS.srpM, POINTS.alu];
+const channelPts = () => [chP(-1.6, 0, -1.1), chP(2.0, 0, -0.9), chP(0, 0, 1.8), chP(-1.4, 0, 1.4), chP(0, 0, -1.6)];
+const lumenPts = () => [chP(-2.0, 0, -1.2), chP(2.2, 0, -1.0), chP(-1.8, 0, 2.6), chP(1.0, 0, 2.8), chP(0, 0, -1.6)];
+
+/** Plan de fin du chapitre (la chaîne entre dans la lumière), pour le raccord du chapitre 8. */
+export function erTargetingClosingShot(ctx) {
+  const F = narrowOf(ctx) ? 0.85 : 1;
+  const k = ctx.camera.fitShot(lumenPts(), MEMBRANE_VIEW.clone(), { minDist: fogSafeDist(ctx, 'cytoplasm', 5 * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin: 0.08 });
+  return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
+}
+
+function buildShots(ctx) {
+  const F = narrowOf(ctx) ? 0.85 : 1;
+  const fk = (at, pts, dir, minDist, margin = 0.06) => {
+    const k = ctx.camera.fitShot(pts, v3(...dir).normalize(), { minDist: fogSafeDist(ctx, 'cytoplasm', minDist * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin });
+    return { at, target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
+  };
+  const closing = { at: 0, ...elongationClosingShot(ctx) };
+  const shots = [
+    closing,
+    fk(0.6, signalPts(), SIGNAL_VIEW, 5.5, 0.1),
+    fk(S.pause - 1.5, srpPts(), VIEW, 7, 0.08),
+    fk(S.target, dockPts(), VIEW, 9, 0.06),
+    fk(S.transfer, [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], VIEW, 6, 0.08),
+    fk(S.open, channelPts(), VIEW, 4.2, 0.1),
+    { at: S.resume, ...erTargetingClosingShot(ctx) },
+  ];
+  // (mouvement réduit : un plan fixe par étape ; la SRP entière dès son arrivée)
+  const reducedShots = [shots[1], shots[2], shots[2], shots[3], shots[4], shots[5], shots[6]];
+  const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
+  return { shots, views, reducedShots };
+}
+
+/** Point net de l'instant s : la sortie du tunnel (peptide signal), la SRP, puis le canal. */
+function focusPoint(s, out) {
+  out.copy(EXIT).addScaledVector(N, 0.5);
+  out.lerp(POINTS.srpM.clone().lerp(POINTS.alu, 0.5), 0.6 * sm((s - S.pause + 0.2) / CAMERA_MIN_MOVE) * (1 - sm((s - S.target) / CAMERA_MIN_MOVE)));
+  out.lerp(chP(0, 0, -0.6), sm((s - S.target) / CAMERA_MIN_MOVE) * (1 - sm((s - S.open) / CAMERA_MIN_MOVE)) * 0.6);
+  out.lerp(chP(0.2, 0, 0.1), sm((s - S.open) / CAMERA_MIN_MOVE));
+  out.lerp(chP(-0.4, 0, 0.9), sm((s - S.resume) / CAMERA_MIN_MOVE) * 0.6);
+  return out;
+}
+const focusRange = (s) => 1.0 + 0.6 * sm((s - S.target) / CAMERA_MIN_MOVE) * (1 - sm((s - S.transfer) / CAMERA_MIN_MOVE));
+
+// textes : faits affichés (src/data)
+const SUBJECT = {
+  signal: ['chainB', 'ribosome60S'], srp: ['chainB', 'srp'], pause: ['srp', 'ribosome60S'],
+  target: ['srp', 'ribosome60S', 'erMembrane'], transfer: ['sec61', 'srp'], open: ['chainB', 'sec61'], resume: ['sec61', 'chainB'],
+};
+const BEAT_PARAMS = {
+  signal: { n: String(SIGNAL_OUT_CODON), signal: String(SIGNAL.end), next: codon(SIGNAL_OUT_CODON + 1).rnaCodon, hFrom: String(SIGNAL_REGIONS.h.from), hTo: String(SIGNAL_REGIONS.h.to) },
+  srp: { nt: String(fact('srpRnaLength').value), proteins: String(fact('srpProteins').value) },
+  pause: { codon: codon(SIGNAL_OUT_CODON + 1).rnaCodon },
+  target: {},
+  transfer: {},
+  open: { from: String(OPEN_CODONS[0] + 1), to: String(OPEN_CODONS[1]) },
+  resume: { from: String(RESUME_CODONS[0] + 1), to: String(RESUME_CODONS[1]), min: String(fact('srpWindowCodons').range[0]), max: String(fact('srpWindowCodons').range[1]) },
+};
+
+export default {
   ...manifestEntry('erTargeting'),
-  seed: 170,
-  // provisoire : ses formes ne prolongent pas le 80S du chapitre 6 ; coupe sous un voile presque complet
-  cut: true,
-  veilPeak: 0.985,
-  actors: [
-    { role: 'srp', info: 'srp', size: 1.0, radii: [0.42, 1.9, 0.42], lobes: [{ dir: [1, 1, 0], amp: 0.5, width: 0.05 }], rot: [0, 0, 0.9] },
-    { role: 'ribosome60S', info: 'ribosome60S', size: 2.2, radii: [1.1, 0.8, 0.9] },
-    { role: 'sec61', info: 'sec61', kind: 'ring', size: 1.1, order: 3, rot: [-1.2, 0, 0] },
-  ],
-  membranes: [{ role: 'erMembrane', info: 'erMembrane', radius: 26, distance: 7, width: 1.3, height: 0.8, lift: -1 }],
-});
+  duration: DURATION,
+  place: 'cytoplasm',
+  beats: Object.entries(S).map(([id, at]) => ({ id, at: at / DURATION, params: BEAT_PARAMS[id], subject: SUBJECT[id] })),
+  cheats: ['erTargetingStylized', 'translocatedLoop', 'factorsStylized', 'membranesStylized', 'erRibosomeCount', 'aminoAcidBeads', 'nucleotideBeads', 'tunnelShortened', 'rnaStretched', 'noPolysome'],
+
+  enter(ctx) {
+    const { style, root } = ctx;
+    const group = new THREE.Group();
+    group.name = 'chapter:erTargeting';
+    root.add(group);
+    // molécules reprises à l'identique du chapitre 6 (qui cache ses copies pendant le raccord)
+    const holder = new THREE.Group();
+    holder.name = 'erTargeting-molecules';
+    holder.userData.noPresence = true;
+    root.add(holder);
+    const sc = pre?.sc ?? buildErScene(style, { srp: true, release: false });
+    holder.add(sc.mol);
+    group.add(sc.env);
+    registerErPicking(ctx, sc, () => b?.cs);
+    const r = buildShots(ctx);
+    const decor = pre?.decor ?? erDecor(ctx, r.views, 1705);
+    pre = null;
+    group.add(decor.group);
+    b = { group, holder, sc, decor, ...r, fixed: [], cs: null, ms: null, st: null };
+  },
+
+  prepare(ctx, budget = 3) {
+    if (b) return true;
+    for (const k of ['eef1a', 'eef2', 'srp', 'sec61', 'srpReceptor', 'signalPeptidase']) if (!prepareFactorGeometry(k, budget)) return false;
+    if (!prepareRibosomeGeometry({ cutaway: { view: [...RIBO_VIEW] } }, budget)) return false;
+    pre ??= {};
+    if (!pre.sc) { pre.sc = buildErScene(ctx.style, { srp: true, release: false }); return false; }
+    if (!pre.decor) { pre.decor = erDecor(ctx, buildShots(ctx).views, 1705); return false; }
+    if (!pre.compiled && ctx.precompile) {
+      const g = new THREE.Group();
+      g.children.push(pre.sc.mol, pre.sc.env, pre.decor.group);
+      pre.compiled = ctx.precompile(g);
+      g.children.length = 0;
+      return false;
+    }
+    return pre.compiled ? pre.compiled() : true;
+  },
+
+  relayout(ctx) {
+    if (!b) return;
+    Object.assign(b, buildShots(ctx), { fixed: [] });
+  },
+
+  reducedCuts() { return b ? cutsOf(b.fixed) : []; },
+  shotFits() { return b ? b.shots.map((k) => [k.at, k.fits ?? null, +(+k.dist).toFixed(1)]) : []; },
+
+  update(t, frame, ctx) {
+    if (!b) return;
+    const s = t * DURATION;
+    const bi = Math.max(0, BEATS.filter((x) => s >= x).length - 1);
+    const pose = (x) => {
+      const st = erState(x);
+      const r = poseEr(b.sc, st, ctx);
+      b.st = st; b.cs = r.cs; b.ms = r.ms;
+      // la membrane et son environnement apparaissent à l'approche
+      b.sc.env.userData.fade = sm((x - S.target + 1.5) / 2.0);
+      b.decor.update(x, ctx.motion);
+      return r;
+    };
+    if (ctx.reducedMotion) {
+      b.fixed[bi] ??= fitBeatShots(ctx, {
+        owners: bi <= 1 ? [b.sc.chain.group, b.sc.rib.group] : bi === 2 ? [b.sc.srp.group, b.sc.chain.group] : [b.sc.sec61.group, b.sc.chain.group, b.sc.srp.group],
+        s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: b.reducedShots[bi],
+        maxDist: fogSafeDist(ctx, 'cytoplasm', 60), radius: bi === 2 || bi === 3 ? 4 : 2.6, depth: 2.5,
+        pose: (x) => { pose(x); return focusPoint(x, new THREE.Vector3()); },
+      });
+    }
+    pose(s);
+    // raccord sans voile vers le chapitre 8 : il reprend toutes les molécules à l'identique ; ce chapitre cache les siennes
+    b.holder.visible = !frame.outgoing;
+    b.sc.env.visible = !frame.outgoing;
+    ctx.style.setPresence(b.group, frame.presence);
+    if (ctx.reducedMotion) {
+      const kb = shotAt(b.fixed[bi], s);
+      ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target, kb.fov);
+    } else {
+      const p = trackPose(b.shots, s);
+      ctx.camera.setShot(v3(...p.position), p.target);
+    }
+    ctx.camera.setFocus(focusPoint(s, _fp), { range: focusRange(s) });
+    labels(s, ctx);
+  },
+
+  exit() {
+    if (!b) return;
+    b.decor.dispose();
+    disposeErScene(b.sc);
+    b.holder.removeFromParent();
+    b.group.removeFromParent();
+    b = null;
+  },
+};
+const _fp = new THREE.Vector3();
+
+// ── Étiquettes, bandeau, temps ────────────────────────────────────────────────────────────────────────────────
+// Au plus 3 étiquettes à la fois ; chaque terme reste ≥ 2,8 s (fenêtres en secondes du chapitre).
+const WIN = {
+  signal: [0.3, S.srp + 3.0],
+  nTerm: [0.3, S.srp + 0.4],
+  srp: [S.srp + 1.6, S.pause + 0.4],
+  m: [S.srp + 3.4, S.pause + 1.0],
+  alu: [S.pause + 1.8, S.target + 0.2],
+  factorSite: [S.pause + 1.8, S.target + 0.2],
+  aEmpty: [S.pause + 0.4, S.target - 0.6],
+  er: [S.target + 1.2, S.transfer - 0.2],
+  sr: [S.target + 4.4, S.transfer + 2.2],
+  srp54: [S.target + 4.6, S.transfer - 0.4],
+  gtp: [S.transfer + 0.2, S.transfer + 3.4],
+  sec61: [S.transfer + 2.6, S.open + 2.6],
+  srpLeave: [S.transfer + 2.4, S.transfer + 5.4],
+  gate: [S.open + 2.6, S.resume + 0.2],
+  signalIn: [S.open + 1.2, S.resume - 1.4],
+  plug: [S.open + 0.4, S.open + 3.6],
+  lumen: [S.resume + 0.4, DURATION + 1],
+  cytosol: [S.resume + 0.4, DURATION + 1],
+  chainIn: [S.resume + 1.8, DURATION + 1],
+};
+
+function labels(s, ctx) {
+  erLabels(ctx, b, s, WIN, 'erTargeting');
+  erBand(ctx, b);
+  const tr = ctx.t;
+  // temps : durée non chiffrée (reconnaissance, adressage), pause déclarée, puis ralenti des cycles
+  let note;
+  const c = CYCLES[b.st.el.cycle];
+  if (s >= S.pause && s < S.open + 0.5) note = tr('ui.chapter.elongationPaused');
+  else if (c && s >= c.start - 0.4 && s < DURATION) note = tr('ui.chapter.slowedBy', { x: ctx.formatNumber(Math.round(c.d * RATE)) });
+  else note = tr('ui.chapter.timeUnquantified');
+  ctx.overlay.note(note);
+  ctx.overlay.scale(1 / SCENE_UNITS_PER_NM);
+}

@@ -15,7 +15,7 @@
  *     percée de pores qui traversent les deux membranes, raccordées par la membrane du pore ; pores[k] :
  *     { center, normal, cytoplasmic, nucleoplasmic }.
  *
- *   createErMembrane(style, { size = 26, ribosomes = 5, seed }) → { group, update(state), sites: [{ position, quaternion }], pickables, dispose() }
+ *   createErMembrane(style, { size = 26, ribosomes = 5, seed, avoid = [{ center: [x, z], radius }], section = { z, gap } }) → { group, update(state), sites: [{ position, quaternion }], pickables, dispose() }
  *     Citerne aplatie du RE (sac à bord arrondi, options depth = 4 et stack = 0 citernes de plus dessous) :
  *     au centre, membrane y ∈ [−0,45 ; 0,45], cytosol +y, lumière −y ; surfaceY(r) donne la hauteur du milieu
  *     de la membrane à la distance r de l'axe. Translocons Sec61 et ribosomes arrimés (sortie du tunnel sur le
@@ -395,7 +395,13 @@ function cisternaShell(a, b, seed) {
   return g;
 }
 
-export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, depth = 4, stack = 0 } = {}) {
+/**
+ * section : vue en coupe (comme l'enveloppe du chapitre 3) : la citerne est coupée par le plan z = section.z (repère
+ * de la citerne) ; la moitié z < section.z (côté caméra) est retirée, et deux liserés marquent la tranche de la
+ * bicouche (faces cytosolique et luminale), interrompus sur |x| < section.gap (le translocon montré de près).
+ * Aucun ribosome arrimé à moins de 3 unités du plan, côté gardé.
+ */
+export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, depth = 4, stack = 0, avoid = [], section = null } = {}) {
   const R = createRng(seed);
   const group = new THREE.Group();
   group.name = 'erMembrane';
@@ -406,8 +412,9 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
   for (let k = 0; k <= stack; k++) {
     // espace cytosolique entre citernes : assez pour un ribosome arrimé (≈ 1,5 × sa taille)
     const off = v3(k * size * 0.12, yc - k * (2 * b + nm(SIZES.ribosome80S.nm) * 1.5), -k * size * 0.08);
-    const top = style.mesh(shellGeo, 'erMembrane');
-    const bottom = style.mesh(shellGeo, 'erMembrane');
+    const geo = section ? cutaway(shellGeo.clone(), v3(0, 0, -1), -section.z) : shellGeo;
+    const top = style.mesh(geo, 'erMembrane');
+    const bottom = style.mesh(geo, 'erMembrane');
     top.position.copy(off);
     bottom.position.copy(off);
     bottom.scale.set((a - MEMBRANE_THICK) / a, (b - MEMBRANE_THICK) / b, (a - MEMBRANE_THICK) / a);
@@ -427,12 +434,36 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
     if (c.length() > size * 0.72) continue;
     c.y = surfaceY(c.length());
     if (sites.some((s) => s.center.distanceTo(c) < 6.2)) continue;
+    // zones laissées libres (repère de la citerne, plan xz) : ribosome et translocon montrés de près
+    if (avoid.some((a) => Math.hypot(c.x - a.center[0], c.z - a.center[1]) < a.radius)) continue;
+    if (section && c.z < section.z + 3) continue;
     const yaw = R.range(0, Math.PI * 2);
     const q = new THREE.Quaternion().setFromUnitVectors(L.tunnelExitNormal, v3(0, -1, 0));
     q.premultiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), yaw));
     const mouth = c.clone().add(FACTOR_INFO.sec61.anchors.cytosolicMouth).add(v3(0, 0.15, 0));
     const position = mouth.sub(L.tunnelExit.clone().applyQuaternion(q));
     sites.push({ center: c, yaw, position, quaternion: q, seed: hash32(seed, sites.length) });
+  }
+  // tranche de la coupe : faces cytosolique (+0,45) et luminale (−0,45) de la bicouche, relief de la coque compris
+  const edgeMeshes = [];
+  if (section) {
+    const ripple = (x, z) => 0.18 * Math.sin(x * 0.23 + seed) * Math.cos(z * 0.19 - seed);
+    const shellTop = (x, z) => b * Math.max(0, 1 - (Math.hypot(x, z) / a) ** 4) ** 0.25 + ripple(x, z);
+    const sa = (a - MEMBRANE_THICK) / a, sb = (b - MEMBRANE_THICK) / b;
+    const edges = [];
+    for (const [ka, kb] of [[1, 1], [sa, sb]]) {
+      for (const sd of [-1, 1]) {
+        const pts = [];
+        for (let x = section.gap; x <= a * ka * 0.96; x += 0.6) pts.push(v3(sd * x, yc + kb * shellTop((sd * x) / ka, section.z / ka), section.z));
+        if (pts.length > 1) edges.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.1, 6, false));
+      }
+    }
+    const geo = mergeGeometries(edges);
+    edges.forEach((e) => e.dispose());
+    const line = style.mesh(geo, 'erMembrane', { class: 'shell', dense: true });
+    line.name = 'er:cutEdge';
+    group.add(line);
+    edgeMeshes.push(line);
   }
   const geos = ribosomeGeometries();
   const small = style.instanced(geos.small, 'ribosome40S', sites.length);
@@ -461,7 +492,7 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
     surfaceY,
     update,
     pickKey: 'molecules.items.erMembrane',
-    pickables: [...sheets.map((m) => [m, 'molecules.items.erMembrane']), [small, 'molecules.items.ribosome40S'],
+    pickables: [...sheets.map((m) => [m, 'molecules.items.erMembrane']), ...edgeMeshes.map((m) => [m, 'molecules.items.erMembrane']), [small, 'molecules.items.ribosome40S'],
       [large, 'molecules.items.ribosome60S'], [sec, 'molecules.items.sec61']],
     dispose() { disposeObject(group); },
   };

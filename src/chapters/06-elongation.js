@@ -462,16 +462,23 @@ const REDUCED_AT_A = [13.7, 14.9]; // mouvement réduit : instants cadrés pour 
 // après l'ellipse : le 80S et la sortie du tunnel, où pend le peptide signal (vu de l'avant et d'en haut)
 const EMERGE_VIEW = [-0.35, 0.8, 0.55];
 
+const emergePts = () => {
+  const tun = L.tunnel.map(W), ex = tun[tun.length - 1];
+  return [...tun, ex.clone().add(v3(-0.4, 2.2, -1.6)), ex.clone().add(v3(0.6, 1.4, -2.0)), W(L.anticodon.E), W(L.anticodon.A), W(L.ptc)];
+};
+/** Plan de fin du chapitre (après l'ellipse : le 80S et la sortie du tunnel), pour le raccord du chapitre 7. */
+export function elongationClosingShot(ctx) {
+  const F = narrowOf(ctx) ? 0.85 : 1;
+  const k = ctx.camera.fitShot(emergePts(), v3(...EMERGE_VIEW).normalize(), { minDist: fogSafeDist(ctx, 'cytoplasm', 6 * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin: 0.08 });
+  return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
+}
+
 function buildShots(ctx) {
   const narrow = narrowOf(ctx);
   const F = narrow ? 0.85 : 1;
   const fk = (at, pts, dir, minDist, margin = 0.06, pull = 1) => {
     const k = ctx.camera.fitShot(pts, v3(...dir).normalize(), { minDist: fogSafeDist(ctx, 'cytoplasm', minDist * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin });
     return { at, target: k.target, dir: k.dir, dist: k.dist * pull, fits: k.fits };
-  };
-  const emergePts = () => {
-    const tun = L.tunnel.map(W), ex = tun[tun.length - 1];
-    return [...tun, ex.clone().add(v3(-0.4, 2.2, -1.6)), ex.clone().add(v3(0.6, 1.4, -2.0)), W(L.anticodon.E), W(L.anticodon.A), W(L.ptc)];
   };
   const closing = { at: 0, ...initiationClosingShot(ctx, { world: true }) };
   const decode = fk(0, SITE_PTS(), DECODE_VIEW, 4.4, 0.08, PULL);
@@ -643,6 +650,9 @@ export default {
       if (atA && !b.fixed[bi].padded) { b.fixed[bi] = b.fixed[bi].map((p) => ({ ...p, shot: { ...p.shot, dist: p.shot.dist * 1.3 } })); b.fixed[bi].padded = true; }
     }
     pose(s, ctx);
+    // raccord sans voile vers le chapitre 7 : il reprend ARNm, ribosome, ARNt et chaîne à l'identique ; ce chapitre
+    // cache ses copies (son décor seul s'efface)
+    b.holder.visible = !frame.outgoing;
     if (frame.presence < 1) ctx.style.setPresence(b.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);

@@ -33,6 +33,7 @@ export default {
       slowedBy: 'Ralenti : ×{x}',
       ellipsisCodons: 'Ellipse : codons {from} à {to} (≈ {s} s en réalité)',
       timeUnquantified: 'Temps stylisé : durée réelle non chiffrée ici',
+      elongationPaused: 'Élongation en pause (durée réelle non chiffrée ici)',
       position: 'Chapitre {n} sur {total}',
       more: 'Aller plus loin',
       inScene: 'Dans la scène',

@@ -17,7 +17,8 @@
  * ──────────────────────────────────────────────────────────────────────────────────────────────
  */
 import { fact } from '../data/facts.js';
-import { GENE } from '../data/insulin.js';
+import { GENE, PREPRO_LENGTH } from '../data/insulin.js';
+import { SIGNAL_REGIONS } from '../data/signal-peptide.js';
 
 /** Unités de scène par nm. Le prototype (art-directions/) dessine un ribosome d'environ 5 unités. */
 export const SCENE_UNITS_PER_NM = 0.18;
@@ -187,6 +188,12 @@ export const INIT_MRNA_NT = 90;
  * dernier cycle montré lit le codon to + 1, qui fait sortir du tunnel tout le peptide signal (24 aa + capacité retenue).
  */
 export const ELONGATION_ELLIPSIS = Object.freeze({ from: 9, to: SIGNAL_AA + Math.round((tunnelRange[0] + tunnelRange[1]) / 2) - 1 });
+/** Codons décodés à l'écran au chapitre 7, après le codon qui fait sortir le peptide signal (choix de mise en scène). */
+export const TRANSLOCATION_CODONS_SHOWN = 12;
+/** Codons décodés à l'écran au début du chapitre 8, avant l'ellipse (le temps du raccord sans voile avec le chapitre 7). */
+export const TERMINATION_LEAD_CODONS = 5;
+export const TERMINATION_ELLIPSIS = Object.freeze({ from: ELONGATION_ELLIPSIS.to + 2 + TRANSLOCATION_CODONS_SHOWN + TERMINATION_LEAD_CODONS, to: PREPRO_LENGTH - 2 });
+const regionText = (r) => `${r.from}–${r.to}`;
 
 export const SCALE_CHEATS = Object.freeze([
   { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
@@ -256,5 +263,13 @@ export const SCALE_CHEATS = Object.freeze([
     from: ELONGATION_ELLIPSIS.from, to: ELONGATION_ELLIPSIS.to, rate: fact('translationElongationRate').value,
     real: Math.round((ELONGATION_ELLIPSIS.to - ELONGATION_ELLIPSIS.from + 1) / fact('translationElongationRate').value),
   } },
+  // chapitres 7 et 8 (jalon C5)
+  { id: 'erTargetingStylized', params: { rate: fact('translationElongationRate').value } },
+  { id: 'translocatedLoop', params: { n: regionText(SIGNAL_REGIONS.n), h: regionText(SIGNAL_REGIONS.h), c: regionText(SIGNAL_REGIONS.c) } },
+  { id: 'terminationStylized', params: {
+    from: TERMINATION_ELLIPSIS.from, to: TERMINATION_ELLIPSIS.to, rate: fact('translationElongationRate').value,
+    real: Math.round((TERMINATION_ELLIPSIS.to - TERMINATION_ELLIPSIS.from + 1) / fact('translationElongationRate').value),
+  } },
+  { id: 'signalCleavageTiming', params: {} },
   { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, passMax: fact('mrnaExportTransportTime').range[1], min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

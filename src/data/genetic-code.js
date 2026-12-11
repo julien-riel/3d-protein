@@ -256,6 +256,17 @@ export const HUMAN_TRNA = Object.freeze({
   GlyGGC: Object.freeze({ aa: 'G', codon: 'GGC', gene: 'GCC', mature: 'GCC' }),
   GlnCAG: Object.freeze({ aa: 'Q', codon: 'CAG', gene: 'CTG', mature: 'CUG' }),
   CysUGC: Object.freeze({ aa: 'C', codon: 'UGC', gene: 'GCA', mature: 'GCA' }),
+  // chapitres 7 et 8 (docs/SCIENCE.md §3 étape 5b, « ARNt montrés aux chapitres 7 et 8 ») ; Asp, Tyr et Asn : G34
+  // dessiné non modifié (la queuosine Q34, partielle, lit aussi le C : PMID 30093495)
+  AspGAC: Object.freeze({ aa: 'D', codon: 'GAC', gene: 'GTC', mature: 'GUC' }),
+  ValGUG: Object.freeze({ aa: 'V', codon: 'GUG', gene: 'CAC', mature: 'CAC' }),
+  GlyGGG: Object.freeze({ aa: 'G', codon: 'GGG', gene: 'CCC', mature: 'CCC' }),
+  TyrUAC: Object.freeze({ aa: 'Y', codon: 'UAC', gene: 'GTA', mature: 'GUA' }),
+  AsnAAC: Object.freeze({ aa: 'N', codon: 'AAC', gene: 'GTT', mature: 'GUU' }),
+  // début du chapitre 8 (codons 72, 73 et 76) : Pro-AGG (I34, lit CCU), Gly-GCC (G34·U, lit GGU), Ser-GCT (lit AGC)
+  ProCCU: Object.freeze({ aa: 'P', codon: 'CCU', gene: 'AGG', mature: 'IGG' }),
+  GlyGGU: Object.freeze({ aa: 'G', codon: 'GGU', gene: 'GCC', mature: 'GCC' }),
+  SerAGC: Object.freeze({ aa: 'S', codon: 'AGC', gene: 'GCT', mature: 'GCU' }),
 });
 
 /** Bases d'un anticodon mûr : celles de l'ARN, plus l'inosine (I). */

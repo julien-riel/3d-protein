@@ -18,7 +18,8 @@
  *                      (ancre trnaGrip à l'origine ; TRNA_ARM donne l'axe du bras dans le repère de l'ARNt)
  *   erf1               domaines N, M, C disposés en L dans le gabarit d'un ARNt : N en bas (codon stop, origine),
  *                      M jusqu'au PTC (ancre ggq), C au coude (ancre erf3Site) ; protéine bosselée, pas un tube lisse
- *   srp                bâtonnet coudé : domaine Alu (ancre alu) — ARN 7SL — SRP54 (ancre mDomain)
+ *   srp                bâtonnet courbe, moulé sur la 60S : SRP54 (ancre mDomain = origine, domaine NG : ancre ng) —
+ *                      ARN 7SL — domaine Alu (ancre alu) ; repère parallèle à celui du ribosome (pose liée : translation seule)
  *   sec61              tonneau d'hélices dans la membrane (membrane : y ∈ [−0,45 ; 0,45], cytosol +y),
  *                      canal central (ancres cytosolicMouth, lumenalMouth), porte latérale (lateralGate)
  *   signalPeptidase    hélices transmembranaires + tête catalytique côté lumière (ancre activeSite)
@@ -43,6 +44,14 @@ import { blobGeometry } from '../style/shapes.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const SPAN = nm(SIZES.trnaAnticodonToAminoAcid.nm); // gabarit de l'ARNt (eRF1, synthétase)
+// SRP posée sur la 60S (repère du ribosome translaté au domaine M, à 0,42 au-delà de la sortie du tunnel) : axe de
+// l'ARN 7SL calculé à 0,36 de la surface de la 60S (ribosome.js), du domaine M au site des facteurs d'élongation
+const SRP_RNA = [[0, 0.01, -0.01], [0.31, 0.08, 0.09], [0.61, 0.13, 0.19], [0.9, 0.16, 0.32], [1.18, 0.16, 0.45], [1.44, 0.13, 0.6],
+  [1.69, 0.09, 0.76], [1.94, 0.03, 0.93], [2.17, -0.05, 1.11], [2.39, -0.16, 1.31], [2.58, -0.3, 1.53], [2.77, -0.46, 1.75],
+  [2.97, -0.64, 2], [3.11, -0.86, 2.25], [3.09, -1.14, 2.47], [2.94, -1.43, 2.64], [2.75, -1.71, 2.77]];
+const SRP_ALU = SRP_RNA[SRP_RNA.length - 1];
+const SRP_NG = [-0.58, 0.18, 0.02];    // domaine NG de SRP54, à côté du domaine M, du côté de la membrane
+const SRP_GROOVE = [0.11, 0.29, 0.31]; // sillon du domaine M, tourné vers le peptide signal
 /**
  * Bras accepteur / tige T de l'ARNt, dans le repère de l'ARNt (mêmes formules que trnaLayout, trna.js) :
  * along = du coude vers l'extrémité acceptrice ; out = côté extérieur du L ; cross = along × out.
@@ -138,18 +147,24 @@ const SHAPES = {
 
   srp: {
     role: 'srp', pickKey: 'molecules.items.srp',
+    // Bâtonnet allongé et courbe, posé tel quel sur la 60S (repère parallèle à celui du ribosome, origine au
+    // domaine M de SRP54) : domaine M sur la sortie du tunnel, ARN 7SL le long de la surface de la 60S, domaine
+    // Alu au site de fixation des facteurs d'élongation (Halic et al. 2004, docs/SCIENCE.md §3 étape 6).
+    // Épaissie : l'ARN 7SL et les protéines restent lisibles de loin.
     sdf: () => {
-      // épaissie (×1,4) : l'ARN 7SL et les protéines restent lisibles de loin
-      const alu = ellipsoid([-2.05, 0, 0], [0.48, 0.42, 0.42]);
-      const rna = chain([[-1.8, 0.05, 0], [-0.6, 0.2, 0.05], [0.3, 0.12, 0], [1.3, -0.38, 0.1], [1.95, -0.7, 0.1]], 0.19, 0.08);
-      const s6872 = ellipsoid([0.4, 0.17, 0], [0.5, 0.42, 0.42]);
-      const s19 = sphere([0.92, -0.08, 0.26], 0.25);
-      const ng = ellipsoid([1.6, -0.36, 0.42], [0.4, 0.34, 0.34]);
-      const m = subtract(ellipsoid([2.12, -0.78, 0], [0.4, 0.32, 0.34]), capsule([1.9, -1.05, 0.0], [2.45, -1.0, 0.0], 0.1), 0.04);
-      return smoothUnion(0.1, alu, rna, s6872, s19, ng, m);
+      const rna = chain(SRP_RNA, 0.17, 0.08);
+      const last = SRP_RNA[SRP_RNA.length - 1];
+      const alu = ellipsoid(last, [0.45, 0.4, 0.4]);                                      // SRP9/14 et ARN Alu
+      const s6872 = ellipsoid(SRP_RNA[4], [0.42, 0.38, 0.4]);                            // SRP68/72
+      const s19 = sphere(SRP_RNA[2].map((v, i) => v + [0.05, 0.28, 0.05][i]), 0.22);      // SRP19
+      const ng = ellipsoid(SRP_NG, [0.34, 0.3, 0.3]);                                     // SRP54 NG (GTPase)
+      // SRP54 M : sillon tourné vers le peptide signal (côté −SRP_GROOVE)
+      const m = subtract(ellipsoid([0, 0, 0], [0.36, 0.32, 0.34]), sphere(SRP_GROOVE, 0.24), 0.05);
+      const link = capsule([0, 0, 0], SRP_NG, 0.13);
+      return smoothUnion(0.1, rna, alu, s6872, s19, ng, m, link);
     },
-    bounds: [[-2.6, -1.25, -0.6], [2.6, 0.7, 0.9]],
-    anchors: { alu: v3(-2.05, 0, 0), mDomain: v3(2.15, -0.95, 0) },
+    bounds: [[-1.15, -2.2, -0.55], [3.65, 0.75, 3.25]],
+    anchors: { alu: v3(...SRP_ALU), mDomain: v3(0, 0, 0), ng: v3(...SRP_NG) },
   },
   sec61: {
     role: 'sec61', pickKey: 'molecules.items.sec61',

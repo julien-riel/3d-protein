@@ -155,10 +155,10 @@ test('déterminisme : même état, quel que soit l’ordre des appels', () => {
   assert.deepEqual(a, b);
 });
 
-test('raccords : pas de voile à l’entrée (même plan que le chapitre 5), voile à la sortie vers le chapitre 7', async () => {
+test('raccords : pas de voile à l’entrée (même plan que le chapitre 5) ni à la sortie vers le chapitre 7 (jalon C5)', async () => {
   assert.ok(!elongation.cut, 'chapitre 6 sans coupe');
   assert.equal(elongation.veilPeak, undefined);
   const { default: er } = await import('../src/chapters/07-er-targeting.js');
-  assert.equal(er.cut, true);
-  assert.ok(er.veilPeak > 0);
+  assert.ok(!er.cut, 'chapitre 7 sans coupe : il reprend le 80S du chapitre 6');
+  assert.equal(er.veilPeak, undefined);
 });
