@@ -13,6 +13,7 @@ export const PALETTE = Object.freeze({
   baseU: '#87CFF1',       // pyrimidine : perle petite (≈ 0,7 × purine)
   baseC: '#B57BFF',       // pyrimidine : perle petite
   baseT: '#5CD4AA',       // pyrimidine : ADN seulement
+  baseI: '#D05050',       // inosine (purine modifiée, base 34 de certains ARNt) : rouge brique, plus sombre que les autres bases
   // Machines moléculaires (§2.3)
   rnaPolII: '#6A5AE0',
   ribosome40S: '#2F9EE8',

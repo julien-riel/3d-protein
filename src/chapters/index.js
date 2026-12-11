@@ -18,6 +18,7 @@
  *     beats: [{ id, at, params }], // facultatif : temps forts (at : t de début) ; le panneau affiche
  *                               // chapters.<id>.beats.<beat>.title | text (params insérés)
  *     cheats: ['id', …],        // facultatif : simplifications assumées (SCALE_CHEATS de src/molecules/scale.js)
+ *     veilPeak: 0.985,          // facultatif : pic du voile de la frontière qui ouvre ce chapitre (défaut 0,88)
  *   };
  *
  * Raccord sans voile : entre deux chapitres du même lieu, le sortant reste en scène 5,5 s après la

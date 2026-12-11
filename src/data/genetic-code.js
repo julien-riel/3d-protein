@@ -233,3 +233,31 @@ export function anticodonFor(codon) {
   if (isStopCodon(codon)) return null;
   return reverse(complementRna(codon));
 }
+
+/**
+ * Anticodons réels de quelques ARNt humains (docs/SCIENCE.md §3 étape 4) : `gene` est l'anticodon codé par le
+ * gène (5'→3', GtRNAdb, génome hg38), `mature` celui de l'ARNt mûr, base 34 modifiée comprise (I : inosine,
+ * désamination de A34 par ADAT2/ADAT3 ; Torres et al. 2015, PMID 25916855). Aucun gène d'ARNt-Ala d'anticodon GGC
+ * chez l'humain : le codon GCC est lu par l'ARNt-Ala(AGC), dont l'inosine 34 s'apparie au C (appariement bancal).
+ */
+export const HUMAN_TRNA = Object.freeze({
+  AlaGCC: Object.freeze({ aa: 'A', codon: 'GCC', gene: 'AGC', mature: 'IGC' }),
+});
+
+/** Bases d'un anticodon mûr : celles de l'ARN, plus l'inosine (I). */
+export const ANTICODON_BASES = Object.freeze([...RNA_BASES, 'I']);
+
+/**
+ * Appariement base à base d'un codon et d'un anticodon (5'→3') : Watson-Crick, ou bancal en position 3 du codon
+ * (G•U ; I•U, I•C, I•A ; règle de Crick 1966). Renvoie, pour chaque position du codon, 'wc', 'wobble' ou null.
+ */
+export function pairing(codon, anticodon53) {
+  const WC = { A: 'U', U: 'A', G: 'C', C: 'G' };
+  const aligned = reverse(anticodon53); // base 34 face à la 3e base du codon
+  return codon.split('').map((b, k) => {
+    const a = aligned[k];
+    if (WC[b] === a) return 'wc';
+    if (k === 2 && ((a === 'G' && b === 'U') || (a === 'U' && b === 'G') || (a === 'I' && 'UCA'.includes(b)))) return 'wobble';
+    return null;
+  });
+}

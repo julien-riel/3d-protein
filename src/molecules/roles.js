@@ -61,7 +61,7 @@ export const REGION_ROLE = Object.freeze({
 });
 
 /** Base → rôle. */
-export const BASE_ROLE = Object.freeze({ A: 'baseA', G: 'baseG', C: 'baseC', U: 'baseU', T: 'baseT' });
+export const BASE_ROLE = Object.freeze({ A: 'baseA', G: 'baseG', C: 'baseC', U: 'baseU', T: 'baseT', I: 'baseI' });
 
 /** Rôle effectif et options de matériau pour un rôle logique. */
 export function resolveRole(style, logical, options = {}) {

@@ -50,7 +50,7 @@
  *   - Fonds de lieu affichés exactement aux hex du §4 (inverse du rendu des tons), fondus en OKLCh.
  *
  * Rôles (palette.js) :
- *   ADN/ARN  dnaTemplate dnaCoding mrna baseA baseG baseU baseC baseT
+ *   ADN/ARN  dnaTemplate dnaCoding mrna baseA baseG baseU baseC baseT baseI
  *   machines rnaPolII ribosome40S ribosome60S trna srp sec61 nuclearPore
  *   insuline signalPeptide chainB cPeptide chainA disulfide disulfideHalo
  *   chimie   aaHydrophobic aaPolar aaBasic aaAcidic aaCysteine
@@ -149,6 +149,14 @@ const ROLE_PARAMS = Object.freeze({
   // 60S : plus opaque, pour que la pipette lise l'hex malgré la transparence (§8.2) ; chroma de classe (un
   // relèvement ne sert à rien : l'hex est choisi dans le gamut que le rendu des tons sait afficher, §3.7)
   ribosome60S: { opacity: 0.62 },
+  // ARNt : ombre propre adoucie (wrap) : son côté à l'ombre ne se fond plus dans le fond sombre ; la pipette du
+  // centre éclairé reste à l'hex (revue C3 passe 1 : contraste 2,0–2,5:1 → ≈ 3:1)
+  trna: { wrap: 1.2 },
+  // 40S : coque claire vue de près, sa pipette sortait trop claire (+0,04 à +0,10 en clarté) et pâle (−0,02 à −0,05
+  // de chroma), avec un aspect de « papier froissé » (revue C3 passe 1) : couleur du corps baissée, chroma relevée,
+  // grain large et liseré plus bas (« broad », comme la Pol II)
+  // (gain : le rouge du corps baissé, la pipette tirait vers le violet : #4E9AEE au lieu de #2F9EE8)
+  ribosome40S: { lit: 0.83, chroma: 1.24, rim: 0.8, ...FINISH.broad, spec: 0.1, back: 0.5 },
   // splicéosome : coque plus opaque (la coque translucide virait au saumon pâle). Plus de chroma ni de clarté
   // propres : réglées sur un splicéosome à moitié flou (désaturé, brouillard non compensé), elles le rendaient trop
   // clair et trop saturé une fois net (écran étroit : ΔE 0,07–0,12). Fini « broad » (grande coque vue de près,
@@ -188,6 +196,7 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
     const u = m.uniforms.uColor.value;
     if (q.chroma) { const l = u.r * 0.2126 + u.g * 0.7152 + u.b * 0.0722; u.setRGB(Math.max(0, l + (u.r - l) * q.chroma), Math.max(0, l + (u.g - l) * q.chroma), Math.max(0, l + (u.b - l) * q.chroma)); }
     if (q.lit) u.multiplyScalar(q.lit);
+    if (q.gain) u.setRGB(u.r * q.gain[0], u.g * q.gain[1], u.b * q.gain[2]);
   }
   if (dense) m.depthWrite = true;
   // seeThrough : la coque n'écrit pas la profondeur pendant sa passe de couleur (son contenu, dessiné avant

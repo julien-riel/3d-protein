@@ -46,7 +46,7 @@ import { createFactor, createSynthetase, TRNA_ARM } from './factors.js';
 export { createSynthetase };
 
 const SPAN = nm(SIZES.trnaAnticodonToAminoAcid.nm);
-const PURINES = new Set(['A', 'G']);
+const PURINES = new Set(['A', 'G', 'I']); // I : inosine (purine), base 34 de certains ARNt
 
 /** Géométrie et ancres de l'ARNt, pures. */
 export function trnaLayout() {
@@ -55,8 +55,10 @@ export function trnaLayout() {
     anticodon: new THREE.Vector3(0, 0, 0),
     elbow,
     acceptorEnd: new THREE.Vector3(0, SPAN - 0.32, 0.03),
-    cca: [new THREE.Vector3(0.02, SPAN - 0.27, 0.02), new THREE.Vector3(-0.03, SPAN - 0.19, 0.0), new THREE.Vector3(0.0, SPAN - 0.11, -0.01)],
-    aminoAcid: new THREE.Vector3(0, SPAN, 0),
+    cca: [new THREE.Vector3(0.02, SPAN - 0.3, 0.02), new THREE.Vector3(-0.03, SPAN - 0.22, 0.0), new THREE.Vector3(0.0, SPAN - 0.14, -0.01)],
+    // acide aminé juste au-delà du A76 (sans le recouvrir : C74-C75-A76 puis l'acide aminé restent lisibles),
+    // ≈ 7,3 nm de l'anticodon (fait trnaAnticodonToAminoAcid : ≈ 7 nm)
+    aminoAcid: new THREE.Vector3(0, SPAN + 0.05, 0),
     span: SPAN,
   };
 }
@@ -96,11 +98,13 @@ export function trnaPose(anticodonPos, ccaTarget, elbowHint, out = new THREE.Qua
   return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
-export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, withEef1a = false, seed = 51, emphasis = 'actor', dense = false, finish, rim, rimAlpha } = {}) {
+export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, aminoAcid, aminoAcidRole, withEef1a = false, seed = 51, emphasis = 'actor', dense = false, finish, rim, rimAlpha } = {}) {
   if (!isRna(codon) || codon.length !== 3) throw new Error('createTrna : codon d\'ARN de 3 nt attendu');
   const aa = aminoAcid ?? translate(codon);
   if (aa === '*') throw new Error('createTrna : aucun ARNt ne lit un codon stop (eRF1 le reconnaît)');
-  const anticodon = complementRna(codon); // aligné base à base sur le codon (lu 3'→5')
+  // aligné base à base sur le codon (lu 3'→5') ; anticodon réel (5'→3', bases modifiées comprises, ex. 'IGC') s'il est donné
+  if (anticodon53 !== undefined && !/^[ACGUI]{3}$/.test(anticodon53)) throw new Error('createTrna : anticodon de 3 bases (A, C, G, U, I) attendu');
+  const anticodon = anticodon53 ? anticodon53.split('').reverse().join('') : complementRna(codon);
   const L = trnaLayout();
 
   const group = new THREE.Group();
@@ -199,6 +203,7 @@ export function createTrna(style, { codon = 'AUG', aminoAcid, aminoAcidRole, wit
   }
   update({});
 
+  ac.userData.legendRole = 'textTertiary'; // bases de toutes couleurs : pastille neutre dans « Dans la scène »
   const pickables = [[mesh, 'molecules.items.trna'], [ac, (i) => (i < 3 ? 'molecules.items.anticodon' : 'molecules.items.trna')], [aaMesh, 'molecules.items.aminoAcid']];
   if (eef) pickables.push(...eef.pickables);
   return {

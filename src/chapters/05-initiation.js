@@ -13,8 +13,9 @@ import { START_CODON, complementRna } from '../data/genetic-code.js';
 import { aminoAcid } from '../data/amino-acids.js';
 import {
   createRna, createRibosome, createTrna, createInitiationFactors, createCapComplex, prepareFactorGeometry,
-  prepareRibosomeGeometry, ribosomeLayout, straightPath, NT_SPACING, SCENE_UNITS_PER_NM, SCAN_SLOW, INIT_MRNA_NT,
+  prepareRibosomeGeometry, ribosomeLayout, straightPath, NT_SPACING, SCENE_UNITS_PER_NM, SCAN_SLOW, INIT_MRNA_NT, DENSE,
 } from '../molecules/index.js';
+import { nucleotideGeometry, disposeObject } from '../molecules/util.js';
 import { fogSafeDist } from './mrna-scene.js';
 import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
 import {
@@ -61,6 +62,8 @@ const HAND_OFF = v3(-1.4, 0.4, -2.8);    // départ des facteurs (décalage) : v
 const LARGE_FROM = v3(0.4, 1.9, -3.4);  // arrivée de la 60S, d'en haut et de l'arrière (décalage depuis sa place)
 // eIF4F : son bâton (eIF4G, +x local) monte de la coiffe vers l'avant, au-dessus de l'ARNm
 const CAP_DIR = v3(0.32, 0.72, 0.62).normalize();
+// eIF4F (≈ 0,6 × la forme de la bibliothèque) : nettement plus petit que la 40S (revue C3 : il paraissait plus grand)
+const CAP_SCALE = 0.6;
 
 /** Trapèze de vitesse : départ et arrivée adoucis (fraction `e` de la durée), vitesse constante entre les deux. */
 function ramp(u, e = 0.14) {
@@ -133,9 +136,19 @@ function buildScene(style) {
   hidden.visible = false;
   capC.group.add(hidden);
   hidden.add(capC.group.getObjectByName('capComplex:cap'));
+  capC.group.scale.setScalar(CAP_SCALE);
   const trna = createTrna(style, { codon: START_CODON, seed: TRNAI_SEED, ...TRNA_LOOK });
   trna.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; }); // lu au travers de la 60S
-  return { rna, rib, hand, capC, trna, largeG };
+  // appariement codon–anticodon : copies des trois bases du codon AUG et des trois de l'anticodon, cerclées du
+  // repère de mise en évidence (survol, sélection) pendant l'appariement (le repère ne se pose pas instance par instance)
+  const pairHl = style.instanced(nucleotideGeometry(), 'baseA', 6, { instanceColors: true, ...DENSE });
+  pairHl.name = 'initiation:pairHighlight';
+  pairHl.frustumCulled = false;
+  pairHl.material.depthTest = false; // vu au travers du bas de l'ARNt
+  pairHl.renderOrder = 3;
+  const pairG = new THREE.Group();
+  pairG.add(pairHl);
+  return { rna, rib, hand, capC, trna, largeG, pairHl, pairG };
 }
 
 /** État de l'ARNm (le tronçon dans le ribosome reste immobile). */
@@ -145,12 +158,15 @@ function rnaState(s, st, time, motion) {
   if (s >= SCAN[0] - 0.3 && s < PAIR[0]) highlight = { start: p - 1, length: 3, amount: fade(s, SCAN[0] - 0.3, PAIR[0] + 0.2, 0.3) };
   else if (s >= PAIR[0] && s < A_SITE) highlight = { start: AUG_CENTER - 1, length: 3, amount: 1 };
   else if (s >= A_SITE) highlight = { start: AUG_CENTER + 2, length: 3, amount: smoothstep(A_SITE, A_SITE + 0.6, s) };
-  return { time, motion, cap: 1, wiggle: 0.02, still: [p - 15, p + 15], highlight };
+  // une fois l'AUG trouvé, la 5′ UTR (non traduite, en partie au premier plan) est atténuée
+  return { time, motion, cap: 1, wiggle: 0.02, still: [p - 15, p + 15], highlight, dim: s >= FACTORS_OFF[0] ? ['utr5'] : [] };
 }
 
 // boîtes (repère du ribosome) : 40S, ARNt au site P, 60S assemblée
 const SMALL_BOX = [v3(-2.3, -1.6, -1.5), v3(2.2, -1.6, 1.4), v3(-2.3, 0.45, 1.4), v3(2.2, 0.45, -1.5), v3(0.1, 1.55, 0.5)];
 const LARGE_BOX = [v3(-2.7, 0.2, -1.9), v3(2.6, 0.2, 1.3), v3(-2.7, 3.3, -1.9), v3(2.6, 3.3, 1.3)];
+// cœur du 80S autour des sites P et A (repère du ribosome)
+const CORE_BOX = [v3(-1.3, -0.9, -0.6), v3(1.6, -0.9, 0.9), v3(-1.3, 1.9, -0.6), v3(1.6, 1.9, 0.9)];
 const HAND_BOX = [v3(-1.2, 0, -1.1), v3(1.2, 0.2, 1.1)];
 
 function buildShots(ctx, sc) {
@@ -160,6 +176,11 @@ function buildShots(ctx, sc) {
   const handAt = (x) => { const st = initiationState(x); const p = ribosomePosition(st).add(HAND_POS).addScaledVector(HAND_OFF, st.factorsOff); return HAND_BOX.map((q) => q.clone().applyEuler(HAND_ROT).add(p).add(v3(-scanShift(x), 0, 0))); };
   const largeAt = (x) => { const st = initiationState(x); const p = ribosomePosition(st).addScaledVector(LARGE_FROM, 1 - st.join); return LARGE_BOX.map((q) => q.clone().add(p).add(v3(-scanShift(x), 0, 0))); };
   const nts = (x, i0, i1) => [i0, i1].map((i) => v3(ntX(i) - scanShift(x), 0, 0));
+  // Met-ARNtᵢ au site P : de son anticodon (et du codon dessous) à son acide aminé
+  const pairPts = (x) => {
+    const ac = initiatorAnticodon(initiationState(x)).add(v3(-scanShift(x), 0, 0));
+    return [0, 0.7, 1.4].map((h) => ac.clone().add(v3(0, h, 0).applyQuaternion(TRNAI_QUAT))).concat([ac.clone().add(v3(0, -0.35, 0))]);
+  };
   const capPts = () => [v3(ntX(-3), 0, 0), v3(ntX(-2), -0.4, 0), v3(ntX(0), 0, 0).addScaledVector(CAP_DIR, 2.5)];
   const F = narrow ? 0.85 : 1;
   const fk = (at, pts, dir, minDist, margin = 0.06) => {
@@ -172,14 +193,19 @@ function buildShots(ctx, sc) {
     fk(0, [...ribAt(0, SMALL_BOX), ...capPts(), ...nts(0, 0, 18)], D0, 9, 0.1),
     // accroché près de la coiffe ; la caméra suit ensuite le balayage (décalage scanShift)
     fk(2.4, [...ribAt(APPROACH[1], SMALL_BOX), ...handAt(APPROACH[1]), ...capPts(), ...nts(APPROACH[1], 0, 30)], D1, 8.5, 0.1),
-    // l'AUG dans le site P : gros plan sur l'appariement (40S, ARNt, codons voisins)
-    fk(10.8, [...ribAt(PAIR[0], SMALL_BOX), ...nts(PAIR[0], AUG_CENTER - 9, AUG_CENTER + 9)], [-0.34, 0.26, 1], 6.5),
+    // l'AUG dans le site P : gros plan, presque à l'horizontale, sur l'appariement (codon sous l'anticodon, les trois
+    // paires de bases lisibles) ; l'ARNt entier, les codons voisins
+    // (écran étroit : vu un peu plus haut, la 40S ne passe pas devant l'AUG)
+    fk(10.8, [...pairPts(PAIR[0]), ...nts(PAIR[0], AUG_CENTER - 5, AUG_CENTER + 5)], narrow ? [-0.16, 0.3, 1] : [-0.16, 0.1, 1], 4.2, 0.12),
     // départ des facteurs
     fk(15.3, [...ribAt(18, SMALL_BOX), ...handAt(18), ...handAt(FACTORS_OFF[1])], D1, 7),
     // arrivée de la 60S
     fk(19.8, [...ribAt(JOIN[0], SMALL_BOX), ...largeAt(JOIN[1]), ...largeAt(JOIN[0])], [-0.7, 0.3, 0.85], 7), // (vu du côté 5′ : la coiffe, proche de la caméra, sort du champ)
     // le ribosome 80S prêt : site P, site A vide (vue de la coupe de la 60S)
-    fk(24.0, [...ribAt(DURATION, SMALL_BOX), ...largeAt(DURATION), ...nts(DURATION, AUG_CENTER - 14, AUG_CENTER + 14)], RIBO_VIEW, 8),
+    // (resserré sur les sites P et A : l'ARNt plus grand dans l'image, l'ARNm de premier plan hors champ)
+    // (écran étroit : le 80S entier, sinon il sort du cadre au début de l'étape)
+    narrow ? fk(24.0, [...ribAt(DURATION, SMALL_BOX), ...largeAt(DURATION), ...nts(DURATION, AUG_CENTER - 8, AUG_CENTER + 8)], RIBO_VIEW, 7)
+      : fk(24.0, [...pairPts(DURATION), ...ribAt(DURATION, CORE_BOX), ...nts(DURATION, AUG_CENTER - 4, AUG_CENTER + 8)], RIBO_VIEW, 7),
   ];
   const reducedShots = [shots[0], shots[1], shots[2], shots[3], shots[4], shots[5]];
   const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
@@ -217,7 +243,7 @@ export default {
     holder.userData.noPresence = true;
     root.add(holder);
     const sc = pre?.sc ?? buildScene(style);
-    group.add(sc.rna.group, sc.rib.group, sc.capC.group);
+    group.add(sc.rna.group, sc.rib.group, sc.capC.group, sc.pairG);
     holder.add(sc.trna.group);
     for (const [o, k] of sc.rna.pickables) {
       if (k === 'molecules.items.intron') continue;
@@ -297,7 +323,7 @@ export default {
     if (!b) return;
     b.decor.dispose();
     const { sc } = b;
-    sc.rna.dispose(); sc.hand.dispose(); sc.rib.dispose(); sc.capC.dispose(); sc.trna.dispose();
+    sc.rna.dispose(); sc.hand.dispose(); sc.rib.dispose(); sc.capC.dispose(); sc.trna.dispose(); disposeObject(sc.pairG);
     b.holder.removeFromParent();
     b.group.removeFromParent();
     b = null;
@@ -337,7 +363,7 @@ function pose(s, ctx) {
   const capW = sc.rna.group.localToWorld(_a.copy(sc.rna.anchors(ms).cap));
   sc.capC.group.quaternion.setFromUnitVectors(X, CAP_DIR);
   sc.capC.update({ time, motion });
-  sc.capC.group.position.copy(capW).sub(_b.copy(sc.capC.anchors.capSite).applyQuaternion(sc.capC.group.quaternion));
+  sc.capC.group.position.copy(capW).sub(_b.copy(sc.capC.anchors.capSite).multiplyScalar(CAP_SCALE).applyQuaternion(sc.capC.group.quaternion));
   // Met-ARNtᵢ au site P (anticodon tenu sur l'ARNm une fois le 43S accroché)
   initiatorAnticodon(st, sc.trna.group.position);
   sc.trna.group.quaternion.copy(TRNAI_QUAT);
@@ -346,13 +372,42 @@ function pose(s, ctx) {
   b.decor.update(s, motion);
   b.group.updateMatrixWorld(true);
   b.holder.updateMatrixWorld(true);
+  // appariement : les six bases (codon AUG, anticodon UAC) cerclées pendant l'étape du codon initiateur
+  const kHl = smoothstep(PAIR[0] - 0.3, PAIR[0] + 0.2, s) * (1 - smoothstep(S.factors - 0.4, S.factors, s));
+  sc.pairG.visible = kHl > 0.5;
+  ctx.style.setHighlight(sc.pairHl, sc.pairG.visible ? 1 : 0);
+  if (sc.pairG.visible) {
+    const bases = sc.rna.group.getObjectByName('rna:bases'), ac = sc.trna.group.getObjectByName('trna:anticodon+cca');
+    // l'anticodon est dessiné juste au-dessus de son codon, bases agrandies, lisible au travers du corps de
+    // l'ARNt (dans le modèle, ses perles sont noyées dans celles du codon) : trois paires de bases empilées
+    for (let k = 0; k < 3; k++) {
+      bases.getMatrixAt(AUG_CENTER - 1 + k, _m4).premultiply(bases.matrixWorld);
+      _m4.decompose(_a, _q, _c);
+      _m4.multiply(HL_GROW);
+      sc.pairHl.setMatrixAt(k, _m4);
+      bases.getColorAt(AUG_CENTER - 1 + k, _col);
+      sc.pairHl.setColorAt(k, _col);
+      const rAc = _c.x * 0.75;
+      _b.copy(_a).addScaledVector(UP, _c.y * 1.45 + rAc * 1.45 + 0.012);
+      sc.pairHl.setMatrixAt(k + 3, _m4.compose(_b, _q, _c.setScalar(rAc)));
+      if (k === 2) AC_TIP.copy(_b).addScaledVector(UP, rAc * 1.2); // étiquette : au-dessus de la 3e base (C)
+      ac.getColorAt(k, _col);
+      sc.pairHl.setColorAt(k + 3, _col);
+    }
+    sc.pairHl.instanceMatrix.needsUpdate = true;
+    sc.pairHl.instanceColor.needsUpdate = true;
+  }
 }
+const AC_TIP = new THREE.Vector3(), UP = v3(0, 1, 0), _m4 = new THREE.Matrix4(), _col = new THREE.Color(), HL_GROW = new THREE.Matrix4().makeScale(1.04, 1.04, 1.04);
 
 /** Point net : le site P (ARNt et codon lu), puis le centre du 80S à l'arrivée de la 60S. */
 function focusPoint(s, out) {
   const rp = ribosomePosition(b.st ?? initiationState(s), _c);
   out.copy(rp).add(_b.set(0, 0.55, 0.2));
   if (s < APPROACH[1]) out.lerp(_a.set(ntX(4), 0.4, 0), 0.25 * smoothstep(APPROACH[0], APPROACH[1], s));
+  // étape de la coiffe : la netteté glisse vers la coiffe et eIF4F (sinon flous, revue C3), puis revient au 43S
+  const kCap = smoothstep(0.2, 1.4, s) * (1 - smoothstep(APPROACH[1], APPROACH[1] + 1.2, s));
+  if (kCap > 0) out.lerp(_a.set(ntX(0), 0.3, 0), 0.45 * kCap);
   if (s >= JOIN[0] - 1) out.lerp(_a.copy(rp).add(_b.set(0, 1.1, 0)), smoothstep(JOIN[0] - 1, JOIN[1], s));
   return out;
 }
@@ -387,15 +442,17 @@ function labels(s, ctx) {
   const kC = fade(s, WIN.cap[0], WIN.cap[1]);
   if (kC > 0) ov.label(sc.capC.group.localToWorld(_a.copy(sc.capC.anchors.eif4g)), tr('chapters.initiation.labels.capComplex'), { alpha: kC, dx: -50, dy: -44, expect: 'eif|cap' });
   const k5 = fade(s, WIN.cap[0], WIN.cap[1]);
-  if (k5 > 0) ov.label(sc.rna.group.localToWorld(_b.copy(sc.rna.anchors(ms).cap)), '5′', { kind: 'end', alpha: k5, dx: -26, dy: 26, color: ctx.style.palette.mrna });
+  if (k5 > 0) ov.label(sc.rna.group.localToWorld(_b.copy(sc.rna.anchors(ms).cap)), '5′', { kind: 'end', alpha: k5, dx: -26, dy: 26, color: ctx.style.palette.mrna, expect: 'mrna|cap|eif' }); // (sous eIF4F, lié à la coiffe)
   // 40S et Met-ARNtᵢ
   const kS = fade(s, WIN.hold[0], WIN.hold[1]) + fade(s, WIN.factors[0], WIN.factors[1]);
   if (kS > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.small'), { alpha: kS, dx: 50, dy: 46, prefer: narrow ? [0.2, -0.1] : [0.3, -0.45], maxDepth: 60, expect: 'ribosome40S' }); }
   const kT = fade(s, WIN.hold[0], WIN.hold[1]) + fade(s, WIN.start[0], WIN.start[1]);
+  // (étape du codon initiateur : le Met-ARNtᵢ nommé à son coude, l'anticodon et l'AUG à l'interface)
   if (kT > 0) ov.label(tPoint('elbow'), tr('chapters.initiation.labels.initiator'), { alpha: kT, dx: -56, dy: -40, expect: ON_TRNA });
   // balayage : le 43S en marche et la 5′UTR qu'il parcourt
   const kB = fade(s, WIN.scan[0], WIN.scan[1]);
-  if (kB > 0) ov.label(tPoint('aminoAcid'), tr('chapters.initiation.labels.scan'), { kind: 'tag', alpha: kB, dx: 60, dy: -34, expect: ON_TRNA });
+  // (sur la 40S qui avance, pas sur l'ARNt)
+  if (kB > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.scan'), { kind: 'tag', alpha: kB, dx: 56, dy: 40, prefer: narrow ? [0.25, -0.1] : [0.35, -0.4], maxDepth: 60, expect: 'ribosome40S' }); }
   const kU = fade(s, WIN.scan[0], WIN.scan[1]);
   if (kU > 0) {
     // un nucléotide visible de la 5′UTR, en aval du 43S (encore à parcourir) ou en amont (déjà parcouru)
@@ -405,6 +462,9 @@ function labels(s, ctx) {
   // l'AUG au site P
   const kA = fade(s, WIN.start[0], WIN.start[1]);
   if (kA > 0) ov.label(nt(AUG_CENTER, _c), tr('chapters.initiation.labels.aug'), { kind: 'tag', alpha: kA, dx: 40, dy: 48, expect: ON_RNA });
+  // et l'anticodon de l'ARNt, apparié au-dessus
+  const kAc = fade(s, WIN.start[0], Math.min(WIN.start[1], WIN.factors[0] - 0.3)); // (≤ 3 étiquettes : fini quand les facteurs sont nommés)
+  if (kAc > 0 && b.sc.pairG.visible) ov.label(AC_TIP, tr('chapters.trnaCharging.labels.anticodon', { anticodon: INIT_ANTICODON }), { kind: 'tag', alpha: kAc, dx: narrow ? 46 : 64, dy: narrow ? -34 : -44, expect: ON_TRNA });
   // facteurs d'initiation : nommés avant et pendant leur départ
   // facteurs : nommés tant qu'ils sont encore sur la 40S (ils s'effacent en partant)
   const kF = fade(s, WIN.factors[0] - 0.3, FACTORS_OFF[0] + 1.5) + fade(s, WIN.hold[0], WIN.hold[1]);
@@ -428,7 +488,7 @@ function labels(s, ctx) {
 
   // bandeau : l'ARNm autour du site P et l'anticodon du Met-ARNtᵢ (antiparallèles) ; +1 = le A de l'AUG
   if (s >= SCAN[0] - 1.2) {
-    const H = narrow ? 4 : 10, c = Math.round(st.pIndex); // écran étroit : 9 colonnes (le bandeau tient)
+    const H = narrow ? 4 : 8, c = Math.round(st.pIndex); // 17 colonnes au bureau, 9 sur écran étroit (le bandeau tient)
     const cols = Array.from({ length: 2 * H + 1 }, (_, k) => c - H + k);
     const seq = SEQUENCES.mrna.seq;
     ov.sequence({

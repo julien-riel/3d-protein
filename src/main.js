@@ -150,6 +150,16 @@ function start() {
   // Mouvement normal : raccord sans voile de 5,5 s entre deux chapitres du même lieu (fondu des acteurs et
   // mouvement de caméra) ; mouvement réduit : voile court à chaque frontière, aucun mouvement.
   const VEIL_PEAK = 0.88;
+  // pic propre à une frontière : le chapitre entrant peut demander un voile plus couvrant (veilPeak), quand la coupe
+  // relie deux lieux et deux plans très différents (fondu par la couleur du fond plutôt que coupe devinée)
+  const veilPeakAt = (time) => {
+    let best = VEIL_PEAK, bd = Infinity;
+    for (let i = 1; i < timeline.starts.length; i++) {
+      const d = Math.abs(time - timeline.starts[i]);
+      if (d < bd) { bd = d; best = CHAPTERS[i].veilPeak ?? VEIL_PEAK; }
+    }
+    return best;
+  };
   const veilOptions = (r) => (r ? { veilIn: 0.1, veilOut: 0.1, placeBlend: 0.2, overlap: 0 } : { veilIn: 1.0, veilOut: 0.8, placeBlend: 1.8, overlap: 5.5 });
   const timeline = new Timeline(CHAPTERS, veilOptions(reduced));
 
@@ -480,7 +490,7 @@ function start() {
       // mouvement réduit : coupes internes d'une étape (plans fixes successifs), fondues comme les autres
       let sub = 0;
       if (reduced) for (const c of loc.chapter.reducedCuts?.() ?? []) sub = Math.max(sub, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, CUT));
-      engine.veil = VEIL_PEAK * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : 0);
+      engine.veil = veilPeakAt(timeline.time) * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : 0);
       engine.grainTime = reduced ? 0 : timeline.time;
       lastSynced = timeline.time;
       needsSync = false;

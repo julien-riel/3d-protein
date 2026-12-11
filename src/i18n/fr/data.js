@@ -381,6 +381,8 @@ export default {
   'data.glossary.codon.definition': 'Triplet de nucléotides de l’ARNm qui code un acide aminé ou un stop.',
   'data.glossary.anticodon.term': 'Anticodon',
   'data.glossary.anticodon.definition': 'Triplet de l’ARNt complémentaire du codon.',
+  'data.glossary.inosine.term': 'Inosine (I)',
+  'data.glossary.inosine.definition': 'Base modifiée (désamination de l’adénine) en 1re position de l’anticodon de certains ARNt ; elle s’apparie à U, C ou A.',
   'data.glossary.readingFrame.term': 'Cadre de lecture',
   'data.glossary.readingFrame.definition': 'Découpage de l’ARNm en codons successifs à partir de l’AUG.',
   'data.glossary.trna.term': 'ARN de transfert (ARNt)',

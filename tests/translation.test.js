@@ -11,7 +11,7 @@ const { default: initiation, initiationState, ribosomePosition, initiatorAnticod
 const { AUG_CENTER, LOAD_P, ntX } = await import('../src/chapters/translation-scene.js');
 const { ribosomeLayout, NT_SPACING, SCAN_SLOW, INIT_MRNA_NT } = await import('../src/molecules/index.js');
 const { MRNA, SEQUENCES, CODONS } = await import('../src/data/insulin.js');
-const { START_CODON, complementRna } = await import('../src/data/genetic-code.js');
+const { START_CODON, complementRna, HUMAN_TRNA, pairing, ANTICODON_BASES } = await import('../src/data/genetic-code.js');
 const { fact } = await import('../src/data/facts.js');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,12 +31,22 @@ test('anticodon de l’ARNt initiateur : 3′-UAC-5′, complémentaire et antip
   assert.equal(initiation.beats.find((b) => b.id === 'start').params.anticodon, 'UAC');
 });
 
-test('ARNt rejeté : celui du codon 2 (GCC, Ala), anticodon différent de celui de l’initiateur', () => {
+test('ARNt rejeté : l’ARNt-Ala humain qui lit GCC (codon 2), anticodon réel 3′-CGI-5′ (inosine en 34)', () => {
   const p = charging.beats.find((b) => b.id === 'reject').params;
   assert.equal(p.codon, CODONS[1].rnaCodon);
   assert.equal(p.codon, 'GCC');
-  assert.equal(p.anticodon, complementRna('GCC'));
   assert.equal(p.aa, 'Ala');
+  // pas d'ARNt-Ala GGC chez l'humain (GtRNAdb hg38) : gène AGC, A34 désaminée en inosine
+  assert.equal(HUMAN_TRNA.AlaGCC.gene, 'AGC');
+  assert.equal(HUMAN_TRNA.AlaGCC.mature, 'IGC');
+  assert.equal(p.anticodon, 'CGI', 'affiché 3′→5′, aligné sous 5′-GCC-3′');
+  assert.notEqual(p.anticodon, complementRna('GCC'));
+  // G–C et C–G Watson-Crick, puis C•I bancal en 3e position du codon
+  assert.deepEqual(pairing('GCC', HUMAN_TRNA.AlaGCC.mature), ['wc', 'wc', 'wobble']);
+  assert.deepEqual(pairing(START_CODON, 'CAU'), ['wc', 'wc', 'wc']);
+  // l'inosine n'apparie jamais un G ; elle n'est jamais en position 1 ou 2 du codon
+  assert.deepEqual(pairing('GCG', 'IGC'), ['wc', 'wc', null]);
+  assert.ok(ANTICODON_BASES.includes('I'));
   assert.notEqual(p.anticodon, complementRna(START_CODON));
 });
 

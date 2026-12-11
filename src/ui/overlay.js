@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { formatNumber } from '../i18n/index.js';
 import { style } from '../style/index.js';
 
-const BASE_HEX = { A: 'baseA', T: 'baseT', G: 'baseG', C: 'baseC', U: 'baseU' };
+const BASE_HEX = { A: 'baseA', T: 'baseT', G: 'baseG', C: 'baseC', U: 'baseU', I: 'baseI' };
 
 const SVG = 'http://www.w3.org/2000/svg';
 const _v = new THREE.Vector3();

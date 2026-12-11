@@ -62,6 +62,7 @@ la lumière interne et le liseré les éclaircissent à l'écran.
 | Uracile **U** (ARN) | `#87CFF1` | Pyrimidine : perle petite (≈ 0,7 × une purine) |
 | Cytosine **C** | `#B57BFF` | Pyrimidine : perle petite |
 | Thymine **T** (ADN) | `#5CD4AA` | Pyrimidine : perle petite ; n'existe que dans l'ADN |
+| Inosine **I** (ARNt) | `#D05050` | Purine modifiée : perle grande, rouge brique plus sombre (clarté OKLab 0,60) que les autres bases ; base 34 de certains ARNt (ARNt-Ala du chapitre 4). Écart minimal 0,10 aux rôles des chapitres 4 et 5, y compris en protanopie et deutéranopie (`palette_check.py`) ; lettre « I » dans le bandeau |
 
 U et T respectent la règle de gamut du §3.7 (aller-retour inverse d'ACES → ACES : ΔE 0,000 pour U, 0,009 pour T).
 Les anciens U `#6FD3FF` et T `#2BD9A6` étaient hors de ce que la chaîne affiche (aller-retour 0,044 et 0,041). La
