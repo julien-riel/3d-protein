@@ -61,6 +61,17 @@ Jalon C2 clos à 72,5/100 en esthétique (seuil 75, six passes) et 97/100 en sci
 - **Chapitres 0–1** : 3′ de l'ARN non nommé pendant le vol du NTP ; « NTP » trop bref ; Pol II en coupe lue comme deux objets ; à-coups 66,4–68,3 s et écart lecture/saut à 66–70 s ; sujet net ne correspondant pas au texte à 20 s ; chromatine trop petite à 27 s ; étiquettes mal ancrées à 17, 60,5 et 66 s.
 - **Socle** : estompage de sélection sur horloge réelle ; géométries de `prepare` non libérées ; chunk de plus de 900 kB.
 
+Jalon C3 clos à 77,5/100 en esthétique (seuil 75, trois passes) et 99/100 en science. Restent à traiter :
+
+- **Transfert de la méthionine (181–183,5 s)** : la perle se déplace devant la MetRS, de clarté voisine (contraste 1,07 à 1,23:1) ; cadrer le trajet sur le fond ou renforcer le liseré.
+- **Étape « coiffe » (190–192,5 s)** : coiffe et eIF4F sous le panneau, aucune étiquette ; commencer sur le plan de 193 s.
+- **Mobile** : pastilles « Extrémité 3′ (CCA) » (181,5–182,3 s) et « AUG » (202–203 s) posées sur le sujet.
+- **ARNt seul sur le fond (176–189 s)** : contraste 2,0 à 2,2:1 pour 3:1 demandé.
+- **Mouvement réduit** : sujet petit aux étapes « balayage » et « codon initiateur » (0,21 à 0,22 de la hauteur).
+- **Couleurs à l'écran** : méthionine et adénosine (163 s), eIF (197 s), ARNt (203 s), 40S (214 s) entre 0,037 et 0,047.
+- **Anticodon (202–205 s)** : le A paraît plus petit que le U (profondeur) ; forme en L de l'ARNt peu lisible ; bases d'anticodon petites en mobile.
+- **Divers** : eIF4F et facteurs regroupés du même rose ; « Dans la scène » liste la coiffe hors champ (215–219 s) ; coût du gros plan à 203 s (18,7 ms) ; deux images à 117 ms à l'entrée du chapitre 4.
+
 ## Risques
 
 | Risque | Parade |

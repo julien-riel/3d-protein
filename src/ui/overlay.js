@@ -162,6 +162,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         const role = BASE_HEX[ch];
         e.textContent = ch === 'N' ? '·' : ch;
         if (role) e.style.color = pal[role];
+        if (ch === 'I') e.classList.add('seq-base-large'); // teinte sombre : grand texte gras (contraste AA ≥ 3:1)
         out.push(e);
       });
       const three = document.createElement('span');
