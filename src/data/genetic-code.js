@@ -242,6 +242,20 @@ export function anticodonFor(codon) {
  */
 export const HUMAN_TRNA = Object.freeze({
   AlaGCC: Object.freeze({ aa: 'A', codon: 'GCC', gene: 'AGC', mature: 'IGC' }),
+  // chapitre 6 (docs/SCIENCE.md §3 étape 5b, « ARNt montrés à l'élongation ») : clé = acide aminé + codon lu ;
+  // `gene` en lettres d'ADN (GtRNAdb), `mature` en lettres d'ARN. A34 → I34 pour les ARNt ANN (PMID 25916855).
+  AlaGCA: Object.freeze({ aa: 'A', codon: 'GCA', gene: 'AGC', mature: 'IGC' }), // I•A (appariement bancal)
+  LeuCUG: Object.freeze({ aa: 'L', codon: 'CUG', gene: 'CAG', mature: 'CAG' }),
+  LeuCUC: Object.freeze({ aa: 'L', codon: 'CUC', gene: 'AAG', mature: 'IAG' }), // aucun gène Leu-GAG (hg38)
+  TrpUGG: Object.freeze({ aa: 'W', codon: 'UGG', gene: 'CCA', mature: 'CCA' }),
+  MetAUG: Object.freeze({ aa: 'M', codon: 'AUG', gene: 'CAT', mature: 'CAU' }),  // ARNt-Met d'élongation
+  ArgCGC: Object.freeze({ aa: 'R', codon: 'CGC', gene: 'ACG', mature: 'ICG' }), // aucun gène Arg-GCG (hg38)
+  GluGAG: Object.freeze({ aa: 'E', codon: 'GAG', gene: 'CTC', mature: 'CUC' }),
+  // ARNt essayés et rejetés au site A (lisent un autre codon)
+  LysAAG: Object.freeze({ aa: 'K', codon: 'AAG', gene: 'CTT', mature: 'CUU' }),
+  GlyGGC: Object.freeze({ aa: 'G', codon: 'GGC', gene: 'GCC', mature: 'GCC' }),
+  GlnCAG: Object.freeze({ aa: 'Q', codon: 'CAG', gene: 'CTG', mature: 'CUG' }),
+  CysUGC: Object.freeze({ aa: 'C', codon: 'UGC', gene: 'GCA', mature: 'GCA' }),
 });
 
 /** Bases d'un anticodon mûr : celles de l'ARN, plus l'inosine (I). */

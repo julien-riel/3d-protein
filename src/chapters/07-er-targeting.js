@@ -5,6 +5,9 @@ import { createPlaceholderChapter } from './placeholder.js';
 export default createPlaceholderChapter({
   ...manifestEntry('erTargeting'),
   seed: 170,
+  // provisoire : ses formes ne prolongent pas le 80S du chapitre 6 ; coupe sous un voile presque complet
+  cut: true,
+  veilPeak: 0.985,
   actors: [
     { role: 'srp', info: 'srp', size: 1.0, radii: [0.42, 1.9, 0.42], lobes: [{ dir: [1, 1, 0], amp: 0.5, width: 0.05 }], rot: [0, 0, 0.9] },
     { role: 'ribosome60S', info: 'ribosome60S', size: 2.2, radii: [1.1, 0.8, 0.9] },

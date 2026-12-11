@@ -85,8 +85,9 @@ export class Picking {
       if (!key) return;
       const have = out.get(key);
       if (have && (have.solid || obj.isInstancedMesh)) return;
-      // legendRole : rôle de la pastille imposé par l'objet (perles multicolores : pastille neutre)
-      const role = 'legendRole' in obj.userData ? obj.userData.legendRole : roleForKey(key) ?? obj.userData.role ?? null;
+      // legendRole : rôle de la pastille imposé par l'objet (perles multicolores : pastille neutre) ; legendRoleOf :
+      // rôle selon la clé (perles d'une chaîne colorées par région)
+      const role = 'legendRole' in obj.userData ? obj.userData.legendRole : roleForKey(key) ?? obj.userData.legendRoleOf?.(key) ?? obj.userData.role ?? null;
       out.set(key, { key, role, solid: !obj.isInstancedMesh });
     };
     for (const [obj, k] of this.entries) {

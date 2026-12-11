@@ -186,6 +186,20 @@ export function initiationOpeningShot(ctx) {
   return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
 }
 
+/**
+ * Dernier plan du chapitre (le 80S entier, sites P et A, l'ARNm côté 3′) : le chapitre 6 commence sur ce même plan
+ * (raccord sans mouvement de caméra). Fonction pure de l'image (format).
+ */
+export function initiationClosingShot(ctx) {
+  const st = initiationState(DURATION);
+  const p = ribosomePosition(st), dx = scanShift(DURATION);
+  const pts = [...SMALL_BOX.map((q) => q.clone().add(p)), ...LARGE_BOX.map((q) => q.clone().add(p)),
+    ...[AUG_CENTER - 2, AUG_CENTER + 16].map((i) => v3(ntX(i), 0, 0))].map((q) => q.add(v3(-dx, 0, 0)));
+  const F = narrowOf(ctx) ? 0.85 : 1;
+  const k = ctx.camera.fitShot(pts, v3(...END_VIEW).normalize(), { minDist: fogSafeDist(ctx, 'cytoplasm', 7 * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin: 0.06 });
+  return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
+}
+
 function buildShots(ctx, sc) {
   const narrow = narrowOf(ctx);
   // points (monde) de l'instant x, ramenés dans le repère qui suit le balayage (− scanShift(x))
@@ -219,8 +233,8 @@ function buildShots(ctx, sc) {
     // arrivée de la 60S
     fk(19.8, [...ribAt(JOIN[0], SMALL_BOX), ...largeAt(JOIN[1]), ...largeAt(JOIN[0])], [-0.7, 0.3, 0.85], 7), // (vu du côté 5′ : la coiffe, proche de la caméra, sort du champ)
     // le 80S entier, recentré côté 3′ (sites P et A et l'ARNm qui suit) : l'espace libre au-dessus du codon du
-    // site A se lit (revue C3 passe 2)
-    fk(24.0, [...ribAt(DURATION, SMALL_BOX), ...largeAt(DURATION), ...nts(DURATION, AUG_CENTER - 2, AUG_CENTER + 16)], END_VIEW, 7),
+    // site A se lit (revue C3 passe 2) ; même plan au début du chapitre 6 (initiationClosingShot)
+    { at: 24.0, ...initiationClosingShot(ctx) },
   ];
   const reducedShots = [shots[0], shots[1], shots[2], shots[3], shots[4], shots[5]];
   const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
@@ -318,6 +332,12 @@ export default {
       });
     }
     pose(s, ctx);
+    // raccord sans voile vers le chapitre 6 : il reprend ARNm, ribosome et Met-ARNtᵢ à l'identique ; ce chapitre
+    // cache ses copies (son décor seul s'efface)
+    const show = !frame.outgoing;
+    for (const o of [b.sc.rna.group, b.sc.rib.group, b.sc.capC.group]) o.visible = show;
+    if (!show) { b.sc.frame.visible = false; b.sc.pairG.visible = false; }
+    b.holder.visible = show;
     // fondu du chapitre réappliqué après les fondus propres (60S, facteurs) : sinon, une fois la présence
     // stabilisée (0 en sortie), applyPresence ne repasse plus et l'image dépendrait du chemin suivi
     if (frame.presence < 1) ctx.style.setPresence(b.group, frame.presence);

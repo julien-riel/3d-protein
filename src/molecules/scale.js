@@ -182,6 +182,11 @@ export const EXPORT_PASS_SLOW = Math.max(EXPORT_SLOW,
 export const SCAN_SLOW = 10;
 /** Nucléotides de l'ARNm dessinés au chapitre 5, depuis l'extrémité 5′ (SCALE_CHEATS initiationStylized). */
 export const INIT_MRNA_NT = 90;
+/**
+ * Ellipse de l'élongation (chapitre 6 ; SCALE_CHEATS elongationPace) : codons lus hors champ, de `from` à `to` ; le
+ * dernier cycle montré lit le codon to + 1, qui fait sortir du tunnel tout le peptide signal (24 aa + capacité retenue).
+ */
+export const ELONGATION_ELLIPSIS = Object.freeze({ from: 9, to: SIGNAL_AA + Math.round((tunnelRange[0] + tunnelRange[1]) / 2) - 1 });
 
 export const SCALE_CHEATS = Object.freeze([
   { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
@@ -245,5 +250,11 @@ export const SCALE_CHEATS = Object.freeze([
   // chapitres 4 et 5 (jalon C3)
   { id: 'trnaChargingStylized', params: {} },
   { id: 'initiationStylized', params: { slow: SCAN_SLOW, nt: INIT_MRNA_NT } },
+  // chapitre 6 (jalon C4)
+  { id: 'elongationStylized', params: {} },
+  { id: 'elongationPace', params: {
+    from: ELONGATION_ELLIPSIS.from, to: ELONGATION_ELLIPSIS.to, rate: fact('translationElongationRate').value,
+    real: Math.round((ELONGATION_ELLIPSIS.to - ELONGATION_ELLIPSIS.from + 1) / fact('translationElongationRate').value),
+  } },
   { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, passMax: fact('mrnaExportTransportTime').range[1], min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

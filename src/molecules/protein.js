@@ -320,6 +320,9 @@ export function createPolypeptide(style, {
   }
   update({});
 
+  // pastille de « Dans la scène » : couleur de la région nommée par la clé (lentille par défaut)
+  const legendRoleOf = (key) => REGION_ROLE[/^molecules\.items\.region\.(\w+)$/.exec(key)?.[1]] ?? null;
+  for (const m of Object.values(meshes)) m.userData.legendRoleOf = legendRoleOf;
   const keyFor = (mesh) => (id) => {
     const i = mesh.userData.residues[id];
     const pp = prepro(i);

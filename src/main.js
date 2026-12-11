@@ -461,6 +461,8 @@ function start() {
   // d'étape ou de chapitre ; à une frontière d'étape, le chapitre change de plan d'un coup, sous un voile de 2 × CUT
   // (fonction pure du temps). Les frontières de chapitre ont déjà leur voile (veilOut = CUT).
   const CUT = 0.1;
+  // demi-durée du voile d'une ellipse interne à un chapitre (chapter.ellipses)
+  const ELLIPSIS_HALF = 0.45;
   const chapterStarts = new Set(timeline.starts.slice(1));
   const beatTimes = [...new Set(CHAPTERS.flatMap((c, i) => (c.beats ?? []).map((b) => timeline.starts[i] + b.at * c.duration)))]
     .filter((g) => g > 0 && !chapterStarts.has(g));
@@ -502,7 +504,9 @@ function start() {
       // mouvement réduit : coupes internes d'une étape (plans fixes successifs), fondues comme les autres
       let sub = 0;
       if (reduced) for (const c of loc.chapter.reducedCuts?.() ?? []) sub = Math.max(sub, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, CUT));
-      engine.veil = veilPeakAt(timeline.time) * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : 0);
+      // ellipses d'un chapitre (secondes) : coupe sous voile, dans les deux modes (saut de temps déclaré)
+      for (const c of loc.chapter.ellipses ?? []) sub = Math.max(sub, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, ELLIPSIS_HALF));
+      engine.veil = veilPeakAt(timeline.time) * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : sub);
       engine.grainTime = reduced ? 0 : timeline.time;
       lastSynced = timeline.time;
       needsSync = false;

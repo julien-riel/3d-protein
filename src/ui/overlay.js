@@ -16,7 +16,8 @@
 //   scale(nmPerUnit)   barre d'échelle à la profondeur du point net (nm par unité de scène)
 //   note(text)         mention courte à côté de la barre (facteur de temps, « ralenti ×N »)
 //   sequence({ rows, cursor, mark, split })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
-//       rows = [{ label, five, three, color, letters: ['A', 'T', …] }] (lettres alignées colonne à colonne ;
+//       rows = [{ label, five, three, color, letters: ['A', 'T', …], plain }] (lettres alignées colonne à colonne ;
+//       plain : lettres d'acides aminés, sans couleur de base ;
 //       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée (cursorSpan colonnes,
 //       1 par défaut : un codon = 3), mark : colonne du +1,
 //       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
@@ -159,10 +160,11 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         e.className = `seq-base${c >= seq.cursor && c < seq.cursor + (seq.cursorSpan ?? 1) ? ' cur' : ''}`;
         e.style.gridRow = String(row);
         e.style.gridColumn = String(c + 3);
-        const role = BASE_HEX[ch];
-        e.textContent = ch === 'N' ? '·' : ch;
+        // plain : lettres d'acides aminés (code à une lettre), jamais colorées comme des bases (A, C, G, U…)
+        const role = r.plain ? null : BASE_HEX[ch];
+        e.textContent = ch === 'N' && !r.plain ? '·' : ch;
         if (role) e.style.color = pal[role];
-        if (ch === 'I') e.classList.add('seq-base-large'); // teinte sombre : grand texte gras (contraste AA ≥ 3:1)
+        if (ch === 'I' && !r.plain) e.classList.add('seq-base-large'); // teinte sombre : grand texte gras (contraste AA ≥ 3:1)
         out.push(e);
       });
       const three = document.createElement('span');

@@ -20,6 +20,8 @@
  *     cheats: ['id', …],        // facultatif : simplifications assumées (SCALE_CHEATS de src/molecules/scale.js)
  *     veilPeak: 0.985,          // facultatif : pic du voile de la frontière qui ouvre ce chapitre (défaut 0,88)
  *     cut: true,                // facultatif : coupe sous voile même sans changement de lieu (pas de raccord sans voile)
+ *     ellipses: [s, …],         // facultatif : instants (secondes du chapitre) d'une ellipse déclarée, coupe sous un
+ *                               // voile de ± 0,45 s dans les deux modes de mouvement (saut de temps, changement de plan)
  *   };
  *
  * Raccord sans voile : entre deux chapitres du même lieu, le sortant reste en scène 5,5 s après la
