@@ -18,6 +18,7 @@
 export {
   SCENE_UNITS_PER_NM, nm, toNm, SIZES, MOLECULE_SIZE_FACT, SCALE_CHEATS,
   NT_SPACING, CODON_SPACING, AA_SPACING, AA_RADIUS, DNA, PURINE_RADIUS_NM, PYRIMIDINE_RATIO, TRANSCRIPT_SHOWN_NT, BETA_CELL_DRAW, CLEAVAGE_DOWNSTREAM_NT, EXPORT_SLOW, EXPORT_PASS_SLOW,
+  SCAN_SLOW, INIT_MRNA_NT,
 } from './scale.js';
 export { MISSING_ROLES, AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, BASE_ROLE, resolveRole, instanceColor, DENSE, AA_FINISH, aminoAcidOptions } from './roles.js';
 export { Path, straightPath, wavyPath, serpentinePath, releaseGeometry, TubeStrip } from './util.js';
@@ -29,7 +30,7 @@ export {
 } from './transcription.js';
 export { createChromatin } from './chromatin.js';
 export {
-  createRibosome, ribosomeLayout, ribosomeGeometries, subunitPose, ANTICODON_LIFT,
+  createRibosome, ribosomeLayout, ribosomeGeometries, prepareRibosomeGeometry, subunitPose, ANTICODON_LIFT,
   TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach,
 } from './ribosome.js';
 export { createTrna, trnaLayout, trnaPose, nonCognateCodon, createSynthetase } from './trna.js';

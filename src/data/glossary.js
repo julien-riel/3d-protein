@@ -16,6 +16,7 @@ const IDS = [
   'katpChannel', 'chromatin', 'nucleosome', 'chromosome', 'ntp', 'basePairing', 'transcriptionBubble',
   'rnaDnaHybrid',
   'nascentRna',
+  'aminoacylation', 'initiatorTrna', 'initiationFactor', 'preinitiationComplex', 'scanning', 'kozakContext',
 ];
 
 /** Entrées du glossaire : { id, termKey, definitionKey }. */

@@ -37,6 +37,8 @@
  *   ctx.t, ctx.formatNumber   traduction (clé, paramètres) et nombres dans la langue courante (src/i18n)
  *   ctx.motion          1, ou 0 en mouvement réduit : multiplier toute agitation / dérive par ctx.motion
  *   ctx.reducedMotion   booléen : transitions instantanées (track(…, instant = true))
+ *   ctx.precompile(obj) compile à l'avance, en parallèle, les shaders des matériaux d'un objet préparé (hors scène) :
+ *                       renvoie une fonction ready() (vrai quand tout est compilé), pour prepare()
  *
  * Règles (AGENTS.md) : l'état affiché est une fonction pure de t ; aucun hasard non déterministe (src/core/rng.js) ;
  * pas de couleur ni de matériau en dur (src/style) ; pas de fait biologique en dur (src/data) ;

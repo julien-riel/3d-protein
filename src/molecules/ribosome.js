@@ -44,8 +44,8 @@
 import * as THREE from 'three';
 import { boundElongation } from './phases.js';
 import { CODON_SPACING, SIZES, nm } from './scale.js';
-import { meshSdf, ellipsoid, capsule, chain, box, smoothUnion, subtract } from './sdf.js';
-import { sharedGeometry, releaseGeometry, disposeObject, bodyDrift, smooth01, clamp01 } from './util.js';
+import { meshSdf, meshSdfSteps, ellipsoid, capsule, chain, box, smoothUnion, subtract } from './sdf.js';
+import { sharedGeometry, prepareSharedGeometry, releaseGeometry, disposeObject, bodyDrift, smooth01, clamp01 } from './util.js';
 import { fact } from '../data/facts.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -187,13 +187,16 @@ function largeSubunitSdf(L, { cutaway = false, view = null } = {}) {
   return f;
 }
 
+// Clé, SDF et options de maillage de chaque géométrie (mêmes pour la construction directe et anticipée)
+const SMALL_PART = () => ['ribosome:40S:v2', () => smallSubunitSdf(), { bounds: [[-2.6, -1.9, -2.0], [2.3, 0.6, 2.0]], res: 72, bumps: BUMPS, seed: 23 }];
+const LARGE_PART = () => ['ribosome:60S:v4', () => largeSubunitSdf(ribosomeLayout()), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11 }];
+const CUT_PART = (view) => [`ribosome:60S:v5:cut${view ? `:${view.map((v) => v.toFixed(3)).join(',')}` : ''}`,
+  () => largeSubunitSdf(ribosomeLayout(), { cutaway: true, view }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 92, bumps: BUMPS, seed: 11 }];
+const getPart = ([key, f, o]) => sharedGeometry(key, () => meshSdf(f(), o));
+
 /** Géométries des deux sous-unités (partagées : construction déterministe). */
 export function ribosomeGeometries() {
-  const L = ribosomeLayout();
-  return {
-    small: sharedGeometry('ribosome:40S:v2', () => meshSdf(smallSubunitSdf(), { bounds: [[-2.6, -1.9, -2.0], [2.3, 0.6, 2.0]], res: 72, bumps: BUMPS, seed: 23 })),
-    large: sharedGeometry('ribosome:60S:v4', () => meshSdf(largeSubunitSdf(L), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11 })),
-  };
+  return { small: getPart(SMALL_PART()), large: getPart(LARGE_PART()) };
 }
 
 /**
@@ -201,8 +204,21 @@ export function ribosomeGeometries() {
  * géométrie partagée, option cutaway de createRibosome (true ou { view: [x, y, z] }).
  */
 export function largeCutawayGeometry(view = null) {
-  const key = `ribosome:60S:v5:cut${view ? `:${view.map((v) => v.toFixed(3)).join(',')}` : ''}`;
-  return sharedGeometry(key, () => meshSdf(largeSubunitSdf(ribosomeLayout(), { cutaway: true, view }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 92, bumps: BUMPS, seed: 11 }));
+  return getPart(CUT_PART(view));
+}
+
+/**
+ * Construit à l'avance, par tranches de `budgetMs` ms, les géométries de createRibosome(style, { cutaway }) ;
+ * vrai quand elles sont prêtes (aucun effet visible).
+ */
+export function prepareRibosomeGeometry({ cutaway = false } = {}, budgetMs = 3) {
+  const parts = [SMALL_PART(), cutaway ? CUT_PART(cutaway === true ? null : cutaway.view ?? null) : LARGE_PART()];
+  const t0 = performance.now();
+  for (const [key, f, o] of parts) {
+    const left = budgetMs - (performance.now() - t0);
+    if (left <= 0 || !prepareSharedGeometry(key, () => meshSdfSteps(f(), o), left)) return false;
+  }
+  return true;
 }
 
 /** Pose de chaque sous-unité pour un état (fonction pure). */
@@ -224,7 +240,8 @@ const LARGE_ANCHORS = new Set(['ptc', 'tunnelExit', 'cca.A', 'cca.P', 'cca.E', '
 
 export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpacity, smallOpacity, largeRimAlpha, cutaway = false, largeSeeThrough = false, smallSeeThrough = false } = {}) {
   const L = ribosomeLayout();
-  const geos = ribosomeGeometries();
+  // 60S en coupe : la 60S entière n'est pas construite (elle serait aussitôt relâchée)
+  const geos = cutaway ? { small: getPart(SMALL_PART()), large: largeCutawayGeometry(cutaway.view ?? null) } : ribosomeGeometries();
   const group = new THREE.Group();
   group.name = 'ribosome';
   const body = new THREE.Group();
@@ -233,7 +250,6 @@ export function createRibosome(style, { seed = 31, emphasis = 'actor', largeOpac
   // *SeeThrough : coque qui n'écrit pas la profondeur pendant sa passe de couleur (option seeThrough du style)
   const small = style.mesh(geos.small, 'ribosome40S', { emphasis, ...(smallOpacity != null && { opacity: smallOpacity }), ...(smallSeeThrough && { seeThrough: true }) });
   // largeRimAlpha : liseré de Fresnel réduit pour voir les ARNt au travers de la 60S (option rimAlpha du style)
-  if (cutaway) { releaseGeometry(geos.large); geos.large = largeCutawayGeometry(cutaway.view ?? null); }
   const large = style.mesh(geos.large, 'ribosome60S', { emphasis, ...(largeOpacity != null && { opacity: largeOpacity }), ...(largeRimAlpha != null && { rimAlpha: largeRimAlpha }), ...(largeSeeThrough && { seeThrough: true }) });
   small.name = 'ribosome:40S';
   large.name = 'ribosome:60S';

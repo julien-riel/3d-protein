@@ -361,7 +361,13 @@ export const style = {
         u.value = k;
         o.material.depthWrite = k >= 0.5 && (o.material.userData?.depthWrite ?? true);
       }
-      if (o.isMesh) o.visible = o.userData.depthProxy ? k >= 0.5 : k > 0.002;
+      // ne rend visible que ce que le fondu a caché : un maillage que son chapitre cache reste caché (sinon, à
+      // l'image d'un saut, il réapparaîtrait jusqu'à la mise à jour suivante)
+      if (o.isMesh) {
+        const show = o.userData.depthProxy ? k >= 0.5 : k > 0.002;
+        if (!show && o.visible) { o.visible = false; o.userData.presenceHidden = true; }
+        else if (show && o.userData.presenceHidden) { o.visible = true; o.userData.presenceHidden = false; }
+      }
     });
   },
   shapes: { blobGeometry, membraneGeometry, ringGeometry },

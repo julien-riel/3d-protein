@@ -159,6 +159,16 @@ function start() {
   const ctx = {
     root: engine.root, style, camera: rig, picking, overlay: overlay.api, t, formatNumber,
     motion: reduced ? 0 : 1, reducedMotion: reduced,
+    // shaders d'un objet préparé compilés en parallèle (KHR_parallel_shader_compile) : pas d'arrêt d'une seconde à
+    // la première image du chapitre suivant ; ready() devient vrai quand ils sont prêts
+    precompile(obj) {
+      let done = false;
+      const r = engine.renderer, prev = r.getRenderTarget();
+      r.setRenderTarget(engine.post.sceneRT); // même variante de shader qu'au rendu (cible linéaire du post-traitement)
+      r.compileAsync(obj, engine.camera, engine.scene).then(() => { done = true; }, () => { done = true; });
+      r.setRenderTarget(prev);
+      return () => done;
+    },
   };
   // chapitre sortant d'un raccord sans voile : ses poses de caméra ne sont qu'enregistrées (départ du raccord),
   // ses étiquettes ne s'affichent pas

@@ -29,7 +29,7 @@ PALETTE = {
     'PC1/3': '#736DC3', 'CPE': '#D15264', 'zinc': '#BFE6F0',
     # maturation de l'ARN et export (noyau, pore)
     'coiffe': '#8E51B6', 'intron': '#78A380', 'ARN degrade': '#A3A0A6', 'spliceosome': '#BD4334',
-    'NXF1': '#277A55', 'proteines mRNP': '#9C9488', 'pore nucleaire': '#B8C4D6', 'enveloppe nucleaire': '#7FA3C8',
+    'NXF1': '#277A55', 'aa hydrophobe (Met)': '#D8D2C4', 'proteines mRNP': '#9C9488', 'pore nucleaire': '#B8C4D6', 'enveloppe nucleaire': '#7FA3C8',
 }
 
 # Roles that appear together on screen.
@@ -42,6 +42,8 @@ CHAPTERS = {
                                     'intron', 'ARN degrade', 'spliceosome'],
     'Export (pore)': ['A', 'U', 'G', 'C', 'ARNm squelette', 'coiffe', 'NXF1', 'proteines mRNP', 'pore nucleaire',
                       'enveloppe nucleaire', 'ADN matrice', 'ADN codant'],
+    'Charge des ARNt et initiation (cytoplasme)': ['A', 'U', 'G', 'C', 'ARNm squelette', 'ARNt', 'aaRS', 'aa hydrophobe (Met)',
+                                                   'eIF', 'coiffe', 'ribosome 40S', 'ribosome 60S'],
     'Maturation (RE, Golgi, granule)': ['peptide signal', 'chaine B', 'peptide C', 'chaine A', 'pont S-S',
                                         'paire dibasique', 'PDI', 'PC1/3', 'CPE', 'zinc'],
 }

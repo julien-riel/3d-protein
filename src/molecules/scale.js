@@ -175,6 +175,14 @@ export const EXPORT_PASS_MIN_S = 2;
 export const EXPORT_PASS_SLOW = Math.max(EXPORT_SLOW,
   Math.ceil((EXPORT_PASS_MIN_S * 1000) / fact('mrnaExportTransportTime').range[1] / 10) * 10);
 
+/**
+ * Ralenti du balayage de la 5′UTR (chapitre 5 ; SCALE_CHEATS initiationStylized) : choix de mise en scène.
+ * Le facteur est affiché pendant le balayage ; la durée à l'écran en découle (fait scanningRate).
+ */
+export const SCAN_SLOW = 10;
+/** Nucléotides de l'ARNm dessinés au chapitre 5, depuis l'extrémité 5′ (SCALE_CHEATS initiationStylized). */
+export const INIT_MRNA_NT = 90;
+
 export const SCALE_CHEATS = Object.freeze([
   { id: 'rnaStretched', params: { nt: NT_SPACING_NM, dnaRise: SIZES.dnaRisePerBp.nm } },
   { id: 'aminoAcidBeads', params: { spacing: AA_SPACING_NM, diameter: 2 * AA_RADIUS_NM } },
@@ -234,5 +242,8 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'spliceosomeBlock', params: {} },
   { id: 'cleavageStylized', params: { nt: CLEAVAGE_DOWNSTREAM_NT } },
   { id: 'mrnpCoil', params: {} },
+  // chapitres 4 et 5 (jalon C3)
+  { id: 'trnaChargingStylized', params: {} },
+  { id: 'initiationStylized', params: { slow: SCAN_SLOW, nt: INIT_MRNA_NT } },
   { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, passMax: fact('mrnaExportTransportTime').range[1], min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

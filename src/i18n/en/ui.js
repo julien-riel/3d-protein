@@ -31,6 +31,7 @@ export default {
       acceleratedSplicing: 'Sped up: {min} to {max} s per intron in reality',
       acceleratedTravel: 'Sped up: {min} to {max} min in reality',
       slowedBy: 'Slowed down: ×{x}',
+      timeUnquantified: 'Stylised timing: real duration not quantified here',
       position: 'Chapter {n} of {total}',
       more: 'Go further',
       inScene: 'In this scene',

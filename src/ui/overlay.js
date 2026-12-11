@@ -17,7 +17,8 @@
 //   note(text)         mention courte à côté de la barre (facteur de temps, « ralenti ×N »)
 //   sequence({ rows, cursor, mark, split })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
 //       rows = [{ label, five, three, color, letters: ['A', 'T', …] }] (lettres alignées colonne à colonne ;
-//       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée, mark : colonne du +1,
+//       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée (cursorSpan colonnes,
+//       1 par défaut : un codon = 3), mark : colonne du +1,
 //       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
 // étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes,
@@ -153,7 +154,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       out.push(lab, five);
       r.letters.forEach((ch, c) => {
         const e = document.createElement('span');
-        e.className = `seq-base${c === seq.cursor ? ' cur' : ''}`;
+        e.className = `seq-base${c >= seq.cursor && c < seq.cursor + (seq.cursorSpan ?? 1) ? ' cur' : ''}`;
         e.style.gridRow = String(row);
         e.style.gridColumn = String(c + 3);
         const role = BASE_HEX[ch];
@@ -171,7 +172,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     if (seq.cursor >= 0) {
       const f = document.createElement('span');
       f.className = 'seq-cursor';
-      f.style.gridColumn = String(seq.cursor + 3);
+      f.style.gridColumn = `${seq.cursor + 3} / span ${seq.cursorSpan ?? 1}`;
       f.style.gridRow = `2 / ${seq.rows.length + 2}`;
       out.push(f);
     }

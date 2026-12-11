@@ -6,8 +6,8 @@ export const CHAPTER_MANIFEST = [
   { id: 'transcription', duration: 30, place: 'nucleus' },
   { id: 'processing', duration: 26, place: 'nucleus' },
   { id: 'export', duration: 22, place: 'pore' },
-  { id: 'trnaCharging', duration: 22, place: 'cytoplasm' },
-  { id: 'initiation', duration: 22, place: 'cytoplasm' },
+  { id: 'trnaCharging', duration: 28, place: 'cytoplasm' },
+  { id: 'initiation', duration: 31, place: 'cytoplasm' },
   { id: 'elongation', duration: 32, place: 'cytoplasm' },
   { id: 'erTargeting', duration: 26, place: 'cytoplasm' },
   // La terminaison a lieu dans le ribosome, côté cytosol contre le RE ; seule la coupure du peptide signal
