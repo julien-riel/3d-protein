@@ -72,6 +72,18 @@ Jalon C3 clos à 77,5/100 en esthétique (seuil 75, trois passes) et 99/100 en s
 - **Anticodon (202–205 s)** : le A paraît plus petit que le U (profondeur) ; forme en L de l'ARNt peu lisible ; bases d'anticodon petites en mobile.
 - **Divers** : eIF4F et facteurs regroupés du même rose ; « Dans la scène » liste la coiffe hors champ (215–219 s) ; coût du gros plan à 203 s (18,7 ms) ; deux images à 117 ms à l'entrée du chapitre 4.
 
+Jalon C4 clos à 77,5/100 en esthétique (seuil 75, trois passes : 57,5 ; 71,25 ; 77,5) et 100/100 en science. Restent à traiter :
+
+- **Tailles des bases appariées (233,6–237 s, 252,6 s, et chapitre 5 à 205 s)** : les copies agrandies de l'anticodon prennent l'échelle de la base d'en face ; leur donner celle de leur propre base (purine grande, pyrimidine ≈ 0,7×).
+- **Centre peptidyl-transférase (239,3–241 s)** : masqué par les deux acides aminés au début de la liaison, ancre d'étiquette sur l'acide aminé, traits de rappel croisés à 242 s.
+- **ARNt voisins** : deux ARNt du même magenta fusionnent (226,2 ; 230,3 ; 258,3 ; 265,6 s) ; teinte « déjà vue » sur l'ARNt du site P pendant les essais et cycles rapides.
+- **Légende** : pastille « Méthionine » ivoire alors que la perle est grise (221,4–225,3 s) ; « ARNt initiateur » encore listé à 248,4 s.
+- **Deutéranopie, liaison (241,8 s)** : ARNt et 60S estompée à 1,3–1,7:1 ; estomper la 60S vers le clair.
+- **Hiérarchie des plans serrés (222–248 s)** : la 60S claire couvre 50–70 % de l'image, l'ARNt net a 2,5 à 3 fois moins de luminance ; `oofDim` sur la 60S hors foyer.
+- **Mouvement réduit** : tunnel coupé et étiquette dans l'en-tête à l'accélération (260,5–266 s) ; Met et Ala superposées à 240,8 s.
+- **Couleurs à l'écran** : ARNt à 263 s (0,083), 60S à 237,3 s (0,053) et sur le plan du tunnel, 40S jusqu'à 0,048 ; eEF2 non mesurable.
+- **Divers** : ARNt annoncé absent du champ pendant 0,6 s au début des étapes 2 et 3 ; essai rejeté lu face au codon suivant (230,3 s) ; première lettre du bandeau contre le marqueur 5′ en défilement ; encadré d'échelle sur l'ARNm (239,5 s) et la 40S (267–273 s) ; ARNt sortant qui s'efface au lieu de partir ; coût d'un saut dans le chapitre (≈ 0,4 s) ; bandeaux des autres chapitres à revoir après le changement de `.seq-end`.
+
 ## Risques
 
 | Risque | Parade |
