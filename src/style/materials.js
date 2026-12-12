@@ -305,8 +305,9 @@ export const CLASS_PARAMS = Object.freeze({
   // enveloppes : cap 0,57 pour que plusieurs couches empilées (60S) restent sous le seuil du bloom.
   // lueurs : corps à l'hex du rôle (clarté abaissée s'il le faut), sous le seuil du bloom (cap 0,62 < 0,75) ;
   // noyau face à la caméra porté à peak × cap ≈ 1,2 (≈ 1,6 × le seuil) : seul lui fait le halo. Pas de reflet
-  // (sa taille dépendrait de la taille à l'écran). glow : active le noyau (USE_GLOW).
-  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 0.62, peak: 1.9, glow: 1, lOffset: 0, desat: 0 },
+  // (sa taille dépendrait de la taille à l'écran). glow : active le noyau (USE_GLOW). Hors foyer, désaturée comme
+  // les acteurs (revue C6 : zinc flou plus saturé que sa teinte).
+  glow: { core: 0.62, rim: 0.9, rimPow: 2.2, opacity: 0.8, spec: 0, back: 0.55, wrap: 0.6, micro: 0, semEdge: 0, order: 0, mask: 1, comp: 1, cap: 0.62, peak: 1.9, glow: 1, lOffset: 0, desat: 0.4 },
   // foule : corps plein, liseré discret (un liseré fort sur un corps transparent se lit comme un anneau creux)
   decor: { core: 0.7, rim: 0.7, rimPow: 2.4, rimAlpha: 0.3, opacity: 0.4, spec: 0.45, back: 0.8, wrap: 0.6, micro: 0, semEdge: 0, order: 2, mask: 0 },
   // neige marine : points doux, plus lumineux au centre qu'au bord (sinon le flou en fait des anneaux)

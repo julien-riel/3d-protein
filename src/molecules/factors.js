@@ -259,8 +259,9 @@ const SHAPES = {
       const crevice = capsule([0.02, 0.85, 0.3], [0.02, 0.38, 0.1], 0.14, 0.06);
       const stalk = capsule([0.02, 0.0, 0], [0.02, -0.3, 0], 0.13);
       const ttr = ellipsoid([0.02, -0.36, 0], [0.5, 0.1, 0.3]);
-      const helix = capsule([-1.0, -0.5, 0.05], [1.0, -0.5, -0.05], 0.07);
-      return smoothUnion(0.07, subtract(body, crevice, 0.05), stalk, ttr, helix);
+      // (hélice plus courte et plus épaisse, fondue au domaine du dessous : plus d'appendice filandreux ; revue C6)
+      const helix = capsule([-0.72, -0.47, 0.04], [0.72, -0.47, -0.04], 0.12);
+      return smoothUnion(0.1, subtract(body, crevice, 0.05), stalk, ttr, helix);
     },
     bounds: [[-1.15, -0.7, -0.55], [1.15, 0.8, 0.55]],
     anchors: { activeSite: v3(0.02, 0.62, 0.2) },

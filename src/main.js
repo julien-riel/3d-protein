@@ -253,6 +253,7 @@ function start() {
   // seulement resserrée si la place manque encore, jamais relâchée avant l'étape suivante
   let colStep = null, colLevel = 0;
   const COL_RESERVE = 34;
+  const MAX_LEVEL = () => (matchMedia('(max-width: 760px)').matches ? 3 : 2);
   function refreshColumn() {
     column.classList.toggle('has-info', info.isOpen);
     if (info.isOpen) $('chapter-more').open = false;
@@ -261,7 +262,9 @@ function start() {
       // replie, puis le panneau se resserre ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ;
       // revue C5) ; écran étroit compris (revue C6 : texte d'étape rogné sous l'introduction)
       const wide = !info.isOpen;
-      const setLevel = (k) => { chapterEl.classList.toggle('tight', k >= 1); chapterEl.classList.toggle('compact', k >= 2); };
+      // 3 (écran étroit seulement, CSS) : sous-titre du chapitre masqué, panneau un peu plus haut : le texte de
+      // l'étape reste entier (revue C6 J-13)
+      const setLevel = (k) => { chapterEl.classList.toggle('tight', k >= 1); chapterEl.classList.toggle('compact', k >= 2); chapterEl.classList.toggle('squeezed', k >= 3); };
       // la réserve est mesurée pour de bon (marge basse provisoire) : un panneau qui tient n'a pas d'écart à lire
       const over = (reserve) => {
         chapterEl.style.paddingBottom = reserve ? `calc(${getComputedStyle(chapterEl).paddingBottom} + ${reserve}px)` : '';
@@ -275,10 +278,10 @@ function start() {
         colStep = step;
         colLevel = 0;
         setLevel(0);
-        while (colLevel < 2 && over(COL_RESERVE)) setLevel(++colLevel);
+        while (colLevel < MAX_LEVEL() && over(COL_RESERVE)) setLevel(++colLevel);
       } else {
         setLevel(colLevel);
-        while (colLevel < 2 && over(0)) setLevel(++colLevel);
+        while (colLevel < MAX_LEVEL() && over(0)) setLevel(++colLevel);
       }
       setLevel(colLevel);
       for (const elx of [chapterEl, $('info')]) {

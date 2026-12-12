@@ -157,6 +157,8 @@ export const ZINC_RADIUS_NM = 0.28;
 export const CA_SPACING_NM = 0.38;
 /** Perles de la vue moléculaire du chapitre 10 : un peu réduites (l'hexamère se lit). */
 export const MATURATION_BEAD = 0.85;
+/** Taille relative des perles de la chaîne A (second indice des chaînes A et B, sans la couleur : DA §2.8). */
+export const A_CHAIN_BEAD = 0.76;
 
 const round1 = (x) => Math.round(x * 10) / 10;
 const SIGNAL_AA = 24; // longueur du peptide signal : vérifiée contre src/data/insulin.js (PRO_OFFSET) par les tests
@@ -279,8 +281,8 @@ export const SCALE_CHEATS = Object.freeze([
   { id: 'signalCleavageTiming', params: {} },
   // chapitres 9 et 10 (jalon C6)
   // (chaîne repliée agrandie au pas des perles : ≈ AA_SPACING / pas des Cα, au-delà de la barre d'échelle)
-  { id: 'foldingStylized', params: { k: Math.round(AA_SPACING_NM / CA_SPACING_NM) } },
+  { id: 'foldingStylized', params: { k: Math.round(AA_SPACING_NM / CA_SPACING_NM), aK: A_CHAIN_BEAD } },
   // (vue moléculaire : perles au pas réel des Cα, diamètre ≈ 2 AA_RADIUS / AA_SPACING × pas des Cα × réduction)
-  { id: 'maturationStylized', params: { k: MATURATION_CARGO_ENLARGE, bead: Math.round(100 * 2 * AA_RADIUS_NM / AA_SPACING_NM * CA_SPACING_NM * MATURATION_BEAD) / 100 } },
+  { id: 'maturationStylized', params: { k: MATURATION_CARGO_ENLARGE, bead: Math.round(100 * 2 * AA_RADIUS_NM / AA_SPACING_NM * CA_SPACING_NM * MATURATION_BEAD) / 100, aBead: Math.round(100 * 2 * AA_RADIUS_NM / AA_SPACING_NM * CA_SPACING_NM * MATURATION_BEAD * A_CHAIN_BEAD) / 100 } },
   { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, passMax: fact('mrnaExportTransportTime').range[1], min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

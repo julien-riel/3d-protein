@@ -57,7 +57,7 @@
 import * as THREE from 'three';
 import { SEQUENCES, DISULFIDES, regionOf, PREPRO_LENGTH, REGIONS } from '../data/insulin.js';
 import { aminoAcidClass } from '../data/amino-acids.js';
-import { AA_SPACING, AA_RADIUS, nm } from './scale.js';
+import { AA_SPACING, AA_RADIUS, nm, A_CHAIN_BEAD } from './scale.js';
 import { AA_CLASS_ROLE, AA_SHAPE, REGION_ROLE, instanceColor, DENSE, aminoAcidOptions } from './roles.js';
 import { Path, straightPath, frameAt, newFrame, setInstance, hideInstance, disposeObject, bodyDrift, clamp01, smooth01, aminoAcidGeometry, sharedGeometry } from './util.js';
 import { insulinTrace } from './insulin-mature.js';
@@ -65,7 +65,7 @@ import { noise1 } from '../core/rng.js';
 import { boundMaturation, CLEAVAGE_AFTER } from './phases.js';
 
 /** Taille relative des perles de la chaîne A (second indice des chaînes A et B, sans la couleur : DA §2.8). */
-export const A_CHAIN_BEAD = 0.76;
+export { A_CHAIN_BEAD };
 
 const SHAPES = ['knobbly', 'smooth', 'long', 'flat', 'sulfur'];
 const _dc = new THREE.Color(), _dg = new THREE.Color();
@@ -380,11 +380,13 @@ export function createPolypeptide(style, {
   update({});
 
   // pastille de « Dans la scène » : couleur de la région nommée par la clé (lentille par défaut)
-  const legendRoleOf = (key) => REGION_ROLE[/^molecules\.items\.region\.(\w+)$/.exec(key)?.[1]] ?? null;
+  const legendRoleOf = (key) => (key === 'molecules.items.bondedCysteine' ? 'aaCysteine' : REGION_ROLE[/^molecules\.items\.region\.(\w+)$/.exec(key)?.[1]] ?? null);
   for (const m of Object.values(meshes)) m.userData.legendRoleOf = legendRoleOf;
   const keyFor = (mesh) => (id) => {
     const i = mesh.userData.residues[id];
     const pp = prepro(i);
+    // cystéine pontée teintée (accent) : son entrée propre dans « Dans la scène »
+    if (cur.accent?.includes(pp)) return 'molecules.items.bondedCysteine';
     if (pp != null && pp >= 1 && pp <= PREPRO_LENGTH) return `molecules.items.region.${regionOf(pp).id}`;
     return 'molecules.items.polypeptide';
   };

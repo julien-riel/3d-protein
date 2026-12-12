@@ -420,6 +420,8 @@ details.cheats li + li { margin-top: 4px; }
   .chapter.compact .where { margin-top: 2px; font-size: 13px; }
   .chapter.compact .beat { margin-top: 6px; }
   .chapter.compact details.more { margin-top: 6px; }
+  .chapter.squeezed .where { display: none; }
+  .column:has(.chapter.squeezed) { max-height: 40%; }
   /* barre de lecture sur deux rangs : la piste occupe toute la largeur (segments lisibles), puis les
      boutons, le temps et la vitesse */
   .transport {

@@ -10,6 +10,8 @@
 //       dx, dy : décalage écran en px (une ligne de rappel relie alors l'étiquette à son point).
 //       expect : rôle (palette) de l'objet désigné, contrôlé par debug.labelRays() (outil de vérification).
 //       away : point (Vector3) ; l'étiquette se place à |dx, dy| px de son ancre, à l'opposé de ce point dans l'image.
+//       clear : points monde (Vector3[]) du sujet ; la pastille est sortie de leur boîte écran (+ 10 px), du côté
+//         le plus proche (gauche ou droite, sinon dessus ou dessous) : jamais posée sur le sujet.
 //   labelAmong(points, text, { scale, offset, prefer, maxDepth, … })  étiquette ancrée sur celui des points
 //       candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
 //       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre)
@@ -74,12 +76,12 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   const placed = []; // étiquettes posées à cette image (doublons de raccord)
 
   const api = {
-    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0, expect = null, away = null } = {}) {
+    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0, expect = null, away = null, clear = null } = {}) {
       if (!(alpha > 0.01) || !text) return;
       const it = items[count] ??= { p: new THREE.Vector3(), q: new THREE.Vector3() };
       if (Array.isArray(position)) it.p.set(position[0], position[1], position[2]); else it.p.copy(position);
       if (away) it.q.copy(away);
-      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null, expect, away: !!away });
+      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null, expect, away: !!away, clear });
       count++;
     },
     /** Étiquette posée sur celui des `points` (Vector3, × scale + offset) qui tombe le plus près de `prefer` (NDC)
@@ -219,7 +221,24 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       out.push(f);
     }
     sequenceEl.replaceChildren(...out);
+    fitSequence();
   }
+  // bandeau plus large que sa place (nom de ligne long, écran étroit) : colonnes resserrées jusqu'à tenir, lettres
+  // un peu plus petites si besoin ; jamais de défilement horizontal qui rogne lettres et noms (revue C6 J-13)
+  function fitSequence() {
+    if (!sequenceEl || sequenceEl.hidden) return;
+    sequenceEl.style.removeProperty('--colw');
+    sequenceEl.style.removeProperty('font-size');
+    const over = sequenceEl.scrollWidth - sequenceEl.clientWidth;
+    if (over <= 0) return;
+    const n = +sequenceEl.style.getPropertyValue('--cols') || 1;
+    const cs = getComputedStyle(sequenceEl);
+    const colw = parseFloat(cs.getPropertyValue('--colw')) || 17.6;
+    const w = Math.max(11, Math.floor((colw - over / n) * 10) / 10);
+    sequenceEl.style.setProperty('--colw', `${w}px`);
+    if (w < 14) sequenceEl.style.fontSize = '14px';
+  }
+  if (sequenceEl) addEventListener('resize', fitSequence);
 
   // choisit le point d'ancrage d'une étiquette « parmi » (écrit it.p) ; faux si aucun ne convient
   function pickAmong(it, camera, zones, W, H) {
@@ -314,6 +333,23 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         _w.copy(it.q).project(camera);
         const ux = ax - (_w.x + 1) / 2 * W, uy = ay - (1 - _w.y) / 2 * H, ul = Math.hypot(ux, uy), L = Math.hypot(it.dx, it.dy);
         if (ul > 1e-3) { x = ax + (ux / ul) * L; y = ay + (uy / ul) * L; }
+      }
+      // boîte écran du sujet (clear) : la pastille en sort, du côté le plus proche
+      if (it.clear?.length) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const q of it.clear) {
+          _w.copy(q).project(camera);
+          const qx = (_w.x + 1) / 2 * W, qy = (1 - _w.y) / 2 * H;
+          x0 = Math.min(x0, qx); x1 = Math.max(x1, qx); y0 = Math.min(y0, qy); y1 = Math.max(y1, qy);
+        }
+        const tw = it.text.length * 7.2 / 2 + 28, th = 32; // demi-taille estimée de la pastille (+ ≈ 1 diamètre de perle)
+        if (x + tw > x0 && x - tw < x1 && y + th > y0 && y - th < y1) {
+          const cands = [[x0 - tw, y], [x1 + tw, y], [x, y0 - th], [x, y1 + th]]
+            .filter(([cx, cy]) => cx - tw >= PILL_GAP && cx + tw <= W - PILL_GAP && cy - th >= PILL_GAP && cy + th <= H - PILL_GAP && !inZones(cx / W * 2 - 1, 1 - cy / H * 2, zones));
+          let best = null, bd = Infinity;
+          for (const c of cands) { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } }
+          if (best) [x, y] = best;
+        }
       }
       // ancre sous l'interface (colonne de texte, barre de lecture) : pas d'étiquette ; une pastille qui y tomberait
       // est poussée ou retournée plus bas (sinon retirée)

@@ -74,6 +74,8 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
       el('button', { type: 'button', class: 'chip', onclick: () => onSelectItem(key, role) },
         // 'bases' : objet fait de perles de plusieurs bases (anticodon) : pastille en quartiers de leurs couleurs
         role === 'bases' ? el('span', { class: 'sw', style: { background: `conic-gradient(${['baseA', 'baseU', 'baseG', 'baseC'].map((r, i) => `${style.palette[r]} ${i * 25}% ${(i + 1) * 25}%`).join(', ')})` } })
+          // assemblage (proinsuline, hexamère) : pastille à bandes, une par segment (jamais la couleur d'une seule chaîne)
+          : Array.isArray(role) ? el('span', { class: 'sw', style: { background: `linear-gradient(90deg, ${role.map((r, i) => `${style.palette[r]} ${(i * 100) / role.length}% ${((i + 1) * 100) / role.length}%`).join(', ')})` } })
           : role && style.palette[role] ? el('span', { class: 'sw', style: { background: style.palette[role] } }) : null,
         t(`${key}.name`)))));
   }
@@ -100,7 +102,7 @@ export function createInfoPanel({ chapters, timeline, onClose }) {
     const hasMore = has(`${currentKey}.more`);
     more.hidden = !hasMore;
     if (hasMore) moreText.textContent = t(`${currentKey}.more`);
-    const color = currentRole ? style.palette[currentRole] : null;
+    const color = currentRole ? style.palette[Array.isArray(currentRole) ? currentRole[0] : currentRole] : null;
     sw.hidden = !color;
     if (color) sw.style.background = color;
     prov.hidden = !chapters[timeline.index]?.provisional;

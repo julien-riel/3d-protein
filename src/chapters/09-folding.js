@@ -35,7 +35,8 @@ const GAP0 = 0.32;               // écart (unités) de chaque cystéine avant l
 const CLOSE = [2.6, 4.2];         // rapprochement
 const BRIDGE = [4.0, 4.9];        // apparition du pont
 const PDI_MOVE = 1.4;
-const BRIDGE_WIDTH = 1.8;         // ponts épaissis (DA §2.4 : bâtonnet et halo lisibles)
+const BRIDGE_WIDTH = 1.8;
+const SEC61_FADE = [3.0, 8.0];    // Sec61 estompé (secondes du chapitre)         // ponts épaissis (DA §2.4 : bâtonnet et halo lisibles)
 const PDI_SCALE = 0.7; // PDI stylisée, réduite : la proinsuline reste le sujet
 const PDI_SITE = FACTOR_INFO.pdi.anchors.activeSiteA;
 const BEAD_CLEAR = 0.34; // rayon (unités) autour d'un point du pont où une perle le cache
@@ -397,6 +398,10 @@ export default {
     }
     pose(s);
     ctx.style.setPresence(b.pdi.group, b.pdiK * frame.presence);
+    // Sec61 (déjà vu, flou au bord du cadre ou sous l'interface) : estompé une fois la chaîne repliée sur elle-même
+    b.sc.sec61.group.userData.fade = b.sc.plug.userData.fade = 1 - ramp(s, SEC61_FADE[0], SEC61_FADE[1]);
+    ctx.style.setPresence(b.sc.sec61.group, frame.presence);
+    ctx.style.setPresence(b.sc.plug, frame.presence);
     if (frame.presence < 1) ctx.style.setPresence(b.decor.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -436,10 +441,10 @@ function lumenDecor(ctx, views, g) {
 const fade = (s, a, z, w = 0.5) => sm((s - a) / w) * (1 - sm((s - (z - w)) / w));
 const WIN = {
   // (suite des étiquettes de la fin du chapitre 8 : mêmes ancres au raccord)
-  proinsulin: [-1, S.collapse + 2.0],
+  proinsulin: [-1, S.collapse + 1.6],
   chainB: [-1, S.b19a20 - 0.3],
   chainA: [-1, S.b19a20 - 0.3],
-  pdi: [S.collapse + 4.4, S.b19a20 + 2.4],
+  pdi: [S.collapse + 1.9, S.b19a20 + 2.4],
 };
 for (const id of DISULFIDE_ORDER) {
   const a = S[BOND_BEAT[id]], z = [...BEATS, DURATION].find((x) => x > a);
@@ -457,13 +462,15 @@ function labels(s, ctx) {
   const L_ = (k, p) => tr(`chapters.folding.labels.${k}`, p);
   const res = (p, out) => b.sc.chain.residuePosition(p - 1, b.cs, out);
   const ON_CHAIN = 'chainB';
+  // cœur replié (une perle sur deux des chaînes B et A) : pastilles posées hors de sa boîte écran
+  const coreClear = () => [...range(B.start, B.end), ...range(A.start, A.end)].filter((p) => p % 2 === 0).map((p) => res(p, new THREE.Vector3()));
   const spec = {
     // (mêmes ancres et décalages qu'à la fin du chapitre 8, er-chapter.js)
     proinsulin: () => ({ p: res(narrow ? mid(region('cPeptide')) : 60, _a), text: tr('chapters.termination.labels.proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 30 : 110, dy: narrow ? 50 : -40, expect: ON_CHAIN } }),
     chainB: () => ({ p: res(mid(B), _a), text: tr('chapters.termination.labels.chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN } }),
     chainA: () => ({ p: res(mid(A), _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN } }),
     pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: 40, expect: 'pdi' } },
-    folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN } }),
+    folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN, clear: coreClear() } }),
     cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN } }),
     bonds: () => { const bd = b.g.order[0]; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 40 : 100, dy: 50, expect: `disulfide|${ON_CHAIN}|aaCysteine` } }; },
   };

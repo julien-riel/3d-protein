@@ -405,14 +405,36 @@ export function installDebug(a) {
    * un autre acteur ou par une seconde couche de lui-même),
    * ceux dont la normale est la plus proche de normalize(V + 0,8 L) ; moyenne OKLab des 5 meilleurs.
    */
-  H.swatchLit = (role) => {
+  // instance : pipette par instance (perles d'une chaîne, couleur par instance) : seuls comptent les points d'une
+  // instance dont la couleur est celle du rôle ; la boîte est celle de ces instances (revue C6)
+  H.swatchLit = (role, { instance = false } = {}) => {
     const e = a.engine, cam = e.camera;
     e.render();
     const subs = a.rig._subjects?.() ?? [];
     const objs = subs.map((x) => x.object);
-    const s = subs.find((x) => x.role === role);
-    if (!s) return null;
-    const b = a.rig._box(cam, s.center, s.radius, s.points);
+    const want = a.style.color(role), _ic = new THREE.Color();
+    const sameColor = (o, id) => o.instanceColor && id != null && (o.getColorAt(id, _ic), Math.abs(_ic.r - want.r) + Math.abs(_ic.g - want.g) + Math.abs(_ic.b - want.b) < 0.01);
+    let s = instance ? null : subs.find((x) => x.role === role);
+    let b = null;
+    if (s) b = a.rig._box(cam, s.center, s.radius, s.points);
+    else if (instance) {
+      // boîte écran des instances de la couleur du rôle, dans tous les sujets instanciés
+      const m4 = new THREE.Matrix4(), v = new THREE_V();
+      let x0 = 1, y0 = 1, x1 = -1, y1 = -1;
+      for (const x of subs) {
+        const o = x.object;
+        if (!o.isInstancedMesh || !o.instanceColor) continue;
+        for (let i = 0; i < o.count; i++) {
+          if (!sameColor(o, i)) continue;
+          o.getMatrixAt(i, m4);
+          if (Math.abs(m4.determinant()) < 1e-12) continue;
+          v.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld).project(cam);
+          if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) continue;
+          x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+        }
+      }
+      if (x1 > x0) b = { x0, x1, y0, y1 };
+    }
     if (!b) return null;
     // la lumière est donnée en espace caméra (materials.js) : passage au monde
     const L = new THREE_V(...a.style.lightDir).normalize().transformDirection(cam.matrixWorld);
@@ -425,9 +447,14 @@ export function installDebug(a) {
       const hits = rc.intersectObjects(objs, false);
       // une seule couche de l'acteur sur le rayon : une coque ouverte (Pol II en coupe) montre ailleurs sa face
       // extérieure ET la face intérieure de sa paroi du fond, deux couches translucides qui s'additionnent
-      if (!hits.length || hits[0].object !== s.object || hits.some((h) => h.object !== s.object) || !hits[0].face) continue;
-      if (!s.object.isInstancedMesh && hits.length > 1) continue;
-      const n = hits[0].face.normal.clone().transformDirection(s.object.matrixWorld);
+      if (instance) {
+        // première perle touchée : une instance de la couleur du rôle, sans autre couche devant
+        if (!hits.length || !hits[0].face || !sameColor(hits[0].object, hits[0].instanceId)) continue;
+      } else {
+        if (!hits.length || hits[0].object !== s.object || hits.some((h) => h.object !== s.object) || !hits[0].face) continue;
+        if (!s.object.isInstancedMesh && hits.length > 1) continue;
+      }
+      const n = hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld);
       const V = cam.position.clone().sub(hits[0].point).normalize();
       if (n.dot(V) < 0) n.negate(); // face vue de l'avant
       const want = V.clone().addScaledVector(L, 0.8).normalize();
