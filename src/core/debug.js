@@ -286,11 +286,15 @@ export function installDebug(a) {
    *   - scale : variation relative des nm par pixel de la barre d'échelle (limite `scale`, 5 %) ;
    *   - labels : nombre d'étiquettes visibles (opacité ≥ 0,2 ; limite `labels`, 3) ;
    *   - luma (si `luma` > 0, image rendue à chaque pas) : écart moyen de luminance (0–255) entre deux images
-   *     consécutives, sur 24 lignes de l'image (un pixel sur 8) ; limite `luma`.
-   * Voile au-dessus de `veil` exclu (changement de lieu). Asynchrone (rend la main toutes les 240 images).
-   * Renvoie { frames, max: { move, rate, scale, labels } (valeur et instant), over: { move: [[t, valeur]…], … } }.
+   *     consécutives, sur 24 lignes de l'image (un pixel sur 8) ; limite `luma` ;
+   *   - jump : saut d'une pastille d'étiquette (même texte, opacité > 0,2 aux deux images ; limite `jump`, 40 px),
+   *     voile compris (revue C6 passe 4 : côté de pastille qui basculait d'une image à l'autre).
+   * Voile au-dessus de `veil` exclu (changement de lieu) pour move, rate, scale, luma. Asynchrone (rend la main
+   * toutes les 240 images).
+   * Renvoie { frames, max: { move, rate, scale, labels, jump } (valeur et instant), over: { move: [[t, valeur]…], … },
+   * jumps: [[t, px, texte]…] }.
    */
-  H.cameraScan = async ({ t0 = 0, t1 = 80, dt = 1 / 60, move = 0.03, rate = 30, scale = 0.05, labels = 3, veil = 0.02, luma = 0 } = {}) => {
+  H.cameraScan = async ({ t0 = 0, t1 = 80, dt = 1 / 60, move = 0.03, rate = 30, scale = 0.05, labels = 3, veil = 0.02, luma = 0, jump = 40 } = {}) => {
     const cam = a.engine.camera;
     const gl = a.engine.renderer.getContext();
     let row = null;
@@ -316,7 +320,22 @@ export function installDebug(a) {
       return parseFloat(m[1].replace(',', '.')) * (m[2] === 'µm' ? 1000 : 1) / w;
     };
     const countLabels = () => [...document.querySelectorAll('.ov-label')].filter((el) => !el.hidden && +el.style.opacity >= 0.2).length;
-    const max = { move: [0, null], rate: [0, null], scale: [0, null], labels: [0, null], luma: [0, null] };
+    // pastilles posées (texte → centre px, opacité) : saut d'une image à l'autre > `jump` px, opacité > 0,2 aux deux
+    const pills = () => {
+      const m = new Map();
+      for (const el of document.querySelectorAll('.ov-label')) {
+        if (el.hidden) continue;
+        const r = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform);
+        if (!r) continue;
+        let k = el.textContent, i = 1;
+        while (m.has(k)) k = `${el.textContent}#${++i}`;
+        m.set(k, { x: +r[1], y: +r[2], o: +el.style.opacity });
+      }
+      return m;
+    };
+    const jumps = [];
+    let prevPills = null;
+    const max = { move: [0, null], rate: [0, null], scale: [0, null], labels: [0, null], luma: [0, null], jump: [0, null] };
     const over = { move: [], rate: [], scale: [], labels: [], luma: [] };
     let prev = null, n = 0;
     const steps = Math.round((t1 - t0) / dt);
@@ -339,6 +358,17 @@ export function installDebug(a) {
       if (prev && prev.w !== world) prev = null; // changement de repère (raccord) : pas de comparaison
       const L = countLabels();
       const tt = +t.toFixed(3);
+      const pl = pills();
+      if (prevPills) {
+        for (const [k, c] of pl) {
+          const q = prevPills.get(k);
+          if (!q || c.o <= 0.2 || q.o <= 0.2) continue;
+          const d = Math.hypot(c.x - q.x, c.y - q.y);
+          if (d > max.jump[0]) max.jump = [+d.toFixed(1), tt, k];
+          if (d > jump) jumps.push([tt, Math.round(d), k]);
+        }
+      }
+      prevPills = pl;
       if (L > max.labels[0]) max.labels = [L, tt];
       if (L > labels) over.labels.push([tt, L]);
       if (prev && cur.v <= veil && prev.v <= veil) {
@@ -360,7 +390,7 @@ export function installDebug(a) {
       if (last && t - last[1] <= dt * 1.5 + 1e-6) { last[1] = t; last[2] = Math.max(last[2], v); } else acc.push([t, t, v]);
       return acc;
     }, []);
-    return { frames: n, max, over: Object.fromEntries(Object.entries(over).map(([k, l]) => [k, runs(l)])) };
+    return { frames: n, max, over: Object.fromEntries(Object.entries(over).map(([k, l]) => [k, runs(l)])), jumps };
   };
   /**
    * Point net dans l'image, à chaque pas de t0 à t1 (s, temps global ; pas dt) : le point de mise au point du
@@ -564,6 +594,43 @@ export function installDebug(a) {
     }
     e.render();
     return { role, pixels: n, over: +(over / Math.max(1, n)).toFixed(4) };
+  };
+  /**
+   * Contraste (WCAG, luminance relative Y) d'un acteur contre le fond qui l'entoure : pixels de son masque (médiane et
+   * 10e centile de Y) contre ceux d'un anneau de `ring` px autour (médiane). Revue C6 passe 4 (PC1/3, PDI).
+   */
+  H.contrastOf = (role, { ring = 10 } = {}) => {
+    const e = a.engine, post = e.post, r = e.renderer;
+    e.render();
+    const meshes = [];
+    e.root.traverse((o) => { if (o.isMesh && o.visible && o.userData.role === role) meshes.push(o); });
+    if (!meshes.length) return 'no mesh';
+    const gl = r.getContext(), GW = gl.drawingBufferWidth, GH = gl.drawingBufferHeight;
+    const px = new Uint8Array(GW * GH * 4);
+    gl.readPixels(0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const W = post.size.x, Hh = post.size.y, mask = new Uint8Array(W * Hh * 4);
+    const vis = [];
+    e.root.traverse((o) => { if (o.isMesh && !meshes.includes(o) && o.visible) { vis.push(o); o.visible = false; } });
+    post._renderMask(e.scene, e.camera);
+    vis.forEach((o) => { o.visible = true; });
+    r.readRenderTargetPixels(post.maskRT, 0, 0, W, Hh, mask);
+    const sx = W / GW;
+    const inM = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && mask[(Math.floor(y * sx) * W + Math.floor(x * sx)) * 4] >= 128;
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const Y = (i) => 0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]);
+    const obj = [], bg = [];
+    const R = Math.round(ring * GW / (gl.canvas.clientWidth || GW));
+    for (let y = 0; y < GH; y += 2) for (let x = 0; x < GW; x += 2) {
+      const i = (y * GW + x) * 4;
+      if (inM(x, y)) { obj.push(Y(i)); continue; }
+      if (inM(x + R, y) || inM(x - R, y) || inM(x, y + R) || inM(x, y - R)) bg.push(Y(i));
+    }
+    e.render();
+    if (!obj.length || !bg.length) return { role, pixels: obj.length };
+    const q = (l, k) => l.sort((u, v) => u - v)[Math.floor(k * (l.length - 1))];
+    const o50 = q(obj, 0.5), o10 = q(obj, 0.1), b50 = q(bg, 0.5);
+    const cr = (u, v) => +((Math.max(u, v) + 0.05) / (Math.min(u, v) + 0.05)).toFixed(2);
+    return { role, pixels: obj.length, Y: +o50.toFixed(3), Y10: +o10.toFixed(3), bg: +b50.toFixed(3), ratio: cr(o50, b50), ratio10: cr(o10, b50) };
   };
   /**
    * Objets flous contre acteur net. Pour chaque acteur : points de sa boîte écran où le rayon le touche en

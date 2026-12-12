@@ -60,7 +60,7 @@ export default {
       disulfide: { name: 'Disulfide bond', summary: 'Covalent S–S bond between two cysteines.' },
       chainA: { name: 'A chain', summary: 'One of the two chains of mature insulin (21 aa).' },
       chainB: { name: 'B chain', summary: 'One of the two chains of mature insulin (30 aa).' },
-      bondedCysteine: { name: 'Cysteine (sulfur)', summary: 'Cysteine engaged in a disulfide bond: tinted yellow, the colour of sulfur.' },
+      bondedCysteine: { name: 'Cysteine (sulfur)', summary: 'Cysteine that is forming or has formed a disulfide bond: tinted yellow, the colour of sulfur.' },
       hisB10: { name: 'Histidine B10', summary: 'In the hexamer, three B10 histidines (one per monomer on the same side) hold each zinc ion.' },
       zinc: { name: 'Zinc ion (Zn²⁺)', summary: 'Two zinc ions on the hexamer axis, each coordinated by three B10 histidines.' },
       insulinMonomer: { name: 'Insulin monomer', summary: 'One insulin molecule (A + B chains); the form that circulates in the blood.' },

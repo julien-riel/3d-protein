@@ -288,6 +288,14 @@ function start() {
         const over = elx.scrollHeight - elx.clientHeight - elx.scrollTop > 4;
         elx.classList.toggle('overflowing', over);
       }
+      // rangée « Dans la scène » / « Simplifications » dont la ligne de titre passe sous le bas du panneau : masquée
+      // entière plutôt que fantôme dans le fondu (revue C6 R-15) ; elle revient quand on fait défiler le panneau
+      const bottom = chapterEl.getBoundingClientRect().bottom - 6;
+      for (const d of [$('scene-items'), $('chapter-cheats')]) {
+        d.classList.remove('clipped');
+        const sum = d.querySelector('summary');
+        if (!d.hidden && sum && sum.getBoundingClientRect().bottom > bottom) d.classList.add('clipped');
+      }
     });
   }
   chapterEl.addEventListener('scroll', refreshColumn, { passive: true });

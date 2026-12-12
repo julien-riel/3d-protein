@@ -11,8 +11,8 @@
 //       expect : rôle (palette) de l'objet désigné, contrôlé par debug.labelRays() (outil de vérification).
 //       away : point (Vector3) ; l'étiquette se place à |dx, dy| px de son ancre, à l'opposé de ce point dans l'image.
 //       clear : points monde (Vector3[]) du sujet ; la pastille est sortie de leur boîte écran (+ 10 px), du côté
-//         le plus proche (gauche ou droite, sinon dessus ou dessous) : jamais posée sur le sujet.
-//       side : 'left' | 'right' | 'top' | 'bottom', côté préféré de la boîte `clear` (s'il est libre).
+//         `side` : jamais posée sur le sujet, et jamais de bascule d'un côté à l'autre.
+//       side : 'left' | 'right' | 'top' | 'bottom', côté de la boîte `clear` (par défaut : celui de dx, dy) ; fixe.
 //   labelAmong(points, text, { scale, offset, prefer, maxDepth, … })  étiquette ancrée sur celui des points
 //       candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
 //       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre)
@@ -263,18 +263,23 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   const EDGE_FADE = 8; // largeur (px) du fondu, au-delà de EDGE_PX
   const PILL_GAP = 12; // + 4 px de marge des demi-tailles : pastille à ≥ 16 px des bords de l'image
   const inZones = (x, y, zones) => zones.some((z) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]);
-  // pastille (centre x, y ; demi-tailles hw, hh, marge de 4 px comprise) à moins de 8 px d'une zone (NDC → px)
+  // pastille (centre x, y ; demi-tailles hw, hh, marge de 4 px comprise) : 8 px au moins d'une zone (NDC → px)
   const ZONE_GAP = 4;
-  function hitsZone(x, y, hw, hh, zones, W, H) {
+  // profondeur (px) d'entrée d'une pastille dans les zones (marge comprise) ou dans les pastilles déjà posées : la
+  // plus petite des deux pénétrations (horizontale, verticale), 0 si elle n'y entre pas
+  function zoneDepth(x, y, hw, hh, zones, W, H) {
+    let d = 0;
     for (const z of zones) {
       const zl = (z[0] + 1) / 2 * W, zr = (z[2] + 1) / 2 * W, zt = (1 - z[3]) / 2 * H, zb = (1 - z[1]) / 2 * H;
-      if (x + hw + ZONE_GAP > zl && x - hw - ZONE_GAP < zr && y + hh + ZONE_GAP > zt && y - hh - ZONE_GAP < zb) return true;
+      const ox = Math.min(x + hw + ZONE_GAP - zl, zr - (x - hw - ZONE_GAP)), oy = Math.min(y + hh + ZONE_GAP - zt, zb - (y - hh - ZONE_GAP));
+      d = Math.max(d, Math.min(ox, oy, 2 * (hw + ZONE_GAP), 2 * (hh + ZONE_GAP)));
     }
-    return false;
+    return d;
   }
-  const hitsPlaced = (x, y, hw, hh) => placed.some((q) => Math.abs(x - q.x) < hw + q.hw && Math.abs(y - q.y) < hh + q.hh);
-  // retournements essayés autour de l'ancre : côté vertical opposé, côté horizontal opposé, les deux
-  const FLIPS = [[1, -1], [-1, 1], [-1, -1]];
+  const placedDepth = (x, y, hw, hh) => placed.reduce((d, q) => Math.max(d, Math.min(hw + q.hw - Math.abs(x - q.x), hh + q.hh - Math.abs(y - q.y))), 0);
+  const OVERLAP_FADE = 24;
+  // part (0..1) d'une poussée selon l'entrée de la pastille dans l'autre sens (px) : continue, pleine à 20 px
+  const soft = (o) => THREE.MathUtils.smoothstep(o, 0, 20);
 
   /**
    * Place les éléments pour la caméra courante.
@@ -321,7 +326,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       const edge = Math.min(ax, W - ax, ay, H - ay);
       if (edge < EDGE_PX) continue;
       // (sous le voile d'une coupe, les étiquettes s'effacent avec l'image : × (1 − voile))
-      const alpha = it.alpha * Math.min(1, (edge - EDGE_PX) / EDGE_FADE) * (1 - api.veil);
+      let alpha = it.alpha * Math.min(1, (edge - EDGE_PX) / EDGE_FADE) * (1 - api.veil);
       // même étiquette au même point (raccord sans voile : sortant qui s'efface, entrant) : une seule, la plus opaque
       const twin = placed.find((q) => q.text === it.text && Math.abs(q.ax - ax) < 6 && Math.abs(q.ay - ay) < 6);
       if (twin) {
@@ -335,7 +340,8 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         const ux = ax - (_w.x + 1) / 2 * W, uy = ay - (1 - _w.y) / 2 * H, ul = Math.hypot(ux, uy), L = Math.hypot(it.dx, it.dy);
         if (ul > 1e-3) { x = ax + (ux / ul) * L; y = ay + (uy / ul) * L; }
       }
-      // boîte écran du sujet (clear) : la pastille en sort, du côté le plus proche
+      // boîte écran du sujet (clear) : la pastille en sort, toujours du même côté (`side`, sinon celui du décalage
+      // dx, dy) : position continue, sans bascule d'un côté à l'autre d'une image à la suivante (revue C6 passe 4)
       if (it.clear?.length) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const q of it.clear) {
@@ -344,16 +350,11 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
           x0 = Math.min(x0, qx); x1 = Math.max(x1, qx); y0 = Math.min(y0, qy); y1 = Math.max(y1, qy);
         }
         const tw = it.text.length * 7.2 / 2 + 28, th = 32; // demi-taille estimée de la pastille (+ ≈ 1 diamètre de perle)
-        if (x + tw > x0 && x - tw < x1 && y + th > y0 && y - th < y1) {
-          // side : côté imposé de la boîte (plusieurs pastilles autour d'un même sujet : chacune le sien, traits sans
-          // croisement), s'il est libre ; sinon le côté libre le plus proche
-          const all = { left: [x0 - tw, y], right: [x1 + tw, y], top: [x, y0 - th], bottom: [x, y1 + th] };
-          const cands = (it.side && all[it.side] ? [all[it.side]] : []).concat(Object.values(all))
-            .filter(([cx, cy]) => cx - tw >= PILL_GAP && cx + tw <= W - PILL_GAP && cy - th >= PILL_GAP && cy + th <= H - PILL_GAP && !inZones(cx / W * 2 - 1, 1 - cy / H * 2, zones));
-          let best = null, bd = Infinity;
-          for (const c of cands) { const d = c === all[it.side] ? -1 : Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } }
-          if (best) [x, y] = best;
-        }
+        const side = it.side ?? (Math.abs(it.dx) >= Math.abs(it.dy) ? (it.dx >= 0 ? 'right' : 'left') : (it.dy >= 0 ? 'bottom' : 'top'));
+        if (side === 'right') x = Math.max(x, x1 + tw);
+        else if (side === 'left') x = Math.min(x, x0 - tw);
+        else if (side === 'bottom') y = Math.max(y, y1 + th);
+        else y = Math.min(y, y0 - th);
       }
       // ancre sous l'interface (colonne de texte, barre de lecture) : pas d'étiquette ; une pastille qui y tomberait
       // est poussée ou retournée plus bas (sinon retirée)
@@ -365,40 +366,47 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       if (el.className !== cls) el.className = cls;
       // largeur relue seulement quand le texte change : l'étiquette reste entière dans l'image (écran étroit)
       if (el.textContent !== it.text || el._cls !== cls) { el.textContent = it.text; el._cls = cls; el._w = el.offsetWidth; el._h = el.offsetHeight; }
-      const hw = el._w / 2 + 4;
+      const hw = el._w / 2 + 4, hh0 = el._h / 2 + 4;
       // pastille entière à ≥ 16 px des bords de l'image (4 px de marge comprise dans hw, hh)
       if (hw * 2 + 2 * PILL_GAP < W) x = Math.min(W - hw - PILL_GAP, Math.max(hw + PILL_GAP, x));
-      // jamais à cheval sur l'interface : poussée hors de la zone, du côté de son ancre
+      // jamais à cheval sur l'interface : poussée hors de la zone, d'un côté fixe par zone (zone haute et étroite,
+      // la colonne : vers le centre de l'image en x ; zone large, barres et bandeaux : vers le centre en y), d'autant
+      // plus que la pastille y entre de l'autre sens (sur 20 px) : position continue, sans saut (revue C6 passe 4)
       for (const z of pushZones) {
         const zl = (z[0] + 1) / 2 * W, zr = (z[2] + 1) / 2 * W, zt = (1 - z[3]) / 2 * H, zb = (1 - z[1]) / 2 * H;
-        if (y < zt - 10 || y > zb + 10 || x + hw <= zl || x - hw >= zr) continue;
-        const px = ax >= (zl + zr) / 2 ? Math.max(x, zr + hw) : Math.min(x, zl - hw);
-        // zone trop large (panneau en bas d'un écran étroit) : poussée au-dessus plutôt que hors de l'image
-        if (px - hw < 0 || px + hw > W) y = Math.min(y, zt - 16); else x = px;
+        const ox = Math.min(x + hw + ZONE_GAP - zl, zr - (x - hw - ZONE_GAP)), oy = Math.min(y + hh0 + ZONE_GAP - zt, zb - (y - hh0 - ZONE_GAP));
+        if (ox <= 0 || oy <= 0) continue;
+        if (zr - zl > zb - zt) {
+          const up = (zt + zb) / 2 > H / 2, k = soft(ox);
+          y = up ? Math.min(y, y + (zt - hh0 - ZONE_GAP - y) * k) : Math.max(y, y + (zb + hh0 + ZONE_GAP - y) * k);
+        } else {
+          const right = (zl + zr) / 2 < W / 2, k = soft(oy);
+          x = right ? Math.max(x, x + (zr + hw + ZONE_GAP - x) * k) : Math.min(x, x + (zl - hw - ZONE_GAP - x) * k);
+        }
       }
-      // jamais sur une autre étiquette : écartée verticalement (≥ 8 px entre pastilles), du côté où elle est déjà
-      const hh = el._h / 2 + 4;
+      // jamais sur une autre étiquette : écartée verticalement (≥ 8 px entre pastilles), d'autant plus qu'elle la
+      // chevauche en x (sur 20 px) : pas de saut quand deux pastilles se rejoignent
+      const hh = el._h / 2 + 4, yNat = y;
       for (let pass = 0; pass < 3; pass++) {
         let moved = false;
         for (const q of placed) {
           if (Math.abs(x - q.x) >= hw + q.hw || Math.abs(y - q.y) >= hh + q.hh) continue;
-          y = y < q.y ? q.y - q.hh - hh : q.y + q.hh + hh;
+          // côté : celui de sa place avant écartement, en fondu sur ± 24 px autour de l'autre (positions qui se croisent :
+          // passage continu, les deux pastilles se chevauchent un instant et s'estompent)
+          const w = THREE.MathUtils.smoothstep(yNat - q.y, -24, 24), k = soft(hw + q.hw - Math.abs(x - q.x));
+          const yt = Math.min(y, q.y - q.hh - hh) * (1 - w) + Math.max(y, q.y + q.hh + hh) * w;
+          y += (yt - y) * k;
           moved = true;
         }
         if (!moved) break;
       }
       y = Math.min(H - hh - PILL_GAP, Math.max(hh + PILL_GAP, y));
-      // jamais sous l'interface (en-tête, boutons, panneau, barre de lecture, barre d'échelle) : pastille entière à
-      // 8 px au moins de chaque zone mesurée à cette image ; sinon retournée de l'autre côté de son ancre, sinon
-      // retirée
-      if (hitsZone(x, y, hw, hh, pushZones, W, H) || hitsPlaced(x, y, hw, hh)) {
-        let ok = false;
-        for (const [fx, fy] of FLIPS) {
-          const nx = Math.min(W - hw - PILL_GAP, Math.max(hw + PILL_GAP, ax + (x - ax) * fx)), ny = Math.min(H - hh - PILL_GAP, Math.max(hh + PILL_GAP, ay + (y - ay) * fy));
-          if (!hitsZone(nx, ny, hw, hh, pushZones, W, H) && !hitsPlaced(nx, ny, hw, hh)) { x = nx; y = ny; ok = true; break; }
-        }
-        if (!ok) { el.hidden = true; used--; continue; }
-      }
+      // jamais sous l'interface (en-tête, boutons, panneau, barre de lecture, barre d'échelle) ni sur une autre
+      // pastille : celle qui y entre s'efface à mesure qu'elle y entre (fondu sur 24 px), sans changer de place
+      // (l'ancien retournement de l'autre côté de l'ancre faisait sauter la pastille ; revue C6 passe 4)
+      const depth = Math.max(zoneDepth(x, y, hw, hh, pushZones, W, H), placedDepth(x, y, hw, hh));
+      if (depth > 0) alpha *= 1 - THREE.MathUtils.smoothstep(depth, 0, OVERLAP_FADE);
+      if (alpha < 0.02) { el.hidden = true; used--; continue; }
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       el.style.opacity = alpha.toFixed(3);
       // point d'ancrage (px) et rôle attendu sous ce point : lus par l'outil de vérification des étiquettes
@@ -406,7 +414,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       el.dataset.leader = it.dx || it.dy ? '1' : '';
       if (it.expect) el.dataset.expect = it.expect; else delete el.dataset.expect;
       if (it.kind === 'base') { el.style.color = it.color ?? ''; el.style.borderColor = ''; } else { el.style.color = ''; el.style.borderColor = it.color ?? ''; }
-      const rec = { text: it.text, ax, ay, alpha, el, ln: null, x, y, hw, hh };
+      const rec = { text: it.text, ax, ay, alpha, el, ln: null, x, y, hw, hh, dy: it.dy };
       placed.push(rec);
       if (it.dx || it.dy) {
         const ln = rec.ln = leaders[usedLines] ??= lines.appendChild(document.createElementNS(SVG, 'line'));

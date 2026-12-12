@@ -60,7 +60,7 @@ export default {
       disulfide: { name: 'Pont disulfure', summary: 'Liaison covalente S–S entre deux cystéines.' },
       chainA: { name: 'Chaîne A', summary: 'Une des deux chaînes de l’insuline mature (21 aa).' },
       chainB: { name: 'Chaîne B', summary: 'Une des deux chaînes de l’insuline mature (30 aa).' },
-      bondedCysteine: { name: 'Cystéine (soufre)', summary: 'Cystéine engagée dans un pont disulfure : teintée en jaune, couleur du soufre.' },
+      bondedCysteine: { name: 'Cystéine (soufre)', summary: 'Cystéine qui forme ou a formé un pont disulfure : teintée en jaune, couleur du soufre.' },
       hisB10: { name: 'Histidine B10', summary: 'Dans l’hexamère, trois histidines B10 (une par monomère d’un même côté) tiennent chaque ion zinc.' },
       zinc: { name: 'Ion zinc (Zn²⁺)', summary: 'Deux ions zinc sur l’axe de l’hexamère, chacun coordonné par trois histidines B10.' },
       insulinMonomer: { name: 'Monomère d’insuline', summary: 'Une molécule d’insuline (chaînes A + B) ; forme qui circule dans le sang.' },

@@ -198,6 +198,11 @@ const ROLE_PARAMS = Object.freeze({
   // l'éclaircissaient de +0,045 à +0,06 en clarté (pipette éclairée, revue C2 passe 5) : couleur du corps baissée
   // (gain linéaire) et sa chroma relevée (la pipette perdait ≈ 20 % de chroma) : l'hex mesuré à l'écran reste #277A55
   nxf1: { lit: 0.8, chroma: 1.3 },
+  // PDI et PC1/3 : enzymes translucides sombres sur le fond sombre de la lumière du RE et du granule, à 1,6–2,4:1
+  // (revue C6 passe 4) : gain d'écran (après la compensation du centre éclairé) ; ≥ 3:1 mesuré (debug.contrastOf).
+  // La teinte de PC1/3 reste plus sombre que le peptide C lavande qu'elle touche
+  pdi: { screenGain: 1.6 },
+  pc13: { screenGain: 2.5, chroma: 1.5 },
   // pore nucléaire : ses anneaux, grands et clairs, passent souvent flous au premier plan (cytoplasme) : assombris
   // hors foyer (×0,55 à plein flou), pas d'aplat blanc devant la mRNP (revue C2 passe 5)
   nuclearPore: { oofDim: 0.55 },
@@ -241,6 +246,7 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
     if (q.lit) u.multiplyScalar(q.lit);
     if (q.gain) u.setRGB(u.r * q.gain[0], u.g * q.gain[1], u.b * q.gain[2]);
   }
+  if (q.screenGain) m.uniforms.uGain.value = q.screenGain;
   if (dense) m.depthWrite = true;
   // seeThrough : la coque n'écrit pas la profondeur pendant sa passe de couleur (son contenu, dessiné avant
   // elle, reste visible à travers) ; mesh() lui ajoute une passe de profondeur seule, juste après.

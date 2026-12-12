@@ -111,6 +111,8 @@ button { cursor: pointer; }
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
 }
+/* rangée dont le titre passe sous le bas du panneau : masquée entière (pas de fantôme dans le fondu) */
+.chapter .clipped { visibility: hidden; }
 /* fiche ouverte : le chapitre se replie sur l'essentiel */
 .column.has-info .scene-items, .column.has-info #chapter-provisional { display: none; }
 .chapter h1 {

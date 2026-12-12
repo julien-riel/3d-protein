@@ -172,8 +172,9 @@ export function layoutOf(chain, narrow) {
   const foldedView = searchView(bonds.map((x) => [x.i, x.j]));
   return {
     V, narrow, LOOP, FOLD, FC, C0, bonds, order, foldedView,
-    // (arrivée du fond de la lumière, côté opposé à la membrane : la PDI ne sort pas du translocon)
-    pdiOff: first.pos.clone().addScaledVector(N, 5).addScaledVector(first.out, 2).addScaledVector(V, -0.5),
+    // (arrivée du fond de la lumière, côté opposé à la membrane : la PDI ne sort pas du translocon ; elle apparaît
+    // loin derrière, dans le brouillard, et s'approche : pas de matérialisation au milieu de l'image, revue C6 R-09)
+    pdiOff: first.pos.clone().addScaledVector(N, 4).addScaledVector(first.out, 2).addScaledVector(V, -9),
     pdiAway: last.pos.clone().addScaledVector(last.out, 7).addScaledVector(V, -1.0),
   };
 }
@@ -242,8 +243,17 @@ export function pdiPose(s, g, group) {
 
 // ── Plans ─────────────────────────────────────────────────────────────────────────────────────────────────────
 function pdiPts(g, bd) { return [v3(-0.6, 0.6, 0), v3(0.6, 0.6, 0), v3(0, -0.4, 0)].map((p) => p.multiplyScalar(PDI_SCALE).applyQuaternion(bd.q).add(bd.pos)); }
+// plan « proinsuline repliée » : sujet décalé vers la droite (en NDC, ≈ 70 px à 1440 px de large) : la boucle C,
+// qui déborde du cadrage, ne passe plus sous le panneau (revue C6 R-11)
+const FOLDED_SHIFT = 0.1;
 function buildShots(ctx, g) {
   const narrow = g.narrow;
+  const shiftRight = (k, ndc) => {
+    if (!ndc) return k;
+    const d = v3(...k.dir).normalize(), x = v3(0, 1, 0).cross(d).normalize();
+    const w = ndc * k.dist * Math.tan(THREE.MathUtils.degToRad(17)) * (ctx.camera.camera?.aspect ?? 1.6);
+    return { ...k, target: v3(...k.target).addScaledVector(x, -w).toArray() };
+  };
   const fk = (at, pts, minDist, margin = 0.08, dir = g.V) => {
     const k = ctx.camera.fitShot(pts, dir, { minDist: fogSafeDist(ctx, 'erLumen', minDist), maxDist: fogSafeDist(ctx, 'erLumen', 60), margin });
     return { at, target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
@@ -261,7 +271,7 @@ function buildShots(ctx, g) {
     fk(S.b7a7 - 0.5, [...core, ...pdiPts(g, b2)], 3.4, narrow ? 0.1 : 0.2, b2.view),
     fk(S.a6a11 - 0.5, [...core, ...pdiPts(g, b3)], 3.4, narrow ? 0.1 : 0.2, b3.view),
     // (proinsuline repliée : le cœur et ses trois ponts, le début de la boucle C ; la boucle peut déborder)
-    fk(S.folded - 0.4, [...core, ...range(B.end + 1, B.end + 8).map((p) => g.FOLD[p - 1]), ...range(A.start - 8, A.start - 1).map((p) => g.FOLD[p - 1])], 3.4, narrow ? 0.1 : 0.14, g.foldedView),
+    shiftRight(fk(S.folded - 0.4, [...core, ...range(B.end + 1, B.end + 8).map((p) => g.FOLD[p - 1]), ...range(A.start - 8, A.start - 1).map((p) => g.FOLD[p - 1])], 3.4, narrow ? 0.1 : 0.14, g.foldedView), narrow ? 0 : FOLDED_SHIFT),
   ];
   const views = keys.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { keys, views };
@@ -452,20 +462,22 @@ function lumenDecor(ctx, views, g) {
 
 // ── Étiquettes, bandeau, temps ────────────────────────────────────────────────────────────────────────────────
 const fade = (s, a, z, w = 0.5) => sm((s - a) / w) * (1 - sm((s - (z - w)) / w));
+// chaînes nommées au début de chaque plan de pont : ≥ 2,8 s lisibles (fondus de 0,5 s compris), puis les cystéines
+const CHAIN_LABEL = 3.3;
 const WIN = {
   // (suite des étiquettes de la fin du chapitre 8 : mêmes ancres au raccord)
   proinsulin: [-1, S.collapse + 1.6],
   // (chaînes nommées au début de chaque plan de pont, avant les cystéines : en deutéranopie, vert et orange se
   // rapprochent ; revue C6 C10-08)
-  chainB: [-1, S.b19a20 + 2.3],
-  chainA: [-1, S.b19a20 + 2.3],
+  chainB: [-1, S.b19a20 + CHAIN_LABEL],
+  chainA: [-1, S.b19a20 + CHAIN_LABEL],
   pdi: [S.collapse + 1.9, S.b19a20 + 2.4],
 };
 for (const id of DISULFIDE_ORDER) {
   const a = S[BOND_BEAT[id]], z = [...BEATS, DURATION].find((x) => x > a);
-  if (a > S.b19a20) { WIN[`chainB:${id}`] = [a, a + 2.3]; WIN[`chainA:${id}`] = [a, a + 2.3]; }
-  WIN[`cysI:${id}`] = [a + 2.3, z - 0.3];
-  WIN[`cysJ:${id}`] = [a + 2.4, z - 0.3];
+  if (a > S.b19a20) { WIN[`chainB:${id}`] = [a, a + CHAIN_LABEL]; WIN[`chainA:${id}`] = [a, a + CHAIN_LABEL]; }
+  WIN[`cysI:${id}`] = [a + CHAIN_LABEL, z - 0.3];
+  WIN[`cysJ:${id}`] = [a + CHAIN_LABEL + 0.1, z - 0.3];
   WIN[`bond:${id}`] = [a + BRIDGE[0] + 0.3, z - 0.2];
 }
 Object.assign(WIN, { folded: [S.folded + 0.3, DURATION + 1], cLoop: [S.folded + 0.7, DURATION + 1], bonds: [S.folded + 1.1, DURATION + 1] });
@@ -479,18 +491,27 @@ function labels(s, ctx) {
   const res = (p, out) => b.sc.chain.residuePosition(p - 1, b.cs, out);
   const ON_CHAIN = 'chainB';
   // cœur replié (une perle sur deux des chaînes B et A) : pastilles posées hors de sa boîte écran
-  // (avec la PDI quand elle est là : une pastille ne naît pas sur elle)
-  const coreClear = () => [...[...range(B.start, B.end), ...range(A.start, A.end)].filter((p) => p % 2 === 0).map((p) => res(p, new THREE.Vector3())),
-    ...(b.pdi.group.visible && b.pdiK > 0.3 ? [[0, 0, 0], [0.8, 0, 0], [-0.8, 0, 0], [0, 0.8, 0], [0, -0.8, 0]].map((q) => b.pdi.group.localToWorld(new THREE.Vector3(...q))) : [])];
+  // (avec la PDI quand elle est là : une pastille ne naît pas sur elle ; ses points glissent depuis le centre du
+  // cœur selon sa présence : boîte continue, pas de saut de pastille quand elle arrive ou repart)
+  // (étiquettes du plan replié : sans la PDI, qui s'en va ; sa boîte, emportée au loin, faisait courir la pastille)
+  const coreClear = (withPdi = true) => {
+    const pts = [...range(B.start, B.end), ...range(A.start, A.end)].filter((p) => p % 2 === 0).map((p) => res(p, new THREE.Vector3()));
+    const k = withPdi && b.pdi.group.visible ? clamp01(b.pdiK) : 0;
+    if (k > 0) {
+      const c = pts.reduce((m, p) => m.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+      for (const q of [[0, 0, 0], [0.8, 0, 0], [-0.8, 0, 0], [0, 0.8, 0], [0, -0.8, 0]]) pts.push(c.clone().lerp(b.pdi.group.localToWorld(new THREE.Vector3(...q)), k));
+    }
+    return pts;
+  };
   const spec = {
     // (mêmes ancres et décalages qu'à la fin du chapitre 8, er-chapter.js)
     proinsulin: () => ({ p: res(narrow ? mid(region('cPeptide')) : 60, _a), text: tr('chapters.termination.labels.proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 30 : 110, dy: narrow ? 50 : -40, expect: ON_CHAIN } }),
     chainB: () => ({ p: res(mid(B), _a), text: tr('chapters.termination.labels.chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
-    chainA: () => ({ p: res(mid(A), _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
-    pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: narrow ? 70 : 60, expect: 'pdi', clear: coreClear(), side: 'right' } },
-    folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN, clear: coreClear() } }),
-    cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN, clear: coreClear() } }),
-    bonds: () => { const bd = b.g.order[0]; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 60 : 100, dy: narrow ? 80 : 50, expect: `disulfide|${ON_CHAIN}|aaCysteine`, clear: coreClear() } }; },
+    chainA: (at = mid(A)) => ({ p: res(at, _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
+    pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: 70, expect: 'pdi', clear: coreClear(), side: 'bottom' } },
+    folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN, clear: coreClear(false) } }),
+    cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN, clear: coreClear(false) } }),
+    bonds: () => { const bd = b.g.order[0]; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 60 : 100, dy: narrow ? 80 : 50, expect: `disulfide|${ON_CHAIN}|aaCysteine`, clear: coreClear(false) } }; },
   };
   for (const bd of b.g.bonds) {
     const side = (right) => (right ? 1 : -1) * (narrow ? 70 : 130);
@@ -499,7 +520,9 @@ function labels(s, ctx) {
     spec[`cysJ:${bd.id}`] = () => cys(bd.prepro[1], !bd.iRight, false);
     spec[`bond:${bd.id}`] = () => ({ p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bond', { a: bd.chain[0], b: bd.chain[1] }), o: { kind: 'tag', dx: bd.tagDir[0] * (narrow ? 90 : 160), dy: bd.tagDir[1] * (narrow ? 90 : 160), expect: `disulfide|disulfideHalo|${ON_CHAIN}|aaCysteine`, clear: coreClear() } });
   }
-  for (const bd of b.g.bonds) { spec[`chainB:${bd.id}`] = spec.chainB; spec[`chainA:${bd.id}`] = spec.chainA; }
+  // (écran étroit : aux plans des ponts 2 et 3, le milieu de la chaîne A sort à gauche du cadre : ancre sur A5 ;
+  // la première fenêtre garde le milieu, comme l'étiquette du chapitre précédent qu'elle prolonge)
+  for (const bd of b.g.bonds) { spec[`chainB:${bd.id}`] = spec.chainB; spec[`chainA:${bd.id}`] = () => spec.chainA(narrow ? A.start + 4 : mid(A)); }
   for (const [k, w] of Object.entries(WIN)) {
     const a = fade(s, w[0], w[1]);
     if (a <= 0) continue;

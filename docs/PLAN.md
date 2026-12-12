@@ -97,6 +97,20 @@ Jalon C5 clos **sous le seuil** : 71,25/100 en esthétique après quatre passes 
 - **Contraste** : signal peptidase et Sec61 faibles sur le fond de la lumière (360–366 s) et deux bleus voisins en deutéranopie ; chaînes A et B du même jaune en deutéranopie (compensé par les étiquettes).
 - **Divers** : intérieur de la 60S chargé en gros plan (326–343 s) ; traits d'encre coupant les perles vers 312 s ; règle `partlyIn` de « Dans la scène » et teintes d'eRF1/peptide C non revues hors des chapitres 7–8.
 
+Jalon C6 clos **sous le seuil** : 66,25/100 en esthétique après quatre passes (63,75 ; 65 ; 70 ; 66,25 ; seuil 75) suivies d'une finition non renotée, 100/100 en science. Critères hiérarchie, cadrage et mouvement à 2/4 à la dernière passe. Restent à traiter :
+
+- **Sauts d'étiquettes, chapitres 0 à 8** (`cameraScan`, option `jump`) : 44 sauts de plus de 40 px en une image à 1440×900, dont 14 de plus de 100 px, dus aux changements d'ancre (`labelAmong`) : Pré-ARNm 90,1–91,6 s (423 px), Intron 2 vers 108 s, ARNm 130 s, Complexe du pore 145 s, NXF1–NXT1 151–157 s, 5′UTR 196,7–199,5 s, Balayage 201 s, 60S 211,7 s, Chaîne libérée 348 s. Les chapitres 9 et 10 sont à 0 saut aux trois formats.
+- **`seekCheck` en écart à 455 et 462 s** (acidification) : lecture et saut ne donnent pas la même image ; cause non cherchée.
+- **Hiérarchie pendant les coupures (464–490 s)** : zinc et voisines assombris, mais le plan net n'a pas pu être resserré (écart lecture/saut de 3/255) ; à revoir par un réviseur.
+- **Cadrage** : vésicule de transport à ≈ 8 % de la hauteur (421–428 s) ; Golgi sous la colonne et la barre de lecture pendant le bourgeonnement et l'acidification (448,5–457,5 s, `uiScan` 29–43 %) ; en mobile, proinsuline repliée à ≈ 14 % (417 s) et hexamère à ≈ 20 % (493 s) ; `stepStartCheck` ne voit pas ces cas (il compte toute la charge du Golgi).
+- **Deutéranopie** : cystéines, chaînes A et B du même jaune (compensé par les étiquettes, le bâtonnet blanc et la taille des perles de A) ; CPE translucide et voisines du même beige à 487 s.
+- **Étiquettes sur le sujet** : « Dimère de proinsuline » (438,5 s), « Hexamère de proinsuline » (445,5 s), « Arg31–Arg32 » (474 s), « Lys64–Arg65 » (487 s) ; en mobile « 3 ponts disulfure » (417, 515 s) et « Pont S–S B7–A7 » (402,9 s) ; traits croisés au plan replié (420 s) ; en mobile « His B10 » et « 2 Zn²⁺ » absents.
+- **Couleurs à l'écran** : PC1/3 (teinte relevée à l'écran par `screenGain`, à remesurer), chaîne B 0,035 à 514 s, zinc 0,038 à 499,5 s, cystéine 0,06–0,074 à 416–419 s, peptide C flou du chapitre 9.
+- **Cœur dense** : l'étape commence sur le gros plan de l'hexamère (503,4 s) ; fond cristallin du plan final gris et non ambré.
+- **Mouvement réduit** : 12 coupes internes entre 467 et 498 s ; arrêt de fin d'étape manqué trois fois par un réviseur, non reproduit (une lecture lancée dans les 0,1 s avant une frontière la franchit).
+- **Mobile** : panneau débordant à 394,5 et 515 s (texte d'étape long) ; à 300 s le bandeau masque 14 px du texte d'étape.
+- **Fin de piste** : pas de signal de fin ni d'invitation à revoir (à faire en phase D).
+
 ## Risques
 
 | Risque | Parade |
