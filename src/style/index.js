@@ -121,10 +121,18 @@ const _gray = new THREE.Color();
 /** Réglages de l'option dense (opacité ~0,85, ombre propre plus marquée). */
 const DENSE = Object.freeze({ opacity: 0.92, wrap: 0.25, rim: 0.9, rimAlpha: 0.3 });
 
+// Couleurs dont le rendu sature (plafond de clarté des acteurs : la clarté baisse, la chroma reste) : couleur de
+// matériau rapprochée de sa luminance, pour qu'à l'écran le centre éclairé revienne vers l'hex (peptide C : pipette
+// #A076F0 pour #D0B0FF, revue C5). La palette (légende, pastilles) garde l'hex.
+const SCREEN_DESAT = Object.freeze({ cPeptide: 0.35 });
 function color(role, { emphasis = 'actor' } = {}) {
   const hex = PALETTE[role];
   if (!hex) throw new Error(`style : rôle inconnu « ${role} »`);
   const c = new THREE.Color(hex);
+  if (SCREEN_DESAT[role]) {
+    const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+    c.lerp(_gray.setRGB(l, l, l), SCREEN_DESAT[role]);
+  }
   if (emphasis === 'known') {
     // désaturation d'environ 50 % vers la luminance (§2.1, principe 2)
     const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;

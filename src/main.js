@@ -252,6 +252,12 @@ function start() {
     column.classList.toggle('has-info', info.isOpen);
     if (info.isOpen) $('chapter-more').open = false;
     requestAnimationFrame(() => {
+      // grand écran : quand la place manque (texte d'étape, liste « Dans la scène » et bandeau), l'introduction du
+      // chapitre se replie ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ; revue C5)
+      chapterEl.classList.remove('tight', 'compact');
+      const short = () => !matchMedia('(max-width: 760px)').matches && !info.isOpen && chapterEl.scrollHeight - chapterEl.clientHeight > 4;
+      if (short()) chapterEl.classList.add('tight');
+      if (short()) chapterEl.classList.add('compact');
       for (const elx of [chapterEl, $('info')]) {
         const over = elx.scrollHeight - elx.clientHeight - elx.scrollTop > 4;
         elx.classList.toggle('overflowing', over);
@@ -280,6 +286,8 @@ function start() {
   const refreshItems = () => {
     const list = itemsOf(timeline.index), sig = list.map((it) => it.key).join('|');
     if (sig !== itemsSig) { itemsSig = sig; chapterPanel.setItems(list); }
+    // (relu à chaque relecture de la liste, chaque seconde : le bandeau de séquence peut apparaître ou disparaître)
+    refreshColumn();
   };
   timeline.on('chapter', () => { chapterPanel.render(); refreshItems(); refreshColumn(); });
   // Chaque objet posé dans la scène par un chapitre porte sa portée (rang du chapitre) : pendant un raccord
@@ -485,7 +493,7 @@ function start() {
   // Boucle : l'image est une fonction du temps de la ligne de temps (sauf caméra libre).
   let needsSync = true;
   let lastSynced = -1;
-  let lastItemsAt = '', itemsDue = false;
+  let lastItemsAt = '', itemsDue = false, lastBeat = '';
   function step(dt) {
     if (!transport.scrubbing) tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
@@ -500,6 +508,7 @@ function start() {
       const sig = `${loc.chapter.id}:${bi}:${Math.floor(timeline.time)}`;
       if (sig !== lastItemsAt) { lastItemsAt = sig; itemsDue = true; }
       chapterPanel.setBeat(bi);
+      if (`${loc.chapter.id}:${bi}` !== lastBeat) { lastBeat = `${loc.chapter.id}:${bi}`; refreshColumn(); }
       applyPresence(timeline.presenceAt(timeline.time));
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque

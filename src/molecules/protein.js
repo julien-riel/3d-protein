@@ -13,6 +13,7 @@
  *     path, up,                    // conformation étendue : résidu i à l'abscisse i × spacing (N en s = 0)
  *     folded,                      // conformation repliée : Vector3[] (un par résidu, repère local) ; voir foldedProinsulin()
  *     spacing = AA_SPACING, seed,
+ *     opaque = false,              // perles et liaisons à opacité 1 (chaîne vue au travers d'une coque claire)
  *   }) → {
  *     group, update(state), residuePosition(i, state, out), anchors(state) → { nTerminus, cTerminus },
  *     bridgePairs (indices des cystéines appariées), pickables, pickKey, pickKeyFor, dispose()
@@ -169,7 +170,12 @@ export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real' } = {
 
 export function createPolypeptide(style, {
   sequence = SEQUENCES.preproinsulin.seq, firstPrepro = 1, path, up = [0, 1, 0], folded, spacing = AA_SPACING, seed = 81,
+  opaque = false,
 } = {}) {
+  // opaque : perles et liaisons sans transparence résiduelle (opacité 1) ; vues au travers d'une coque claire (canal
+  // Sec61), les 8 % de transparence des perles denses laissaient passer la coque, très lumineuse avant le rendu des
+  // tons, et la chaîne B virait au rose (revue C5)
+  const op = opaque ? { opacity: 1 } : {};
   const n = sequence.length;
   const P0 = path ? new Path(path) : straightPath([-(n - 1) * spacing / 2, 0, 0], [1, 0, 0], (n - 1) * spacing);
   const upV = new THREE.Vector3(...up);
@@ -187,7 +193,7 @@ export function createPolypeptide(style, {
   for (const sh of SHAPES) {
     const count = shapeOf.filter((s) => s === sh).length;
     if (!count) continue;
-    meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true, ...aminoAcidOptions(sh) });
+    meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true, ...aminoAcidOptions(sh), ...op });
     meshes[sh].name = `polypeptide:${sh}`;
     meshes[sh].userData.residues = [];
     body.add(meshes[sh]);
@@ -217,7 +223,7 @@ export function createPolypeptide(style, {
   body.add(rods, halos);
 
   // Liaisons entre perles : fin bâtonnet de la couleur du squelette (perles « enfilées »)
-  const links = style.instanced(rodGeo, 'chainB', Math.max(1, n - 1), { instanceColors: true, ...DENSE });
+  const links = style.instanced(rodGeo, 'chainB', Math.max(1, n - 1), { instanceColors: true, ...DENSE, ...op });
   links.name = 'polypeptide:links';
   body.add(links);
 

@@ -16,6 +16,7 @@ import { RIBO_VIEW } from './translation-scene.js';
 import {
   DUR7, S7, erState, buildErScene, disposeErScene, poseEr, L, W, N, G, EXIT, MEMBRANE_VIEW, chP, POINTS,
   CYCLES, SIGNAL, SIGNAL_OUT_CODON, OPEN_CODONS, RESUME_CODONS, RATE, codon, APPROACH, HOVER_SR, SIGNAL_REGIONS,
+  setLoopProfile,
 } from './er-scene.js';
 import { registerErPicking, erDecor, erLabels, erBand } from './er-chapter.js';
 
@@ -41,6 +42,10 @@ const srpPts = () => [...signalPts(), POINTS.srpNg, POINTS.alu, POINTS.aluLifted
 // (la membrane approchée de APPROACH : elle est dans le plan dès le début de l'étape)
 const dockPts = () => [chP(-3.0, 0, -0.45, APPROACH + HOVER_SR), chP(3.0, 0, -0.45, APPROACH + HOVER_SR), chP(-3.0, 0, -0.45, HOVER_SR), chP(3.0, 0, -0.45, HOVER_SR),
   POINTS.srBase.clone().addScaledVector(N, HOVER_SR), W(L.anticodon.A), POINTS.srpM, POINTS.alu];
+// (écran étroit : la membrane cadrée à sa place d'arrimage seulement, elle entre dans le plan en approchant ; à
+// distance d'approche, le plan ne tenait pas dans la zone libre ; la SRP entière, bas du domaine Alu compris)
+const dockNarrowPts = () => [chP(-1.2, 0, -0.45, HOVER_SR), chP(1.2, 0, -0.45, HOVER_SR), chP(0, 0, 1.0, HOVER_SR),
+  POINTS.srBase.clone().addScaledVector(N, HOVER_SR), W(L.anticodon.A), POINTS.srpM, POINTS.srpNg, POINTS.alu, POINTS.alu.clone().addScaledVector(N, -0.6)];
 const channelPts = () => [chP(-1.6, 0, -1.1), chP(2.0, 0, -0.9), chP(0, 0, 1.8), chP(-1.4, 0, 1.4), chP(0, 0, -1.6)];
 const lumenPts = () => [chP(-2.0, 0, -1.2), chP(2.2, 0, -1.0), chP(-1.8, 0, 2.6), chP(1.0, 0, 2.8), chP(0, 0, -1.6)];
 
@@ -52,6 +57,7 @@ export function erTargetingClosingShot(ctx) {
 }
 
 function buildShots(ctx) {
+  setLoopProfile(narrowOf(ctx)); // (boucle de la lumière : profil selon l'écran, avant les points cadrés)
   const F = narrowOf(ctx) ? 0.85 : 1;
   const fk = (at, pts, dir, minDist, margin = 0.06) => {
     const k = ctx.camera.fitShot(pts, v3(...dir).normalize(), { minDist: fogSafeDist(ctx, 'cytoplasm', minDist * F), maxDist: fogSafeDist(ctx, 'cytoplasm', 60), margin });
@@ -60,10 +66,14 @@ function buildShots(ctx) {
   const closing = { at: 0, ...elongationClosingShot(ctx) };
   const shots = [
     closing,
-    fk(0.6, signalPts(), SIGNAL_VIEW, 5.5, 0.1),
+    // (avec l'ARNt du site P et les bases lues : au-dessus de l'encadré d'échelle et de la barre de lecture ; revue C5)
+    // (grand écran seulement : sur écran étroit, le plan suivant, celui de la SRP, sortait du cadre)
+    fk(0.6, narrowOf(ctx) ? signalPts() : [...signalPts(), W(L.anticodon.P), W(L.anticodon.E), W(L.anticodon.A)], SIGNAL_VIEW, 5.5, 0.1),
     // la SRP entière dès son arrivée (elle s'étend de la sortie du tunnel au site des facteurs)
     fk(S.srp - 0.3, srpPts(), VIEW, 7, 0.08),
-    fk(S.target, dockPts(), VIEW, 9, 0.06),
+    // (mouvement amorcé avant l'étape : membrane et récepteur dans le cadre quand le texte les annonce ; revue C5)
+    // (écran étroit : la SRP entière, bas du domaine Alu compris, au-dessus du panneau)
+    fk(S.target - (narrowOf(ctx) ? 0.8 : 2.4), narrowOf(ctx) ? dockNarrowPts() : dockPts(), VIEW, 9, narrowOf(ctx) ? 0.08 : 0.06),
     fk(S.transfer, [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], VIEW, 6, 0.08),
     // (après le départ de la SRP, nommé dans le plan du transfert)
     fk(S.open + 1.2, channelPts(), VIEW, 4.2, 0.1),
@@ -84,7 +94,10 @@ function focusPoint(s, out) {
   out.lerp(chP(-0.4, 0, 0.9), sm((s - S.resume) / CAMERA_MIN_MOVE) * 0.6);
   return out;
 }
-const focusRange = (s) => 1.0 + 0.6 * sm((s - S.target) / CAMERA_MIN_MOVE) * (1 - sm((s - S.transfer) / CAMERA_MIN_MOVE));
+// (peptide signal et SRP54 : zone nette resserrée après le raccord, progressivement ; un peu moins à la pause,
+// où le domaine Alu, à l'autre bout de la SRP, doit rester lisible ; revue C5)
+const tight = (s) => sm(s / 2.5) * (0.4 - 0.2 * sm((s - S.pause) / CAMERA_MIN_MOVE)) * (1 - sm((s - S.target) / CAMERA_MIN_MOVE));
+const focusRange = (s) => 1.0 - tight(s) + 0.6 * sm((s - S.target) / CAMERA_MIN_MOVE) * (1 - sm((s - S.transfer) / CAMERA_MIN_MOVE));
 
 // sujet de chaque étape : le premier rôle est le rôle principal (l'acteur que le texte annonce)
 const SUBJECT = {
@@ -173,9 +186,12 @@ export default {
       const at = S.transfer + 3.6, end = (BEATS[bi + 1] ?? DURATION) - 0.1;
       const common = { maxDist: fogSafeDist(ctx, 'cytoplasm', 60), depth: 2.5, pose: (x) => { pose(x); return focusPoint(x, new THREE.Vector3()); } };
       const A = fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: BEATS[bi] + 0.1, s1: at, key: b.reducedShots[4], radius: 3.6 });
-      const B = fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: at, s1: end, key: { ...b.reducedShots[5], dist: b.reducedShots[5].dist * 0.55 }, radius: 2.0 });
+      const B = fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: at, s1: end, key: { ...b.reducedShots[5], dist: b.reducedShots[5].dist * 0.75 }, radius: 2.6 });
       B[0].from = at;
-      b.fixed[bi] = [...A, ...B];
+      // (écran étroit : un seul plan fixe pour l'étape ; le second, plus serré, mettait la SRP sous le panneau)
+      b.fixed[bi] = narrowOf(ctx)
+        ? fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: BEATS[bi] + 0.1, s1: end, key: b.reducedShots[4], radius: 3.6 })
+        : [...A, ...B];
     }
     if (ctx.reducedMotion) {
       b.fixed[bi] ??= fitBeatShots(ctx, {
@@ -193,7 +209,10 @@ export default {
     b.holder.visible = !frame.outgoing;
     b.sc.env.visible = !frame.outgoing;
     // canal et chaîne : les sous-unités, grandes masses claires hors du sujet (souvent floues), sont estompées
-    ctx.style.setPresence(b.sc.rib.large, 1 - 0.55 * sm((s - S.open + 1.5) / 1.5));
+    // (et, du peptide signal à la pause, la 60S, grande masse claire qui dominait le peptide signal : estompée
+    // à 0,6 après le raccord, progressivement, jusqu'au ciblage où elle se pose sur la membrane ; revue C5)
+    const dim60 = 0.4 * sm(s / 2.5) * (1 - sm((s - S.target) / CAMERA_MIN_MOVE));
+    ctx.style.setPresence(b.sc.rib.large, Math.min(1 - dim60, 1 - 0.55 * sm((s - S.open + 1.5) / 1.5)));
     ctx.style.setPresence(b.sc.rib.small, 1 - 0.5 * sm((s - S.open + 1.5) / 1.5));
     ctx.style.setPresence(b.group, frame.presence);
     if (ctx.reducedMotion) {
@@ -235,7 +254,7 @@ const WIN = {
   srp54: [S.target + 3.6, S.transfer + 2.6],
   // transfert : Sec61 nommé dès que le ribosome s'y pose, puis GTP hydrolysés et départ de la SRP
   sec61: [S.transfer + 0.6, S.open + 2.4],
-  gtp: [S.transfer + 2.8, S.transfer + 6.2],
+  gtp: [S.transfer + 3.7, S.transfer + 6.6],
   srpLeave: [S.transfer + 3.6, S.open + 1.0],
   gate: [S.open + 2.6, S.resume + 0.2],
   signalIn: [S.open + 2.0, S.resume - 1.0],
@@ -246,7 +265,9 @@ const WIN = {
 };
 
 function labels(s, ctx) {
-  erLabels(ctx, b, s, WIN, 'erTargeting');
+  // (écran étroit : le récepteur nommé une fois la membrane descendue sous l'encadré d'échelle, sans clignement ;
+  // GTP et départ de la SRP nommés quand elle sort de derrière Sec61)
+  erLabels(ctx, b, s, narrowOf(ctx) ? { ...WIN, sr: [S.target + 3.5, WIN.sr[1]], gtp: [S.transfer + 4.6, S.transfer + 7.6], srpLeave: [S.transfer + 4.6, S.open + 2.0] } : WIN, 'erTargeting');
   erBand(ctx, b);
   const tr = ctx.t;
   // temps : durée non chiffrée (reconnaissance, adressage), pause déclarée, puis ralenti des cycles

@@ -135,7 +135,7 @@ export const channelCoords = (p, off = 0) => {
 };
 export const SEC61_R = 0.62;     // rayon de l'anneau d'hélices (axe → bord extérieur des hélices de la porte)
 export const APPROACH = 4.5;     // distance d'approche de la membrane (unités, le long de N) : la membrane reste dans le plan
-export const HOVER_TRANSFER = 0.6;      // ribosome posé sur Sec61, avant l'insertion du peptide signal
+export const HOVER_TRANSFER = 0;        // ribosome posé sur Sec61 (sans jour : revue C5), avant l'engagement du peptide signal
 const SPAN = 0.27;               // pas d'un acide aminé (AA_SPACING)
 
 // SRP : posée sur la 60S (repère parallèle au ribosome, origine au domaine M)
@@ -225,7 +225,7 @@ export function erState(g) {
   const el = elongAt(g);
   // transfert (Connolly 1991) : le ribosome se pose sur Sec61 et le peptide signal s'engage dans le canal, PUIS les
   // deux GTP sont hydrolysés, la SRP et son récepteur se séparent et la SRP repart
-  const hover = HOVER_SR - (HOVER_SR - HOVER_TRANSFER) * ramp(g, 22.8, 25.0) - HOVER_TRANSFER * ramp(g, 33.5, 38.5);
+  const hover = HOVER_SR - (HOVER_SR - HOVER_TRANSFER) * ramp(g, 22.8, 25.0);
   const approach = APPROACH * (1 - ramp(g, 15.8, 21.0));
   const hydro = ramp(g, T8(S8.hydrolysis), T8(S8.hydrolysis + 1.4));
   const st = {
@@ -239,7 +239,7 @@ export function erState(g) {
     gate: ramp(g, 28.8, 31.2),
     plug: ramp(g, 29.4, 32.4),
     mrnaBend: ramp(g, 11.0, 15.0),
-    erf: { arrive: ramp(g, T8(S8.release - 2.2), T8(S8.release + 0.6)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
+    erf: { arrive: ramp(g, T8(S8.release), T8(S8.release + 1.0)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
     release: hydro,
     glow: ramp(g, T8(S8.hydrolysis - 0.4), T8(S8.hydrolysis + 0.4)) * (1 - ramp(g, T8(S8.hydrolysis + 2.6), T8(S8.hydrolysis + 3.4))),
     // la chaîne libérée coulisse dans le tunnel, puis dans Sec61 (plan élargi après l'hydrolyse)
@@ -248,9 +248,10 @@ export function erState(g) {
     gone: ramp(g, T8s(26.8), T8s(31.6)),
     spc: ramp(g, T8s(32.4), T8s(35.9)),
     // coupure : la signal peptidase au contact du site, un temps de calme, puis la brèche d'une perle s'ouvre
-    cut: g >= T8s(39.0) ? 1 : 0,
-    cutFlash: ramp(g, T8s(38.4), T8s(39.0)) * (1 - ramp(g, T8s(39.8), T8s(40.8))),
-    signalAway: ramp(g, T8s(40.0), T8s(42.4)),
+    // (brèche ouverte tôt dans l'étape, au moment où le site de coupure est nommé ; revue C5)
+    cut: g >= T8s(38.0) ? 1 : 0,
+    cutFlash: ramp(g, T8s(37.4), T8s(38.0)) * (1 - ramp(g, T8s(38.8), T8s(39.8))),
+    signalAway: ramp(g, T8s(38.0), T8s(39.6)),
     spcLeave: ramp(g, T8s(42.6), T8s(45.4)),
     // peptide signal coupé : il reste dans la membrane, grisé et estompé (jamais effacé à l'écran)
     signalFade: ramp(g, T8s(41.6), T8s(44.0)),
@@ -287,7 +288,8 @@ export function outsideSlots(st, vf, spiralAt) {
         const s = signalSlot(Math.max(1, Math.round(p)));
         chP(s[0], s[1], s[2], off, _s);
         // peptide signal coupé : il quitte la porte latérale vers la bicouche (au-delà de la porte, +G)
-        if (st.signalAway > 0) _s.addScaledVector(G, 0.26 * st.signalAway).addScaledVector(N, -0.12 * st.signalAway);
+        // (brèche franche : une perle entière de vide entre Ala24 et Phe25)
+        if (st.signalAway > 0) _s.addScaledVector(G, 0.42 * st.signalAway).addScaledVector(N, -0.12 * st.signalAway);
       } else if (o * SPAN <= lPore && st.push < CAP + 1) _s.copy(EXIT).addScaledVector(N, o * SPAN);
       else loop(1 - Math.max(0, o * SPAN - lPore) / Math.max(lam, 1e-6), _s);
       // cible côté lumière hors de l'anneau : passage par le canal (à la hauteur de la cible, rayon ≤ 0,4), puis
@@ -303,6 +305,16 @@ export function outsideSlots(st, vf, spiralAt) {
         else P.copy(_via).lerp(_s, (st.insert - 0.6) / 0.4);
         P.lerp(_pa, 1 - w);
       } else P.copy(_pa);
+      // peptide signal en chemin vers sa place : à la hauteur de la bicouche, il reste dans l'anneau de Sec61
+      // (ribosome posé sans jour : la pelote tenue est déjà au ras de la membrane). Ramené vers l'axe, en fondu
+      // sur 0,05 au-delà de la bicouche (continu)
+      if (p <= SIGNAL.end) {
+        // (rayon permis : celui de sa place si elle est dans la bicouche : la place elle-même n'est jamais déplacée)
+        const q = channelCoords(P, off), qs = channelCoords(_s, off);
+        const rMax = Math.abs(qs.z) < MEMBRANE_HALF + 0.05 ? Math.max(0.58, qs.r) : 0.58;
+        const kz = clamp01((MEMBRANE_HALF + 0.05 - Math.abs(q.z)) / 0.05);
+        if (kz > 0 && q.r > rMax) { const k = 1 - kz * (1 - rMax / q.r); chP(q.u * k, q.v * k, q.z, off, P); }
+      }
     }
     return P;
   };
@@ -335,15 +347,23 @@ function heldSlot(o, out, engage = 0) {
  * lumière (le long de N), s'élargit à mesure qu'elle s'allonge (échelle κ réglée par dichotomie sur la longueur).
  * Ovale plus haut que large (il tient aussi sur un écran étroit), tracé irrégulier, légère agitation (fonction de g).
  */
+// Profil de la boucle (amplitudes le long de N, G et WD) : sur écran étroit, plus haute que large et plus profonde
+// (WD, le long de la visée, vers la caméra : la partie profonde ne passe pas dans le brouillard) : même longueur de chaîne, boucle plus compacte à l'écran, cadrée sans reculer dans le
+// brouillard (revue C5). Réglé par la mise en page (setLoopProfile, avant le calcul des plans) ; l'état reste une
+// fonction pure du temps pour une mise en page donnée.
+const LOOP_WIDE = Object.freeze({ n: 4.0, g: 2.0, wd: 1.6 }), LOOP_NARROW = Object.freeze({ n: 2.8, g: 1.2, wd: -2.6 });
+let loopProfile = LOOP_WIDE;
+export function setLoopProfile(narrow) { loopProfile = narrow ? LOOP_NARROW : LOOP_WIDE; }
 function loopShape(B, A, lam, free, g = 0) {
+  const LP = loopProfile;
   const chord = B.distanceTo(A);
   const pt = (t, k, out) => {
     const th = 2 * Math.PI * t;
     const env = Math.sin(th / 2), a = 0.07 * Math.min(1, k * 2);
     out.copy(B).lerp(A, t)
-      .addScaledVector(N, 4.0 * k * (1 - Math.cos(th)) / 2 + 0.25 * k * Math.sin(3 * th) * env + a * Math.sin(4 * th + 0.9 * g) * env)
-      .addScaledVector(G, -2.0 * k * Math.sin(th) + 0.3 * k * Math.sin(2 * th) * (1 - Math.cos(th)) / 2 + a * Math.sin(3 * th + 0.7 * g + 1) * env)
-      .addScaledVector(WD, 1.6 * k * Math.sin(1.5 * th) * env + 0.2 * k * Math.sin(2.5 * th) + a * Math.sin(5 * th + 1.1 * g + 2) * env);
+      .addScaledVector(N, LP.n * k * (1 - Math.cos(th)) / 2 + 0.25 * k * Math.sin(3 * th) * env + a * Math.sin(4 * th + 0.9 * g) * env)
+      .addScaledVector(G, -LP.g * k * Math.sin(th) + 0.3 * k * Math.sin(2 * th) * (1 - Math.cos(th)) / 2 + a * Math.sin(3 * th + 0.7 * g + 1) * env)
+      .addScaledVector(WD, LP.wd * k * Math.sin(1.5 * th) * env + 0.2 * k * Math.sin(2.5 * th) + a * Math.sin(5 * th + 1.1 * g + 2) * env);
     // proinsuline libre : elle s'écarte de la membrane, en se resserrant
     if (free > 0) out.addScaledVector(N, 0.45 * free * Math.sin(Math.PI * Math.min(1, t * 1.1)) + 0.15 * free);
     return out;
@@ -415,7 +435,7 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
   }
   const ef2 = createEef2(style, { seed: 1801, dense: true });
   ef2.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
-  const chain = createPolypeptide(style, { sequence: SEQUENCES.preproinsulin.seq.slice(0, PREPRO_LENGTH), firstPrepro: 1, seed: 1802 });
+  const chain = createPolypeptide(style, { sequence: SEQUENCES.preproinsulin.seq.slice(0, PREPRO_LENGTH), firstPrepro: 1, seed: 1802, opaque: true });
   // centre peptidyl-transférase (lueur de l'ARNr, pendant l'hydrolyse par eRF1)
   const ptc = style.mesh(new THREE.IcosahedronGeometry(1, 3), 'rrna');
   ptc.name = 'er:ptc';
@@ -547,7 +567,8 @@ export function poseEr(sc, st, ctx) {
   // (effacée avant le plan de la lumière : elle ne finit pas sous la barre de lecture)
   const kRib = 1 - sm((st.gone - 0.45) / 0.3);
   out.kSmall = kRib;
-  out.kLarge = 1 - sm((st.gone - 0.55) / 0.45);
+  // (la 60S reste un sujet jusqu'à la fin de l'étape du recyclage, puis s'efface ; revue C5)
+  out.kLarge = 1 - sm((st.gone - 0.72) / 0.28);
   for (const o of [sc.rib.small, sc.rna.group]) ctx.style.setPresence(o, kRib);
   ctx.style.setPresence(sc.rib.large, out.kLarge);
   sc.rib.group.visible = !riboGone;
@@ -613,7 +634,8 @@ export function poseEr(sc, st, ctx) {
       sc.erf3.group.position.copy(site).sub(_c.copy(FACTOR_INFO.erf3.anchors.erf1Site).applyQuaternion(sc.erf1.group.quaternion)).addScaledVector(ERF3_AWAY, sm(e.off3));
       sc.erf3.group.quaternion.copy(sc.erf1.group.quaternion);
       sc.erf3.update({ time, motion, visible: 1 });
-      ctx.style.setPresence(sc.erf3.group, 1 - sm((e.off3 - 0.3) / 0.7));
+      // (mouvement réduit : plan fixe, eRF3 qui part passe flou devant eRF1 : il s'efface plus tôt ; revue C5)
+      ctx.style.setPresence(sc.erf3.group, ctx.reducedMotion ? 1 - sm(e.off3 / 0.35) : 1 - sm((e.off3 - 0.3) / 0.7));
       sc.erf3.group.visible = e.off3 < 1;
     }
   }
@@ -652,10 +674,11 @@ export function poseEr(sc, st, ctx) {
     sc.sr.group.visible = st.sr.away < 1;
     // signal peptidase : arrive dans la membrane (de côté), au contact du site de coupure
     // (la coupure faite, elle s'écarte dans la membrane et laisse voir l'extrémité N de la proinsuline)
-    sc.spc.group.visible = st.spc > 0.001 && st.spcLeave < 1;
+    // (montrée, donc nommée dans « Dans la scène », quand elle se devine : fondu depuis 0 à partir de là ; revue C5)
+    sc.spc.group.visible = st.spc > 0.3 && st.spcLeave < 1;
     sc.spc.group.position.copy(SPC_POS).addScaledVector(SPC_FROM, 1 - sm(st.spc) + 1.2 * sm(st.spcLeave));
     sc.spc.update({ time, motion: motion * 0.5 });
-    ctx.style.setPresence(sc.spc.group, Math.min(sm(st.spc / 0.5), 1 - sm((st.spcLeave - 0.3) / 0.7)));
+    ctx.style.setPresence(sc.spc.group, Math.min(sm((st.spc - 0.3) / 0.4), 1 - sm((st.spcLeave - 0.3) / 0.7)));
     sc.env.updateMatrixWorld(true);
   }
 

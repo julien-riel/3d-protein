@@ -46,7 +46,7 @@ export const PALETTE = Object.freeze({
   eif: '#D48490',             // facteurs d'initiation (eIF)
   eef1a: '#CCB987',           // eEF1A (amène l'ARNt chargé)
   eef2: '#9179BB',            // eEF2 (translocation)
-  erf1: '#9E6D57',            // eRF1 (terminaison)
+  erf1: '#B0604A',            // eRF1 (terminaison ; C5 : rouille, teinte distincte d'eRF3)
   erf3: '#C9AE86',            // eRF3 (GTPase de terminaison, partenaire d'eRF1 ; C5 : chamois, distinct de la chaîne A en deutéranopie)
   srpReceptor: '#80AAD7',     // récepteur du SRP (membrane du RE)
   aars: '#ADC1A9',            // aminoacyl-ARNt synthétases

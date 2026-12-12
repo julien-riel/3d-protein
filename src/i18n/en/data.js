@@ -418,7 +418,7 @@ export default {
   'data.glossary.roughEr.term': "Rough endoplasmic reticulum (RER)",
   'data.glossary.roughEr.definition': "Ribosome-studded membrane network where secretory proteins enter.",
   'data.glossary.signalPeptidase.term': "Signal peptidase (precisely: signal peptidase complex)",
-  'data.glossary.signalPeptidase.definition': "Multi-subunit enzyme of the ER membrane that cleaves off the signal peptide on the lumen side. Texts say \u201csignal peptidase\u201d; \u201ccomplex\u201d only in \u201cgo further\u201d.",
+  'data.glossary.signalPeptidase.definition': "Multi-subunit enzyme of the ER membrane that cleaves off the signal peptide on the lumen side.",
   'data.glossary.cytosol.term': "Cytosol",
   'data.glossary.cytosol.definition': "Fluid part of the cytoplasm, outside organelles, where free ribosomes and SRP move.",
   'data.glossary.cotranslationalTranslocation.term': "Co-translational translocation",
