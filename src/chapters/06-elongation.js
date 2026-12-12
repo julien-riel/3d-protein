@@ -863,6 +863,9 @@ function labels(s, ctx) {
       { label: tr('chapters.elongation.seq.chain'), five: 'N', three: 'C', color: pal[REGION_ROLE[codon(st.chain || 1).region]], letters: chainRow, plain: true, colors: chainCol },
     ],
     cursor: H + 2, cursorSpan: 3, scroll: pos - c,
+    // codon au site A (table du code génétique) : le suivant dès que ses lettres occupent le cadre de la bande
+    // (mi-translocation, 1,5 nucléotide de défilement)
+    codon: { codon: codon(st.k + 1 + (st.translocate >= 1.5 ? 1 : 0)).rnaCodon, site: 'A' },
     // +1 : seulement hors des repères des sites (même ligne)
     mark: mark >= 0 && (mark < H - 4 || mark > H + 4) ? mark : -1,
     sites: [['siteE', H - 4], ['siteP', H - 1], ['siteA', H + 2]].map(([k, col]) => ({ col, span: 3, text: tr(`chapters.elongation.seq.${k}`) })),

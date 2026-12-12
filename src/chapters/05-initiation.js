@@ -556,6 +556,8 @@ function labels(s, ctx) {
         { label: tr('chapters.initiation.seq.anticodon'), five: '3′', three: '5′', color: ctx.style.palette.trna, letters: cols.map((i) => (Math.abs(i - c) <= 1 ? INIT_ANTICODON[i - c + 1] : ' ')) },
       ],
       cursor: H - 1, cursorSpan: 3, mark: cols.indexOf(MRNA.startCodon.start - 1),
+      // codon lu (table du code génétique) : l'AUG, une fois au site P ; aucun pendant le balayage
+      codon: c === AUG_CENTER ? { codon: START_CODON, site: 'P' } : undefined,
     });
   }
   // temps : balayage ralenti ×SCAN_SLOW (fait scanningRate) ; ailleurs, durée réelle non chiffrée

@@ -13,6 +13,11 @@ import { createTransport } from './ui/transport.js';
 import { createChapterPanel, createInfoPanel, beatIndex } from './ui/panels.js';
 import { createOverlay } from './ui/overlay.js';
 import { createKeyboard } from './ui/keyboard.js';
+import { createCodePanel } from './ui/code-panel.js';
+import { createYourSequence } from './ui/your-sequence.js';
+import { createSimplificationsPanel, createGlossaryPanel } from './ui/reference-panels.js';
+import { createEndScreen } from './ui/end-screen.js';
+import { AA_CLASSES } from './data/amino-acids.js';
 import { hasWebGL2, renderFallback } from './ui/fallback.js';
 
 const NARROW = 760;
@@ -25,6 +30,16 @@ function setupLangToggle() {
   onLangChange(render);
 }
 
+// Couleurs des bases et des classes d'acides aminés pour l'interface 2D (table du code génétique, « Ta séquence ») :
+// variables CSS tirées de src/style (DIRECTION-ARTISTIQUE §2.2, §2.5), jamais écrites en dur dans la feuille de style
+function setUiColorVars() {
+  const root = document.documentElement.style, pal = style.palette;
+  for (const b of ['A', 'C', 'G', 'T', 'U', 'I']) root.setProperty(`--base-${b}`, pal[`base${b}`]);
+  const cls = { hydrophobic: 'aaHydrophobic', polar: 'aaPolar', basic: 'aaBasic', acidic: 'aaAcidic', cysteine: 'aaCysteine' };
+  for (const c of AA_CLASSES) root.setProperty(`--cls-${c.id}`, pal[cls[c.id]]);
+  root.setProperty('--seq-band', style.ui.sequenceBand);
+}
+
 function showFallback() {
   renderFallback(CHAPTERS);
   onLangChange(() => renderFallback(CHAPTERS));
@@ -32,6 +47,7 @@ function showFallback() {
 
 function start() {
   applyDom();
+  setUiColorVars();
   document.title = t('ui.page.title');
   onLangChange(() => { document.title = t('ui.page.title'); });
   setupLangToggle();
@@ -220,19 +236,59 @@ function start() {
     engine.invalidate();
   }
   const info = createInfoPanel({ chapters: CHAPTERS, timeline, onClose: () => { setSelected(null); refreshColumn(); } });
-  const openInfo = (key, role) => { info.open(key, role); setSelected(key); refreshColumn(); };
+  // fiche ouverte : la table du code génétique (bureau) se replie en une ligne, pour laisser la place
+  const openInfo = (key, role) => { codePanel.collapse(); info.open(key, role); setSelected(key); refreshColumn(); };
   const chapterPanel = createChapterPanel({ timeline, chapters: CHAPTERS, onSelectItem: openInfo });
   const fpsEl = $('fps');
   const motionNote = $('motion-note');
   const resume = $('resume');
 
+  // Outils (phase D) : table du code génétique (colonne, ou plein écran sur écran étroit), « Ta séquence » (mode à
+  // part : la visite se met en pause et reprend au même instant), simplifications assumées, glossaire, écran de fin
+  const codePanel = createCodePanel({
+    column: $('column'),
+    onLayout: () => refreshColumn(),
+    onOpen: () => { if (info.isOpen) info.close(); },
+  });
+  let resumeAfterSequence = false;
+  const yourSequence = createYourSequence({
+    onOpen() { resumeAfterSequence = timeline.playing; timeline.pause(); },
+    onClose() { if (resumeAfterSequence) timeline.play(); resumeAfterSequence = false; },
+  });
+  // saut demandé par un panneau (« aller à ce moment », « voir dans la visite ») : la lecture s'arrête sur l'instant
+  const jumpTo = ({ chapter, seconds = null }) => {
+    timeline.pause();
+    timeline.seek(seconds === null ? timeline.entryTime(chapter) : timeline.starts[chapter] + seconds);
+    $('scrub').focus({ preventScroll: true });
+  };
+  const simplifications = createSimplificationsPanel({ chapters: CHAPTERS, onJump: jumpTo, onOpenSequence: () => yourSequence.show() });
+  const glossary = createGlossaryPanel({ chapters: CHAPTERS, onJump: jumpTo });
+  const openTool = (name) => {
+    if (name === 'code') { if (codePanel.isOpen) codePanel.hide(); else codePanel.show(); } else if (name === 'sequence') yourSequence.show();
+    else if (name === 'glossary') glossary.show();
+    else if (name === 'simplifications') simplifications.show();
+  };
+  $('seq-btn').addEventListener('click', () => openTool('sequence'));
+  $('glossary-btn').addEventListener('click', () => openTool('glossary'));
+  const endScreen = createEndScreen({
+    column: $('column'), timeline,
+    actions: {
+      replay: () => { timeline.seek(0); timeline.play(); },
+      code: () => codePanel.show(),
+      sequence: () => yourSequence.show(),
+      glossary: () => glossary.show(),
+    },
+  });
+
   createKeyboard({
     timeline,
     onEscape() {
-      if (info.isOpen) info.close();
+      if (codePanel.isDockedOpen) codePanel.hide();
+      else if (info.isOpen) info.close();
       else if (rig.mode !== 'guided') rig.resume();
     },
     toggleFps() { fpsEl.hidden = !fpsEl.hidden; },
+    open: openTool,
   });
   $('resume-btn').addEventListener('click', () => rig.resume());
   rig.onMode((m) => { resume.hidden = m !== 'free'; });
@@ -426,6 +482,11 @@ function start() {
     info.render();
     info.hover(null);
     transport.refresh();
+    codePanel.render();
+    yourSequence.render();
+    simplifications.render();
+    glossary.render();
+    endScreen.render();
   });
 
   // Cadrage : l'acteur net se place du côté opposé au panneau de texte (§5.3).
@@ -581,6 +642,9 @@ function start() {
     if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
     overlay.api.veil = engine.veil;
     overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
+    // codon lu à cet instant (bandeau du chapitre courant) : table du code génétique ; écran de fin au bout de la piste
+    codePanel.setCurrent(overlay.codon);
+    if (endScreen.update()) refreshColumn();
     { const f = focusState(); style.setFocus(f.entries, f.sharp, f.plane); closeState(f.list); }
     picking.update();
     transport.update();

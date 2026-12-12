@@ -4,6 +4,7 @@
 //   t(clé, params)       texte de la clé dans la langue courante ; {nom} remplacé par params.nom.
 //                        Clé absente : la clé elle-même est renvoyée (les tests garantissent la parité).
 //   has(clé)             la clé existe-t-elle dans la langue courante ?
+//   tIn(langue, clé)     texte de la clé dans une langue donnée (glossaire bilingue)
 //   getLang()            'fr' | 'en'
 //   setLang(lang)        change de langue : mémorise, met à jour <html lang>, ?lang= et les éléments [data-i18n]
 //   onLangChange(fn)     fn(lang) à chaque changement ; renvoie une fonction de désabonnement
@@ -37,6 +38,7 @@ const i18n = createI18n(maps, initial);
 
 export const t = i18n.t;
 export const has = i18n.has;
+export const tIn = i18n.tIn;
 export const getLang = i18n.getLang;
 export const onLangChange = i18n.onLangChange;
 

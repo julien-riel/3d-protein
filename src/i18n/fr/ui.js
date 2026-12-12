@@ -60,7 +60,7 @@ export default {
       reduced: 'Mouvement réduit : la lecture ne démarre pas d’elle-même. Appuyez sur Lecture ou sur Espace.',
     },
     keys: {
-      button: 'Raccourcis clavier',
+      button: 'Aide et raccourcis clavier',
       title: 'Raccourcis clavier',
       space: 'Lecture ou pause',
       arrows: 'Chapitre précédent ou suivant',
@@ -78,6 +78,13 @@ export default {
       drag: 'Tourner autour de la scène (caméra libre)',
       keyWheel: 'Molette',
       wheel: 'Rapprocher ou éloigner la caméra',
+      helpTitle: 'Aide',
+      explore: 'Explorer',
+      keyCode: 'C',
+      keySequence: 'S',
+      keyGlossary: 'G',
+      keyHelp: '?',
+      help: 'Afficher ou fermer cette aide',
     },
     fallback: {
       title: 'La 3D ne peut pas s’afficher',

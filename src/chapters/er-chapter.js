@@ -178,6 +178,9 @@ export function erBand(ctx, b) {
     ],
     cursor: H + 2, cursorSpan: 3, scroll: pos - c,
     mark: -1,
+    // codon au site A pour la table du code génétique : celui du cadre de la bande, le suivant dès
+    // mi-translocation ; au stop : aucun ARNt, facteur de terminaison
+    codon: { codon: codon(Math.min(STOP_N, el.k + 1 + (el.translocate >= 1.5 ? 1 : 0))).rnaCodon, site: 'A' },
     // eRF1 au site A (codon stop) : nommé dans la rangée des anticodons, où il prend la place d'un ARNt
     fills: !gone && st.erf && st.erf.arrive >= 0.9 && st.erf.leave < 0.5 ? [{ row: 1, col: H + 2, span: 3, text: tr('chapters.elongation.seq.erf1') }] : [],
     sites: [['siteE', H - 4], ['siteP', H - 1], [stopAtA ? 'stop' : 'siteA', H + 2]].map(([key, col]) => ({ col, span: 3, text: tr(`chapters.elongation.seq.${key}`) })),

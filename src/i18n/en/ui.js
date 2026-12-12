@@ -60,7 +60,7 @@ export default {
       reduced: 'Reduced motion: playback does not start on its own. Press Play or Space.',
     },
     keys: {
-      button: 'Keyboard shortcuts',
+      button: 'Help and keyboard shortcuts',
       title: 'Keyboard shortcuts',
       space: 'Play or pause',
       arrows: 'Previous or next chapter',
@@ -78,6 +78,13 @@ export default {
       drag: 'Orbit around the scene (free camera)',
       keyWheel: 'Wheel',
       wheel: 'Zoom the camera in or out',
+      helpTitle: 'Help',
+      explore: 'Explore',
+      keyCode: 'C',
+      keySequence: 'S',
+      keyGlossary: 'G',
+      keyHelp: '?',
+      help: 'Show or close this help',
     },
     fallback: {
       title: 'The 3D view cannot be displayed',

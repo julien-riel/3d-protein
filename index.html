@@ -14,6 +14,18 @@
   <header class="topbar">
     <p class="brand panel"><span data-i18n="ui.site.title"></span><small data-i18n="ui.site.tagline"></small></p>
     <div class="top-actions">
+      <button type="button" class="tool-btn panel" id="code-btn" aria-expanded="false" aria-controls="code-panel" data-i18n-title="tools.open.codeKey" data-i18n-aria-label="tools.open.code">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.5h5.5v5.5H1.5zM9 1.5h5.5v5.5H9zM1.5 9h5.5v5.5H1.5zM9 9h5.5v5.5H9z"/></svg>
+        <span class="tool-label" data-i18n="tools.open.code"></span>
+      </button>
+      <button type="button" class="tool-btn panel wide-only" id="seq-btn" data-i18n-title="tools.open.sequenceKey" data-i18n-aria-label="tools.open.sequence">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h7"/></svg>
+        <span class="tool-label" data-i18n="tools.open.sequence"></span>
+      </button>
+      <button type="button" class="tool-btn panel wide-only" id="glossary-btn" data-i18n-title="tools.open.glossaryKey" data-i18n-aria-label="tools.open.glossary">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h8.5a1.5 1.5 0 0 1 1.5 1.5V14H4.5A1.5 1.5 0 0 1 3 12.5zM3 12.5A1.5 1.5 0 0 1 4.5 11H13"/></svg>
+        <span class="tool-label" data-i18n="tools.open.glossary"></span>
+      </button>
       <button type="button" class="icon-btn keys-btn" id="keys-btn" aria-expanded="false" aria-controls="keys-dialog" data-i18n-aria-label="ui.keys.button" data-i18n-title="ui.keys.button">?</button>
       <div class="lang panel" role="group" data-i18n-aria-label="ui.lang.label">
         <button type="button" data-lang="fr" data-i18n="ui.lang.fr" data-i18n-aria-label="ui.lang.frName" lang="fr"></button>
@@ -96,17 +108,29 @@
 
   <a class="art-link" id="art-link" href="/art-directions/" data-i18n="ui.artDirections" hidden></a>
 
-  <section class="keys-dialog panel" id="keys-dialog" aria-labelledby="keys-title" hidden>
-    <h2 id="keys-title" data-i18n="ui.keys.title"></h2>
+  <section class="keys-dialog panel" id="keys-dialog" role="dialog" aria-labelledby="keys-title" hidden>
+    <h2 id="keys-title" data-i18n="ui.keys.helpTitle"></h2>
     <button type="button" class="close" id="keys-close" data-i18n-aria-label="ui.info.close" data-i18n-title="ui.info.close">
       <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>
     </button>
+    <h3 class="keys-sub" id="explore-title" data-i18n="ui.keys.explore"></h3>
+    <ul class="explore" aria-labelledby="explore-title">
+      <li><button type="button" class="chip" data-open="code" data-i18n="tools.open.code"></button></li>
+      <li><button type="button" class="chip" data-open="sequence" data-i18n="tools.open.sequence"></button></li>
+      <li><button type="button" class="chip" data-open="glossary" data-i18n="tools.open.glossary"></button></li>
+      <li><button type="button" class="chip" data-open="simplifications" data-i18n="tools.open.simplifications"></button></li>
+    </ul>
+    <h3 class="keys-sub" data-i18n="ui.keys.title"></h3>
     <dl>
       <dt><kbd data-i18n="ui.keys.keySpace"></kbd></dt><dd data-i18n="ui.keys.space"></dd>
       <dt><kbd class="arrows" data-i18n="ui.keys.keyArrows"></kbd></dt><dd data-i18n="ui.keys.arrows"></dd>
       <dt><kbd class="arrows" data-i18n="ui.keys.keyShiftArrows"></kbd></dt><dd data-i18n="ui.keys.shiftArrows"></dd>
       <dt><kbd data-i18n="ui.keys.keySpeed"></kbd></dt><dd data-i18n="ui.keys.speed"></dd>
       <dt><kbd data-i18n="ui.keys.keyEscape"></kbd></dt><dd data-i18n="ui.keys.escape"></dd>
+      <dt><kbd data-i18n="ui.keys.keyCode"></kbd></dt><dd data-i18n="tools.open.code"></dd>
+      <dt><kbd data-i18n="ui.keys.keySequence"></kbd></dt><dd data-i18n="tools.open.sequence"></dd>
+      <dt><kbd data-i18n="ui.keys.keyGlossary"></kbd></dt><dd data-i18n="tools.open.glossary"></dd>
+      <dt><kbd data-i18n="ui.keys.keyHelp"></kbd></dt><dd data-i18n="ui.keys.help"></dd>
       <dt><kbd data-i18n="ui.keys.keyFps"></kbd></dt><dd data-i18n="ui.keys.fps"></dd>
       <dt><span class="gesture" data-i18n="ui.keys.keyDrag"></span></dt><dd data-i18n="ui.keys.drag"></dd>
       <dt><span class="gesture" data-i18n="ui.keys.keyWheel"></span></dt><dd data-i18n="ui.keys.wheel"></dd>

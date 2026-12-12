@@ -1,6 +1,6 @@
 // FICHIER GÉNÉRÉ — NE PAS ÉDITER À LA MAIN.
 // Généré par tools/gen-insulin-data.mjs à partir de docs/SCIENCE.md
-// (sha256 43220f972d7801ba68643c64ec7dd561c38f1097846dabdff9c10865a45e1534).
+// (sha256 5c407ef7f03708b8de52868081286d5af09f1279157437fabc3d92433b67c587).
 // Source : NM_000207.3 (CDS 60..392), NP_000198.1, UniProt P01308 (sequence v1).
 // Régénérer : node tools/gen-insulin-data.mjs
 
@@ -16,7 +16,7 @@ function deepFreeze(o) {
 // Provenance des données.
 export const SOURCE = deepFreeze({
   document: "docs/SCIENCE.md",
-  documentSha256: "43220f972d7801ba68643c64ec7dd561c38f1097846dabdff9c10865a45e1534",
+  documentSha256: "5c407ef7f03708b8de52868081286d5af09f1279157437fabc3d92433b67c587",
   mrna: "NM_000207.3",
   cds: "60..392",
   protein: "NP_000198.1",

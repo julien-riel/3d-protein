@@ -80,6 +80,11 @@ export function createI18n(maps, lang = DEFAULT_LANG) {
       return v === undefined ? key : interpolate(v, params);
     },
     has(key) { return maps[current]?.has(key) ?? false; },
+    /** Texte d'une clé dans une langue donnée (glossaire bilingue), sans changer de langue. */
+    tIn(lang, key, params) {
+      const v = maps[lang]?.get(key);
+      return v === undefined ? key : interpolate(v, params);
+    },
     getLang: () => current,
     setLang(l) {
       if (!LANGS.includes(l) || l === current) return;

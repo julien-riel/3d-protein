@@ -28,6 +28,8 @@
 //         s'efface et la dernière (colonne de réserve) apparaît à mesure ; cadre et repères `sites` restent fixes
 //       sites : [{ col, span, text }] repères fixes sur la ligne du haut (sites E, P, A du ribosome)
 //       fills : [{ row, col, span, text }] mention dans une rangée, sur span colonnes (protéine au site A : « eRF1 »)
+//       codon : { codon: 'GCC', site: 'A' | 'P' } codon lu à cet instant (encadré), repris par la table du code
+//         génétique ; absent quand aucun codon n'est lu (balayage, hors traduction)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
 // étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes,
 // en fondu (outgoing, setOutgoingFade : 0,4 s), sans bandeau de séquence (il est dans le panneau, déjà celui de
@@ -431,5 +433,9 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     renderSequence();
   }
 
-  return { api, inert, outgoing, setOutgoingFade, begin, render, get count() { return count; } };
+  return {
+    api, inert, outgoing, setOutgoingFade, begin, render, get count() { return count; },
+    /** Codon lu à cet instant (bandeau du chapitre courant), ou null. */
+    get codon() { return seq?.codon ?? null; },
+  };
 }
