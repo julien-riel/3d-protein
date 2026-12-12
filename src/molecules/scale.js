@@ -149,6 +149,8 @@ export const GRANULE_PARTICLE_NM = SIZES.proinsulin.nm;
  */
 export const GOLGI_DRAW_RADIUS = 9;
 export const GOLGI_CISTERNA_NM = 700;
+/** Grossissement de la proinsuline dans la vue d'ensemble du chapitre 10 (SCALE_CHEATS maturationStylized). */
+export const MATURATION_CARGO_ENLARGE = 1.6;
 /** Rayon d'un ion zinc dessiné (nm) : insulin-mature.js. */
 export const ZINC_RADIUS_NM = 0.28;
 
@@ -271,5 +273,8 @@ export const SCALE_CHEATS = Object.freeze([
     real: Math.round((TERMINATION_ELLIPSIS.to - TERMINATION_ELLIPSIS.from + 1) / fact('translationElongationRate').value),
   } },
   { id: 'signalCleavageTiming', params: {} },
+  // chapitres 9 et 10 (jalon C6)
+  { id: 'foldingStylized', params: {} },
+  { id: 'maturationStylized', params: { k: MATURATION_CARGO_ENLARGE } },
   { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, passMax: fact('mrnaExportTransportTime').range[1], min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

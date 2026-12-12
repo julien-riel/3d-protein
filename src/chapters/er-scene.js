@@ -415,7 +415,12 @@ const RNA6 = 300; // ARNm dessiné au chapitre 6 (06-elongation.js)
 /** ARNt utilisés : le porteur du chapitre 6 (codon 59), ceux des cycles, ceux de la fin. */
 const TRNA_CODONS = [SIGNAL_OUT_CODON, ...CYCLES.filter((c) => c.d > 0).map((c) => c.k + 1), ELL_TO];
 
-export function buildErScene(style, { srp = true, release = true, membrane = true } = {}) {
+/**
+ * Scène du RE. lumenOnly : chaîne et environnement seulement (chapitre 9 : le ribosome est parti) ; chainFolded :
+ * positions repliées de la chaîne (tableau de Vector3 lu à chaque image, voir createPolypeptide).
+ */
+export function buildErScene(style, { srp = true, release = true, membrane = true, lumenOnly = false, chainFolded } = {}) {
+  if (lumenOnly) return buildLumenScene(style, { membrane, chainFolded });
   const sequence = SEQUENCES.mrna.seq.slice(0, N_RNA);
   const segments = [
     { id: 'utr5', type: 'utr5', from: MRNA.utr5.start, to: MRNA.utr5.end },
@@ -435,7 +440,7 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
   }
   const ef2 = createEef2(style, { seed: 1801, dense: true });
   ef2.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
-  const chain = createPolypeptide(style, { sequence: SEQUENCES.preproinsulin.seq.slice(0, PREPRO_LENGTH), firstPrepro: 1, seed: 1802, opaque: true });
+  const chain = createErChain(style, chainFolded);
   // centre peptidyl-transférase (lueur de l'ARNr, pendant l'hydrolyse par eRF1)
   const ptc = style.mesh(new THREE.IcosahedronGeometry(1, 3), 'rrna');
   ptc.name = 'er:ptc';
@@ -469,6 +474,24 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
     for (const f of [sc.erf1, sc.erf3]) f.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
     mol.add(sc.erf1.group, sc.erf3.group);
   }
+  buildEnv(style, sc, membrane);
+  return sc;
+}
+
+/** Chaîne de la préproinsuline (même graine aux chapitres 7, 8 et 9 : mêmes perles, même agitation). */
+const createErChain = (style, folded) => createPolypeptide(style, { sequence: SEQUENCES.preproinsulin.seq.slice(0, PREPRO_LENGTH), firstPrepro: 1, seed: 1802, opaque: true, ...(folded && { folded }) });
+
+/** Chaîne et environnement seuls (raccord exact avec la fin du chapitre 8). */
+function buildLumenScene(style, { membrane, chainFolded }) {
+  const chain = createErChain(style, chainFolded);
+  const mol = new THREE.Group();
+  mol.add(chain.group);
+  const sc = { chain, mol, lumenOnly: true };
+  buildEnv(style, sc, membrane);
+  return sc;
+}
+
+function buildEnv(style, sc, membrane) {
   // environnement : membrane du RE, Sec61 (avec son bouchon), récepteur de la SRP, signal peptidase
   const env = new THREE.Group();
   env.name = 'er:environment';
@@ -514,14 +537,12 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
     env.add(sc.spc.group);
   }
   sc.env = env;
-  return sc;
 }
 
 export function disposeErScene(sc) {
-  sc.rna.dispose(); sc.rib.dispose(); sc.ef2.dispose(); sc.chain.dispose();
-  for (const t of sc.trnas.values()) t.dispose();
-  for (const k of ['srp', 'erf1', 'erf3', 'er', 'sec61', 'sr', 'spc']) sc[k]?.dispose();
-  disposeObject(sc.ptc);
+  for (const k of ['rna', 'rib', 'ef2', 'chain', 'srp', 'erf1', 'erf3', 'er', 'sec61', 'sr', 'spc']) sc[k]?.dispose();
+  for (const t of sc.trnas?.values() ?? []) t.dispose();
+  if (sc.ptc) disposeObject(sc.ptc);
   if (sc.plug) disposeObject(sc.plug);
 }
 
@@ -663,6 +684,49 @@ export function poseEr(sc, st, ctx) {
     }
   }
 
+  poseErEnv(sc, st, ctx);
+
+  // chaîne naissante : extrémité C au PTC (ARNt porteur), tunnel, puis dehors (pelotes, boucle dans Sec61)
+  const tipOf = (t, outV) => t.group.localToWorld(t.anchor('aminoAcid', undefined, outV));
+  let attach, shift = 0;
+  const pTrna = el.transferred ? incoming : carrier;
+  if (!pTrna || !pTrna.group.visible) attach = W(L.cca.P);
+  else if (!el.transferred && el.transfer > 0 && incoming && el.arrive > 0.001) {
+    shift = sm(el.transfer);
+    attach = tipOf(carrier, _a).lerp(tipOf(incoming, _b), shift);
+  } else attach = tipOf(pTrna, _a);
+  const cs = chainState(st, attach, shift, motion);
+  out.posAt = cs.posAt;
+  delete cs.posAt;
+  sc.chain.update(cs);
+  sc.chain.group.visible = cs.visible > 0;
+  out.cs = cs;
+  out.attach = attach;
+  sc.mol.updateMatrixWorld(true);
+  return out;
+}
+
+/**
+ * État de la chaîne (createPolypeptide) pour l'état st : extrémité C en `attach`. Fonction pure. Une fois le
+ * ribosome parti, attach = W(L.cca.P) et shift = 0 (fin du chapitre 8, début du chapitre 9).
+ */
+export function chainState(st, attach = W(L.cca.P), shift = 0, motion = 1) {
+  const { path, tunnelLen, posAt } = chainPath(st, attach, shift);
+  const signalFade = st.signalFade;
+  return {
+    time: CLOCK0 + st.g, motion, anchor: 'cTerminus', visible: st.chainLen, shift: shift + st.push, path,
+    tunnel: { length: tunnelLen, capacity: CAP, head: 2, headSpacing: AA_SPACING * 1.5 }, wiggle: 0.01, colorBy: 'region',
+    cut: st.cut ? [SIGNAL.end] : [],
+    // (peptide signal coupé : grisé, perles un peu réduites ; il reste à l'écran, dans la membrane)
+    hide: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.3 * signalFade }] : [],
+    dim: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.75 * signalFade }] : [],
+    posAt,
+  };
+}
+
+/** Environnement (membrane, Sec61, récepteur, signal peptidase) dans l'état st. */
+export function poseErEnv(sc, st, ctx) {
+  const motion = ctx.motion, time = CLOCK0 + st.g;
   // environnement : la membrane s'approche (mouvement relatif), puis reste en place
   if (sc.er) {
     sc.env.position.copy(N).multiplyScalar(st.off);
@@ -685,34 +749,6 @@ export function poseEr(sc, st, ctx) {
     ctx.style.setPresence(sc.spc.group, Math.min(sm((st.spc - 0.3) / 0.4), 1 - sm((st.spcLeave - 0.3) / 0.7)));
     sc.env.updateMatrixWorld(true);
   }
-
-  // chaîne naissante : extrémité C au PTC (ARNt porteur), tunnel, puis dehors (pelotes, boucle dans Sec61)
-  const tipOf = (t, outV) => t.group.localToWorld(t.anchor('aminoAcid', undefined, outV));
-  let attach, shift = 0;
-  const pTrna = el.transferred ? incoming : carrier;
-  if (!pTrna || !pTrna.group.visible) attach = W(L.cca.P);
-  else if (!el.transferred && el.transfer > 0 && incoming && el.arrive > 0.001) {
-    shift = sm(el.transfer);
-    attach = tipOf(carrier, _a).lerp(tipOf(incoming, _b), shift);
-  } else attach = tipOf(pTrna, _a);
-  const { path, tunnelLen, vf, posAt } = chainPath(st, attach, shift);
-  const pushed = st.push, visible = st.chainLen;
-  out.posAt = posAt;
-  const signalFade = st.signalFade;
-  const cs = {
-    time, motion, anchor: 'cTerminus', visible, shift: shift + pushed, path,
-    tunnel: { length: tunnelLen, capacity: CAP, head: 2, headSpacing: AA_SPACING * 1.5 }, wiggle: 0.01, colorBy: 'region',
-    cut: st.cut ? [SIGNAL.end] : [],
-    // (peptide signal coupé : grisé, perles un peu réduites ; il reste à l'écran, dans la membrane)
-    hide: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.3 * signalFade }] : [],
-    dim: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.75 * signalFade }] : [],
-  };
-  sc.chain.update(cs);
-  sc.chain.group.visible = visible > 0;
-  out.cs = cs;
-  out.attach = attach;
-  sc.mol.updateMatrixWorld(true);
-  return out;
 }
 
 /**

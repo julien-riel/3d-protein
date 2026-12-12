@@ -152,11 +152,11 @@ test('déterminisme : même état, quel que soit l’ordre des appels', () => {
   assert.deepEqual(a, b);
 });
 
-test('raccords : 6 → 7 et 7 → 8 sans voile (même état), coupe sous voile vers le chapitre 9', () => {
+test('raccords : 6 → 7, 7 → 8 et 8 → 9 sans voile (même état)', () => {
   assert.ok(!ch7.cut && ch7.veilPeak === undefined);
   assert.ok(!ch8.cut && ch8.veilPeak === undefined);
-  assert.equal(ch9.cut, true);
-  assert.ok(ch9.veilPeak > 0);
+  // jalon C6 : le chapitre 9 reprend la fin du chapitre 8 sans voile (tests/folding-maturation.test.js)
+  assert.ok(!ch9.cut && ch9.veilPeak === undefined);
   assert.equal(ch7.duration, DUR7);
   assert.equal(ch8.duration, DUR8);
   assert.equal(manifestEntry('erTargeting').duration, DUR7);

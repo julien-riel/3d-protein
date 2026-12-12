@@ -42,6 +42,7 @@
  *                                  // (coupures de PC1/3 ; phases.js maturationPhase().cuts). Une coupure précède
  *                                  // toujours le départ du peptide C (move) : voir boundMaturation.
  *     wiggle = 0.02,
+ *     beadScale = 1,               // facteur de taille des perles et des liaisons (chaîne repliée : hélices lisibles)
  *   }
  *   foldedProinsulin({ firstPrepro, scale = 'real' }) → Vector3[] (avec .beadScale) : chaînes B et A tirées de 1MSO,
  *     à l'échelle réelle (scale 'beads' : agrandies au pas des perles, ancien comportement) ; peptide C et doublets
@@ -124,8 +125,10 @@ export function createAminoAcid(style, { code = 'G', role } = {}) {
  * Conformation repliée stylisée de la proinsuline (ou préproinsuline : le peptide signal pend en ligne droite).
  * Chaînes B et A : carbones α de 1MSO agrandis pour que les perles gardent leur pas (AA_SPACING).
  */
-export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real' } = {}) {
-  const t = insulinTrace(); // nm, centré
+// trace : chaînes A et B d'un monomère (nm ; défaut : insulinTrace(), centré ; un monomère de hexamerTrace() garde
+// sa place dans l'hexamère) ; outward : direction de la boucle C (défaut : du centre du monomère vers B30–A1)
+export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real', trace, outward: outDir } = {}) {
+  const t = trace ?? insulinTrace(); // nm
   let sum = 0, cnt = 0;
   for (const ch of [t.A, t.B]) for (let i = 1; i < ch.length; i++) { sum += ch[i].distanceTo(ch[i - 1]); cnt++; }
   const caNm = sum / cnt; // pas moyen des Cα mesuré sur 1MSO (≈ 0,38 nm)
@@ -142,12 +145,32 @@ export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real' } = {
   const b30 = B[B.length - 1], a1 = A[0];
   const centroid = [...A, ...B].reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / (A.length + B.length));
   const mid = b30.clone().add(a1).multiplyScalar(0.5);
-  const outward = mid.clone().sub(centroid).normalize();
+  const outward = outDir ? outDir.clone().normalize() : mid.clone().sub(centroid).normalize();
   const side = new THREE.Vector3().crossVectors(outward, a1.clone().sub(b30)).normalize();
+  const third = new THREE.Vector3().crossVectors(outward, side).normalize();
   const loopLen = aReg.start - bReg.end - 1;
-  const ctrl1 = b30.clone().addScaledVector(outward, 5.8 * cs).addScaledVector(side, 3.7 * cs);
-  const ctrl2 = a1.clone().addScaledVector(outward, 5.8 * cs).addScaledVector(side, -3.7 * cs);
-  const loop = new THREE.CubicBezierCurve3(b30, ctrl1, ctrl2, a1);
+  // boucle (doublets basiques + peptide C) : arc ondulé (deux vagues hors du plan) dont l'ampleur m est réglée
+  // pour que sa longueur vaille ≈ 0,9 pas par liaison (perles ni superposées ni écartées en bâtonnets)
+  const curve = (m) => {
+    const c1 = b30.clone().addScaledVector(outward, 5.8 * cs * m).addScaledVector(side, 3.7 * cs * m);
+    const c2 = a1.clone().addScaledVector(outward, 5.8 * cs * m).addScaledVector(side, -3.7 * cs * m);
+    const bz = new THREE.CubicBezierCurve3(b30, c1, c2, a1);
+    return (u, out = new THREE.Vector3()) => bz.getPoint(u, out).addScaledVector(third, 1.6 * cs * m * Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u));
+  };
+  const lengthOf = (f) => { let s = 0; const a = f(0), b = new THREE.Vector3(); for (let i = 1; i <= 64; i++) { f(i / 64, b); s += a.distanceTo(b); a.copy(b); } return s; };
+  const want = (loopLen + 1) * cs * 0.9;
+  let lo = 0.2, hi = 3;
+  for (let it = 0; it < 24; it++) { const m = (lo + hi) / 2; if (lengthOf(curve(m)) < want) lo = m; else hi = m; }
+  const fm = curve(lo);
+  // abscisse curviligne : perles également espacées le long de la boucle
+  const SAMPLES = 128, cum = [0], pts = [fm(0)];
+  for (let i = 1; i <= SAMPLES; i++) { pts.push(fm(i / SAMPLES)); cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1])); }
+  const loop = { getPointAt(u) {
+    const target = u * cum[SAMPLES];
+    let i = 1;
+    while (i < SAMPLES && cum[i] < target) i++;
+    return pts[i - 1].clone().lerp(pts[i], (target - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1]));
+  } };
   for (let i = 0; i < n; i++) {
     const pos = firstPrepro + i;
     let p;
@@ -248,6 +271,7 @@ export function createPolypeptide(style, {
     const amp = (state.wiggle ?? 0.02) * (state.motion ?? 1);
     const time = state.time ?? 0;
     const tun = cAnchor ? state.tunnel : null;
+    const beadK = state.beadScale ?? 1; // taille des perles (1 : défaut ; < 1 : chaîne repliée plus lisible)
     // head : les `head` derniers résidus (au PTC, avant l'entrée du tunnel) gardent le pas et la taille normaux
     const hStep = tun?.headSpacing ?? spacing;
     const head = tun ? Math.min(tun.head ?? 0, tun.capacity - 1, Math.floor(tun.length / hStep)) : 0;
@@ -265,6 +289,7 @@ export function createPolypeptide(style, {
       pos[i].copy(fr.p);
       size[i] = k;
       if (fold > 0) { pos[i].lerp(folded[i], fold); size[i] = k + (foldedBead - k) * fold; }
+      size[i] *= beadK;
       if (amp > 0) {
         const u = i * 0.5 + time * 0.15;
         pos[i].x += amp * noise1(u, seed); pos[i].y += amp * noise1(u + 17, seed); pos[i].z += amp * noise1(u + 33, seed);

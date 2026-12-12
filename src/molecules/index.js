@@ -46,5 +46,5 @@ export {
   createSignalPeptidase, createPdi, createPc13, createCpe,
   createEef2, createErf3, createSpliceosome, createNxf1, createSrpReceptor, prepareFactorGeometry, TRNA_ARM, SEC61_GATE_RODS, sec61Rod,
 } from './factors.js';
-export { createNuclearPore, createNuclearEnvelope, createErMembrane, createGolgi, createGranule, createBetaCell } from './membranes.js';
+export { createNuclearPore, createNuclearEnvelope, createErMembrane, createGolgi, prepareGolgiGeometry, createGranule, createBetaCell } from './membranes.js';
 export { createInsulin, insulinTrace, hexamerTrace } from './insulin-mature.js';

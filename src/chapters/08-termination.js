@@ -45,10 +45,10 @@ const lumenView = (deg) => {
   const a = THREE.MathUtils.degToRad(deg);
   return d0.multiplyScalar(Math.cos(a)).addScaledVector(N, Math.sin(a)).normalize().toArray();
 };
-const LUMEN_VIEW = lumenView(22);
+export const LUMEN_VIEW = lumenView(22);
 // écran étroit, proinsuline : presque de face (6°) ; le bas de la boucle n'est pas plus loin que le haut, il ne
 // passe pas dans le brouillard quand la caméra recule pour cadrer la boucle entière (revue C5)
-const LUMEN_VIEW_NARROW = lumenView(6);
+export const LUMEN_VIEW_NARROW = lumenView(6);
 const sitePts = () => [L.anticodon.E, L.anticodon.A, L.cca.P, L.cca.A, L.ptc.clone().add(v3(0, 0.3, 0)), v3(L.sites.E.x - 0.2, -0.25, 0), v3(L.sites.A.x + 0.35, -0.25, 0), L.ccaAT, L.ccaAT.clone().add(v3(0.45, 0.2, 0.35))].map(W);
 const releasePts = () => [...sitePts(), W(L.ccaAT.clone().add(v3(1.0, 0.6, 0.9)))];
 const bondPts = () => [L.cca.P, L.cca.A, L.ptc.clone().add(v3(0, 0.3, 0)), L.cca.P.clone().add(v3(-0.1, -0.7, 0)), L.cca.A.clone().add(v3(0.1, -0.7, 0))].map(W);
@@ -115,6 +115,14 @@ function buildShots(ctx) {
   const views = [...before, ...after].map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { before, after, views, reducedShots };
 }
+
+/** Dernier plan du chapitre (repère monde) : premier plan du chapitre 9 (raccord sans voile). */
+export function terminationClosingShot(ctx) {
+  const k = buildShots(ctx).after.at(-1);
+  return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
+}
+/** Point net et zone nette de la fin du chapitre (raccord avec le chapitre 9). */
+export const TERMINATION_FOCUS = Object.freeze({ point: PRO_FOCUS.clone(), range: 3.0 });
 
 const _ra = new THREE.Vector3();
 function focusPoint(s, out, reduced = false, narrow = false) {
@@ -261,6 +269,8 @@ export default {
     // est derrière la membrane ; budget de rendu, revue C5 passe 3)
     b.decorL.group.visible = s >= LUMEN_AT - 0.5;
     if (frame.presence < 1) ctx.style.setPresence(b.group, frame.presence);
+    // raccord sans voile avec le chapitre 9 : il reprend à l'identique la chaîne et l'environnement (copie sans fondu)
+    b.holder.visible = !frame.outgoing;
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
       ctx.camera.setShot(v3(...kb.dir).multiplyScalar(kb.dist).add(v3(...kb.target)), kb.target, kb.fov);
@@ -269,7 +279,7 @@ export default {
       ctx.camera.setShot(v3(...p.position), p.target);
     }
     ctx.camera.setFocus(focusPoint(s, _fp, ctx.reducedMotion, narrowOf(ctx)), { range: focusRange(s, ctx.reducedMotion) });
-    labels(s, ctx);
+    if (!frame.outgoing) labels(s, ctx);
   },
 
   exit() {

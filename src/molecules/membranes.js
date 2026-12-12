@@ -41,8 +41,8 @@ import * as THREE from 'three';
 import { fact } from '../data/facts.js';
 import { SIZES, nm, BETA_CELL_DRAW, GRANULE_PARTICLES, GRANULE_PARTICLE_NM, GOLGI_DRAW_RADIUS } from './scale.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { meshSdf, ellipsoid, torus, smoothUnion } from './sdf.js';
-import { sharedGeometry, releaseGeometry, disposeObject, bodyDrift, setInstance, hideInstance, smooth01, clamp01, bumpGrid } from './util.js';
+import { meshSdf, meshSdfSteps, ellipsoid, torus, smoothUnion } from './sdf.js';
+import { sharedGeometry, prepareSharedGeometry, releaseGeometry, disposeObject, bodyDrift, setInstance, hideInstance, smooth01, clamp01, bumpGrid } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
 import { roleMesh, roleInstanced } from './roles.js';
 import { ribosomeGeometries, ribosomeLayout } from './ribosome.js';
@@ -529,17 +529,37 @@ function cisternaSdf(radius, thick, bend) {
   return (x, y, z) => f(x, y + bend * (x * x + z * z), z); // courbure en coupe
 }
 
+// Saccule k du Golgi : clé de géométrie partagée, fonction de distance et options de maillage
+function cisternaSpec(k, radius, seed) {
+  const thick = radius * 0.035, bend = 0.034 * (9 / radius);
+  const r = radius * (1.06 - 0.09 * k); // face cis plus large, face trans plus petite
+  return {
+    key: `golgi:${r.toFixed(3)}:${thick.toFixed(3)}:${bend.toFixed(4)}:${k}`,
+    sdf: () => cisternaSdf(r, thick, bend),
+    opts: { bounds: [[-r - thick * 2, -thick * 3 - bend * r * r, -r * 0.8 - thick * 2], [r + thick * 2, thick * 3, r * 0.8 + thick * 2]],
+      res: 90, bumps: [{ freq: 0.5, amp: thick * 0.3 }], seed: seed + k },
+  };
+}
+
+/** Maillage des saccules à l'avance, par tranches de `budgetMs` ms (vrai quand tout est prêt) : pas d'à-coup à la création. */
+export function prepareGolgiGeometry({ cisternae = 5, radius = GOLGI_DRAW_RADIUS, seed = 111 } = {}, budgetMs = 3) {
+  const t0 = performance.now();
+  for (let k = 0; k < cisternae; k++) {
+    const c = cisternaSpec(k, radius, seed);
+    const left = budgetMs - (performance.now() - t0);
+    if (left <= 0 || !prepareSharedGeometry(c.key, () => meshSdfSteps(c.sdf(), c.opts), left)) return false;
+  }
+  return true;
+}
+
 export function createGolgi(style, { cisternae = 5, radius = GOLGI_DRAW_RADIUS, seed = 111 } = {}) {
   const group = new THREE.Group();
   group.name = 'golgi';
-  const thick = radius * 0.035, step = radius * 0.27, bend = 0.034 * (9 / radius);
+  const step = radius * 0.27, bend = 0.034 * (9 / radius);
   const meshes = [];
   for (let k = 0; k < cisternae; k++) {
-    const r = radius * (1.06 - 0.09 * k); // face cis plus large, face trans plus petite
-    const geo = sharedGeometry(`golgi:${r.toFixed(3)}:${thick.toFixed(3)}:${bend.toFixed(4)}:${k}`, () => meshSdf(cisternaSdf(r, thick, bend), {
-      bounds: [[-r - thick * 2, -thick * 3 - bend * r * r, -r * 0.8 - thick * 2], [r + thick * 2, thick * 3, r * 0.8 + thick * 2]],
-      res: 90, bumps: [{ freq: 0.5, amp: thick * 0.3 }], seed: seed + k,
-    }));
+    const c = cisternaSpec(k, radius, seed);
+    const geo = sharedGeometry(c.key, () => meshSdf(c.sdf(), c.opts));
     const m = style.mesh(geo, 'golgiMembrane');
     m.position.set(k * radius * 0.04, (k - (cisternae - 1) / 2) * step, 0);
     m.name = `golgi:cisterna${k}`;
