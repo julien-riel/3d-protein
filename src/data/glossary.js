@@ -30,7 +30,12 @@ export const GLOSSARY = Object.freeze(
  * Premier moment de la visite où la molécule ou la notion d'un terme est nommée à l'écran (étiquette de la scène,
  * étape ou résumé du chapitre) : chapitre et secondes depuis son début (lien « voir dans la visite » du glossaire).
  * Relevé dans la page, pas de 0,5 s. Exceptions : traduction, ribosome, codon et codon initiateur renvoient à
- * l'initiation (avant, ils ne sont que cités en passant). Les termes jamais nommés à l'écran n'ont pas de lien.
+ * l'initiation (avant, ils ne sont que cités en passant) ; sites A, P et E : début de l'élongation (sites étiquetés
+ * dans le bandeau) ; codon stop : UAG au site A avec eRF1 (335 s) ; complexe de pré-initiation : début de
+ * l'initiation (189 s) ; intermédiaire des-31,32 : nommé dans le bandeau de la maturation finale.
+ * Règle : le lien mène à un instant de la visite où le terme est à l'écran. Un terme cité seulement dans un volet
+ * « aller plus loin » (GLUT, canal KATP au chapitre 1) ou jamais nommé n'a pas de lien : le saut ne déplierait pas
+ * ce volet.
  */
 export const GLOSSARY_MOMENTS = Object.freeze({
   betaCell: { chapter: 'betaCell', s: 0 },
@@ -78,8 +83,9 @@ export const GLOSSARY_MOMENTS = Object.freeze({
   inosine: { chapter: 'trnaCharging', s: 10 },
   basePairing: { chapter: 'trnaCharging', s: 10 },
   initiatorTrna: { chapter: 'trnaCharging', s: 14.5 },
-  apeSites: { chapter: 'trnaCharging', s: 23.5 },
+  apeSites: { chapter: 'elongation', s: 0 },
   initiationFactor: { chapter: 'trnaCharging', s: 23.5 },
+  preinitiationComplex: { chapter: 'initiation', s: 0 },
   translation: { chapter: 'initiation', s: 0 },
   ribosome: { chapter: 'initiation', s: 0 },
   scanning: { chapter: 'initiation', s: 6 },
@@ -87,7 +93,7 @@ export const GLOSSARY_MOMENTS = Object.freeze({
   startCodon: { chapter: 'initiation', s: 16 },
   codon: { chapter: 'initiation', s: 16 },
   signalPeptide: { chapter: 'elongation', s: 0 },
-  stopCodon: { chapter: 'elongation', s: 0 },
+  stopCodon: { chapter: 'termination', s: 17 },
   elongationFactor: { chapter: 'elongation', s: 5 },
   peptidylTransferase: { chapter: 'elongation', s: 15 },
   ribozyme: { chapter: 'elongation', s: 19.5 },
@@ -108,4 +114,5 @@ export const GLOSSARY_MOMENTS = Object.freeze({
   prohormoneConvertase: { chapter: 'finalMaturation', s: 43 },
   carboxypeptidaseE: { chapter: 'finalMaturation', s: 50 },
   monomer: { chapter: 'finalMaturation', s: 89 },
+  des3132Proinsulin: { chapter: 'finalMaturation', s: 53.5 },
 });

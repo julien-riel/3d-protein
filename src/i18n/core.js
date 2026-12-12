@@ -45,6 +45,14 @@ export function formatParams(params, fmt) {
   return Object.fromEntries(Object.entries(params ?? {}).map(([k, v]) => [k, typeof v === 'number' ? fmt(v) : String(v)]));
 }
 
+/**
+ * Forme du pluriel d'un nombre : 'one' ou 'other'. Français : 0 et 1 au singulier ; anglais : 1 seulement.
+ */
+export function pluralForm(lang, n) {
+  const a = Math.abs(Number(n));
+  return (lang === 'fr' ? a < 2 : a === 1) ? 'one' : 'other';
+}
+
 /** Contenu d'un module de dictionnaire : export par défaut, sinon réunion des exports nommés. */
 export function moduleDict(mod) {
   if (mod?.default && typeof mod.default === 'object') return mod.default;
@@ -84,6 +92,12 @@ export function createI18n(maps, lang = DEFAULT_LANG) {
     tIn(lang, key, params) {
       const v = maps[lang]?.get(key);
       return v === undefined ? key : interpolate(v, params);
+    },
+    /** Texte accordé au nombre n : clé `${key}.one` ou `${key}.other` ; {n} reçoit fmt(n) (format de la langue). */
+    tn(key, n, params = {}, fmt = String) {
+      const k = `${key}.${pluralForm(current, n)}`;
+      const v = maps[current]?.get(k) ?? maps[DEFAULT_LANG]?.get(k);
+      return v === undefined ? k : interpolate(v, { ...params, n: fmt(n) });
     },
     getLang: () => current,
     setLang(l) {

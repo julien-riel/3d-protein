@@ -501,6 +501,7 @@ Contrastes calculés sur le fond de panneau `#0A1C27` et, entre parenthèses, su
 | Texte tertiaire, mentions | `#7E9AA5` | 5,8:1. À n'utiliser que sur panneau : seulement 3,7:1 sur le fond haut |
 | Accent interactif (liens, focus) | `#7FE3D2` | 11,4:1 |
 | Mise en avant de l'élément net (repère de focus) | `#FFD166` | 12,1:1 |
+| Erreur de saisie (« Ta séquence » : message, champ refusé) ; distincte du jaune de mise en avant et du rouge des acides (§2.5) | `#FF9A85` | 8,5:1 (5,3:1) |
 
 Toute couleur moléculaire utilisée dans l'interface (légende, bandeau) reprend exactement l'hex de la section 2.
 

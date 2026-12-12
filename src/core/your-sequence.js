@@ -25,27 +25,32 @@ export function printableChar(ch) {
 /**
  * Valide une saisie d'ADN (brin codant, 5′→3′).
  * Renvoie { ok, seq, length, errors } : seq en majuscules sans espaces (vide si erreur) ;
- * errors : [{ code, params }] parmi 'empty', 'rnaU', 'invalid', 'tooLong'.
+ * errors : [{ code, params }] parmi 'empty', 'rnaU', 'invalid', 'tooLong'. Pour 'invalid' : chars (au plus
+ * trois caractères distincts cités), more (d'autres caractères distincts ne sont pas cités), count (caractères
+ * refusés en tout), pos (position du premier, espaces non comptés, comme le compteur de nucléotides).
  */
 export function parseDna(input, { max = MAX_NT } = {}) {
   const text = typeof input === 'string' ? input : '';
   const errors = [];
   const raw = [...text];
   let length = 0, hasU = false, badCount = 0, firstBad = -1;
-  const bad = [];
-  raw.forEach((ch, i) => {
+  const bad = new Set();
+  raw.forEach((ch) => {
     if (/\s/u.test(ch)) return; // espaces, tabulations, retours à la ligne : ignorés
     length++;
     const up = ch.toUpperCase();
     if (DNA.has(up)) return;
     if (up === 'U') { hasU = true; return; }
     badCount++;
-    if (firstBad < 0) firstBad = i + 1;
-    if (!bad.includes(ch) && bad.length < MAX_BAD_SHOWN) bad.push(ch);
+    if (firstBad < 0) firstBad = length;
+    bad.add(ch);
   });
   if (length === 0) return { ok: false, seq: '', length: 0, errors: [{ code: 'empty', params: {} }] };
   if (hasU) errors.push({ code: 'rnaU', params: {} });
-  if (badCount > 0) errors.push({ code: 'invalid', params: { chars: bad.map(printableChar), count: badCount, pos: firstBad } });
+  if (badCount > 0) {
+    const distinct = [...bad];
+    errors.push({ code: 'invalid', params: { chars: distinct.slice(0, MAX_BAD_SHOWN).map(printableChar), more: distinct.length > MAX_BAD_SHOWN, count: badCount, pos: firstBad } });
+  }
   if (length > max) errors.push({ code: 'tooLong', params: { n: length, max } });
   if (errors.length) return { ok: false, seq: '', length, errors };
   const seq = raw.filter((ch) => !/\s/u.test(ch)).join('').toUpperCase();
@@ -124,7 +129,7 @@ export function stateAt(a, steps, k) {
       break;
     case 'transcribe':
       out.reading = { from: step.from, to: step.to };
-      out.message = { key: 'tools.seq.step.transcribe', params: { from: step.from + 1, to: step.to, n } };
+      out.message = { key: step.to - step.from === 1 ? 'tools.seq.step.transcribeOne' : 'tools.seq.step.transcribe', params: { from: step.from + 1, to: step.to, n } };
       break;
     case 'scan':
       if (a.start > 0) out.message = { key: 'tools.seq.step.scanFound', params: { pos: a.start + 1, skipped: a.start } };
@@ -152,8 +157,13 @@ export function stateAt(a, steps, k) {
     default: { // bilan
       let key;
       if (a.start < 0) key = 'tools.seq.step.endNoStart';
-      else if (a.stopped) key = 'tools.seq.step.endStopped';
-      else key = 'tools.seq.step.endNoStop';
+      else {
+        // variantes sans « 0 nucléotide » : région 5′ absente (AUG en tête), rien après le cadre
+        const no5 = a.start === 0, no3 = a.after === 0;
+        const base = a.stopped ? 'tools.seq.step.endStopped' : 'tools.seq.step.endNoStop';
+        const v = no5 && no3 ? 'None' : no5 ? 'No5' : no3 ? (a.stopped ? 'No3' : 'Exact') : '';
+        key = base + v;
+      }
       out.message = { key, params: { length: aaCount, utr5: Math.max(0, a.start), after: a.after, n } };
     }
   }

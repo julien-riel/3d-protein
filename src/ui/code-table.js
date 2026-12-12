@@ -4,7 +4,7 @@
 // Survol ou focus d'une case : nom de l'acide aminé et ses autres codons (synonymes) surlignés ; clic ou Entrée :
 // l'acide aminé est gardé (tous ses codons). Grille au clavier : une seule tabulation, flèches, Début, Fin.
 import { el } from './dom.js';
-import { t } from '../i18n/index.js';
+import { t, getLang } from '../i18n/index.js';
 import { GENETIC_CODE, STOP, START_CODON } from '../data/genetic-code.js';
 import { aminoAcid, AA_CLASSES } from '../data/amino-acids.js';
 
@@ -25,6 +25,18 @@ export function codonInfo(codon) {
   return { codon, stop: false, start: codon === START_CODON, one, aa };
 }
 
+/** Nom (acide aminé, classe) en milieu de phrase : initiale en minuscule (« → méthionine (Met) »). */
+export const midSentence = (s) => (s ? s.charAt(0).toLocaleLowerCase(getLang()) + s.slice(1) : s);
+
+/** Signe de charge d'une classe (second indice, en plus de la couleur ; DA §2.5) : « + » basique, « − » acide. */
+export const classSign = (cls) => (cls === 'basic' ? '+' : cls === 'acidic' ? '−' : '');
+
+/** Code à trois lettres suivi du signe de charge éventuel (texte du signe masqué aux lecteurs d'écran). */
+export function threeWithSign(aa, cls = 'ct-three') {
+  const sign = classSign(aa.class);
+  return el('span', { class: cls }, aa.code3, sign ? el('span', { class: 'sgn', 'aria-hidden': 'true', text: sign }) : null);
+}
+
 const synonymsOf = (codon) => {
   const one = GENETIC_CODE[codon];
   return Object.keys(GENETIC_CODE).filter((c) => GENETIC_CODE[c] === one);
@@ -33,6 +45,7 @@ const synonymsOf = (codon) => {
 export function createCodeTable({ id }) {
   const root = el('div', { class: 'codetable' });
   const current = el('p', { class: 'ct-current', id: `${id}-current`, 'aria-live': 'polite' });
+  let live = true; // annonce du codon courant : pas pendant la lecture (un codon toutes les quelques secondes)
   const table = el('table', { class: 'ct-table', role: 'grid', id: `${id}-grid` });
   const detail = el('p', { class: 'ct-detail', id: `${id}-detail`, 'aria-live': 'polite' });
   const legend = el('ul', { class: 'ct-legend' });
@@ -68,7 +81,7 @@ export function createCodeTable({ id }) {
           });
           td.append(baseLetters(codon, 'ct-codon'));
           if (info.stop) td.append(el('span', { class: 'ct-aa', text: t('tools.code.stopCell') }));
-          else td.append(el('span', { class: 'ct-aa' }, el('span', { class: 'ct-three', text: info.aa.code3 }), ' ', el('span', { class: 'ct-one', text: info.aa.code1 })));
+          else td.append(el('span', { class: 'ct-aa' }, threeWithSign(info.aa), ' ', el('span', { class: 'ct-one', text: info.aa.code1 })));
           td.addEventListener('pointerenter', () => { hoverCodon = codon; paint(); });
           td.addEventListener('pointerleave', () => { if (hoverCodon === codon) { hoverCodon = null; paint(); } });
           td.addEventListener('click', () => { moveFocus(r, c, true); togglePin(codon); });
@@ -85,8 +98,8 @@ export function createCodeTable({ id }) {
     table.replaceChildren(...parts);
     table.setAttribute('aria-label', t('tools.code.tableLabel'));
     legend.replaceChildren(
-      ...AA_CLASSES.map((k) => el('li', { class: `cls-${k.id}` }, el('span', { class: 'sw' }), t(k.key))),
-      el('li', { class: 'ct-legend-start' }, el('span', { class: 'ct-flag' }), t('tools.code.legendStart')),
+      ...AA_CLASSES.map((k) => el('li', { class: `cls-${k.id}` }, el('span', { class: 'sw', 'aria-hidden': 'true' }), t(k.key))),
+      el('li', { class: 'ct-legend-start' }, el('span', { class: 'ct-flag', 'aria-hidden': 'true' }), t('tools.code.legendStart')),
       el('li', { class: 'ct-legend-stop' }, el('span', { class: 'sw' }), t('tools.code.legendStop')),
     );
     hint.textContent = t('tools.code.hint');
@@ -96,7 +109,7 @@ export function createCodeTable({ id }) {
 
   function cellLabel(info) {
     if (info.stop) return t('tools.code.cellStop', { codon: info.codon });
-    return t(info.start ? 'tools.code.cellStart' : 'tools.code.cell', { codon: info.codon, name: t(info.aa.nameKey), three: info.aa.code3, one: info.aa.code1 });
+    return t(info.start ? 'tools.code.cellStart' : 'tools.code.cell', { codon: info.codon, name: midSentence(t(info.aa.nameKey)), three: info.aa.code3, one: info.aa.code1 });
   }
 
   function roving() {
@@ -136,9 +149,10 @@ export function createCodeTable({ id }) {
     const info = codonInfo(codon);
     const others = synonymsOf(codon).filter((x) => x !== codon);
     if (info.stop) return `${t('tools.code.detailStop', { codon })} ${t('tools.code.stopSynonyms', { list: others.join(', ') })}`;
-    const main = t('tools.code.detail', { codon, name: t(info.aa.nameKey), three: info.aa.code3, one: info.aa.code1, cls: t(info.aa.classKey) });
+    const main = t('tools.code.detail', { codon, name: midSentence(t(info.aa.nameKey)), three: info.aa.code3, one: info.aa.code1, cls: midSentence(t(info.aa.classKey)) });
     const syn = others.length ? t('tools.code.synonyms', { list: others.join(', ') }) : t('tools.code.noSynonym');
-    return `${main} ${syn}${info.start ? ` ${t('tools.code.detailStart')}` : ''}`;
+    const more = info.start ? ` ${t('tools.code.detailStart')}` : info.aa.code1 === 'H' ? ` ${t('tools.code.detailHis')}` : '';
+    return `${main} ${syn}${more}`;
   }
 
   function paint() {
@@ -166,12 +180,12 @@ export function createCodeTable({ id }) {
   let curKey = '';
   function renderCurrent() {
     let text;
-    if (!cur) text = t(curSource === 'sequence' ? 'tools.code.noneSequence' : 'tools.code.none');
+    if (!cur) text = t({ sequence: 'tools.code.noneSequence', sequenceIdle: 'tools.code.noneSequenceIdle' }[curSource] ?? 'tools.code.none');
     else {
       const info = codonInfo(cur.codon);
       const where = cur.site ? t(`tools.code.site${cur.site}`) : t('tools.code.siteSequence');
       if (info.stop) text = t('tools.code.currentStop', { where, codon: cur.codon, note: t('tools.code.stopNote') });
-      else text = t('tools.code.current', { where, codon: cur.codon, name: t(info.aa.nameKey), three: info.aa.code3, one: info.aa.code1 });
+      else text = t('tools.code.current', { where, codon: cur.codon, name: midSentence(t(info.aa.nameKey)), three: info.aa.code3, one: info.aa.code1 });
     }
     current.textContent = text;
     current.classList.toggle('is-none', !cur);
@@ -183,19 +197,29 @@ export function createCodeTable({ id }) {
 
   return {
     el: root,
-    /** Codon courant ({ codon, site } ou null) ; source : 'tour' | 'sequence' (texte quand il n'y en a pas). */
-    setCurrent(c, source = 'tour') {
+    /**
+     * Codon courant ({ codon, site } ou null) ; source : 'tour' | 'sequence' | 'sequenceIdle' (texte quand il n'y en
+     * a pas) ; announce : annoncé aux lecteurs d'écran (faux pendant la lecture). Renvoie vrai si le codon a changé.
+     */
+    setCurrent(c, source = 'tour', { announce = true } = {}) {
+      if (announce !== live) { live = announce; current.setAttribute('aria-live', live ? 'polite' : 'off'); }
       const key = c ? `${c.codon}:${c.site ?? ''}:${source}` : `-:${source}`;
-      if (key === curKey) return;
+      if (key === curKey) return false;
       curKey = key;
       cur = c ? { codon: c.codon, site: c.site ?? null } : null;
       curSource = source;
       renderCurrent();
       paint();
+      return true;
     },
-    /** Texte court du codon courant (barre repliée du panneau). */
+    /** Texte du codon courant (ligne d'en-tête), et sa version courte quand il n'y en a pas (barre repliée). */
     get currentText() { return current.textContent; },
+    get currentShort() { return cur ? current.textContent : t('tools.code.noneShort'); },
     get hasCurrent() { return !!cur; },
+    /** Case du codon courant (défilement du panneau), ou null. */
+    get currentCell() { return cur ? table.querySelector(`[data-codon="${cur.codon}"]`) : null; },
+    /** Plus de case survolée ni focalisée (panneau refermé). */
+    resetLook() { hoverCodon = null; focusCodon = null; paint(); },
     /** Focus sur la case du codon courant, sinon sur la case active. */
     focusGrid() {
       if (cur) for (let r = 0; r < 16; r++) for (let c = 0; c < 4; c++) if (cells[r][c].dataset.codon === cur.codon) { focusR = r; focusC = c; }

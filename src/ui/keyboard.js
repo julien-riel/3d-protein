@@ -17,15 +17,12 @@ export function createKeyboard({ timeline, onEscape, toggleFps, open }) {
   function setDialog(show) {
     if (show && dialog.hidden) {
       btn.setAttribute('aria-expanded', 'true');
-      openModal(dialog, { opener: btn, onClose: () => btn.setAttribute('aria-expanded', 'false') });
+      // « ? » referme l'aide, un clic sur le voile aussi (src/ui/modal.js)
+      openModal(dialog, { opener: btn, onClose: () => btn.setAttribute('aria-expanded', 'false'), backdrop: true, toggleKey: '?' });
     } else if (!show && !dialog.hidden) closeModal(dialog);
   }
   btn.addEventListener('click', () => setDialog(dialog.hidden));
   $('keys-close')?.addEventListener('click', () => setDialog(false));
-  // clic sur le voile autour de la fenêtre : fermeture
-  document.addEventListener('pointerdown', (e) => {
-    if (!dialog.hidden && !dialog.contains(e.target) && e.target !== btn) setDialog(false);
-  });
   // « Explorer » : la fenêtre d'aide se ferme, le panneau demandé s'ouvre
   for (const b of dialog.querySelectorAll('[data-open]')) {
     b.addEventListener('click', () => { closeModal(dialog, { restoreFocus: false }); open(b.dataset.open, btn); });

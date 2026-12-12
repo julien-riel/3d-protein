@@ -426,7 +426,7 @@ export default {
   'data.glossary.cotranslationalTranslocation.term': 'Translocation co-traductionnelle',
   'data.glossary.cotranslationalTranslocation.definition': 'Passage de la chaîne dans le RE pendant sa synthèse.',
   'data.glossary.preproinsulin.term': 'Préproinsuline',
-  'data.glossary.preproinsulin.definition': 'Précurseur de 110 aa : peptide signal + chaîne B + peptide C + chaîne A.',
+  'data.glossary.preproinsulin.definition': 'Précurseur de 110 aa : peptide signal + chaîne B + peptide C + chaîne A, et deux paires de résidus basiques (RR, KR) aux jonctions.',
   'data.glossary.proinsulin.term': 'Proinsuline',
   'data.glossary.proinsulin.definition': 'Précurseur de 86 aa sans peptide signal, replié dans le RE.',
   'data.glossary.cPeptide.term': 'Peptide C',

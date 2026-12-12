@@ -124,4 +124,6 @@ export const UI_COLORS = Object.freeze({
   panelBorder: 'rgba(200, 240, 255, 0.12)',
   panelSolid: '#0A1C27',
   sequenceBand: '#07141C',
+  // erreur de saisie (« Ta séquence ») : distincte du jaune de mise en avant (codon lu) et du rouge des acides
+  error: '#FF9A85',
 });

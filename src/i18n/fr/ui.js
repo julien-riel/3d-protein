@@ -60,7 +60,7 @@ export default {
       reduced: 'Mouvement réduit : la lecture ne démarre pas d’elle-même. Appuyez sur Lecture ou sur Espace.',
     },
     keys: {
-      button: 'Aide et raccourcis clavier',
+      button: 'Outils et aide, raccourcis clavier',
       title: 'Raccourcis clavier',
       space: 'Lecture ou pause',
       arrows: 'Chapitre précédent ou suivant',
@@ -78,7 +78,7 @@ export default {
       drag: 'Tourner autour de la scène (caméra libre)',
       keyWheel: 'Molette',
       wheel: 'Rapprocher ou éloigner la caméra',
-      helpTitle: 'Aide',
+      helpTitle: 'Outils et aide',
       explore: 'Explorer',
       keyCode: 'C',
       keySequence: 'S',

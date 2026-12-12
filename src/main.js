@@ -38,6 +38,7 @@ function setUiColorVars() {
   const cls = { hydrophobic: 'aaHydrophobic', polar: 'aaPolar', basic: 'aaBasic', acidic: 'aaAcidic', cysteine: 'aaCysteine' };
   for (const c of AA_CLASSES) root.setProperty(`--cls-${c.id}`, pal[cls[c.id]]);
   root.setProperty('--seq-band', style.ui.sequenceBand);
+  root.setProperty('--error', style.ui.error);
 }
 
 function showFallback() {
@@ -263,10 +264,11 @@ function start() {
   };
   const simplifications = createSimplificationsPanel({ chapters: CHAPTERS, onJump: jumpTo, onOpenSequence: () => yourSequence.show() });
   const glossary = createGlossaryPanel({ chapters: CHAPTERS, onJump: jumpTo });
-  const openTool = (name) => {
-    if (name === 'code') { if (codePanel.isOpen) codePanel.hide(); else codePanel.show(); } else if (name === 'sequence') yourSequence.show();
-    else if (name === 'glossary') glossary.show();
-    else if (name === 'simplifications') simplifications.show();
+  // opener : élément qui reprend le focus à la fermeture (« ? » quand on passe par la fenêtre d'aide)
+  const openTool = (name, opener) => {
+    if (name === 'code') { if (codePanel.isOpen) codePanel.hide(); else codePanel.show(); } else if (name === 'sequence') yourSequence.show(opener);
+    else if (name === 'glossary') glossary.show(opener);
+    else if (name === 'simplifications') simplifications.show(opener);
   };
   $('seq-btn').addEventListener('click', () => openTool('sequence'));
   $('glossary-btn').addEventListener('click', () => openTool('glossary'));
@@ -277,6 +279,7 @@ function start() {
       code: () => codePanel.show(),
       sequence: () => yourSequence.show(),
       glossary: () => glossary.show(),
+      simplifications: () => simplifications.show(),
     },
   });
 
@@ -643,8 +646,8 @@ function start() {
     overlay.api.veil = engine.veil;
     overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
     // codon lu à cet instant (bandeau du chapitre courant) : table du code génétique ; écran de fin au bout de la piste
-    codePanel.setCurrent(overlay.codon);
-    if (endScreen.update()) refreshColumn();
+    codePanel.setCurrent(overlay.codon, timeline.playing);
+    if (endScreen.update({ toolOpen: codePanel.isDockedOpen })) refreshColumn();
     { const f = focusState(); style.setFocus(f.entries, f.sharp, f.plane); closeState(f.list); }
     picking.update();
     transport.update();

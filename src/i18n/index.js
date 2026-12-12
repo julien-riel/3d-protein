@@ -39,6 +39,8 @@ const i18n = createI18n(maps, initial);
 export const t = i18n.t;
 export const has = i18n.has;
 export const tIn = i18n.tIn;
+/** Texte accordé au nombre n (clés .one / .other), n mis en forme selon la langue. */
+export const tn = (key, n, params) => i18n.tn(key, n, params, (x) => formatNumber(x));
 export const getLang = i18n.getLang;
 export const onLangChange = i18n.onLangChange;
 

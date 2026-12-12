@@ -1,13 +1,15 @@
 // Mode « Ta séquence » : un ADN saisi, transcrit puis traduit, pas à pas, en 2D (style du bandeau de séquence).
 // Logique pure : src/core/your-sequence.js. L'affichage est une fonction de l'étape k ; la lecture automatique ne
 // fait qu'avancer k (jamais en mouvement réduit : pas à pas seulement). La saisie n'est jamais interprétée comme du
-// HTML (textContent seulement) et rien n'est envoyé.
+// HTML (textContent seulement) et rien n'est envoyé. Contrôles et message de l'étape restent collés en haut ; les
+// brins défilent dans leur propre zone, qui suit le cadre de lecture (la fenêtre ne défile pas toute seule).
 import { el } from './dom.js';
-import { t, formatNumber } from '../i18n/index.js';
+import { t, tn, formatNumber, getLang } from '../i18n/index.js';
 import { parseDna, analyze, buildSteps, stateAt, MAX_NT } from '../core/your-sequence.js';
+import { stepMessage } from '../core/sequence-text.js';
 import { SEQUENCE_EXAMPLES } from '../data/sequence-examples.js';
 import { aminoAcid } from '../data/amino-acids.js';
-import { createCodeTable } from './code-table.js';
+import { createCodeTable, threeWithSign } from './code-table.js';
 import { openModal, closeModal } from './modal.js';
 
 const NARROW = '(max-width: 760px)';
@@ -22,13 +24,10 @@ const ICONS = {
 };
 const iconBtn = (cls, svg) => { const b = el('button', { type: 'button', class: `tbtn ${cls}` }); b.innerHTML = svg; return b; };
 
-/** Paramètres d'un message (tools.seq.step.*) : noms d'acides aminés traduits, nombres de la langue. */
-function messageText(m) {
-  const p = { ...m.params };
-  if (p.aa) { const a = aminoAcid(p.aa); p.name = t(a.nameKey); p.three = a.code3; }
-  for (const [k, v] of Object.entries(p)) if (typeof v === 'number') p[k] = formatNumber(v);
-  return t(m.key, p);
-}
+/** Texte d'un message (tools.seq.step.*) : nom d'acide aminé en milieu de phrase, nombres accordés et mis en forme. */
+export const messageText = (m) => stepMessage(m, { t, tn, fmt: (x) => formatNumber(x), lang: getLang() });
+
+const fmtParams = (params) => Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'number' ? formatNumber(v) : v]));
 
 export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {}) {
   const mq = matchMedia(NARROW);
@@ -55,12 +54,13 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
   const stepNum = el('span', { class: 'sm-stepnum', 'aria-hidden': 'true' });
   const controls = el('div', { class: 'sm-controls', role: 'group' }, bFirst, bPrev, bPlay, bNext, bLast, range, stepNum);
   const message = el('p', { class: 'sm-message', 'aria-live': 'polite' });
+  const sticky = el('div', { class: 'sm-sticky' }, controls, message);
   const legend = el('ul', { class: 'sm-legend' });
   const strands = el('div', { class: 'sm-strands', 'aria-hidden': 'true' });
   const srStrands = el('div', { class: 'sr-only' });
   const chainLabel = el('p', { class: 'sm-chain-label' });
   const chain = el('p', { class: 'sm-chain' });
-  const player = el('div', { class: 'sm-player', hidden: true }, controls, message, strands, srStrands, chainLabel, chain, legend);
+  const player = el('div', { class: 'sm-player', hidden: true }, sticky, strands, srStrands, chainLabel, chain, legend);
 
   const noteTitle = el('h3');
   const noteList = el('ul');
@@ -78,6 +78,7 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
 
   // ── État ────────────────────────────────────────────────────────────────────────────────────
   let analysis = null, steps = [], k = 0, timer = 0, open = false;
+  let example = null; // exemple chargé tel quel (phrases propres à l'exemple), null dès que la saisie change
   let layoutW = 0;
 
   function texts() {
@@ -96,11 +97,18 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     chainLabel.textContent = t('tools.seq.chainLabel');
     legend.replaceChildren(...['coding', 'template', 'mrna', 'chain'].map((r) => el('li', { class: `sm-leg-${r}` }, el('span', { class: 'sm-leg-name', text: t(`tools.seq.row.${r}`) }), ' ', t(`tools.seq.rowLong.${r}`))));
     noteTitle.textContent = t('tools.seq.noteTitle');
-    noteList.replaceChildren(...['noIntrons', 'noRegulation', 'firstAug', 'noKozak', 'pairing', 'standardCode'].map((id) => el('li', { text: t(`tools.seq.note.${id}`) })));
+    renderNote();
     codeSummary.textContent = t('tools.code.title');
     updateCount();
     renderPlay();
     if (analysis) render(); else if (errors.childElementCount) validate(false);
+  }
+
+  function renderNote() {
+    const items = ['noIntrons', 'noRegulation', 'noCompartments', 'wholeTranscribed', 'firstAug', 'noKozak', 'noRibosome', 'pairing', 'standardCode', 'stopRead']
+      .map((id) => el('li', { text: t(`tools.seq.note.${id}`) }));
+    if (example?.note) items.push(el('li', { class: 'sm-note-example', text: t(example.note.box, fmtParams(example.note.params)) }));
+    noteList.replaceChildren(...items);
   }
 
   function updateCount() {
@@ -114,14 +122,17 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     const r = parseDna(input.value);
     errors.replaceChildren(...r.errors.map((e) => {
       const p = { ...e.params };
-      if (e.code === 'invalid') { p.chars = p.chars.map((c) => `« ${c} »`).join(', '); p.count = formatNumber(p.count); p.pos = formatNumber(p.pos); }
+      if (e.code === 'invalid') {
+        p.chars = p.chars.map((c) => t('tools.seq.quote', { c })).join(t('tools.listSep')) + (p.more ? t('tools.seq.error.more') : '');
+        p.count = formatNumber(p.count); p.pos = formatNumber(p.pos);
+      }
       if (e.code === 'tooLong') { p.n = formatNumber(p.n); p.max = formatNumber(p.max); }
       return el('p', { text: t(`tools.seq.error.${e.code}${e.code === 'invalid' && e.params.count === 1 ? 'One' : ''}`, p) });
     }));
     input.setAttribute('aria-invalid', String(!r.ok));
     if (!run) return r;
     stop();
-    if (!r.ok) { analysis = null; player.hidden = true; table.setCurrent(null, 'sequence'); return r; }
+    if (!r.ok) { analysis = null; player.hidden = true; table.setCurrent(null, 'sequenceIdle'); return r; }
     analysis = analyze(r.seq);
     steps = buildSteps(analysis);
     range.max = String(steps.length - 1);
@@ -133,6 +144,8 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
 
   function useExample(x) {
     input.value = x.dna;
+    example = x;
+    renderNote();
     updateCount();
     validate();
     requestAnimationFrame(() => bNext.focus());
@@ -150,9 +163,16 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     if (k >= steps.length - 1) setStep(0);
     clearInterval(timer);
     timer = setInterval(() => setStep(k + 1), PLAY_MS);
+    message.setAttribute('aria-live', 'off'); // pas d'annonce toutes les secondes pendant la lecture
     renderPlay(true);
+    render();
   }
-  function stop() { clearInterval(timer); timer = 0; renderPlay(false); }
+  function stop() {
+    const was = !!timer;
+    clearInterval(timer); timer = 0; renderPlay(false);
+    message.setAttribute('aria-live', 'polite');
+    if (was && analysis) render();
+  }
   function renderPlay(p = !!timer) {
     bPlay.hidden = reduced.matches; // mouvement réduit : pas à pas seulement
     bPlay.querySelector('.i-play').toggleAttribute('hidden', p);
@@ -168,7 +188,7 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
   bPlay.addEventListener('click', () => (timer ? stop() : play()));
   range.addEventListener('input', () => { stop(); setStep(Number(range.value)); });
   form.addEventListener('submit', (e) => { e.preventDefault(); if (validate().ok) bNext.focus(); });
-  input.addEventListener('input', updateCount);
+  input.addEventListener('input', () => { updateCount(); if (example && input.value !== example.dna) { example = null; renderNote(); } });
   reduced.addEventListener('change', () => { stop(); renderPlay(); });
   closeBtn.addEventListener('click', () => close());
 
@@ -187,12 +207,16 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     stepNum.textContent = t('tools.seq.stepOf', { k: formatNumber(k + 1), n: formatNumber(steps.length) });
     bFirst.disabled = bPrev.disabled = k === 0;
     bNext.disabled = bLast.disabled = k >= steps.length - 1;
-    message.textContent = messageText(s.message);
+    let text = messageText(s.message);
+    // phrases propres à l'exemple de l'insuline (ADNc, ARNm réel tronqué)
+    if (example?.note && s.step.kind === 'coding') text += ` ${t(example.note.coding, fmtParams(example.note.params))}`;
+    if (example?.note && s.step.kind === 'end' && !a.stopped && a.start >= 0) text += ` ${t(example.note.end, fmtParams(example.note.params))}`;
+    message.textContent = text;
     message.dataset.kind = s.step.kind;
     renderStrands(a, s);
     renderChain(a, s);
     const c = s.codon >= 0 ? a.codons[s.codon] : null;
-    table.setCurrent(c ? { codon: c.codon } : null, 'sequence');
+    table.setCurrent(c ? { codon: c.codon } : null, 'sequence', { announce: !timer });
   }
 
   function renderStrands(a, s) {
@@ -231,18 +255,20 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
         (i) => (frameAt.has(i) && i < s.rna ? ` sm-frame f${frameAt.get(i)}` : ''));
       // acides aminés : code à trois lettres sur les trois colonnes du codon
       g.append(el('span', { class: 'seq-label sm-label', style: { gridRow: '5' }, text: t('tools.seq.row.chain') }));
-      g.append(el('span', { class: 'seq-end', style: { gridRow: '5' }, text: first && s.start ? 'N' : '' }));
+      g.append(el('span', { class: 'seq-end', style: { gridRow: '5' } }));
+      g.append(el('span', { class: 'seq-end', style: { gridRow: '5', gridColumn: String(cols + 3) } }));
+      // extrémités de la chaîne : N juste avant le 1er acide aminé, C juste après le dernier (marques posées au bord
+      // de ces cases, pas aux bouts des brins ni sur la case « stop »)
+      const aas = shownCodons.filter((c) => !c.stop);
+      const firstAa = aas[0], lastAa = aas[aas.length - 1];
       for (const c of shownCodons) {
         if (c.pos < from || c.pos >= to) continue;
         const a3 = c.stop ? null : aminoAcid(c.aa);
-        g.append(el('span', {
-          class: c.stop ? 'sm-aa sm-aa-stop' : `sm-aa cls-${a3.class}`,
-          style: { gridRow: '5', gridColumn: `${c.pos - from + 3} / span 3` },
-          title: c.stop ? t('tools.code.stopNote') : t(a3.nameKey),
-          text: c.stop ? t('tools.seq.stopShort') : a3.code3,
-        }));
+        const ends = `${c === firstAa ? ' end-n' : ''}${c === lastAa ? ' end-c' : ''}`;
+        g.append(c.stop
+          ? el('span', { class: 'sm-aa sm-aa-stop', style: { gridRow: '5', gridColumn: `${c.pos - from + 3} / span 3` }, title: t('tools.code.stopNote'), text: t('tools.seq.stopShort') })
+          : el('span', { class: `sm-aa cls-${a3.class}${ends}`, style: { gridRow: '5', gridColumn: `${c.pos - from + 3} / span 3` }, title: t(a3.nameKey) }, threeWithSign(a3, 'sm-three')));
       }
-      g.append(el('span', { class: 'seq-end', style: { gridRow: '5', gridColumn: String(cols + 3) }, text: last && s.start ? 'C' : '' }));
       // cadre : nucléotides lus à cette étape (brin matrice et ARN pendant la transcription ; ARN et chaîne ensuite)
       if (s.reading) {
         const r0 = Math.max(from, s.reading.from), r1 = Math.min(to, s.reading.to);
@@ -260,8 +286,14 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
       ...(s.template ? [el('p', { text: `${t('tools.seq.rowLong.template')} : ${a.template}` })] : []),
       ...(s.rna ? [el('p', { text: `${t('tools.seq.rowLong.mrna')} : ${a.mrna.slice(0, s.rna)}` })] : []),
     );
+    // la zone des brins (défilement propre) suit le cadre ; la fenêtre ne bouge pas
     const cur = strands.querySelector('.sm-cursor');
-    if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    if (cur) {
+      const line = cur.parentElement;
+      const y0 = line.offsetTop, y1 = y0 + line.offsetHeight;
+      if (y0 < strands.scrollTop) strands.scrollTop = y0;
+      else if (y1 > strands.scrollTop + strands.clientHeight) strands.scrollTop = y1 - strands.clientHeight;
+    }
   }
 
   function renderChain(a, s) {
@@ -271,7 +303,7 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
       return;
     }
     const items = [el('span', { class: 'sm-term', text: 'N' })];
-    aas.forEach((x) => items.push(el('span', { class: `sm-res cls-${x.class}`, title: t(x.nameKey), text: x.code3 })));
+    aas.forEach((x) => items.push(el('span', { class: `sm-res cls-${x.class}`, title: t(x.nameKey) }, threeWithSign(x, 'sm-three'))));
     items.push(el('span', { class: 'sm-term', text: 'C' }));
     if (s.released) items.push(el('span', { class: 'sm-released', text: t('tools.seq.released', { n: formatNumber(aas.length) }) }));
     chain.replaceChildren(...items);
@@ -282,17 +314,18 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
   code.open = !mq.matches;
 
   // ── Ouverture et fermeture ──────────────────────────────────────────────────────────────────
-  function show() {
+  function show(opener = document.activeElement) {
     if (open) return;
     open = true;
     onOpen();
     code.open = !mq.matches;
-    openModal(panel, { initial: input, onClose: () => { stop(); open = false; onClose(); } });
+    openModal(panel, { initial: input, opener, onClose: () => { stop(); open = false; onClose(); } });
     if (analysis) requestAnimationFrame(render);
   }
   function close() { if (open) closeModal(panel); }
 
   texts();
+  table.setCurrent(null, 'sequenceIdle');
   return { show, close, get isOpen() { return open; }, render: texts, _state: () => (analysis ? stateAt(analysis, steps, k) : null) };
 }
 
