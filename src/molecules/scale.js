@@ -158,7 +158,7 @@ export const CA_SPACING_NM = 0.38;
 /** Perles de la vue moléculaire du chapitre 10 : un peu réduites (l'hexamère se lit). */
 export const MATURATION_BEAD = 0.85;
 /** Taille relative des perles de la chaîne A (second indice des chaînes A et B, sans la couleur : DA §2.8). */
-export const A_CHAIN_BEAD = 0.76;
+export const A_CHAIN_BEAD = 0.65; // (0,76 jusqu'à la revue C6 C10-08 : écart de taille trop faible en deutéranopie)
 
 const round1 = (x) => Math.round(x * 10) / 10;
 const SIGNAL_AA = 24; // longueur du peptide signal : vérifiée contre src/data/insulin.js (PRO_OFFSET) par les tests

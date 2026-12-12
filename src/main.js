@@ -262,8 +262,8 @@ function start() {
       // replie, puis le panneau se resserre ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ;
       // revue C5) ; écran étroit compris (revue C6 : texte d'étape rogné sous l'introduction)
       const wide = !info.isOpen;
-      // 3 (écran étroit seulement, CSS) : sous-titre du chapitre masqué, panneau un peu plus haut : le texte de
-      // l'étape reste entier (revue C6 J-13)
+      // 3 (écran étroit seulement, CSS) : sous-titre du chapitre masqué, titre plus petit : le texte de l'étape
+      // reste entier (revue C6 J-13)
       const setLevel = (k) => { chapterEl.classList.toggle('tight', k >= 1); chapterEl.classList.toggle('compact', k >= 2); chapterEl.classList.toggle('squeezed', k >= 3); };
       // la réserve est mesurée pour de bon (marge basse provisoire) : un panneau qui tient n'a pas d'écart à lire
       const over = (reserve) => {

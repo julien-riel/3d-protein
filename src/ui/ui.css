@@ -420,8 +420,18 @@ details.cheats li + li { margin-top: 4px; }
   .chapter.compact .where { margin-top: 2px; font-size: 13px; }
   .chapter.compact .beat { margin-top: 6px; }
   .chapter.compact details.more { margin-top: 6px; }
+  /* (hauteur maximale inchangée : la zone libre des plans cadrés en dépend, main.js) */
   .chapter.squeezed .where { display: none; }
-  .column:has(.chapter.squeezed) { max-height: 40%; }
+  .chapter.squeezed h1 { font-size: 1.2rem; }
+  /* liens repliés resserrés : « Dans la scène » et « Simplifications assumées » sur une même ligne (une ligne de
+     gagnée : « Simplifications assumées » n'est plus coupé par le bas du panneau, revue C6) */
+  .chapter.squeezed { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-content: start; padding-bottom: 4px; }
+  .chapter.squeezed > * { grid-column: 1 / -1; }
+  .chapter.squeezed > #scene-items:not([open]) { grid-column: 1; }
+  .chapter.squeezed > #scene-items:not([open]) + #chapter-cheats:not([open]) { grid-column: 2; }
+  .chapter.squeezed > #scene-items:not([open]) + #chapter-cheats:not([open]) { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .chapter.squeezed .scene-items { margin-top: 10px; padding-top: 6px; }
+  .chapter.squeezed details.more { margin-top: 4px; }
   /* barre de lecture sur deux rangs : la piste occupe toute la largeur (segments lisibles), puis les
      boutons, le temps et la vitesse */
   .transport {
@@ -446,10 +456,10 @@ details.cheats li + li { margin-top: 4px; }
   .scalebar .scalebar-note { flex: 0 0 100%; min-width: 0; text-align: right; white-space: normal; }
   .beat { margin-top: 10px; }
   .beat-text { font-size: 14px; line-height: 1.4; }
-  /* fondu du texte qui dépasse plus court : la dernière ligne de l'étape reste lisible */
+  /* fondu d'une ligne entière : la dernière ligne visible n'apparaît pas coupée net par le bas du panneau */
   .chapter.overflowing, .info.overflowing {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent calc(100% - 4px));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent calc(100% - 4px));
   }
   .seq { --colw: 16px; font-size: 16px; grid-template-columns: max-content 1.2em repeat(var(--cols), var(--colw)) 1.3em; padding: 5px 6px; grid-auto-rows: 1.2em; }
   .seq-label { padding: 0 6px 0 4px; }

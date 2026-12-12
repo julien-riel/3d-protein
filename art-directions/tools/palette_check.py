@@ -26,7 +26,7 @@ PALETTE = {
     # facteurs et enzymes (bibliotheque de molecules, section 2.9)
     'eIF': '#D48490', 'eEF1A': '#CCB987', 'eEF2': '#9179BB', 'eRF1': '#B0604A', 'eRF3': '#C9AE86',
     'aaRS': '#ADC1A9', 'recepteur SRP': '#80AAD7', 'signal peptidase': '#7A3E9D', 'PDI': '#8A6E97',
-    'PC1/3': '#736DC3', 'CPE': '#D15264', 'zinc': '#BFE6F0',
+    'PC1/3': '#4A3F73', 'CPE': '#D15264', 'zinc': '#BFE6F0',
     # maturation de l'ARN et export (noyau, pore)
     'coiffe': '#8E51B6', 'intron': '#78A380', 'ARN degrade': '#A3A0A6', 'spliceosome': '#BD4334',
     'NXF1': '#277A55', 'aa hydrophobe (Met)': '#D8D2C4', 'proteines mRNP': '#9C9488', 'pore nucleaire': '#B8C4D6', 'enveloppe nucleaire': '#7FA3C8',

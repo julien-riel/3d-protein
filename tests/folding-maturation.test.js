@@ -12,7 +12,7 @@ const C9 = await import('../src/chapters/09-folding.js');
 const C10 = await import('../src/chapters/10-final-maturation.js');
 const { default: ch8 } = await import('../src/chapters/08-termination.js');
 const { default: ch9, FOLDING_STEPS: S9, bridgesAt } = C9;
-const { default: ch10, MATURATION_STEPS_C10: S10, cutsAt, trimBC, trimCA, CUT_AFTER } = C10;
+const { default: ch10, MATURATION_STEPS_C10: S10, cutsAt, trimBC, trimCA, trimDepartures, CUT_AFTER } = C10;
 const { DISULFIDES, REGIONS, SEQUENCES, CLEAVAGES, ALTERNATIVE_CLEAVAGES, STRUCTURE, PREPRO_LENGTH } = await import('../src/data/insulin.js');
 const { DISULFIDE_ORDER, hexamerTrace } = await import('../src/molecules/index.js');
 const { CHAPTER_MANIFEST } = await import('../src/chapters/manifest.js');
@@ -96,6 +96,25 @@ test('CPE : retire Arg31-Arg32 puis Lys64-Arg65, chacun après sa coupure', () =
   }
   assert.equal(trimBC(ch10.duration), 1);
   assert.equal(trimCA(ch10.duration), 1);
+});
+
+test('CPE exopeptidase : résidus libérés un à un, le C-terminal d\'abord (Arg32 puis Arg31 ; Arg65 puis Lys64)', () => {
+  const d = trimDepartures(ch10.duration);
+  // ordre des départs, numérotation de la proinsuline
+  assert.deepEqual(d.map((x) => proNum(x.pos)), [32, 31, 65, 64]);
+  assert.ok(d[0].t0 < d[1].t0 && d[1].t0 < d[2].t0 && d[2].t0 < d[3].t0);
+  // liaison rompue : celle qui relie le résidu à son voisin N-terminal (jamais deux résidus d'un bloc)
+  for (const x of d) assert.equal(x.cut, true);
+  for (const s of steps(ch10.duration)) {
+    const t = trimDepartures(s);
+    for (let k = 0; k < 4; k += 2) {
+      // l'avant-dernier ne part jamais avant le dernier, ni avant la coupure de PC1/3 qui l'expose
+      if (t[k + 1].cut) assert.ok(t[k].cut, `départ hors ordre à ${s}`);
+      if (t[k].cut) assert.ok(cutsAt(s).includes(k === 0 ? 56 : 89), `CPE avant PC1/3 à ${s}`);
+      // un seul résidu à la fois en mouvement
+      if (t[k + 1].go > 0) assert.equal(t[k].go, 1, `départs simultanés à ${s}`);
+    }
+  }
 });
 
 test('longueurs : chaîne A 21, chaîne B 30, peptide C 31 (UniProt P01308) ; la chaîne A ne commence pas par Met', () => {
@@ -237,4 +256,13 @@ test('échelles des simplifications : pas des Cα de 1MSO ≈ 0,38 nm, repliemen
   assert.ok(Math.abs(cheat('maturationStylized').bead - 0.34) < 0.02);
   assert.equal(cheat('zincSphere').d, 2 * ZINC_RADIUS_NM);
   assert.ok(!ch10.cheats.includes('aminoAcidBeads'), 'perles du ch. 10 décrites par maturationStylized');
+});
+
+test('hexamère : les monomères 2k et 2k + 1 forment un dimère (brins B24–B26 accolés, 1MSO)', () => {
+  const ms = hexamerTrace().monomers;
+  const near = (a, b) => Math.min(...[22, 23, 24, 25].flatMap((k) => [22, 23, 24, 25].map((l) => a.B[k].distanceTo(b.B[l]))));
+  for (let i = 0; i < ms.length; i++) {
+    const partner = i ^ 1;
+    for (let j = 0; j < ms.length; j++) if (j !== i && j !== partner) assert.ok(near(ms[i], ms[partner]) < near(ms[i], ms[j]), `dimère ${i}`);
+  }
 });

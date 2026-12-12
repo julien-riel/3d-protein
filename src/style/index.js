@@ -67,7 +67,7 @@
  *   class: 'actor' | …      force la classe (ex. une perle de chaîne en 'glow' le temps d'un geste)
  *   dense: true             objet compact (perles serrées, petites molécules) : opacité 0,92, liseré réduit, ombre propre
  *                           marquée (wrap 0,25), écrit la profondeur
- *   finish: 'matte'|'smooth'|'broad' fini de surface quel que soit le rôle (lentille chimie sur des perles à couleur
+ *   finish: 'matte'|'smooth'|'broad'|'lit'|'sulfur' fini de surface quel que soit le rôle (lentille chimie sur des perles à couleur
  *                           par instance : 'matte' = hydrophobe, sans reflet, liseré 0,6 ; 'smooth' = polaire ;
  *                           'broad' = grande coque vue de près : relief large, reflet et bords éclairés baissés)
  *   relief: 0..1            facteur du micro-relief de la classe (0 : surface lisse, sans hachurage ;
@@ -125,7 +125,12 @@ const DENSE = Object.freeze({ opacity: 0.92, wrap: 0.25, rim: 0.9, rimAlpha: 0.3
 // matériau rapprochée de sa luminance, pour qu'à l'écran le centre éclairé revienne vers l'hex (peptide C : pipette
 // #A076F0 pour #D0B0FF, revue C5). La palette (légende, pastilles) garde l'hex.
 const SCREEN_DESAT = Object.freeze({ cPeptide: 0.35 });
-function color(role, { emphasis = 'actor' } = {}) {
+// Couleurs par instance des chaînes (perles serrées, souvent un peu hors foyer, sous la lumière du RE ou du granule) :
+// la pipette par instance lisait la chaîne A désaturée (chroma × 0,6–0,87), la cystéine trop sombre (clarté 0,76 pour
+// 0,87) et le peptide C pâle (revue C6) ; screen : couleur d'instance compensée (chroma relevée, clarté pour la
+// cystéine). La palette (légende, pastilles) garde l'hex.
+const INSTANCE_SCREEN = Object.freeze({ chainA: { chroma: 1.25 }, chainB: { chroma: 1.06 }, cPeptide: { chroma: 1.25, lit: 1.12 }, aaCysteine: { lit: 1.2, chroma: 1.1 } });
+function color(role, { emphasis = 'actor', screen = false } = {}) {
   const hex = PALETTE[role];
   if (!hex) throw new Error(`style : rôle inconnu « ${role} »`);
   const c = new THREE.Color(hex);
@@ -137,6 +142,12 @@ function color(role, { emphasis = 'actor' } = {}) {
     // désaturation d'environ 50 % vers la luminance (§2.1, principe 2)
     const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
     c.lerp(_gray.setRGB(l, l, l), 0.5);
+  }
+  const k = screen ? INSTANCE_SCREEN[role] : null;
+  if (k) {
+    const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, ch = k.chroma ?? 1;
+    c.setRGB(Math.max(0, l + (c.r - l) * ch), Math.max(0, l + (c.g - l) * ch), Math.max(0, l + (c.b - l) * ch));
+    if (k.lit) c.multiplyScalar(k.lit);
   }
   return c;
 }
@@ -154,6 +165,10 @@ const FINISH = Object.freeze({
   // petite perle claire isolée et nommée (méthionine, adénosine de l'ATP) : modelé plus plein, son centre éclairé
   // atteint l'hex (revue C3 passe 2 : −0,06 à −0,08 en clarté sinon, « gris »)
   lit: { core: 0.95, wrap: 1.0, lit: 1.05 },
+  // perle soufrée (cystéine) : plafond de clarté relevé, sous le seuil du bloom : teintée en jaune soufre (accent des
+  // ponts), son centre éclairé plafonnait à 0,76–0,80 de clarté pour 0,87 (revue C6 C10-07) ; liseré renforcé
+  // (second indice de la cystéine, sans la couleur : revue C6 C10-08)
+  sulfur: { cap: 0.74, rim: 1.0 },
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,

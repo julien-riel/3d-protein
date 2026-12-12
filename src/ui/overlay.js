@@ -12,6 +12,7 @@
 //       away : point (Vector3) ; l'étiquette se place à |dx, dy| px de son ancre, à l'opposé de ce point dans l'image.
 //       clear : points monde (Vector3[]) du sujet ; la pastille est sortie de leur boîte écran (+ 10 px), du côté
 //         le plus proche (gauche ou droite, sinon dessus ou dessous) : jamais posée sur le sujet.
+//       side : 'left' | 'right' | 'top' | 'bottom', côté préféré de la boîte `clear` (s'il est libre).
 //   labelAmong(points, text, { scale, offset, prefer, maxDepth, … })  étiquette ancrée sur celui des points
 //       candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
 //       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre)
@@ -76,12 +77,12 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   const placed = []; // étiquettes posées à cette image (doublons de raccord)
 
   const api = {
-    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0, expect = null, away = null, clear = null } = {}) {
+    label(position, text, { kind = 'name', color = null, alpha = 1, dx = 0, dy = 0, expect = null, away = null, clear = null, side = null } = {}) {
       if (!(alpha > 0.01) || !text) return;
       const it = items[count] ??= { p: new THREE.Vector3(), q: new THREE.Vector3() };
       if (Array.isArray(position)) it.p.set(position[0], position[1], position[2]); else it.p.copy(position);
       if (away) it.q.copy(away);
-      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null, expect, away: !!away, clear });
+      Object.assign(it, { text, kind, color, alpha: Math.min(1, alpha), dx, dy, among: null, expect, away: !!away, clear, side });
       count++;
     },
     /** Étiquette posée sur celui des `points` (Vector3, × scale + offset) qui tombe le plus près de `prefer` (NDC)
@@ -344,10 +345,13 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
         }
         const tw = it.text.length * 7.2 / 2 + 28, th = 32; // demi-taille estimée de la pastille (+ ≈ 1 diamètre de perle)
         if (x + tw > x0 && x - tw < x1 && y + th > y0 && y - th < y1) {
-          const cands = [[x0 - tw, y], [x1 + tw, y], [x, y0 - th], [x, y1 + th]]
+          // side : côté imposé de la boîte (plusieurs pastilles autour d'un même sujet : chacune le sien, traits sans
+          // croisement), s'il est libre ; sinon le côté libre le plus proche
+          const all = { left: [x0 - tw, y], right: [x1 + tw, y], top: [x, y0 - th], bottom: [x, y1 + th] };
+          const cands = (it.side && all[it.side] ? [all[it.side]] : []).concat(Object.values(all))
             .filter(([cx, cy]) => cx - tw >= PILL_GAP && cx + tw <= W - PILL_GAP && cy - th >= PILL_GAP && cy + th <= H - PILL_GAP && !inZones(cx / W * 2 - 1, 1 - cy / H * 2, zones));
           let best = null, bd = Infinity;
-          for (const c of cands) { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } }
+          for (const c of cands) { const d = c === all[it.side] ? -1 : Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } }
           if (best) [x, y] = best;
         }
       }

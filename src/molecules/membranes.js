@@ -26,6 +26,7 @@
  *     qui bourgeonnent aux rebords (forme et taille stylisées).
  *
  *   createGranule(style, { diameter (nm, facts), seed }) → { group, update(state), anchors, pickables, dispose() }
+ *     state.coatScale (défaut 1) : taille des plaques du manteau de clathrine
  *     state.maturity 0..1 : 0 granule immature (manteau de clathrine, proinsuline diffuse) →
  *     1 granule mature (cœur dense cristallin, peptide C dans le halo). Cœur : 200 nm (facts granuleCoreDiameter).
  *
@@ -688,7 +689,9 @@ export function createGranule(style, { diameter = SIZES.granule.nm, seed = 121, 
     });
     ins.instanceMatrix.needsUpdate = cpep.instanceMatrix.needsUpdate = true;
     const c = 1 - smooth01(m / 0.4);
-    coatItems.forEach((it, i) => setInstance(coat, i, p.copy(it.n).multiplyScalar(r + 0.4), it.q, Math.max(c, 1e-4)));
+    // coatScale : plaques grossies (écran étroit : le manteau reste lisible sur un petit granule)
+    const ck = state.coatScale ?? 1;
+    coatItems.forEach((it, i) => setInstance(coat, i, p.copy(it.n).multiplyScalar(r + 0.4 * ck), it.q, Math.max(c * ck, 1e-4)));
     coat.instanceMatrix.needsUpdate = true;
     coat.visible = c > 0;
   }

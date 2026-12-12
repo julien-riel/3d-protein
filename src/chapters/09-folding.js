@@ -35,8 +35,10 @@ const GAP0 = 0.32;               // écart (unités) de chaque cystéine avant l
 const CLOSE = [2.6, 4.2];         // rapprochement
 const BRIDGE = [4.0, 4.9];        // apparition du pont
 const PDI_MOVE = 1.4;
-const BRIDGE_WIDTH = 1.8;
-const SEC61_FADE = [3.0, 8.0];    // Sec61 estompé (secondes du chapitre)         // ponts épaissis (DA §2.4 : bâtonnet et halo lisibles)
+const BRIDGE_WIDTH = 1.8;        // ponts épaissis (DA §2.4 : bâtonnet et halo lisibles)
+const SEC61_FADE = [3.0, 8.0];    // Sec61 estompé (secondes du chapitre)
+const CHAIN_GAIN = 1.14; // gain de couleur des perles de la chaîne (compensation du lieu)
+const bondBeat = (bi) => bi >= 2 && bi <= 4; // étapes des trois ponts (b19a20, b7a7, a6a11)
 const PDI_SCALE = 0.7; // PDI stylisée, réduite : la proinsuline reste le sujet
 const PDI_SITE = FACTOR_INFO.pdi.anchors.activeSiteA;
 const BEAD_CLEAR = 0.34; // rayon (unités) autour d'un point du pont où une perle le cache
@@ -388,11 +390,14 @@ export default {
       return b.cs;
     };
     if (ctx.reducedMotion) {
+      // ponts B7–A7 et A6–A11 sur grand écran : plan fixe serré (la molécule n'occupait que 28 % de la hauteur) ;
+      // écran étroit : le plan large tient déjà le sujet (le serrer le fait passer sous l'interface)
+      const tightBond = (k) => (k === 3 || k === 4) && !narrowOf(ctx);
       const owners = [[b.sc.chain.group], [b.sc.chain.group, b.pdi.group], [b.sc.chain.group, b.pdi.group], [b.sc.chain.group, b.pdi.group], [b.sc.chain.group, b.pdi.group], [b.sc.chain.group]][bi];
       const key = trackPose(b.keys, Math.min(DURATION, (BEATS[bi + 1] ?? DURATION) - 0.2));
       b.fixed[bi] ??= fitBeatShots(ctx, {
         owners, s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: { dir: key.dir, dist: key.dist },
-        maxDist: fogSafeDist(ctx, 'erLumen', 60), radius: bi === 0 ? 6 : 5, depth: 3,
+        maxDist: fogSafeDist(ctx, 'erLumen', 60), radius: bi === 0 ? 6 : tightBond(bi) ? 3 : 5, depth: tightBond(bi) ? 2 : 3,
         pose: (x) => { pose(x); return focusPoint(x, b.g, new THREE.Vector3(), true); },
       });
     }
@@ -400,8 +405,14 @@ export default {
     ctx.style.setPresence(b.pdi.group, b.pdiK * frame.presence);
     // Sec61 (déjà vu, flou au bord du cadre ou sous l'interface) : estompé une fois la chaîne repliée sur elle-même
     b.sc.sec61.group.userData.fade = b.sc.plug.userData.fade = 1 - ramp(s, SEC61_FADE[0], SEC61_FADE[1]);
-    ctx.style.setPresence(b.sc.sec61.group, frame.presence);
-    ctx.style.setPresence(b.sc.plug, frame.presence);
+    // (repris à l'identique du chapitre 8, sous le support noPresence : présence pleine au raccord, seul le fondu
+    // propre compte ; revue C6 C10-01)
+    ctx.style.setPresence(b.sc.sec61.group, 1);
+    ctx.style.setPresence(b.sc.plug, 1);
+    // lumière de la lumière du RE : la chaîne B sortait plus sombre que son hex (clarté 0,73 pour 0,77, revue C6
+    // C10-07) ; gain de couleur des perles, en fondu après le raccord (pas de saut avec le chapitre 8)
+    const gain = 1 + (CHAIN_GAIN - 1) * ramp(s, 0.5, 2.5);
+    b.sc.chain.group.traverse((o) => { const u = o.isInstancedMesh && o.material?.uniforms?.uGain; if (u) u.value = gain; });
     if (frame.presence < 1) ctx.style.setPresence(b.decor.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -410,7 +421,9 @@ export default {
       const p = trackPose(b.keys, s);
       ctx.camera.setShot(v3(...p.position), p.target);
     }
-    ctx.camera.setFocus(focusPoint(s, b.g, _fp, ctx.reducedMotion), { range: focusRange(s) });
+    // mouvement réduit, ponts : plan fixe serré sur la paire, champ net resserré d'autant
+    const bi2 = Math.max(0, BEATS.filter((x) => s >= x).length - 1);
+    ctx.camera.setFocus(focusPoint(s, b.g, _fp, ctx.reducedMotion), { range: ctx.reducedMotion && bondBeat(bi2) ? Math.min(focusRange(s), 1.6) : focusRange(s) });
     if (!frame.outgoing) labels(s, ctx);
   },
 
@@ -442,14 +455,17 @@ const fade = (s, a, z, w = 0.5) => sm((s - a) / w) * (1 - sm((s - (z - w)) / w))
 const WIN = {
   // (suite des étiquettes de la fin du chapitre 8 : mêmes ancres au raccord)
   proinsulin: [-1, S.collapse + 1.6],
-  chainB: [-1, S.b19a20 - 0.3],
-  chainA: [-1, S.b19a20 - 0.3],
+  // (chaînes nommées au début de chaque plan de pont, avant les cystéines : en deutéranopie, vert et orange se
+  // rapprochent ; revue C6 C10-08)
+  chainB: [-1, S.b19a20 + 2.3],
+  chainA: [-1, S.b19a20 + 2.3],
   pdi: [S.collapse + 1.9, S.b19a20 + 2.4],
 };
 for (const id of DISULFIDE_ORDER) {
   const a = S[BOND_BEAT[id]], z = [...BEATS, DURATION].find((x) => x > a);
-  WIN[`cysI:${id}`] = [a + 0.3, z - 0.3];
-  WIN[`cysJ:${id}`] = [a + 0.4, z - 0.3];
+  if (a > S.b19a20) { WIN[`chainB:${id}`] = [a, a + 2.3]; WIN[`chainA:${id}`] = [a, a + 2.3]; }
+  WIN[`cysI:${id}`] = [a + 2.3, z - 0.3];
+  WIN[`cysJ:${id}`] = [a + 2.4, z - 0.3];
   WIN[`bond:${id}`] = [a + BRIDGE[0] + 0.3, z - 0.2];
 }
 Object.assign(WIN, { folded: [S.folded + 0.3, DURATION + 1], cLoop: [S.folded + 0.7, DURATION + 1], bonds: [S.folded + 1.1, DURATION + 1] });
@@ -463,24 +479,27 @@ function labels(s, ctx) {
   const res = (p, out) => b.sc.chain.residuePosition(p - 1, b.cs, out);
   const ON_CHAIN = 'chainB';
   // cœur replié (une perle sur deux des chaînes B et A) : pastilles posées hors de sa boîte écran
-  const coreClear = () => [...range(B.start, B.end), ...range(A.start, A.end)].filter((p) => p % 2 === 0).map((p) => res(p, new THREE.Vector3()));
+  // (avec la PDI quand elle est là : une pastille ne naît pas sur elle)
+  const coreClear = () => [...[...range(B.start, B.end), ...range(A.start, A.end)].filter((p) => p % 2 === 0).map((p) => res(p, new THREE.Vector3())),
+    ...(b.pdi.group.visible && b.pdiK > 0.3 ? [[0, 0, 0], [0.8, 0, 0], [-0.8, 0, 0], [0, 0.8, 0], [0, -0.8, 0]].map((q) => b.pdi.group.localToWorld(new THREE.Vector3(...q))) : [])];
   const spec = {
     // (mêmes ancres et décalages qu'à la fin du chapitre 8, er-chapter.js)
     proinsulin: () => ({ p: res(narrow ? mid(region('cPeptide')) : 60, _a), text: tr('chapters.termination.labels.proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 30 : 110, dy: narrow ? 50 : -40, expect: ON_CHAIN } }),
-    chainB: () => ({ p: res(mid(B), _a), text: tr('chapters.termination.labels.chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN } }),
-    chainA: () => ({ p: res(mid(A), _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN } }),
-    pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: 40, expect: 'pdi' } },
+    chainB: () => ({ p: res(mid(B), _a), text: tr('chapters.termination.labels.chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
+    chainA: () => ({ p: res(mid(A), _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
+    pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: narrow ? 70 : 60, expect: 'pdi', clear: coreClear(), side: 'right' } },
     folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN, clear: coreClear() } }),
-    cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN } }),
-    bonds: () => { const bd = b.g.order[0]; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 40 : 100, dy: 50, expect: `disulfide|${ON_CHAIN}|aaCysteine` } }; },
+    cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN, clear: coreClear() } }),
+    bonds: () => { const bd = b.g.order[0]; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 60 : 100, dy: narrow ? 80 : 50, expect: `disulfide|${ON_CHAIN}|aaCysteine`, clear: coreClear() } }; },
   };
   for (const bd of b.g.bonds) {
     const side = (right) => (right ? 1 : -1) * (narrow ? 70 : 130);
-    const cys = (p, right, up) => ({ p: res(p, _a), text: L_('cys', { label: codon(p).chainLabel }), o: { dx: side(right), dy: up ? -48 : 48, color: pal.aaCysteine, expect: `${ON_CHAIN}|aaCysteine` } });
+    const cys = (p, right, up) => ({ p: res(p, _a), text: L_('cys', { label: codon(p).chainLabel }), o: { dx: side(right), dy: up ? -48 : 48, color: pal.aaCysteine, expect: `${ON_CHAIN}|aaCysteine`, clear: coreClear() } });
     spec[`cysI:${bd.id}`] = () => cys(bd.prepro[0], bd.iRight, true);
     spec[`cysJ:${bd.id}`] = () => cys(bd.prepro[1], !bd.iRight, false);
-    spec[`bond:${bd.id}`] = () => ({ p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bond', { a: bd.chain[0], b: bd.chain[1] }), o: { kind: 'tag', dx: bd.tagDir[0] * (narrow ? 90 : 160), dy: bd.tagDir[1] * (narrow ? 90 : 160), expect: `disulfide|disulfideHalo|${ON_CHAIN}|aaCysteine` } });
+    spec[`bond:${bd.id}`] = () => ({ p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bond', { a: bd.chain[0], b: bd.chain[1] }), o: { kind: 'tag', dx: bd.tagDir[0] * (narrow ? 90 : 160), dy: bd.tagDir[1] * (narrow ? 90 : 160), expect: `disulfide|disulfideHalo|${ON_CHAIN}|aaCysteine`, clear: coreClear() } });
   }
+  for (const bd of b.g.bonds) { spec[`chainB:${bd.id}`] = spec.chainB; spec[`chainA:${bd.id}`] = spec.chainA; }
   for (const [k, w] of Object.entries(WIN)) {
     const a = fade(s, w[0], w[1]);
     if (a <= 0) continue;

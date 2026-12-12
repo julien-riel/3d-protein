@@ -37,7 +37,8 @@
  *                                  // cystéines sont à plus de ~2 perles l'une de l'autre (pas de pont sur chaîne dépliée)
  *     hide: [{ from, to, amount }],     // masquer un tronçon (numérotation préproinsuline) : peptide signal coupé…
  *     move: [{ from, to, offset: [x,y,z], amount }],  // déplacer un tronçon (peptide C qui s'éloigne)
- *     dim: [{ from, to, amount }],      // griser un tronçon (couleur vers son gris de même clarté) : peptide signal coupé
+ *     dim: [{ from, to, amount, desat?, dark? }], // griser un tronçon (vers son gris de même clarté ; desat : part du
+ *                                       // gris, dark : baisse de luminance) : peptide signal coupé, voisines estompées
  *     cut: [56, 89],               // liaisons rompues : après ces positions (préproinsuline), plus de lien i → i + 1
  *                                  // (coupures de PC1/3 ; phases.js maturationPhase().cuts). Une coupure précède
  *                                  // toujours le départ du peptide C (move) : voir boundMaturation.
@@ -69,6 +70,7 @@ export { A_CHAIN_BEAD };
 
 const SHAPES = ['knobbly', 'smooth', 'long', 'flat', 'sulfur'];
 const _dc = new THREE.Color(), _dg = new THREE.Color();
+const REGION_SPEC = 0.1; // part du reflet des perles lisses gardée en lentille des segments
 /** Gris de même luminance (espace linéaire) qu'une couleur. */
 const greyOf = (c, out) => { const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return out.setRGB(l, l, l); };
 
@@ -224,6 +226,7 @@ export function createPolypeptide(style, {
     meshes[sh] = style.instanced(aminoAcidGeometry(sh), 'chainB', count, { instanceColors: true, ...aminoAcidOptions(sh), ...op });
     meshes[sh].name = `polypeptide:${sh}`;
     meshes[sh].userData.residues = [];
+    meshes[sh].userData.specBase = meshes[sh].material.uniforms?.uSpec?.value ?? 0;
     body.add(meshes[sh]);
   }
   sequence.split('').forEach((c, i) => {
@@ -318,8 +321,10 @@ export function createPolypeptide(style, {
   }
 
   let cutAfter = new Set();
-  // tronçons grisés (dim) : part du gris pour le résidu i
-  const dimOf = (i) => { let k = 0; for (const h of cur.dim ?? []) if (prepro(i) >= h.from && prepro(i) <= h.to) k = Math.max(k, clamp01(h.amount ?? 1)); return k; };
+  // tronçons grisés (dim) : entrée la plus forte pour le résidu i ; desat : part du gris à amount = 1 (défaut 1),
+  // dark : baisse de luminance à amount = 1 (défaut 0 : même clarté)
+  const dimOf = (i) => { let best = null, k = 0; for (const h of cur.dim ?? []) if (prepro(i) >= h.from && prepro(i) <= h.to && clamp01(h.amount ?? 1) > k) { k = clamp01(h.amount ?? 1); best = h; } return best; };
+  const tint = (c, h) => (h ? _dc.copy(c).lerp(greyOf(c, _dg), clamp01(h.amount ?? 1) * (h.desat ?? 1)).multiplyScalar(1 - (h.dark ?? 0) * clamp01(h.amount ?? 1)) : c);
   function update(state = {}) {
     cur = state;
     cutAfter = new Set(state.cut ?? []);
@@ -328,13 +333,17 @@ export function createPolypeptide(style, {
     body.quaternion.copy(drift.q);
     layout(state);
     const lens0 = state.colorBy === 'class' ? colors.class : colors.region;
+    // reflet net des perles polaires (fini « lisse ») : indice de la lentille « chimie » (§2.5) ; en lentille des
+    // segments, presque éteint : il blanchissait la chaîne A à l'écran (chroma × 0,6 ; revue C6 C10-07)
+    const specK = state.colorBy === 'class' ? 1 : REGION_SPEC;
+    for (const m of Object.values(meshes)) { const u = m.material.uniforms?.uSpec; if (u) u.value = m.userData.specBase * specK; }
     const acc = state.accent?.length ? new Set(state.accent) : null;
     const lens = acc ? lens0.map((c, i) => (acc.has(prepro(i)) ? accentColor : c)) : lens0;
     for (let i = 0; i < n; i++) {
       const m = meshes[shapeOf[i]];
       if (scale[i] <= 0) hideInstance(m, slot[i]);
       else setInstance(m, slot[i], pos[i], qi.identity(), AA_RADIUS * size[i] * scale[i]);
-      m.setColorAt(slot[i], dimOf(i) > 0 ? _dc.copy(lens[i]).lerp(greyOf(lens[i], _dg), dimOf(i)) : lens[i]);
+      m.setColorAt(slot[i], tint(lens[i], dimOf(i)));
       if (i + 1 < n) {
         const k = Math.min(scale[i], scale[i + 1]);
         // liaison peptidique rompue (PC1/3) : plus de bâtonnet entre i et i + 1
@@ -347,7 +356,7 @@ export function createPolypeptide(style, {
         const sz = Math.min(size[i], size[i + 1]), gap = len / (2 * AA_RADIUS * sz);
         const lr = AA_RADIUS * 0.28 * k * sz * (gap > 2.2 ? Math.max(0.4, (2.2 / gap) ** 1.2) : 1);
         setInstance(links, i, pos[i], q, sc.set(lr, len, lr));
-        links.setColorAt(i, dimOf(i) > 0 ? _dc.copy(lens[i]).lerp(greyOf(lens[i], _dg), dimOf(i)) : lens[i]);
+        links.setColorAt(i, tint(lens[i], dimOf(i)));
       }
     }
     for (const m of Object.values(meshes)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }

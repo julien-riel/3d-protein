@@ -95,6 +95,17 @@ export function installDebug(a) {
    * de l'ancre (ex. brin codant près d'une étiquette du brin matrice). Renvoie une ligne par étiquette :
    * { text, hit, obj, expect, ok, rivalPx } (obj : objet touché « nom:rôle » ; rivalPx : distance du plus proche rival, null si aucun).
    */
+  // rôle de la palette dont la couleur est exactement celle de l'instance (null si aucun : instance atténuée)
+  const _irc = new THREE.Color();
+  const instanceRole = (o, id) => {
+    o.getColorAt(id, _irc);
+    for (const r of Object.keys(a.style.palette)) {
+      let c;
+      try { c = a.style.color(r, { screen: true }); } catch { continue; }
+      if (c && Math.abs(c.r - _irc.r) + Math.abs(c.g - _irc.g) + Math.abs(c.b - _irc.b) < 0.01) return r;
+    }
+    return null;
+  };
   H.labelRays = ({ radius = 25, rivals = { dnaTemplate: ['dnaCoding'], dnaCoding: ['dnaTemplate'] } } = {}) => {
     a.engine.render();
     const cam = a.engine.camera;
@@ -116,6 +127,11 @@ export function installDebug(a) {
       if (!h) return null;
       // instance : rôle porté par sa clé (bases), sinon celui de l'objet ; « key:… » : la clé d'information
       if (byKey) { const k = a.picking.entries.get(h.object); return `key:${typeof k === 'function' ? k(h.instanceId) : k}`; }
+      // perle à couleur par instance (chaîne colorée par région) : le rôle dont c'est exactement la couleur
+      if (h.object.isInstancedMesh && h.object.instanceColor && h.instanceId != null) {
+        const r = instanceRole(h.object, h.instanceId);
+        if (r) return r;
+      }
       return a.picking.roleAt(h.object, h.instanceId) ?? h.object.material.userData.role ?? h.object.name;
     };
     const out = [];
@@ -412,7 +428,7 @@ export function installDebug(a) {
     e.render();
     const subs = a.rig._subjects?.() ?? [];
     const objs = subs.map((x) => x.object);
-    const want = a.style.color(role), _ic = new THREE.Color();
+    const want = a.style.color(role, { screen: instance }), _ic = new THREE.Color();
     const sameColor = (o, id) => o.instanceColor && id != null && (o.getColorAt(id, _ic), Math.abs(_ic.r - want.r) + Math.abs(_ic.g - want.g) + Math.abs(_ic.b - want.b) < 0.01);
     let s = instance ? null : subs.find((x) => x.role === role);
     let b = null;

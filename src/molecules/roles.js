@@ -98,7 +98,8 @@ export function roleColor(style, logical, options) {
  * les couleurs claires dans le shader, y compris par instance : la couleur est rendue telle quelle.
  */
 export function instanceColor(style, role, { emphasis = 'actor' } = {}, out) {
-  const c = style.color(resolveRole(style, role).role, { emphasis });
+  // (screen : compensation à l'écran des couleurs d'instance, src/style/)
+  const c = style.color(resolveRole(style, role).role, { emphasis, screen: true });
   return out ? out.copy(c) : c;
 }
 
@@ -106,7 +107,7 @@ export function instanceColor(style, role, { emphasis = 'actor' } = {}, out) {
 export const DENSE = Object.freeze({ dense: true, relief: 0 });
 
 /** Fini de surface par forme de perle (troisième indice après couleur et forme, §2.5) : hydrophobe mat, polaire lisse. */
-export const AA_FINISH = Object.freeze({ knobbly: 'matte', smooth: 'smooth' });
+export const AA_FINISH = Object.freeze({ knobbly: 'matte', smooth: 'smooth', sulfur: 'sulfur' });
 
 /** Options d'une perle d'acide aminé de forme `shape` (DENSE + fini). */
 export const aminoAcidOptions = (shape) => (AA_FINISH[shape] ? { ...DENSE, finish: AA_FINISH[shape] } : DENSE);

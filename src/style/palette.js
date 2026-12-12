@@ -52,7 +52,7 @@ export const PALETTE = Object.freeze({
   aars: '#ADC1A9',            // aminoacyl-ARNt synthétases
   pdi: '#8A6E97',             // protéine disulfure isomérase
   signalPeptidase: '#7A3E9D', // signal peptidase (C5 : violet, distinct de la chaîne B qu'elle touche)
-  pc13: '#736DC3',            // prohormone convertases PC1/3 et PC2
+  pc13: '#4A3F73',            // prohormone convertases PC1/3 et PC2 (C6 : assombrie, distincte du peptide C lavande)
   cpe: '#D15264',             // carboxypeptidase E
   spliceosome: '#BD4334',     // splicéosome
   nxf1: '#277A55',            // récepteur d'export NXF1 (vert sapin, sombre : se détache de la pelote ivoire en deutéranopie)
