@@ -142,7 +142,7 @@ export default {
         accelerate: { title: 'Le rythme s’accélère', text: 'Codons {from} à {to} : le rythme se rapproche de la réalité, environ {rate} acides aminés par seconde dans une cellule de mammifère. La chaîne naissante s’allonge dans le tunnel de sortie de la grande sous-unité, extrémité N en tête.' },
         emerge: { title: 'Le peptide signal sort du tunnel', text: 'Ellipse : les codons {from} à {to} sont lus hors champ. Le tunnel abrite environ {capacity} acides aminés (valeur retenue) ; vers le codon {n} (valeur déduite : {min} à {max}), les {signal} acides aminés du peptide signal en sont sortis, extrémité N en tête. Ils vont être reconnus au chapitre suivant.' },
       },
-      seq: { mrna: 'ARNm', anticodons: 'Anticodons', chain: 'Chaîne', siteE: 'site E', siteP: 'site P', siteA: 'site A', stop: 'stop' },
+      seq: { mrna: 'ARNm', anticodons: 'Anticodons', chain: 'Chaîne', siteE: 'site E', siteP: 'site P', siteA: 'site A', stop: 'stop', erf1: 'eRF1' },
       labels: {
         trialTrna: 'ARNt-{aa} · 3′-{anticodon}-5′',
         mismatch: 'Codon {codon} : non apparié',
@@ -180,6 +180,7 @@ export default {
         srp: 'SRP (ARN 7SL + 6 protéines)',
         srp54: 'SRP54 tient le peptide signal',
         alu: 'Domaine Alu · site des facteurs d’élongation',
+        aluShort: 'Domaine Alu',
         aSiteEmpty: 'Site A vide · {codon}',
         erMembrane: 'Membrane du RE',
         srpReceptor: 'Récepteur de la SRP (SRα·GTP)',

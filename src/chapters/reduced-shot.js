@@ -39,7 +39,8 @@ function nearPoints(ctx, owners, focus, dir, radius, depth, out) {
  * fois) tant que l'enveloppe ne tient pas. Renvoie [{ from, shot }] (from : début du plan, secondes du
  * chapitre). La scène reste posée au dernier échantillon : l'appelant la repose à l'instant courant.
  */
-export function fitBeatShots(ctx, { owners, s0, s1, pose, key, n = 9, radius = 5, depth = 2.5, maxDist = 200, split = 3 }) {
+// extra(s) : points à cadrer en plus à l'instant s (objet qui approche, hors du rayon du point net)
+export function fitBeatShots(ctx, { owners, s0, s1, pose, key, n = 9, radius = 5, depth = 2.5, maxDist = 200, split = 3, extra = null }) {
   const dir = new THREE.Vector3(...key.dir).normalize();
   // écran étroit (portrait) : zone libre étroite au-dessus du panneau et distance bornée par le brouillard ; un
   // champ plus large y fait tenir le sujet entier (plan fixe seulement, sans mouvement de caméra)
@@ -51,6 +52,7 @@ export function fitBeatShots(ctx, { owners, s0, s1, pose, key, n = 9, radius = 5
       const f = pose(s).clone();
       pts.push(f);
       nearPoints(ctx, owners, f, dir, radius, depth, pts);
+      if (extra) pts.push(...extra(s));
     }
     return ctx.camera.fitShot(pts, dir, { minDist: key.dist, maxDist, fov: fv });
   };

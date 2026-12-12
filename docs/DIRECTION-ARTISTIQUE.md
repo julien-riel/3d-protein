@@ -236,6 +236,7 @@ Paires affaiblies par les hex de la révision 3 (`palette_check.py`, 45 paires s
 | SRP / U ; ARNm / SRP ; 60S / SRP | P = 0,042 ; 0,078 ; 0,060 | Forme en bâtonnet coudé du SRP, étiquette à son arrivée |
 | ARNm / 60S ; T / ARNm | P = 0,035 ; 0,058 | Fil simple brin contre grande masse ; T n'est jamais sur l'ARNm |
 | Paire dibasique / PC1/3 | P = 0,090 | Perles jointives sur la chaîne contre enzyme globulaire ; la convertase vient s'y poser |
+| `signalPeptidase` / translocon (Sec61) | D = 0,133 (hex), plus proche à l'écran : deux bleus voisins en deutéranopie à la coupure (revue C5 passe 3) | Forme : enzyme globulaire au ras de la membrane, côté lumière, contre anneau d'hélices dans la membrane ; étiquette « Signal peptidase » jusqu'à 3 s après la coupure. Listée dans `WATCH` de `palette_check.py` |
 
 ---
 

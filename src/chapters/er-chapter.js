@@ -77,16 +77,19 @@ function specs(ctx, b, k) {
     srp: () => srpOn && { p: at(sc.srp, SRP_BODY), text: L_('srp'), o: { dx: narrow ? 40 : 90, dy: -46, expect: 'srp' } },
     // (ancre sur la SRP juste à côté du domaine M : le peptide signal tenu cache le domaine lui-même)
     m: () => srpOn && { p: at(sc.srp, v3(0.61, 0.13, 0.19)), text: L_('srp54'), o: { dx: narrow ? -40 : -100, dy: -40, expect: 'srp' } },
-    alu: () => srpOn && { p: at(sc.srp, sc.srp.anchors.alu), text: L_('alu'), o: { dx: narrow ? 30 : 60, dy: -70, expect: 'srp' } },
+    // (écran étroit : nom court, le long nom traversait la 60S et l'ARNt ; revue C5 passe 3)
+    alu: () => srpOn && { p: at(sc.srp, sc.srp.anchors.alu), text: L_(narrow ? 'aluShort' : 'alu'), o: { dx: narrow ? 30 : 60, dy: narrow ? -40 : -70, expect: 'srp' } },
     aEmpty: () => sc.rna.group.visible && { p: nt(pCenter(el.k + 2), _b), text: L_('aSiteEmpty', { codon: codon(el.k + 2).rnaCodon }), o: { kind: 'tag', dx: -60, dy: 46, expect: ON_RNA } },
     er: () => sc.er && { p: chP(-2.8, 0.4, -0.45, off), text: L_('erMembrane'), o: { dx: -40, dy: -50, expect: 'erMembrane' } },
     sr: () => sc.sr?.group.visible && { p: at(sc.sr, v3(0.5, 0.6, 0.1)), text: L_('srpReceptor'), o: { dx: narrow ? 40 : 100, dy: -40, expect: 'srpReceptor' } },
     srp54: () => srpOn && { p: at(sc.srp, sc.srp.anchors.ng), text: L_('srp54Gtp'), o: { dx: narrow ? -40 : -110, dy: 40, expect: 'srp' } },
-    gtp: () => srpOn && { p: at(sc.srp, sc.srp.anchors.ng), text: L_('gtpHydrolysed'), o: { kind: 'tag', dx: narrow ? -20 : -110, dy: 52, expect: 'srp|srpReceptor' } },
+    // (ancre sur le corps de la SRP (ARN 7SL), visible hors de Sec61 : le domaine NG passe derrière Sec61 ; revue C5)
+    gtp: () => srpOn && { p: at(sc.srp, SRP_BODY), text: L_('gtpHydrolysed'), o: { kind: 'tag', dx: narrow ? -20 : 110, dy: 52, expect: 'srp|srpReceptor' } },
     sec61: () => sc.sec61 && { p: chP(-0.5, -0.15, 0.1, off), text: L_('sec61'), o: { dx: narrow ? -50 : -110, dy: -30, expect: 'sec61' } },
     // (ancre sur le domaine NG, côté membrane : le corps, en partant, passe derrière la 60S)
     // (domaine M de SRP54, qui a lâché le peptide signal : le trait ne finit pas sur lui)
-    srpLeave: () => srpOn && { p: at(sc.srp, sc.srp.anchors.mDomain), text: L_('srpLeaves'), o: { kind: 'tag', dx: 60, dy: -40, expect: 'srp' } },
+    // (ancre sur le domaine Alu, hors de Sec61, étiquette à droite ; revue C5 passe 3)
+    srpLeave: () => srpOn && { p: at(sc.srp, sc.srp.anchors.alu), text: L_('srpLeaves'), o: { kind: 'tag', dx: narrow ? 40 : 100, dy: -30, expect: 'srp' } },
     gate: () => sc.sec61 && { p: chP(0.62, 0.05, 0.05, off), text: L_('lateralGate'), o: { dx: narrow ? 50 : 110, dy: -20, expect: `sec61|erMembrane|${ON_CHAIN}` } },
     // (ancre près de l'extrémité N, côté cytosol ; pendant l'insertion, elle passe derrière la coque translucide
     // de Sec61, vue au travers : le rayon peut la toucher)
@@ -115,8 +118,8 @@ function specs(ctx, b, k) {
     incoming: () => { const t = sc.trnas.get(el.k + 1); return t?.group.visible && el.arrive > 0.3 && { p: t.group.localToWorld(t.anchor('elbow', undefined, _b)), text: tr('chapters.elongation.labels.trna', { aa: codon(el.k + 1).aa3, anticodon: aligned(trnaFor(el.k + 1).mature) }), o: { dx: narrow ? 40 : 110, dy: narrow ? 74 : -38, expect: ON_TRNA } }; },
     // (ancre sur la tête, du côté opposé au site actif : la chaîne passe devant le site actif)
     // (écran étroit : ancre plus bas sur le complexe, que la chaîne B ne masque pas ; revue C5)
-    spc: () => sc.spc?.group.visible && { p: at(sc.spc, narrow ? v3(-0.55, -0.65, -0.2) : v3(-0.25, -0.65, -0.2)), text: L_('signalPeptidase'), o: { dx: narrow ? 40 : -60, dy: narrow ? -50 : 80, expect: 'signalPeptidase' } },
-    cutSite: () => res(SIGNAL.end + 1, _a) && { p: _a, text: L_('cutSite', { a: codon(SIGNAL.end).aa3, ia: String(SIGNAL.end), b: codon(SIGNAL.end + 1).aa3, ib: String(SIGNAL.end + 1) }), o: { kind: 'tag', dx: narrow ? 20 : 90, dy: 50, expect: ON_CHAIN + '|signalPeptidase' } },
+    spc: () => sc.spc?.group.visible && { p: at(sc.spc, narrow ? v3(-0.55, -0.65, -0.2) : v3(-0.25, -0.65, -0.2)), text: L_('signalPeptidase'), o: { dx: narrow ? -20 : -60, dy: narrow ? -90 : 80, expect: 'signalPeptidase' } },
+    cutSite: () => res(SIGNAL.end + 1, _a) && { p: _a, text: L_('cutSite', { a: codon(SIGNAL.end).aa3, ia: String(SIGNAL.end), b: codon(SIGNAL.end + 1).aa3, ib: String(SIGNAL.end + 1) }), o: { kind: 'tag', dx: narrow ? -30 : 90, dy: narrow ? 125 : 80, expect: ON_CHAIN + '|signalPeptidase' } },
     // (écran étroit : ancre sur le flanc de la chaîne B, le haut de l'anneau passe sous la note d'échelle)
     // (écran étroit : ancre sur le peptide C, en haut de la boucle, étiquette vers l'intérieur : loin de « Chaîne B »)
     proinsulin: () => res(narrow ? mid('cPeptide') : 60, _a) && { p: _a, text: L_('proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 30 : 110, dy: narrow ? 50 : -40, expect: ON_CHAIN } },
@@ -159,7 +162,9 @@ export function erBand(ctx, b) {
     if (el.arrive >= 0.999 && el.k + 1 < STOP_N) put(el.k + 1);
   }
   const chainRow = cols.map(() => ' '), chainCol = cols.map(() => null);
-  for (let n = 1; n <= el.chain; n++) {
+  // chaîne libérée (liaison à l'ARNt hydrolysée) : plus de chaîne sur l'ARNt du site P (revue C5 passe 3)
+  const freed = (st.release ?? 0) >= 0.5;
+  for (let n = 1; n <= (freed ? 0 : el.chain); n++) {
     const col = pCenter(n) - (c - H);
     if (col >= 0 && col < cols.length) { chainRow[col] = codon(n).aa1; chainCol[col] = pal[REGION_ROLE[codon(n).region]]; }
   }
@@ -173,6 +178,8 @@ export function erBand(ctx, b) {
     ],
     cursor: H + 2, cursorSpan: 3, scroll: pos - c,
     mark: -1,
+    // eRF1 au site A (codon stop) : nommé dans la rangée des anticodons, où il prend la place d'un ARNt
+    fills: !gone && st.erf && st.erf.arrive >= 0.9 && st.erf.leave < 0.5 ? [{ row: 1, col: H + 2, span: 3, text: tr('chapters.elongation.seq.erf1') }] : [],
     sites: [['siteE', H - 4], ['siteP', H - 1], [stopAtA ? 'stop' : 'siteA', H + 2]].map(([key, col]) => ({ col, span: 3, text: tr(`chapters.elongation.seq.${key}`) })),
   });
 }

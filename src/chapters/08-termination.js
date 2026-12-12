@@ -102,10 +102,11 @@ function buildShots(ctx) {
     fk(S.lumen - (narrow ? 2.0 : 0.7), lumenPts(S.lumen + 2), LUMEN_VIEW, 4, 0.06, 'erLumen'),
     // (vue de la coupe, presque dans le plan de la membrane : le complexe, en arrière, ne cache pas le site)
     // (avec l'hélice du peptide signal dans la porte, qui sortait du cadre à droite : coupé, il y reste ; revue C5)
-    fk(S.cleave - (narrow ? 1.8 : 0.6), [...cutPts(), chP(0.85, 0.05, 0.3), chP(0.85, 0.05, -0.5)], CUT_VIEW, 4.5, 0.1, 'erLumen'),
+    // (amorcé plus tôt : la signal peptidase assez grande dès le début de l'étape ; revue C5 passe 3)
+    fk(S.cleave - 1.8, [...cutPts(), chP(0.85, 0.05, 0.3), chP(0.85, 0.05, -0.5)], CUT_VIEW, 4.5, 0.1, 'erLumen'),
     // (écran étroit : la boucle entière, ≈ 7 unités de large, demande de reculer au-delà de la distance sûre du
     // brouillard ; les acteurs en compensent l'effet, la boucle reste lisible, revue C5)
-    fk(S.proinsulin - (narrow ? 1.8 : 1.2), lumenSel([...lumenPts(S.proinsulin), ...lumenPts(DURATION)]), narrow ? LUMEN_VIEW_NARROW : LUMEN_VIEW, 4, narrow ? 0.03 : 0.06, 'erLumen', narrow ? 1.12 : 1),
+    fk(S.proinsulin - (narrow ? 1.8 : 2.0), lumenSel([...lumenPts(S.proinsulin), ...lumenPts(DURATION)]), narrow ? LUMEN_VIEW_NARROW : LUMEN_VIEW, 4, narrow ? 0.03 : 0.06, 'erLumen', narrow ? 1.12 : 1),
   ];
   // (mouvement réduit : l'hydrolyse vue de près, eRF1 et l'ARNt assez grands ; le plan élargi où la chaîne coulisse
   // reste celui de la lecture normale)
@@ -180,8 +181,8 @@ export default {
     const decorL = pre?.decorL ?? erDecor(ctx, r.views, 1806, { lumen: true });
     pre = null;
     group.add(decor.group, decorL.group);
-    const erRibs = ['er:40S', 'er:60S'].map((n) => sc.er.group.getObjectByName(n));
-    b = { group, holder, sc, decor, decorL, erRibs, ...r, fixed: [], cs: null, ms: null, st: null };
+    const erRibs = ['er:40S', 'er:60S'].map((n) => sc.er.group.getObjectByName(n)), erSec = sc.er.group.getObjectByName('er:sec61');
+    b = { group, holder, sc, decor, decorL, erRibs, erSec, ...r, fixed: [], cs: null, ms: null, st: null };
   },
 
   prepare(ctx, budget = 3) {
@@ -235,7 +236,8 @@ export default {
       b.fixed[bi] ??= fitBeatShots(ctx, {
         owners, s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: narrow && bi === 2 ? { ...key, dist: key.dist * 0.8 } : key,
         maxDist: fogSafeDist(ctx, bi >= 5 ? 'erLumen' : 'cytoplasm', 60),
-        radius: (narrow ? [4.2, 2.2, 1.6, 2.6, 3.5, 7, 5.5, 7] : [4.2, 2.2, 1.6, 2.6, 2.6, 4.2, 5.5, 2.2])[bi] ?? 3, depth: bi >= 5 ? 4 : 2.5,
+        // (coupure : plan serré sur le site, comme la lecture normale ; revue C5 passe 3)
+        radius: (narrow ? [4.2, 2.2, 1.6, 2.6, 3.5, 7, 4.5, 7] : [4.2, 2.2, 1.6, 2.6, 2.6, 4.2, 3.9, 2.2])[bi] ?? 3, depth: bi >= 5 ? 4 : 2.5,
         pose: (x) => { pose(x); return focusPoint(x, new THREE.Vector3(), true); },
       });
     }
@@ -245,11 +247,19 @@ export default {
     // (0,52 : la 60S reste un sujet de l'étape du recyclage jusqu'à sa fin ; revue C5)
     const dim60 = s < ELLIPSIS8 ? 0.45 : 1 - 0.48 * sm((s - S.hydrolysis - 0.8) / 1.2);
     ctx.style.setPresence(b.sc.rib.large, Math.min(r.kLarge, dim60));
+    // (petite sous-unité : estompée comme à la fin du chapitre 7 jusqu'à la coupe de l'ellipse)
+    if (s < ELLIPSIS8) ctx.style.setPresence(b.sc.rib.small, 0.35);
     // libération : la chaîne dans le tunnel, vive, est estompée tant qu'eRF1 est le sujet
     ctx.style.setPresence(b.sc.chain.group, 1 - 0.5 * sm((s - S.release + 0.5) / 1.0) * (1 - sm((s - S.hydrolysis + 1.2) / 1.0)));
     // côté lumière : les ribosomes arrimés au RE (côté cytosol, derrière la membrane) sont retirés une fois la
     // caméra dans la lumière (pas de fondu : leur matériau est partagé avec le ribosome du sujet)
     for (const m of b.erRibs) m.visible = s < S.lumen + 0.9;
+    // (de même pour les translocons de ces ribosomes : flous au fond de la lumière, ils faisaient des taches bleu vif
+    // et carrées ; revue C5 passe 3)
+    b.erSec.visible = s < S.lumen + 0.9;
+    // foule de la lumière : dessinée seulement à partir du passage de la caméra dans la lumière (côté cytosol, elle
+    // est derrière la membrane ; budget de rendu, revue C5 passe 3)
+    b.decorL.group.visible = s >= LUMEN_AT - 0.5;
     if (frame.presence < 1) ctx.style.setPresence(b.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -288,7 +298,7 @@ const WIN = {
   stop: [S.stop - 0.4, S.release - 0.1],
   trnaP: [S.stop + 0.6, S.release - 0.2],
   // (eRF1·eRF3 entrent au début de leur étape, nommés aussitôt)
-  erf1: [S.release + 0.6, S.hydrolysis + 0.4],
+  erf1: [S.release + 1.3, S.hydrolysis + 0.4],
   erf3: [S.release + 0.3, S.release + 4.6],
   ggq: [S.hydrolysis - 0.6, S.hydrolysis + 3.0],
   trnaP2: [S.hydrolysis + 0.8, S.hydrolysis + 4.3],
@@ -297,11 +307,11 @@ const WIN = {
   subunits: [S.recycle - 0.4, S.lumen + 0.1],
   large60S: [S.recycle + 0.5, S.lumen - 0.1],
   signalMembrane: [S.recycle + 1.2, S.lumen + 1.3],
-  lumen: [LUMEN_AT + 1.4, S.lumen + 5.0],
+  lumen: [LUMEN_AT + 1.2, S.lumen + 5.0],
   // (dans la lumière : les chaînes B et A nommées tôt, lisibles aussi en deutéranopie ; au plus 3 étiquettes)
   chainBName0: [S.lumen + 1.5, S.cleave + 0.4],
   chainAName0: [S.lumen + 1.6, S.cleave + 0.4],
-  spc: [S.lumen + 5.0, S.cleave + 1.0],
+  spc: [S.lumen + 5.0, S.cleave + 3.0],
   cutSite: [S.cleave + 0.6, S.proinsulin - 0.4],
   signalCut: [S.cleave + 1.6, S.cleave + 5.0],
   proinsulin: [S.proinsulin + 0.4, DURATION + 1],
@@ -317,7 +327,7 @@ function labels(s, ctx) {
   const win = {};
   for (const [k, w] of Object.entries(WIN)) win[k] = w;
   // (écran étroit : la caméra quitte la 40S plus tôt pour cadrer la lumière ; la 40S est nommée dès la séparation)
-  if (narrowOf(ctx)) win.subunits = [S.recycle - 0.9, WIN.subunits[1]];
+  if (narrowOf(ctx)) { win.subunits = [S.recycle - 0.9, WIN.subunits[1]]; win.large60S = [S.recycle + 0.1, WIN.large60S[1]]; win.spc = [S.cleave - 0.3, WIN.spc[1]]; }
   erLabels(ctx, b, s, win, 'termination', ALIAS);
   // le ribosome parti, plus de lecture : pas de bandeau
   if (b.st.gone < 0.5) erBand(ctx, b);

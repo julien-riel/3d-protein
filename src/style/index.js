@@ -160,7 +160,7 @@ const ROLE_PARAMS = Object.freeze({
   // 60S : plus opaque, pour que la pipette lise l'hex malgré la transparence (§8.2) ; chroma de classe (un
   // relèvement ne sert à rien : l'hex est choisi dans le gamut que le rendu des tons sait afficher, §3.7)
   // (closeFade : en gros plan, micro-relief, reflet et bords fondus ; revue C3 passe 2 : « film plastique froissé »)
-  ribosome60S: { opacity: 0.62, closeFade: true },
+  ribosome60S: { opacity: 0.62, closeFade: true, oofDim: 0.8 },
   // ARNt : ombre propre adoucie (wrap) : son côté à l'ombre ne se fond plus dans le fond sombre ; la pipette du
   // centre éclairé reste à l'hex (revue C3 passe 1 : contraste 2,0–2,5:1 → ≈ 3:1)
   // (liseré, reflet et bords « SEM » bas : l'ARNt est fin, presque tout son corps est vu en incidence rasante et
@@ -170,7 +170,9 @@ const ROLE_PARAMS = Object.freeze({
   // de chroma), avec un aspect de « papier froissé » (revue C3 passe 1) : couleur du corps baissée, chroma relevée,
   // grain large et liseré plus bas (« broad », comme la Pol II)
   // (gain : le rouge du corps baissé, la pipette tirait vers le violet : #4E9AEE au lieu de #2F9EE8)
-  ribosome40S: { lit: 0.83, chroma: 1.24, rim: 0.8, ...FINISH.broad, spec: 0.1, back: 0.5, closeFade: true },
+  // (hors foyer, assombrie ×0,55 à plein flou : floue au premier plan, elle ne doit pas être plus claire que le
+  // sujet net ; revue C5 passe 3)
+  ribosome40S: { lit: 0.83, chroma: 1.24, rim: 0.8, ...FINISH.broad, spec: 0.1, back: 0.5, closeFade: true, oofDim: 0.55 },
   // splicéosome : coque plus opaque (la coque translucide virait au saumon pâle). Plus de chroma ni de clarté
   // propres : réglées sur un splicéosome à moitié flou (désaturé, brouillard non compensé), elles le rendaient trop
   // clair et trop saturé une fois net (écran étroit : ΔE 0,07–0,12). Fini « broad » (grande coque vue de près,
@@ -186,7 +188,14 @@ const ROLE_PARAMS = Object.freeze({
   nuclearPore: { oofDim: 0.55 },
   // récepteur de la SRP : face éclairée tournée vers la caméra pendant l'amarrage, sa pipette sortait trop claire
   // (ΔE 0,05–0,06, clarté +0,05 ; revue C5) : couleur du corps baissée
-  srpReceptor: { lit: 0.85 },
+  srpReceptor: { lit: 0.81, chroma: 1.18 },
+  // SRP : pâle (#D7D7F6), sa pipette sortait trop sombre (clarté −0,035 à −0,04 ; revue C5 passe 3) : le centre
+  // éclairé était plafonné sous l'hex (plafond des acteurs 0,62) ; plafond propre relevé, sous le seuil du bloom
+  srp: { cap: 0.7, lOffset: 0 },
+  // Sec61 : liseré de coque adouci (contour « bleu électrique » vu de près ; revue C5 passe 3)
+  sec61: { rim: 0.6, lit: 0.86, chroma: 1.12 },
+  // signal peptidase : violet sombre, sa pipette sortait trop claire (clarté 0,55 au lieu de 0,483, revue C5 passe 3)
+  signalPeptidase: { lit: 0.61, chroma: 1.46 },
 });
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {

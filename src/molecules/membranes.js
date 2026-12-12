@@ -413,8 +413,11 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
     // espace cytosolique entre citernes : assez pour un ribosome arrimé (≈ 1,5 × sa taille)
     const off = v3(k * size * 0.12, yc - k * (2 * b + nm(SIZES.ribosome80S.nm) * 1.5), -k * size * 0.08);
     const geo = section ? cutaway(shellGeo.clone(), v3(0, 0, -1), -section.z) : shellGeo;
-    const top = style.mesh(geo, 'erMembrane');
-    const bottom = style.mesh(geo, 'erMembrane');
+    // (en coupe, vus de près : bords des feuillets estompés, sinon le feuillet vu en rasant fait un plan gris plein
+    // entre les deux liserés ; revue C5 passe 3)
+    const sheetOpts = section ? { rimAlpha: 0.1 } : {};
+    const top = style.mesh(geo, 'erMembrane', sheetOpts);
+    const bottom = style.mesh(geo, 'erMembrane', sheetOpts);
     top.position.copy(off);
     bottom.position.copy(off);
     bottom.scale.set((a - MEMBRANE_THICK) / a, (b - MEMBRANE_THICK) / b, (a - MEMBRANE_THICK) / a);
@@ -455,19 +458,39 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
       for (const sd of [-1, 1]) {
         const pts = [];
         for (let x = section.gap; x <= a * ka * 0.96; x += 0.6) pts.push(v3(sd * x, yc + kb * shellTop((sd * x) / ka, section.z / ka), section.z));
-        if (pts.length > 1) edges.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.1, 6, false));
+        if (pts.length < 2) continue;
+        // liseré fin (DA §2.6) : près de Sec61 et au bord de la coupe, il s'efface en fondu (attribut edgeFade) et
+        // s'amincit, au lieu d'un bout de tube coupé net (revue C5 passe 3)
+        const curve = new THREE.CatmullRomCurve3(pts), seg = pts.length * 3, rad = 8, len = curve.getLength();
+        const tube = new THREE.TubeGeometry(curve, seg, 0.06, rad, false);
+        const pos = tube.attributes.position, c = new THREE.Vector3(), q = new THREE.Vector3();
+        const fade = new Float32Array(pos.count);
+        for (let i = 0; i < pos.count; i++) {
+          const u = Math.floor(i / (rad + 1)) / seg;
+          curve.getPointAt(u, c);
+          const k = THREE.MathUtils.smoothstep(u * len, 0, 1.6) * THREE.MathUtils.smoothstep((1 - u) * len, 0, 2.4);
+          q.fromBufferAttribute(pos, i).sub(c).multiplyScalar(0.5 + 0.5 * k).add(c);
+          pos.setXYZ(i, q.x, q.y, q.z);
+          fade[i] = k;
+        }
+        tube.setAttribute('edgeFade', new THREE.BufferAttribute(fade, 1));
+        tube.computeVertexNormals();
+        edges.push(tube);
       }
     }
     const geo = mergeGeometries(edges);
     edges.forEach((e) => e.dispose());
-    const line = style.mesh(geo, 'erMembrane', { class: 'shell', dense: true });
+    // (classe membrane, translucide, comme la bicouche ; plus un tube opaque texturé : effet « tuyauterie »)
+    const line = style.mesh(geo, 'erMembrane', { opacity: 0.14, rimAlpha: 0.3 });
     line.name = 'er:cutEdge';
     group.add(line);
     edgeMeshes.push(line);
   }
   const geos = ribosomeGeometries();
-  const small = style.instanced(geos.small, 'ribosome40S', sites.length);
-  const large = style.instanced(geos.large, 'ribosome60S', sites.length);
+  // (ribosomes arrimés : décor flou de l'arrière-plan, sans micro-relief, invisible flou et coûteux à l'écran ; budget
+  // de rendu, revue C5 passe 3)
+  const small = style.instanced(geos.small, 'ribosome40S', sites.length, { relief: 0 });
+  const large = style.instanced(geos.large, 'ribosome60S', sites.length, { relief: 0 });
   const sec = roleInstanced(style, factorGeometry('sec61'), 'sec61', sites.length);
   small.name = 'er:40S'; large.name = 'er:60S'; sec.name = 'er:sec61';
   group.add(small, large, sec);

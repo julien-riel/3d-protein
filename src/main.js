@@ -248,16 +248,38 @@ function start() {
   // La colonne : quand une fiche est ouverte, le chapitre se replie (« Aller plus loin », « Dans la scène »)
   // et un fondu en bas signale le texte qui dépasse.
   const column = $('column'), chapterEl = $('chapter');
+  // mise en page de la colonne, décidée une fois par étape (revue C5 passe 3) : 0 normal, 1 introduction repliée,
+  // 2 compacte ; au début de l'étape avec une réserve d'une rangée de pastilles (la liste peut s'allonger), puis
+  // seulement resserrée si la place manque encore, jamais relâchée avant l'étape suivante
+  let colStep = null, colLevel = 0;
+  const COL_RESERVE = 34;
   function refreshColumn() {
     column.classList.toggle('has-info', info.isOpen);
     if (info.isOpen) $('chapter-more').open = false;
     requestAnimationFrame(() => {
       // grand écran : quand la place manque (texte d'étape, liste « Dans la scène » et bandeau), l'introduction du
       // chapitre se replie ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ; revue C5)
-      chapterEl.classList.remove('tight', 'compact');
-      const short = () => !matchMedia('(max-width: 760px)').matches && !info.isOpen && chapterEl.scrollHeight - chapterEl.clientHeight > 4;
-      if (short()) chapterEl.classList.add('tight');
-      if (short()) chapterEl.classList.add('compact');
+      const wide = !matchMedia('(max-width: 760px)').matches && !info.isOpen;
+      const setLevel = (k) => { chapterEl.classList.toggle('tight', k >= 1); chapterEl.classList.toggle('compact', k >= 2); };
+      // la réserve est mesurée pour de bon (marge basse provisoire) : un panneau qui tient n'a pas d'écart à lire
+      const over = (reserve) => {
+        chapterEl.style.paddingBottom = reserve ? `calc(${getComputedStyle(chapterEl).paddingBottom} + ${reserve}px)` : '';
+        const o = chapterEl.scrollHeight - chapterEl.clientHeight > 4;
+        chapterEl.style.paddingBottom = '';
+        return o;
+      };
+      const step = `${timeline.index}:${chapterPanel.beat ?? ''}`;
+      if (!wide) colLevel = 0;
+      else if (step !== colStep) {
+        colStep = step;
+        colLevel = 0;
+        setLevel(0);
+        while (colLevel < 2 && over(COL_RESERVE)) setLevel(++colLevel);
+      } else {
+        setLevel(colLevel);
+        while (colLevel < 2 && over(0)) setLevel(++colLevel);
+      }
+      setLevel(colLevel);
       for (const elx of [chapterEl, $('info')]) {
         const over = elx.scrollHeight - elx.clientHeight - elx.scrollTop > 4;
         elx.classList.toggle('overflowing', over);
@@ -308,6 +330,19 @@ function start() {
     _itemC.copy(_itemS.center).project(engine.camera);
     return Math.abs(_itemC.x) <= 0.97 && Math.abs(_itemC.y) <= 0.97 && _itemC.z < 1;
   };
+  // objet moyen dont le centre sort de l'image : compté s'il en reste au moins 40 % (sommets relus, ≤ 64) dans
+  // l'image (molécule qui s'en va, encore bien visible ; revue C5 passe 3)
+  const partlyIn = (o) => {
+    const pos = o.geometry.attributes.position;
+    if (!pos || !_frustum.intersectsSphere(_itemS) || _itemS.center.distanceTo(engine.camera.position) - _itemS.radius >= ITEMS_DEPTH) return false;
+    const step = Math.max(1, Math.floor(pos.count / 64));
+    let n = 0, k = 0;
+    for (let v = 0; v < pos.count; v += step, n++) {
+      _itemC.fromBufferAttribute(pos, v).applyMatrix4(o.matrixWorld).project(engine.camera);
+      if (Math.abs(_itemC.x) <= 0.97 && Math.abs(_itemC.y) <= 0.97 && _itemC.z < 1) k++;
+    }
+    return n > 0 && k >= 0.4 * n;
+  };
   const inView = (o) => {
     const g = o.geometry;
     if (!g) return true;
@@ -316,7 +351,7 @@ function start() {
     if (!g.boundingSphere) g.computeBoundingSphere();
     if (o.isInstancedMesh) return true; // instance par instance, plus bas
     _itemS.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-    if (!sphereIn()) return false;
+    if (!sphereIn()) return partlyIn(o);
     // grand objet (fibre, membrane) : au moins un de ses sommets (≤ 256 relus) dans le champ et assez près
     const pos = g.attributes.position;
     if (_itemS.radius < 8 || !pos) return true;

@@ -239,7 +239,7 @@ export function erState(g) {
     gate: ramp(g, 28.8, 31.2),
     plug: ramp(g, 29.4, 32.4),
     mrnaBend: ramp(g, 11.0, 15.0),
-    erf: { arrive: ramp(g, T8(S8.release), T8(S8.release + 1.0)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
+    erf: { arrive: Math.min(1, Math.max(0, (g - T8(S8.release)) / 1.5)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
     release: hydro,
     glow: ramp(g, T8(S8.hydrolysis - 0.4), T8(S8.hydrolysis + 0.4)) * (1 - ramp(g, T8(S8.hydrolysis + 2.6), T8(S8.hydrolysis + 3.4))),
     // la chaîne libérée coulisse dans le tunnel, puis dans Sec61 (plan élargi après l'hydrolyse)
@@ -623,7 +623,11 @@ export function poseEr(sc, st, ctx) {
     const on = e.arrive > 0.001 && !riboGone;
     sc.erf1.group.visible = sc.erf3.group.visible = on;
     if (on) {
-      const d = aSiteDelivery({ arrive: e.arrive, accommodate: e.accommodate }, L);
+      // arrivée : dès le début de l'étape, depuis un point proche du champ (60 % du trajet), en décélérant (≈ 1,5 s,
+      // comme la SRP) ; aSiteDelivery lisse l'avancée (smoothstep) : on lui passe l'inverse de l'avancée voulue
+      const goal = e.arrive > 0 ? 0.6 + 0.4 * (1 - (1 - e.arrive) ** 3) : 0;
+      const aEff = goal > 0 ? 0.5 - Math.sin(Math.asin(1 - 2 * goal) / 3) : 0;
+      const d = aSiteDelivery({ arrive: aEff, accommodate: e.accommodate }, L);
       const ac = d.anticodon.clone(), top = d.cca.clone().addScaledVector(AT_FRONT, sm(e.arrive) * (1 - sm(e.accommodate)));
       sc.erf1.group.position.copy(W(ac)).add(_away);
       sc.erf1.group.quaternion.copy(trnaPose(ac, top, d.elbowHint, _q));

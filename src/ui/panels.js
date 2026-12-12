@@ -83,6 +83,7 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
     setItems(list) { sceneItems = list; renderItems(); },
     /** Temps fort courant (rang dans chapter.beats) ; ne refait le texte que s'il change. */
     setBeat(i) { if (i !== beat) { beat = i; renderBeat(); } },
+    get beat() { return beat; },
   };
 }
 

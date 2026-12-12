@@ -306,7 +306,10 @@ export function createPolypeptide(style, {
         d.subVectors(pos[i + 1], pos[i]);
         const len = d.length();
         q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
-        const lr = AA_RADIUS * 0.28 * k * Math.min(size[i], size[i + 1]);
+        // liaison étirée (au-delà de ≈ 1,2 diamètre de perle entre surfaces) : bâtonnet aminci, fil plutôt que tige
+        // (revue C5 passe 3)
+        const sz = Math.min(size[i], size[i + 1]), gap = len / (2 * AA_RADIUS * sz);
+        const lr = AA_RADIUS * 0.28 * k * sz * (gap > 2.2 ? Math.max(0.4, (2.2 / gap) ** 1.2) : 1);
         setInstance(links, i, pos[i], q, sc.set(lr, len, lr));
         links.setColorAt(i, dimOf(i) > 0 ? _dc.copy(lens[i]).lerp(greyOf(lens[i], _dg), dimOf(i)) : lens[i]);
       }

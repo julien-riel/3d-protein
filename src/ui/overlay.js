@@ -24,6 +24,7 @@
 //       scroll : défilement fractionnaire (0..1 colonne, vers la gauche) des lettres et du +1 ; la première colonne
 //         s'efface et la dernière (colonne de réserve) apparaît à mesure ; cadre et repères `sites` restent fixes
 //       sites : [{ col, span, text }] repères fixes sur la ligne du haut (sites E, P, A du ribosome)
+//       fills : [{ row, col, span, text }] mention dans une rangée, sur span colonnes (protéine au site A : « eRF1 »)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
 // étiquettes suivent la caméra, guidée ou libre). Le chapitre sortant d'un raccord n'écrit que des étiquettes,
 // en fondu (outgoing, setOutgoingFade : 0,4 s), sans bandeau de séquence (il est dans le panneau, déjà celui de
@@ -136,6 +137,14 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       e.className = 'seq-site';
       e.style.gridColumn = `${st.col + 3} / span ${st.span ?? 1}`;
       e.textContent = st.text;
+      out.push(e);
+    }
+    for (const f of seq.fills ?? []) {
+      const e = document.createElement('span');
+      e.className = 'seq-fill';
+      e.style.gridRow = String(f.row + 2);
+      e.style.gridColumn = `${f.col + 3} / span ${f.span ?? 1}`;
+      e.textContent = f.text;
       out.push(e);
     }
     if (seq.mark >= 0) {

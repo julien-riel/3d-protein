@@ -48,6 +48,14 @@ CHAPTERS = {
                                         'paire dibasique', 'PDI', 'PC1/3', 'CPE', 'zinc'],
 }
 
+# Pairs above THRESHOLD on their hex, but close once rendered side by side (screen review): always
+# printed, with the second cue documented in DIRECTION-ARTISTIQUE.md section 2.9.
+WATCH = [
+    # review C5 pass 3: two neighbouring blues in deuteranopia at the cleavage (363 s)
+    ('signal peptidase', 'translocon', 'forme (enzyme globulaire au ras de la membrane, cote lumiere, contre '
+     'anneau d helices dans la membrane) ; etiquette « Signal peptidase » jusqu a 3 s apres la coupure'),
+]
+
 MACHADO = {
     'protan': [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
     'deutan': [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
@@ -99,3 +107,8 @@ if __name__ == '__main__':
                 print(f'  FAIBLE  {r1:>15} / {r2:<15} N={ds["normal"]:.3f} P={ds["protan"]:.3f} '
                       f'D={ds["deutan"]:.3f} T={ds["tritan"]:.3f}')
     print(f'\n{weak} paire(s) sous {THRESHOLD} : chacune doit avoir un indice secondaire documenté.')
+    print('\n## A surveiller (proches a l ecran)')
+    for r1, r2, cue in WATCH:
+        ds = {k: distance(PALETTE[r1], PALETTE[r2], k) for k in ('normal', 'protan', 'deutan', 'tritan')}
+        print(f'  ECRAN   {r1:>15} / {r2:<15} N={ds["normal"]:.3f} P={ds["protan"]:.3f} '
+              f'D={ds["deutan"]:.3f} T={ds["tritan"]:.3f}  -> {cue}')

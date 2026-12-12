@@ -33,6 +33,9 @@ let pre = null;
 
 // ── Plans ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const VIEW = MEMBRANE_VIEW.toArray();
+// transfert : vue tournée autour de la normale de la membrane, la SRP (qui repart) n'est plus devant Sec61, sujet de
+// l'étape (revue C5 passe 3)
+const TRANSFER_VIEW = MEMBRANE_VIEW.clone().applyAxisAngle(N, THREE.MathUtils.degToRad(45)).toArray();
 // sortie du tunnel et peptide signal (vue de l'avant, d'en haut : celle de la fin du chapitre 6, tournée vers la membrane)
 const SIGNAL_VIEW = v3(-0.1, 0.75, 0.66).normalize().toArray();
 const signalPts = () => [EXIT, EXIT.clone().addScaledVector(N, 1.6), EXIT.clone().addScaledVector(N, 0.7).addScaledVector(G, 1.0), EXIT.clone().addScaledVector(N, 0.7).addScaledVector(G, -1.0), POINTS.srpM, W(L.ptc)];
@@ -74,7 +77,8 @@ function buildShots(ctx) {
     // (mouvement amorcé avant l'étape : membrane et récepteur dans le cadre quand le texte les annonce ; revue C5)
     // (écran étroit : la SRP entière, bas du domaine Alu compris, au-dessus du panneau)
     fk(S.target - (narrowOf(ctx) ? 0.8 : 2.4), narrowOf(ctx) ? dockNarrowPts() : dockPts(), VIEW, 9, narrowOf(ctx) ? 0.08 : 0.06),
-    fk(S.transfer, [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], VIEW, 6, 0.08),
+    // (amorcé 1 s plus tôt : Sec61 assez grand dès le début de l'étape ; revue C5 passe 3)
+    fk(S.transfer - (narrowOf(ctx) ? 0 : 1.0), [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], TRANSFER_VIEW, 6, 0.08),
     // (après le départ de la SRP, nommé dans le plan du transfert)
     fk(S.open + 1.2, channelPts(), VIEW, 4.2, 0.1),
     { at: S.resume, ...erTargetingClosingShot(ctx) },
@@ -202,6 +206,8 @@ export default {
         s0: BEATS[bi] + 0.1, s1: (BEATS[bi + 1] ?? DURATION) - 0.1, key: b.reducedShots[bi],
         maxDist: fogSafeDist(ctx, 'cytoplasm', 60), radius: [2.6, 4, 4, 4, 3.6, 2.6, 2.6][bi], depth: 2.5,
         pose: (x) => { pose(x); return focusPoint(x, new THREE.Vector3()); },
+        // (vers la membrane : la membrane qui approche et le récepteur cadrés dès le début de l'étape ; revue C5)
+        extra: bi === 3 ? (x) => { const off = erState(x).off; return [chP(-1.5, 0, -0.45, off), chP(1.5, 0, -0.45, off), chP(0.9, 0, -1.0, off)]; } : null,
       });
     }
     pose(s);
@@ -213,7 +219,9 @@ export default {
     // à 0,6 après le raccord, progressivement, jusqu'au ciblage où elle se pose sur la membrane ; revue C5)
     const dim60 = 0.4 * sm(s / 2.5) * (1 - sm((s - S.target) / CAMERA_MIN_MOVE));
     ctx.style.setPresence(b.sc.rib.large, Math.min(1 - dim60, 1 - 0.55 * sm((s - S.open + 1.5) / 1.5)));
-    ctx.style.setPresence(b.sc.rib.small, 1 - 0.5 * sm((s - S.open + 1.5) / 1.5));
+    // (40S, floue au premier plan une fois le canal ouvert : estompée plus nettement, jamais plus claire que le sujet
+    // net ; revue C5 passe 3)
+    ctx.style.setPresence(b.sc.rib.small, 1 - 0.65 * sm((s - S.open + 1.5) / 1.5));
     ctx.style.setPresence(b.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -243,18 +251,18 @@ const _fp = new THREE.Vector3();
 const WIN = {
   signal: [-1, S.srp + 3.0],
   nTerm: [-1, S.srp + 0.4],
-  exit: [-1, 2.8],
+  exit: [-1, 3.0],
   srp: [S.srp + 0.4, S.pause + 0.4],
   m: [S.srp + 3.4, S.pause + 1.0],
   alu: [S.pause + 1.8, S.target + 0.2],
   factorSite: [S.pause + 1.8, S.target + 0.2],
   aEmpty: [S.pause + 0.4, S.target - 0.6],
   er: [S.target + 1.2, S.transfer - 0.2],
-  sr: [S.target + 2.4, S.transfer + 0.6],
-  srp54: [S.target + 3.6, S.transfer + 2.6],
+  sr: [S.target + 2.4, S.transfer + 0.2],
+  srp54: [S.target + 3.6, S.transfer + 0.9],
   // transfert : Sec61 nommé dès que le ribosome s'y pose, puis GTP hydrolysés et départ de la SRP
   sec61: [S.transfer + 0.6, S.open + 2.4],
-  gtp: [S.transfer + 3.7, S.transfer + 6.6],
+  gtp: [S.transfer + 3.2, S.transfer + 6.6],
   srpLeave: [S.transfer + 3.6, S.open + 1.0],
   gate: [S.open + 2.6, S.resume + 0.2],
   signalIn: [S.open + 2.0, S.resume - 1.0],
@@ -266,8 +274,8 @@ const WIN = {
 
 function labels(s, ctx) {
   // (écran étroit : le récepteur nommé une fois la membrane descendue sous l'encadré d'échelle, sans clignement ;
-  // GTP et départ de la SRP nommés quand elle sort de derrière Sec61)
-  erLabels(ctx, b, s, narrowOf(ctx) ? { ...WIN, sr: [S.target + 3.5, WIN.sr[1]], gtp: [S.transfer + 4.6, S.transfer + 7.6], srpLeave: [S.transfer + 4.6, S.open + 2.0] } : WIN, 'erTargeting');
+  // GTP et départ de la SRP terminés tôt : la SRP qui repart passe sous le panneau)
+  erLabels(ctx, b, s, narrowOf(ctx) ? { ...WIN, sr: [S.target + 3.5, WIN.sr[1]], gtp: [S.transfer + 3.2, S.transfer + 6.6], srpLeave: [S.transfer + 3.8, S.transfer + 6.7] } : WIN, 'erTargeting');
   erBand(ctx, b);
   const tr = ctx.t;
   // temps : durée non chiffrée (reconnaissance, adressage), pause déclarée, puis ralenti des cycles
