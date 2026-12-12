@@ -84,6 +84,19 @@ Jalon C4 clos à 77,5/100 en esthétique (seuil 75, trois passes : 57,5 ; 71,25 
 - **Couleurs à l'écran** : ARNt à 263 s (0,083), 60S à 237,3 s (0,053) et sur le plan du tunnel, 40S jusqu'à 0,048 ; eEF2 non mesurable.
 - **Divers** : ARNt annoncé absent du champ pendant 0,6 s au début des étapes 2 et 3 ; essai rejeté lu face au codon suivant (230,3 s) ; première lettre du bandeau contre le marqueur 5′ en défilement ; encadré d'échelle sur l'ARNm (239,5 s) et la 40S (267–273 s) ; ARNt sortant qui s'efface au lieu de partir ; coût d'un saut dans le chapitre (≈ 0,4 s) ; bandeaux des autres chapitres à revoir après le changement de `.seq-end`.
 
+Jalon C5 clos **sous le seuil** : 71,25/100 en esthétique après quatre passes (63,75 ; 68,75 ; 71,25 ; 71,25 ; seuil 75), 100/100 en science. Sept critères à 3/4, palette à 2/4. Restent à traiter :
+
+- **Peptide C de la proinsuline (366,4–376 s)** : milieu de l'arc violet ardoise (clarté 0,40–0,53 pour 0,813), assombri hors foyer ; élargir la zone nette (`focusRange` ≈ 3,8) ou rapprocher `PRO_FOCUS`.
+- **Liaison étirée dans le canal (305–314 s)** : bâtonnet droit d'environ 5 diamètres de perle, gris puis orange, à travers Sec61 (`outsideSlots`, `setLoopProfile`) ; borner la longueur d'une liaison.
+- **Départ de la SRP (296,5–304 s)** : la SRP reste immobile puis s'efface sur place ; trajectoire courbe d'au moins 4 unités dès 299,5 s. Elle masque Sec61 et est l'objet le plus lumineux (Y 0,59 contre 0,20) de 299 à 302,6 s.
+- **Gel de 142 ms à 267,9 s en lecture** : probablement la préparation du chapitre 7 (`prepare`, `ctx.precompile`), à étaler ; saut à froid dans le chapitre ≈ 0,7 s.
+- **Colonne de gauche** : niveau (normal, introduction repliée, resserré) décidé par étape, donc titre et texte qui bougent d'une étape à l'autre ; le décider par chapitre. À 60 s, mode resserré alors que la place semble suffire.
+- **Étiquettes** : « GTP hydrolysés » débordant sur l'étape 6 (302,5–303,5 s) ; « Bouchon écarté » visant l'amas du peptide signal, « Peptide signal en boucle » affiché avant que la boucle se lise (303,6–309 s) ; en mobile, étiquettes sur le sujet à 306, 346 et 371,5 s, Sec61 sous l'encadré d'échelle à 293 et 350,5 s, bout du domaine Alu contre le panneau.
+- **Cadrage** : Sec61 à 18 % de la hauteur à 296,6 s ; translocon coupé par le haut à 289,6 s ; chaîne sortant par le haut à 347,8 s ; plan réduit de la coupure large (signal peptidase à 20 %).
+- **Couleurs à l'écran** : 40S 0,039–0,061 et 60S 0,043 (332,7 et 351,2 s, gros plan `closeFade`) ; perles de chaîne 0,04–0,09 ; chaîne A cyan vue dans le tunnel (335, 344 s).
+- **Contraste** : signal peptidase et Sec61 faibles sur le fond de la lumière (360–366 s) et deux bleus voisins en deutéranopie ; chaînes A et B du même jaune en deutéranopie (compensé par les étiquettes).
+- **Divers** : intérieur de la 60S chargé en gros plan (326–343 s) ; traits d'encre coupant les perles vers 312 s ; règle `partlyIn` de « Dans la scène » et teintes d'eRF1/peptide C non revues hors des chapitres 7–8.
+
 ## Risques
 
 | Risque | Parade |
