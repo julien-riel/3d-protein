@@ -7,6 +7,7 @@ export default {
     },
     page: {
       title: 'From DNA to insulin — human insulin synthesis in 3D',
+      description: 'Animated 3D tour of human insulin synthesis, from the INS gene to the stored hormone: transcription, processing, translation, targeting to the endoplasmic reticulum, folding and maturation.',
     },
     transport: {
       label: 'Playback controls',
@@ -88,7 +89,11 @@ export default {
     },
     fallback: {
       title: 'The 3D view cannot be displayed',
-      body: 'Your browser or device does not support WebGL 2. Here is the story as text.',
+      body: 'Your browser or device does not support WebGL 2. Here is the tour as text; the genetic code table, “Your sequence”, the glossary and the deliberate simplifications remain available.',
+      lost: 'The browser interrupted the 3D rendering (WebGL context lost). Here is the tour as text; the 3D view will come back by itself if the browser restores it, or when you reload the page.',
+      reload: 'Reload the page',
+      tools: 'Tools',
+      other: 'La 3D ne peut pas s’afficher. Toute la visite est disponible ci-dessous en texte (choisir FR en haut à droite pour le français).',
     },
     places: {
       nucleus: 'Nucleus',

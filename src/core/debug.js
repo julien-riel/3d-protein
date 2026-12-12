@@ -830,7 +830,7 @@ export function installDebug(a) {
     const focus = sh.uFocus.value, range = sh.uRange.value, cocK = sh.uAperture.value * sh.uHalfH.value * sh.uCocScale.value;
     const zones = [...a.rig.uiZones];
     const toNdc = (r) => [(r.left / innerWidth) * 2 - 1, 1 - (r.bottom / innerHeight) * 2, (r.right / innerWidth) * 2 - 1, 1 - (r.top / innerHeight) * 2];
-    for (const sel of ['#column', '.scalebar', '.brand', '.top-actions', '#transport']) {
+    for (const sel of ['#column', '.scalebar', '.top-left', '.top-actions', '#transport']) {
       const el = document.querySelector(sel);
       if (el && !el.hidden && el.offsetParent !== null) zones.push(toNdc(el.getBoundingClientRect()));
     }

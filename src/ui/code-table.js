@@ -31,9 +31,12 @@ export const midSentence = (s) => (s ? s.charAt(0).toLocaleLowerCase(getLang()) 
 /** Signe de charge d'une classe (second indice, en plus de la couleur ; DA §2.5) : « + » basique, « − » acide. */
 export const classSign = (cls) => (cls === 'basic' ? '+' : cls === 'acidic' ? '−' : '');
 
-/** Code à trois lettres suivi du signe de charge éventuel (texte du signe masqué aux lecteurs d'écran). */
+/**
+ * Code à trois lettres suivi du signe de charge éventuel (texte du signe masqué aux lecteurs d'écran). Pas de signe
+ * pour l'histidine : rangée parmi les basiques mais seulement partiellement chargée à pH 7,4 (nuance dans le détail).
+ */
 export function threeWithSign(aa, cls = 'ct-three') {
-  const sign = classSign(aa.class);
+  const sign = aa.code1 === 'H' ? '' : classSign(aa.class);
   return el('span', { class: cls }, aa.code3, sign ? el('span', { class: 'sgn', 'aria-hidden': 'true', text: sign }) : null);
 }
 
@@ -50,11 +53,14 @@ export function createCodeTable({ id }) {
   const detail = el('p', { class: 'ct-detail', id: `${id}-detail`, 'aria-live': 'polite' });
   const legend = el('ul', { class: 'ct-legend' });
   const hint = el('p', { class: 'ct-hint' });
-  root.append(current, table, detail, hint, legend);
+  root.append(current, detail, table, hint, legend); // détail juste sous le codon lu, au-dessus de la table
 
   const cells = []; // [r][c] -> td
   let focusR = 0, focusC = 0;
   let hoverCodon = null, focusCodon = null, pinned = null; // pinned : code 1 lettre (ou '*')
+  // case consultée : seulement après un geste de l'utilisateur dans la table (survol, clic, flèches) ; avant, aucune
+  // case n'est consultée et la case active du clavier suit le codon lu
+  let engaged = false;
   let cur = null; // { codon, site } codon courant (visite ou « Ta séquence »)
   let curSource = 'tour';
 
@@ -82,9 +88,9 @@ export function createCodeTable({ id }) {
           td.append(baseLetters(codon, 'ct-codon'));
           if (info.stop) td.append(el('span', { class: 'ct-aa', text: t('tools.code.stopCell') }));
           else td.append(el('span', { class: 'ct-aa' }, threeWithSign(info.aa), ' ', el('span', { class: 'ct-one', text: info.aa.code1 })));
-          td.addEventListener('pointerenter', () => { hoverCodon = codon; paint(); });
+          td.addEventListener('pointerenter', () => { hoverCodon = codon; engaged = true; paint(); });
           td.addEventListener('pointerleave', () => { if (hoverCodon === codon) { hoverCodon = null; paint(); } });
-          td.addEventListener('click', () => { moveFocus(r, c, true); togglePin(codon); });
+          td.addEventListener('click', () => { engaged = true; moveFocus(r, c, true); togglePin(codon); });
           td.addEventListener('focus', () => { focusR = r; focusC = c; focusCodon = codon; roving(); paint(); });
           td.addEventListener('blur', () => { if (focusCodon === codon) { focusCodon = null; requestAnimationFrame(paint); } });
           cells[r][c] = td;
@@ -98,7 +104,7 @@ export function createCodeTable({ id }) {
     table.replaceChildren(...parts);
     table.setAttribute('aria-label', t('tools.code.tableLabel'));
     legend.replaceChildren(
-      ...AA_CLASSES.map((k) => el('li', { class: `cls-${k.id}` }, el('span', { class: 'sw', 'aria-hidden': 'true' }), t(k.key))),
+      ...AA_CLASSES.map((k) => el('li', { class: `cls-${k.id}` }, el('span', { class: 'sw', 'aria-hidden': 'true' }), t(k.id === 'basic' ? 'tools.code.legendBasic' : k.key))),
       el('li', { class: 'ct-legend-start' }, el('span', { class: 'ct-flag', 'aria-hidden': 'true' }), t('tools.code.legendStart')),
       el('li', { class: 'ct-legend-stop' }, el('span', { class: 'sw' }), t('tools.code.legendStop')),
     );
@@ -138,7 +144,8 @@ export function createCodeTable({ id }) {
     else if (k === 'ArrowRight') c++;
     else if (k === 'Home') { c = 0; if (e.ctrlKey) r = 0; } else if (k === 'End') { c = 3; if (e.ctrlKey) r = 15; } else if (k === 'PageUp') r -= 4;
     else if (k === 'PageDown') r += 4;
-    else if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); togglePin(codonAt(focusR, focusC)); return; } else return;
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); engaged = true; togglePin(codonAt(focusR, focusC)); return; } else return;
+    engaged = true;
     e.preventDefault();
     e.stopPropagation(); // pas de raccourci de la visite (flèches) pendant la navigation dans la table
     moveFocus(r, c);
@@ -156,7 +163,9 @@ export function createCodeTable({ id }) {
   }
 
   function paint() {
-    const look = hoverCodon ?? focusCodon;
+    // case consultée : survolée, sinon celle du clavier une fois la table utilisée, sinon le codon lu (I-1) ; un
+    // acide aminé gardé (clic) l'emporte sur le codon lu
+    const look = hoverCodon ?? (engaged ? focusCodon : pinned === null ? cur?.codon ?? null : null);
     const lookOne = look ? GENETIC_CODE[look] : null;
     cells.forEach((row) => row.forEach((td) => {
       const codon = td.dataset.codon, one = GENETIC_CODE[codon];
@@ -174,6 +183,7 @@ export function createCodeTable({ id }) {
       detail.textContent = pinned === STOP ? t('tools.code.pinnedStop', { list: list.join(', ') })
         : t('tools.code.pinned', { name: t(aminoAcid(pinned).nameKey), n: list.length, list: list.join(', ') });
     } else detail.textContent = t('tools.code.detailNone');
+    detail.classList.toggle('is-idle', !look && pinned === null);
   }
 
   // Codon courant : ligne d'en-tête (texte) et case encadrée. Fonction de l'état passé, sans mémoire.
@@ -192,6 +202,11 @@ export function createCodeTable({ id }) {
     current.classList.toggle('is-stop', !!cur && GENETIC_CODE[cur.codon] === STOP);
   }
 
+  function followCurrent() {
+    for (let r = 0; r < 16; r++) for (let c = 0; c < 4; c++) if (cells[r][c].dataset.codon === cur.codon) { focusR = r; focusC = c; }
+    roving();
+  }
+
   build();
   renderCurrent();
 
@@ -208,6 +223,7 @@ export function createCodeTable({ id }) {
       curKey = key;
       cur = c ? { codon: c.codon, site: c.site ?? null } : null;
       curSource = source;
+      if (!engaged && cur) followCurrent(); // case active du clavier sur le codon lu (Tab y mène)
       renderCurrent();
       paint();
       return true;
@@ -219,7 +235,7 @@ export function createCodeTable({ id }) {
     /** Case du codon courant (défilement du panneau), ou null. */
     get currentCell() { return cur ? table.querySelector(`[data-codon="${cur.codon}"]`) : null; },
     /** Plus de case survolée ni focalisée (panneau refermé). */
-    resetLook() { hoverCodon = null; focusCodon = null; paint(); },
+    resetLook() { hoverCodon = null; focusCodon = null; engaged = false; if (cur) followCurrent(); paint(); },
     /** Focus sur la case du codon courant, sinon sur la case active. */
     focusGrid() {
       if (cur) for (let r = 0; r < 16; r++) for (let c = 0; c < 4; c++) if (cells[r][c].dataset.codon === cur.codon) { focusR = r; focusC = c; }

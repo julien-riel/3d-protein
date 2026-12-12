@@ -511,6 +511,8 @@ Toute couleur moléculaire utilisée dans l'interface (légende, bandeau) repren
 - Le panneau ne recouvre jamais l'acteur net. La caméra compose avec le panneau (5.3).
 - Le contraste AA (4,5:1 pour le texte courant) doit tenir même quand une lueur passe derrière le panneau. À vérifier sur la capture la plus claire de chaque lieu.
 - Focus clavier : anneau de 2 px `#7FE3D2` à 2 px de décalage, sur tous les éléments interactifs.
+- Panneaux d'outils (code génétique dans la colonne, « Ta séquence », glossaire, simplifications, aide) : fond quasi opaque, opacité 0,96 à 0,97 (`rgba(6, 20, 30, 0.97)` ou `#0A1C27`), sans flou utile : leurs lettres colorées (classes, bases) doivent garder 4,5:1 même devant l'acteur le plus clair (pire cas mesuré : 4,6:1, rouge des acides sur une case gardée). Le texte de la visite garde le fond à 0,72 ci-dessus.
+- Table du code génétique : codon lu = cadre jaune `#FFD166` de 2 px intérieur ; case consultée = cadre `#7FE3D2` de 2 px intérieur ; synonymes = pointillé fin `#7FE3D2` ; focus clavier = anneau `#7FE3D2` de 2 px à 2 px à l'extérieur.
 
 ### 7.4 Bandeau de séquence
 

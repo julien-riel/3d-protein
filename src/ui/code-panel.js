@@ -29,7 +29,8 @@ export function createCodePanel({ column, onLayout = () => {}, onOpen = () => {}
   const top = el('div', { class: 'code-top' },
     el('div', { class: 'code-head' }, title, summary, el('div', { class: 'code-actions' }, collapseBtn, closeBtn)),
     stepBox,
-    table.el.querySelector('.ct-current')); // codon courant : reste visible quand la table défile
+    table.el.querySelector('.ct-current'), // codon courant : reste visible quand la table défile
+    table.el.querySelector('.ct-detail')); // puis la case consultée (aide quand il n'y en a pas)
   const panel = el('section', { class: 'code-panel panel', id: 'code-panel', 'aria-labelledby': 'code-title', tabindex: '-1', hidden: true }, top, body);
   // en-tête U C A G collant sous la tête du panneau (hauteur mesurée)
   new ResizeObserver(() => {
@@ -119,7 +120,8 @@ export function createCodePanel({ column, onLayout = () => {}, onOpen = () => {}
     }
     apply();
     syncStep();
-    requestAnimationFrame(() => { revealCurrent(); if (focus && !mq.matches) table.focusGrid(); });
+    // focus sur le panneau (pas sur une case : la case consultée resterait figée) ; Tab mène à la case du codon lu
+    requestAnimationFrame(() => { revealCurrent(); if (focus && !mq.matches) panel.focus({ preventScroll: true }); });
   }
 
   function hide({ restoreFocus = true } = {}) {
@@ -138,8 +140,11 @@ export function createCodePanel({ column, onLayout = () => {}, onOpen = () => {}
   btn?.addEventListener('click', () => (open && !collapsed ? hide() : show()));
   mq.addEventListener('change', () => {
     if (!open) { place(); return; }
-    // passage bureau ↔ écran étroit pendant que le panneau est ouvert : on le referme proprement
+    // passage bureau ↔ écran étroit pendant que le panneau est ouvert : refermé puis rouvert à sa nouvelle place,
+    // focus sur le panneau (bureau) ou sur son bouton de fermeture (écran étroit)
+    const had = panel.contains(document.activeElement);
     hide({ restoreFocus: false });
+    show({ focus: had });
   });
   place();
   texts();

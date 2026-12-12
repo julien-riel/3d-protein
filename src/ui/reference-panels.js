@@ -3,7 +3,7 @@
 // courante, recherche, lien vers le premier moment où la molécule est nommée).
 import { el } from './dom.js';
 import { t, tn, tIn, getLang, formatNumber } from '../i18n/index.js';
-import { fold, splitIdeas } from '../core/text.js';
+import { fold, splitIdeas, findFolded } from '../core/text.js';
 import { formatParams } from '../i18n/core.js';
 import { SCALE_CHEATS } from '../molecules/scale.js';
 import { simplificationGroups, YOUR_SEQUENCE_GROUP } from '../data/simplifications.js';
@@ -59,8 +59,8 @@ export function createSimplificationsPanel({ chapters, onJump, onOpenSequence })
       if (g.chapter >= 0) h.append(el('span', { class: 'num', text: formatNumber(g.chapter + 1) }), ' ');
       h.append(groupName(g));
       head.append(h);
-      if (g.chapter >= 0) {
-        head.append(el('button', { type: 'button', class: 'ref-jump', 'aria-describedby': `simpl-g-${g.id}`, onclick: () => { closeModal(d.panel, { restoreFocus: false }); onJump({ chapter: g.chapter }); } }, t('tools.simpl.jump')));
+      if (g.chapter >= 0 && onJump) {
+        head.append(el('button', { type: 'button', class: 'ref-jump', 'aria-label': t('tools.simpl.jumpLabel', { n: formatNumber(g.chapter + 1), title: groupName(g) }), onclick: () => { closeModal(d.panel, { restoreFocus: false }); onJump({ chapter: g.chapter }); } }, t('tools.simpl.jump')));
       } else if (g.id === YOUR_SEQUENCE_GROUP) {
         head.append(el('button', { type: 'button', class: 'ref-jump', onclick: () => { closeModal(d.panel, { restoreFocus: false }); onOpenSequence(); } }, t('tools.simpl.openSequence')));
       }
@@ -105,27 +105,56 @@ export function createGlossaryPanel({ chapters, onJump }) {
     entries = GLOSSARY.map((g) => {
       const term = tIn(lang, g.termKey), alt = tIn(other, g.termKey), def = tIn(lang, g.definitionKey);
       const m = GLOSSARY_MOMENTS[g.id];
+      const termEl = el('span', { class: 'gl-term', lang, text: term });
+      const altEl = el('span', { class: 'gl-alt', lang: other, text: alt });
+      const defEl = el('span', { lang, text: def });
       const node = el('div', { class: 'gl-entry', id: `gl-${g.id}` },
-        el('dt', {}, el('span', { class: 'gl-term', lang, text: term }), el('span', { class: 'gl-alt', lang: other, text: alt })),
-        el('dd', {}, el('span', { lang, text: def }),
-          m ? el('button', { type: 'button', class: 'ref-jump', 'aria-label': t('tools.glossary.jumpLabel', { term, title: t(`chapters.${m.chapter}.title`) }), onclick: () => { closeModal(d.panel, { restoreFocus: false }); onJump({ chapter: index.get(m.chapter), seconds: m.s }); } }, t('tools.glossary.jump')) : null));
-      return { node, term, key: fold(`${term} ${alt} ${def}`) };
+        el('dt', {}, termEl, altEl),
+        el('dd', {}, defEl,
+          m && onJump ? el('button', { type: 'button', class: 'ref-jump', 'aria-label': t('tools.glossary.jumpLabel', { term, title: t(`chapters.${m.chapter}.title`) }), onclick: () => { closeModal(d.panel, { restoreFocus: false }); onJump({ chapter: index.get(m.chapter), seconds: m.s }); } }, t('tools.glossary.jump')) : null));
+      return { node, term, alt, def, termEl, altEl, defEl, names: [fold(term), fold(alt)], name: fold(`${term} ${alt}`), key: fold(`${term} ${alt} ${def}`) };
     }).sort((a, b) => a.term.localeCompare(b.term, lang, { sensitivity: 'base' }));
     list.replaceChildren(el('dl', {}, entries.map((e) => e.node)));
     filter();
   }
 
+  // passage trouvé surligné (<mark>), texte seulement
+  function mark(node, text, q) {
+    const r = findFolded(text, q);
+    node.replaceChildren(...(r ? [text.slice(0, r[0]), el('mark', { text: text.slice(r[0], r[1]) }), text.slice(r[1])] : [text]));
+  }
+
+  // Termes dont le nom (FR ou EN) correspond d'abord, puis ceux trouvés dans la définition ; ordre alphabétique sinon
   function filter() {
     const q = fold(search.value.trim());
     let n = 0;
-    for (const e of entries) { const on = !q || e.key.includes(q); e.node.hidden = !on; if (on) n++; }
+    // rang : nom exact, nom qui commence par la recherche, nom qui la contient, définition seule (ordre stable)
+    const rank = (e) => {
+      if (!q) return 0;
+      if (e.names.includes(q)) return 0;
+      if (e.names.some((x) => x.startsWith(q))) return 1;
+      return e.name.includes(q) ? 2 : 3;
+    };
+    const groups = [[], [], [], []];
+    for (const e of entries) {
+      const on = !q || e.key.includes(q);
+      e.node.hidden = !on;
+      if (on) n++;
+      groups[rank(e)].push(e.node);
+      mark(e.termEl, e.term, q); mark(e.altEl, e.alt, q); mark(e.defEl, e.def, q);
+    }
+    list.firstChild?.replaceChildren(...groups.flat());
     count.textContent = q ? tn('tools.glossary.countFiltered', n, { total: formatNumber(entries.length) }) : tn('tools.glossary.count', entries.length);
     empty.hidden = n > 0;
   }
   search.addEventListener('input', filter);
   build();
   return {
-    show(opener = document.activeElement) { openModal(d.panel, { initial: search, backdrop: true, opener }); },
+    // écran tactile ou étroit : pas de focus automatique sur la recherche (le clavier virtuel masquerait la liste)
+    show(opener = document.activeElement) {
+      const touch = matchMedia('(max-width: 760px), (hover: none)').matches;
+      openModal(d.panel, { initial: touch ? d.panel.querySelector('.close') : search, backdrop: true, opener });
+    },
     render: build,
     get panel() { return d.panel; },
   };

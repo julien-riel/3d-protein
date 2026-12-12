@@ -111,6 +111,22 @@ Jalon C6 clos **sous le seuil** : 66,25/100 en esthétique après quatre passes 
 - **Mobile** : panneau débordant à 394,5 et 515 s (texte d'étape long) ; à 300 s le bandeau masque 14 px du texte d'étape.
 - **Fin de piste** : pas de signal de fin ni d'invitation à revoir (à faire en phase D).
 
+Jalon D4 (construction, côté interface et plateforme ; chapitres 3D non modifiés). Traité :
+
+- **Socle, chunk de plus de 900 kB** : découpé (`vite.config.js`, `codeSplitting`) en `three` (148 kB gzip), `chapters` (73), `molecules` (58), `picking` (98), `main` (34) ; total inchangé (≈ 410 kB gzip), aucun morceau au-delà de 900 kB. Pas d'import dynamique des chapitres : la barre de temps doit pouvoir sauter à tout instant, `enter()` est synchrone.
+- **Mouvement réduit, frontière franchie dans les 0,1 s** : arrêts calculés par `src/core/reduced-stops.js` (testé, `tests/reduced-stops.test.js`) ; vérifié dans la page (`matchMedia` surchargé avant chargement) : pas de lecture automatique, arrêt à 37,9 s, caméra immobile en lecture, règle CSS `prefers-reduced-motion` présente.
+- **Colonne de gauche** : niveau décidé par chapitre (étape la plus longue du chapitre, réserve d'une rangée de pastilles) ; à 1440 × 913, niveau constant dans chaque chapitre sauf une étape du chapitre 7, adressage au RE (pastilles plus nombreuses que la réserve) ; en mobile, niveau 3 partout.
+- **Mobile, 300 s** : texte d'étape entier (ligne « Étape n sur N · titre » sur une ligne, interligne resserré en mode resserré).
+- **Repli sans WebGL et contexte perdu** : message bilingue, outils 2D, « Texte de la visite » ; reprise au même instant à `webglcontextrestored`.
+- **Accessibilité** : « Texte de la visite » (aide), texte d'étape annoncé seulement en pause, cibles tactiles de 44 px sans changement de mise en page, contrastes de l'interface ≥ 4,5:1 (mesurés, fond `--panel-solid`).
+
+Reste ouvert après D4 :
+
+- **Gel à l'approche du chapitre 7 (≈ 267,9 s)** : 145 ms en production, 782 ms en développement ; cause : `buildErScene` appelé d'un bloc dans `prepare` du chapitre 7 (`07-er-targeting.js`), la compilation des shaders est déjà parallèle (12 ms). À découper dans le code du chapitre.
+- **Mémoire** : après 0 → 518 → 0 s, géométries 25 → 26 (une de plus), textures 20 → 20 ; non localisée par chapitre.
+- **Mobile, texte d'étape coupé d'une ligne (16 px)** à 220,6–227,6 s et 349,6 s ; dernière ligne sous le fondu à 18 autres instants (171–392 s). La colonne est bornée à 36 % de la hauteur (cadrage déterministe) : à traiter par des textes plus courts ou un autre partage de l'écran.
+- **Table du code, colonne de 355 à 500 px** : codon et acide aminé serrés (2 px) pour tenir sur une ligne.
+
 ## Risques
 
 | Risque | Parade |

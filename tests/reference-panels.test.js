@@ -100,7 +100,8 @@ test('glossaire : chaque moment « voir dans la visite » désigne un terme et u
     assert.ok(ids.has(id), `terme inconnu : ${id}`);
     const c = byId.get(m.chapter);
     assert.ok(c, `${id} : chapitre ${m.chapter}`);
-    assert.ok(m.s >= 0 && m.s < c.duration, `${id} : ${m.s} s hors du chapitre ${m.chapter} (${c.duration} s)`);
+    // jamais l'image exacte d'un début de chapitre (encore en fondu) : instant d'entrée (null) ou au moins 1 s après
+    assert.ok(m.s === null || (m.s >= 1 && m.s < c.duration), `${id} : ${m.s} s (début de chapitre ou hors du chapitre ${m.chapter}, ${c.duration} s)`);
   }
 });
 

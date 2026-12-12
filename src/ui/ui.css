@@ -93,7 +93,9 @@ button { cursor: pointer; }
 }
 .icon-btn:hover { color: var(--text); border-color: rgba(200, 240, 255, 0.24); }
 .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
-.keys-btn { font: 600 15px/1 var(--mono); }
+.top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.keys-btn { font: 14px/1 var(--sans); }
+.keys-label-long { display: none; }
 
 /* ── Colonne de texte (chapitre + fiche) ──────────────────────── */
 .column {
@@ -368,12 +370,8 @@ details.cheats li + li { margin-top: 4px; }
 .fallback-inner { max-width: 44rem; margin: 0 auto; }
 .fallback h1 { font: 400 2rem/1.15 var(--serif); letter-spacing: -0.015em; margin: 16px 0 8px; }
 .fallback > .fallback-inner > p { color: var(--text-2); }
-.fallback ol { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; }
-.fallback li { padding: 18px 22px; }
-.fallback h2 { margin: 0; font: 400 1.4rem/1.2 var(--serif); }
-.fallback .where { margin: 4px 0 0; color: var(--text-2); font-size: 15px; }
-.fallback li p { margin: 10px 0 0; }
-.fallback li .more { color: var(--text-2); }
+.fallback .explore { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.fallback .explore .chip { min-height: 44px; padding: 8px 14px; }
 
 /* Écrans de bureau peu hauts (jusqu'à 940 px : 1440 × 900 compris) : avec le bandeau de séquence, le chapitre
    garde son étape et sa liste « Dans la scène » lisibles, sans passer sous le bandeau (l'introduction se replie à
@@ -434,6 +432,11 @@ details.cheats li + li { margin-top: 4px; }
   .chapter.squeezed > #scene-items:not([open]) + #chapter-cheats:not([open]) { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
   .chapter.squeezed .scene-items { margin-top: 10px; padding-top: 6px; }
   .chapter.squeezed details.more { margin-top: 4px; }
+  /* texte de l'étape entier en priorité (PLAN, défauts C6 : 300, 394,5, 515 s) : ligne « Étape n sur N · titre » sur
+     une seule ligne (titre complet au survol et pour les lecteurs d'écran), interligne resserré */
+  .chapter.squeezed .beat-step { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chapter.squeezed .beat-text { line-height: 1.34; }
+  .chapter.squeezed .beat { margin-top: 4px; }
   /* barre de lecture sur deux rangs : la piste occupe toute la largeur (segments lisibles), puis les
      boutons, le temps et la vitesse */
   .transport {
@@ -491,7 +494,8 @@ details.cheats li + li { margin-top: 4px; }
 .tool-btn[aria-expanded="true"] { color: var(--text); background: rgba(127, 227, 210, 0.16); }
 .tool-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #code-btn svg { fill: currentColor; stroke: none; }
-@media (max-width: 1100px) { .tool-btn { width: 40px; padding: 0; justify-content: center; } .tool-label { display: none; } }
+/* fenêtre moyenne : sous-titre de la marque masqué, pour garder le libellé « Code génétique » dans la colonne */
+@media (max-width: 1200px) { .brand small { display: none; } }
 
 /* Panneau « Code génétique » : dans la colonne (bureau) ; texte du chapitre masqué tant qu'il est déplié (l'étape
    en cours est rappelée en tête du panneau) */
@@ -515,7 +519,8 @@ details.cheats li + li { margin-top: 4px; }
 .code-step-more { margin: 0; padding: 0; border: 0; background: none; color: var(--accent); font: 14px/1.4 var(--sans); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* fenêtre basse (900 px et moins) : texte de l'étape sur deux lignes et rangées serrées, pour que les 16 rangées tiennent */
 @media (min-width: 761px) and (max-height: 920px) {
-  .code-step-text.clamp { -webkit-line-clamp: 2; line-clamp: 2; }
+  .code-step-text.clamp { -webkit-line-clamp: 1; line-clamp: 1; }
+  .code-top .ct-detail { margin: 2px 0 0; }
   .code-panel .ct-cell { padding-top: 0; padding-bottom: 0; line-height: 1.12; }
   .code-panel .ct-b2 { padding-bottom: 1px; }
   .code-panel .ct-table { border-spacing: 2px 1px; }
@@ -561,8 +566,17 @@ details.cheats li + li { margin-top: 4px; }
 }
 .ct-codon { font: 600 16px/1.2 var(--mono); letter-spacing: 0.02em; margin-right: 5px; }
 .ct-aa { font: 13px/1.2 var(--mono); }
-/* colonne étroite (≈ moins de 100 px par case : écran moyen, mobile) : acide aminé sous le codon, rien de tronqué */
+/* colonne moyenne (écran de 900 à 1280 px) : une ligne par case, code à une lettre masqué (il reste dans le nom
+   accessible et dans la ligne de détail) ; très étroite seulement : acide aminé sous le codon */
 @container (max-width: 500px) {
+  .ct-one { display: none; }
+  /* 14 px : quatre cases sur une ligne dans une colonne de 360 px (bureau 1024, M-2) */
+  .ct-cell { padding: 1px 1px 1px 3px; }
+  .ct-codon { margin-right: 2px; letter-spacing: 0; font-size: 14px; }
+  .ct-corner { width: 2.3em; } /* colonnes des 1ʳᵉ et 3ᵉ bases resserrées (table à disposition fixe) */
+}
+/* moins de 355 px : quatre cases ne tiennent plus sur une ligne (mesuré) : codon puis acide aminé */
+@container (max-width: 354px) {
   .ct-cell { white-space: normal; padding: 2px 3px 2px 5px; }
   .ct-codon { display: block; margin-right: 0; }
   .ct-aa { display: block; }
@@ -576,13 +590,16 @@ details.cheats li + li { margin-top: 4px; }
 .ct-legend .ct-flag { display: inline-block; width: 16px; height: 14px; border: 1.5px dashed var(--accent); border-radius: 2px; }
 /* survol, synonymes, acide aminé gardé : filets et teinte légère (les lettres colorées gardent ≥ 4,5:1) */
 .ct-cell.syn, .ct-cell.look { background: rgba(127, 227, 210, 0.06); }
-.ct-cell.syn { box-shadow: inset 0 0 0 1px rgba(127, 227, 210, 0.45); }
-.ct-cell.look { box-shadow: inset 0 0 0 1px rgba(127, 227, 210, 0.8); }
+.ct-cell.syn { background-image: none; outline: 1px dotted rgba(127, 227, 210, 0.85); outline-offset: -2px; }
+.ct-cell.look { box-shadow: inset 0 0 0 2px var(--accent); }
 .ct-cell.pin { background: rgba(127, 227, 210, 0.07); box-shadow: inset 0 0 0 2px var(--accent); }
 /* codon lu (visite ou « Ta séquence ») : cadre jaune de 2 px du repère de focus (§7.2), sans teinte de fond */
 .ct-cell.cur { box-shadow: inset 0 0 0 2px var(--focus-hi); }
-.ct-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ct-detail { margin: 10px 0 0; min-height: 2.9em; font-size: 16px; line-height: 1.45; color: var(--text); }
+.ct-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; position: relative; z-index: 2; }
+.code-panel:focus { outline: none; }
+.ct-detail { margin: 6px 0 4px; min-height: 2.9em; font-size: 16px; line-height: 1.45; color: var(--text); }
+.ct-detail.is-idle { color: var(--text-2); }
+.code-top .ct-detail { margin: 4px 0 2px; }
 .ct-hint { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
 .ct-legend { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--text-2); }
 .ct-legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -634,7 +651,9 @@ details.cheats li + li { margin-top: 4px; }
 .sm-message { margin: 0; min-height: 3.1em; padding: 2px 0 2px 14px; border-left: 2px solid var(--accent); font-size: 16px; line-height: 1.5; max-width: 70ch; }
 .sm-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; color: var(--text-2); }
 .sm-leg-name { font: 600 13px var(--mono); color: var(--text); }
-.sm-strands { display: grid; gap: 8px; position: relative; max-height: 50vh; overflow: auto; overscroll-behavior: contain; align-content: start; }
+.sm-strands { display: grid; gap: 8px; position: relative; align-content: start; }
+.sm-edit-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sm-edit-info { font-size: 14px; color: var(--text-2); }
 .sm-line {
   --cols: 30; --colw: 17.6px;
   display: grid; grid-template-columns: 5.4em 1.6em repeat(var(--cols), var(--colw)) 1.6em; grid-auto-rows: 1.3em; column-gap: 1px;
@@ -642,7 +661,7 @@ details.cheats li + li { margin-top: 4px; }
   font: 600 16px/1 var(--mono); justify-content: start; position: relative;
 }
 .sm-line .seq-label { border-left: 0; padding-left: 0; }
-.sm-pos { grid-row: 1; font: 12px/1 var(--sans); color: var(--text-2); white-space: nowrap; align-self: end; }
+.sm-pos { grid-row: 1; font: 13px/1 var(--sans); color: var(--text-2); white-space: nowrap; align-self: end; }
 .sm-frame { background-repeat: no-repeat; background-image: linear-gradient(var(--text-2), var(--text-2)); background-size: 100% 2px; background-position: 0 100%; }
 .sm-frame.f0 { background-size: calc(100% - 3px) 2px; background-position: 3px 100%; }
 .sm-frame.f2 { background-size: calc(100% - 3px) 2px; background-position: 0 100%; }
@@ -714,7 +733,8 @@ details.cheats li + li { margin-top: 4px; }
 .gl-term { font: 400 1.1rem/1.25 var(--serif); }
 .gl-alt { font-size: 14px; color: var(--text-2); }
 .gl-entry dd { margin: 4px 0 0; font-size: 16px; line-height: 1.5; color: var(--text); max-width: 68ch; }
-.gl-entry dd .ref-jump { margin-left: 8px; padding: 2px 8px; min-height: 28px; font-size: 14px; }
+.gl-entry dd .ref-jump { display: flex; width: fit-content; align-items: center; margin: 6px 0 0; padding: 2px 8px; min-height: 28px; font-size: 14px; }
+.gl-entry mark { background: rgba(255, 209, 102, 0.22); color: inherit; border-radius: 2px; padding: 0 1px; }
 .gl-empty { color: var(--text-2); }
 
 /* Aide : section « Explorer » au-dessus des raccourcis */
@@ -735,7 +755,6 @@ details.cheats li + li { margin-top: 4px; }
 .end-card.compact .end-text, .end-card.compact .end-tool { display: none; }
 .end-card.compact .end-actions { margin: 0 0 0 auto; }
 /* aide : libellé explicite « Outils et aide » sur écran étroit seulement ; raccourcis clavier masqués sans survol */
-.keys-label { display: none; }
 @media (hover: none) { .keys-shortcuts { display: none; } }
 
 @media (max-width: 760px) {
@@ -745,10 +764,11 @@ details.cheats li + li { margin-top: 4px; }
   .lang { padding: 0; }
   .lang button { min-width: 44px; height: 44px; padding: 0 8px; }
   .top-actions > * { flex: none; }
-  #code-btn { width: 44px; height: 44px; }
+  #code-btn { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  #code-btn .tool-label { display: none; }
   .keys-btn { width: auto; height: 44px; padding: 0 12px; font: 500 14px/1 var(--sans); white-space: nowrap; }
-  .keys-btn .keys-mark { display: none; }
-  .keys-btn .keys-label { display: inline; }
+  .keys-btn .keys-label { display: none; }
+  .keys-btn .keys-label-long { display: inline; }
   .chip, .end-actions button, .ref-jump, .gl-entry dd .ref-jump { min-height: 44px; }
   .keys-dialog .close { width: 44px; height: 44px; top: 6px; right: 6px; }
   .code-step-more { min-height: 44px; }
@@ -774,4 +794,36 @@ details.cheats li + li { margin-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* « Texte de la visite » (fenêtre et repli sans WebGL) */
+.tt-chapter { padding: 16px 0 18px; border-bottom: 1px solid var(--border); max-width: 68ch; }
+.tt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tt-title { margin: 0; font: 400 1.25rem/1.25 var(--serif); }
+.tt-title .num { font: 13px var(--mono); color: var(--text-2); margin-right: 4px; }
+.tt-where { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+.tt-essential { margin: 10px 0 0; font-size: 16px; line-height: 1.55; }
+.tt-steps { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 10px; }
+.tt-step-title { margin: 0; font-size: 14px; color: var(--text-2); }
+.tt-step-text { margin: 2px 0 0; font-size: 16px; line-height: 1.55; }
+.tt-more { margin-top: 12px; }
+.tt-more h4, .tt-more h5 { margin: 0 0 4px; font: 400 1rem/1.3 var(--serif); color: var(--text-2); }
+.tt-more p, .tt-more li { font-size: 16px; line-height: 1.55; color: var(--text); margin: 0; }
+.tt-more ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.fallback-other { font-size: 15px; }
+.fallback-tools { margin-top: 24px; }
+.fallback-tools h2, .fallback-tour-title { margin: 0 0 10px; font: 400 1.4rem/1.2 var(--serif); }
+.fallback-tour-title { margin-top: 32px; }
+.fallback-code { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel-solid); }
+.fallback-code summary { cursor: pointer; font: 400 1.15rem/1.3 var(--serif); min-height: 32px; }
+
+/* Cibles tactiles ≥ 44 px (D4) : zone d'appui étendue par un pseudo-élément centré, sans changer la mise en page
+   (même image, même place pour la scène) : lignes repliables de la colonne, pastilles, langue, fermetures */
+@media (max-width: 760px), (pointer: coarse) {
+  details.more summary, .scene-items summary, .chip, .lang button, .close, .ref-jump, .sm-code summary { position: relative; }
+  details.more summary::after, .scene-items summary::after, .chip::after, .lang button::after, .close::after,
+  .ref-jump::after, .sm-code summary::after {
+    content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: max(100%, 44px); height: max(100%, 44px);
+  }
 }

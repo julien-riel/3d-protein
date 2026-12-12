@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import './ui/ui.css';
 import { t, getLang, setLang, onLangChange, applyDom, formatNumber } from './i18n/index.js';
 import { CHAPTERS } from './chapters/index.js';
+import { buildStops, stopAfter } from './core/reduced-stops.js';
 import { Timeline } from './core/timeline.js';
 import { Engine } from './core/engine.js';
 import { CameraRig } from './core/camera-rig.js';
@@ -18,7 +19,8 @@ import { createYourSequence } from './ui/your-sequence.js';
 import { createSimplificationsPanel, createGlossaryPanel } from './ui/reference-panels.js';
 import { createEndScreen } from './ui/end-screen.js';
 import { AA_CLASSES } from './data/amino-acids.js';
-import { hasWebGL2, renderFallback } from './ui/fallback.js';
+import { hasWebGL2, renderFallback, hideFallback } from './ui/fallback.js';
+import { createTourTextPanel } from './ui/tour-text.js';
 
 const NARROW = 760;
 
@@ -41,16 +43,38 @@ function setUiColorVars() {
   root.setProperty('--error', style.ui.error);
 }
 
-function showFallback() {
-  renderFallback(CHAPTERS);
-  onLangChange(() => renderFallback(CHAPTERS));
+// Repli sans WebGL ou contexte perdu : visite en texte et outils 2D (fenêtres créées une fois, sans lien vers la
+// visite 3D). Rendu à nouveau au changement de langue tant qu'il est affiché.
+let fallbackState = null;
+let liveTools = null; // outils déjà créés par la visite (contexte perdu en cours de route) : pas de doublon
+function showFallback({ lost = false } = {}) {
+  if (!fallbackState && liveTools) {
+    fallbackState = { lost, tools: liveTools, on: true };
+    onLangChange(() => { if (fallbackState.on) renderFallback(CHAPTERS, fallbackState); });
+  }
+  if (!fallbackState) {
+    const sequence = createYourSequence();
+    const simplifications = createSimplificationsPanel({ chapters: CHAPTERS, onJump: null, onOpenSequence: () => sequence.show() });
+    const glossary = createGlossaryPanel({ chapters: CHAPTERS, onJump: null });
+    const tools = { sequence: () => sequence.show(), glossary: () => glossary.show(), simplifications: () => simplifications.show() };
+    fallbackState = { lost, tools, on: true };
+    onLangChange(() => {
+      sequence.render(); simplifications.render(); glossary.render();
+      if (fallbackState.on) renderFallback(CHAPTERS, fallbackState);
+    });
+  }
+  fallbackState.lost = lost;
+  fallbackState.on = true;
+  renderFallback(CHAPTERS, fallbackState);
 }
 
 function start() {
   applyDom();
   setUiColorVars();
-  document.title = t('ui.page.title');
-  onLangChange(() => { document.title = t('ui.page.title'); });
+  // métadonnées dans la langue choisie (titre, description)
+  const meta = () => { document.title = t('ui.page.title'); document.querySelector('meta[name="description"]')?.setAttribute('content', t('ui.page.description')); };
+  meta();
+  onLangChange(meta);
   setupLangToggle();
 
   if (!hasWebGL2()) { showFallback(); return; }
@@ -67,7 +91,15 @@ function start() {
     showFallback();
     return;
   }
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine.stop(); showFallback(); });
+  // contexte WebGL perdu : jamais de page blanche (visite en texte) ; rétabli : la visite 3D reprend au même instant
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine.stop(); try { timeline.pause(); } catch { /* perdu avant la ligne de temps */ } showFallback({ lost: true }); });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (fallbackState) fallbackState.on = false;
+    hideFallback();
+    needsSync = true;
+    engine.start();
+    engine.invalidate();
+  });
 
   style._warm();
   const rig = new CameraRig(engine.camera, canvas, { reducedMotion: reduced });
@@ -265,17 +297,18 @@ function start() {
   const simplifications = createSimplificationsPanel({ chapters: CHAPTERS, onJump: jumpTo, onOpenSequence: () => yourSequence.show() });
   const glossary = createGlossaryPanel({ chapters: CHAPTERS, onJump: jumpTo });
   // opener : élément qui reprend le focus à la fermeture (« ? » quand on passe par la fenêtre d'aide)
+  liveTools = { sequence: () => yourSequence.show(), glossary: () => glossary.show(), simplifications: () => simplifications.show() };
+  const tourText = createTourTextPanel({ chapters: CHAPTERS, onJump: jumpTo });
   const openTool = (name, opener) => {
     if (name === 'code') { if (codePanel.isOpen) codePanel.hide(); else codePanel.show(); } else if (name === 'sequence') yourSequence.show(opener);
     else if (name === 'glossary') glossary.show(opener);
     else if (name === 'simplifications') simplifications.show(opener);
+    else if (name === 'tourText') tourText.show(opener);
   };
-  $('seq-btn').addEventListener('click', () => openTool('sequence'));
-  $('glossary-btn').addEventListener('click', () => openTool('glossary'));
   const endScreen = createEndScreen({
     column: $('column'), timeline,
     actions: {
-      replay: () => { timeline.seek(0); timeline.play(); },
+      replay: () => { timeline.seek(0); timeline.play(); $('play').focus({ preventScroll: true }); }, // le bouton « Revoir » disparaît : focus sur la lecture
       code: () => codePanel.show(),
       sequence: () => yourSequence.show(),
       glossary: () => glossary.show(),
@@ -307,10 +340,12 @@ function start() {
   // La colonne : quand une fiche est ouverte, le chapitre se replie (« Aller plus loin », « Dans la scène »)
   // et un fondu en bas signale le texte qui dépasse.
   const column = $('column'), chapterEl = $('chapter');
-  // mise en page de la colonne, décidée une fois par étape (revue C5 passe 3) : 0 normal, 1 introduction repliée,
-  // 2 compacte ; au début de l'étape avec une réserve d'une rangée de pastilles (la liste peut s'allonger), puis
-  // seulement resserrée si la place manque encore, jamais relâchée avant l'étape suivante
-  let colStep = null, colLevel = 0;
+  // mise en page de la colonne, décidée une fois par chapitre (PLAN, revue C5) : 0 normal, 1 introduction repliée,
+  // 2 compacte, 3 resserrée (écran étroit) ; à l'entrée du chapitre, le niveau le plus serré dont a besoin son étape
+  // la plus longue (texte de chaque étape mesuré, avec une réserve d'une rangée de pastilles) : titre et
+  // introduction ne bougent plus d'une étape à l'autre. Resserrée encore seulement si la place manque malgré tout,
+  // jamais relâchée avant l'étape suivante.
+  let colStep = null, colLevel = 0, colChapterKey = null, chapterLevel = 0;
   const COL_RESERVE = 34;
   const MAX_LEVEL = () => (matchMedia('(max-width: 760px)').matches ? 3 : 2);
   function refreshColumn() {
@@ -332,12 +367,28 @@ function start() {
         return o;
       };
       const step = `${timeline.index}:${chapterPanel.beat ?? ''}`;
+      // niveau du chapitre : recalculé à l'entrée du chapitre, au changement de langue ou de taille d'écran
+      const chapterKey = `${timeline.index}:${getLang()}:${innerWidth}x${innerHeight}`;
+      if (wide && chapterKey !== colChapterKey) {
+        colChapterKey = chapterKey;
+        const keep = chapterPanel.beat, n = CHAPTERS[timeline.index]?.beats?.length ?? 0;
+        chapterLevel = 0;
+        for (let i = n ? 0 : -1; i < Math.max(n, 0); i++) {
+          chapterPanel.setBeat(i);
+          let k = 0;
+          setLevel(0);
+          while (k < MAX_LEVEL() && over(COL_RESERVE)) setLevel(++k);
+          chapterLevel = Math.max(chapterLevel, k);
+        }
+        chapterPanel.setBeat(keep);
+        colStep = null;
+      }
       if (!wide) colLevel = 0;
       else if (step !== colStep) {
         colStep = step;
-        colLevel = 0;
-        setLevel(0);
-        while (colLevel < MAX_LEVEL() && over(COL_RESERVE)) setLevel(++colLevel);
+        colLevel = chapterLevel;
+        setLevel(colLevel);
+        while (colLevel < MAX_LEVEL() && over(0)) setLevel(++colLevel);
       } else {
         setLevel(colLevel);
         while (colLevel < MAX_LEVEL() && over(0)) setLevel(++colLevel);
@@ -489,6 +540,7 @@ function start() {
     yourSequence.render();
     simplifications.render();
     glossary.render();
+    tourText.render();
     endScreen.render();
   });
 
@@ -508,7 +560,7 @@ function start() {
     const toNdc = (r) => [(r.left / W) * 2 - 1, 1 - (r.bottom / H) * 2, (r.right / W) * 2 - 1, 1 - (r.top / H) * 2];
     const tr = $('transport').getBoundingClientRect();
     const zones = [toNdc(tr), toNdc(document.querySelector('.top-actions').getBoundingClientRect()),
-      toNdc(document.querySelector('.brand').getBoundingClientRect())];
+      toNdc(document.querySelector('.top-left').getBoundingClientRect())];
     if (!narrow) {
       const col = column.getBoundingClientRect();
       // toute la bande de la colonne : sa hauteur varie avec le texte et la fiche
@@ -559,6 +611,7 @@ function start() {
     ctx.reducedMotion = r;
     rig.reducedMotion = r;
     Object.assign(timeline.options, veilOptions(r));
+    stops = makeStops(); // instants d'entrée des chapitres : voiles du mode choisi
     needsSync = true;
   }
   motionQuery.addEventListener('change', (e) => applyMotion(e.matches));
@@ -588,7 +641,10 @@ function start() {
   const chapterStarts = new Set(timeline.starts.slice(1));
   const beatTimes = [...new Set(CHAPTERS.flatMap((c, i) => (c.beats ?? []).map((b) => timeline.starts[i] + b.at * c.duration)))]
     .filter((g) => g > 0 && !chapterStarts.has(g));
-  const stops = [...beatTimes, ...chapterStarts].map((g) => g - CUT).sort((p, q) => p - q);
+  // arrêts (src/core/reduced-stops.js) : avant chaque frontière ; partie du voile d'une frontière, la lecture
+  // s'arrête à l'entrée de l'étape suivante (voile levé) au lieu de la franchir jusqu'à l'arrêt d'après
+  const makeStops = () => buildStops(beatTimes, [...chapterStarts], (g) => timeline.entryTime(timeline.starts.indexOf(g)), CUT);
+  let stops = makeStops();
   const cutVeil = (time) => {
     let v = 0;
     for (const g of beatTimes) v = Math.max(v, 1 - THREE.MathUtils.smoothstep(Math.abs(time - g), 0, CUT));
@@ -598,7 +654,7 @@ function start() {
     const before = timeline.time;
     timeline.tick(dt);
     if (!reduced || !timeline.playing) return;
-    const stop = stops.find((g) => g > before + 1e-6);
+    const stop = stopAfter(stops, before);
     if (stop !== undefined && timeline.time >= stop) { timeline.seek(stop); timeline.pause(); }
   }
 
@@ -606,7 +662,11 @@ function start() {
   let needsSync = true;
   let lastSynced = -1;
   let lastItemsAt = '', itemsDue = false, lastBeat = '';
+  let liveMode = '';
+  let firstFrame = true;
   function step(dt) {
+    // repère de mesure : première image de la visite (performance.getEntriesByName('first-frame'))
+    if (firstFrame) { firstFrame = false; performance.mark('first-frame'); }
     if (!transport.scrubbing) tick(dt);
     if (needsSync || timeline.time !== lastSynced) {
       overlay.begin();
@@ -619,6 +679,9 @@ function start() {
       // sortent, pré-ARNm → ARNm) ; la liste n'est reconstruite que si elle change
       const sig = `${loc.chapter.id}:${bi}:${Math.floor(timeline.time)}`;
       if (sig !== lastItemsAt) { lastItemsAt = sig; itemsDue = true; }
+      // texte de l'étape annoncé aux lecteurs d'écran en pause et au pas à pas, pas en continu pendant la lecture
+      const live = timeline.playing ? 'off' : 'polite';
+      if (live !== liveMode) { liveMode = live; $('chapter-beat').setAttribute('aria-live', live); $('chapter-title').setAttribute('aria-live', live); }
       chapterPanel.setBeat(bi);
       if (`${loc.chapter.id}:${bi}` !== lastBeat) { lastBeat = `${loc.chapter.id}:${bi}`; refreshColumn(); }
       applyPresence(timeline.presenceAt(timeline.time));

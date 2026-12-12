@@ -6,6 +6,7 @@ export default {
     listSep: ', ',
     open: {
       code: 'Genetic code',
+      tourText: 'Tour text',
       codeKey: 'Genetic code (C)',
       sequence: 'Your sequence',
       sequenceKey: 'Your sequence (S)',
@@ -13,6 +14,7 @@ export default {
       glossaryKey: 'Glossary (G)',
       simplifications: 'Deliberate simplifications',
       tools: 'Tools and help',
+      toolsShort: 'Tools',
     },
     code: {
       title: 'Genetic code',
@@ -41,6 +43,7 @@ export default {
       detailNone: 'Hover over a box, or move through the table with the arrow keys, to see the amino acid and its other codons.',
       none: 'No codon in the ribosome’s P or A site at this moment (scanning, or outside translation).',
       noneShort: 'No codon read',
+      legendBasic: 'Basic (+): Lys, Arg; His partly',
       stepMore: 'Read the whole step',
       stepLess: 'Shorten the step text',
       noneSequence: 'No codon read at this step.',
@@ -60,8 +63,8 @@ export default {
       count: '{n} / {max} nt',
       examplesLabel: 'Examples',
       examples: {
-        insulin: 'Insulin mRNA rewritten as DNA (cDNA: intron 1, in the 5′UTR, is already removed)',
-        insulinCoding: 'This example is a cDNA: the start of the insulin mRNA rewritten as DNA. In the INS gene, the coding strand also carries intron 1 ({intron} bp), between nucleotides {a} and {b}; it is removed by splicing before translation.',
+        insulin: 'Start of the insulin mRNA rewritten as DNA (cDNA, without intron 1)',
+        insulinCoding: 'This example is a cDNA: the start of the insulin mRNA rewritten as DNA. In the INS gene, the coding strand also carries intron 1 ({intron} bp), between nucleotides {a} and {b}; its copy in the pre-mRNA is removed by splicing before translation.',
         insulinNote: 'Insulin example: it is a cDNA (the mRNA rewritten as DNA), without intron 1 ({intron} bp), which separates nucleotides {a} and {b} in the gene. The excerpt stops at codon {codons}; in the real mRNA, reading continues up to codon {stopN} ({stop}).',
         insulinEnd: 'In the real insulin mRNA, reading continues up to codon {stopN} ({stop}), a stop codon.',
         short: 'Short example, with a stop codon',
@@ -69,6 +72,7 @@ export default {
         noStop: 'No stop codon',
       },
       quote: '“{c}”',
+      edit: 'Edit the sequence',
       go: 'Transcribe and translate',
       controls: 'Steps',
       first: 'First step',
@@ -149,6 +153,10 @@ export default {
         ntRest: { one: 'The last nucleotide does not make a complete codon: it is not read.', other: 'The last {n} nucleotides do not make a complete codon: they are not read.' },
       },
     },
+    tourText: {
+      title: 'Tour text',
+      lede: 'The whole tour as text, without the 3D: each chapter, its steps, then “Go further” and the deliberate simplifications.',
+    },
     simpl: {
       title: 'Deliberate simplifications',
       lede: 'What the animation simplifies to stay readable, chapter by chapter. Below each chapter’s text, the “Deliberate simplifications” section lists that chapter’s own.',
@@ -156,6 +164,7 @@ export default {
       all: 'Whole tour',
       yourSequenceGroup: '“Your sequence” mode',
       jump: 'Go to this moment',
+      jumpLabel: 'Go to chapter {n}: {title}',
       openSequence: 'Open “Your sequence”',
       also: 'Also: {list}.',
       chapterRef: 'chapter {n} ({title})',

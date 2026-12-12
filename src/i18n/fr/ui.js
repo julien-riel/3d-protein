@@ -7,6 +7,7 @@ export default {
     },
     page: {
       title: 'De l’ADN à l’insuline — la synthèse de l’insuline humaine en 3D',
+      description: 'Visite animée en 3D de la synthèse de l’insuline humaine, du gène INS à l’hormone stockée : transcription, maturation, traduction, adressage au réticulum endoplasmique, repliement et maturation.',
     },
     transport: {
       label: 'Commandes de lecture',
@@ -88,7 +89,11 @@ export default {
     },
     fallback: {
       title: 'La 3D ne peut pas s’afficher',
-      body: 'Votre navigateur ou votre appareil ne prend pas en charge WebGL 2. Voici le récit en texte.',
+      body: 'Votre navigateur ou votre appareil ne prend pas en charge WebGL 2. Voici la visite en texte ; la table du code génétique, « Ta séquence », le glossaire et les simplifications assumées restent disponibles.',
+      lost: 'Le rendu 3D a été interrompu par le navigateur (contexte WebGL perdu). Voici la visite en texte ; la 3D reprendra d’elle-même si le navigateur la rétablit, ou en rechargeant la page.',
+      reload: 'Recharger la page',
+      tools: 'Outils',
+      other: 'The 3D view cannot be displayed. The whole tour is available below as text (choose EN at the top right for English).',
     },
     places: {
       nucleus: 'Noyau',

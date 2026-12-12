@@ -1,8 +1,9 @@
 // Mode « Ta séquence » : un ADN saisi, transcrit puis traduit, pas à pas, en 2D (style du bandeau de séquence).
 // Logique pure : src/core/your-sequence.js. L'affichage est une fonction de l'étape k ; la lecture automatique ne
 // fait qu'avancer k (jamais en mouvement réduit : pas à pas seulement). La saisie n'est jamais interprétée comme du
-// HTML (textContent seulement) et rien n'est envoyé. Contrôles et message de l'étape restent collés en haut ; les
-// brins défilent dans leur propre zone, qui suit le cadre de lecture (la fenêtre ne défile pas toute seule).
+// HTML (textContent seulement) et rien n'est envoyé. Une fois l'analyse lancée, le formulaire se replie en une ligne
+// « Modifier la séquence » ; contrôles et message de l'étape restent collés en haut du mode, et le mode (un seul
+// niveau de défilement) amène le bloc qui contient le cadre de lecture juste sous cette partie collante.
 import { el } from './dom.js';
 import { t, tn, formatNumber, getLang } from '../i18n/index.js';
 import { parseDna, analyze, buildSteps, stateAt, MAX_NT } from '../core/your-sequence.js';
@@ -46,7 +47,11 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
   const examples = el('div', { class: 'sm-examples', role: 'group', 'aria-labelledby': 'sm-examples-label' });
   const errors = el('div', { class: 'sm-errors', id: 'sm-errors', role: 'alert' });
   const go = el('button', { type: 'submit', class: 'sm-go' });
-  const form = el('form', { class: 'sm-form', novalidate: true }, label, input, el('div', { class: 'sm-help-line' }, help, count), examplesLabel, examples, errors, go);
+  const form = el('form', { class: 'sm-form', id: 'sm-form', novalidate: true }, label, input, el('div', { class: 'sm-help-line' }, help, count), examplesLabel, examples, errors, go);
+  // formulaire replié (analyse en cours) : une ligne pour le rouvrir
+  const editBtn = el('button', { type: 'button', class: 'chip sm-edit', 'aria-controls': 'sm-form', 'aria-expanded': 'true' });
+  const editInfo = el('span', { class: 'sm-edit-info' });
+  const editLine = el('div', { class: 'sm-edit-line', hidden: true }, editBtn, editInfo);
 
   const bFirst = iconBtn('sm-first', ICONS.first), bPrev = iconBtn('sm-prev', ICONS.prev), bPlay = iconBtn('sm-play play', ICONS.play);
   const bNext = iconBtn('sm-next', ICONS.next), bLast = iconBtn('sm-last', ICONS.last);
@@ -70,7 +75,7 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
   const codeSummary = el('summary');
   const code = el('details', { class: 'sm-code' }, codeSummary, table.el);
 
-  const main = el('div', { class: 'sm-main' }, form, player, note);
+  const main = el('div', { class: 'sm-main' }, editLine, form, player, note);
   const panel = el('section', { class: 'seq-mode', id: 'seq-mode', role: 'dialog', 'aria-labelledby': 'sm-title', hidden: true },
     el('header', { class: 'sm-head' }, el('div', {}, title, lede), closeBtn),
     el('div', { class: 'sm-grid' }, main, el('div', { class: 'sm-side' }, code)));
@@ -91,6 +96,8 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     examples.replaceChildren(...SEQUENCE_EXAMPLES.map((x) => el('button', { type: 'button', class: 'chip', onclick: () => useExample(x) },
       t(x.key, Object.fromEntries(Object.entries(x.params).map(([n, v]) => [n, formatNumber(v)]))))));
     go.textContent = t('tools.seq.go');
+    editBtn.textContent = t('tools.seq.edit');
+    editInfo.textContent = analysis ? tn('tools.seq.unit.nt', analysis.mrna.length) : '';
     controls.setAttribute('aria-label', t('tools.seq.controls'));
     for (const [b, key] of [[bFirst, 'first'], [bPrev, 'prev'], [bNext, 'next'], [bLast, 'last']]) { b.setAttribute('aria-label', t(`tools.seq.${key}`)); b.title = t(`tools.seq.${key}`); }
     range.setAttribute('aria-label', t('tools.seq.stepSlider'));
@@ -138,8 +145,19 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     range.max = String(steps.length - 1);
     player.hidden = false;
     layoutW = 0;
+    setFormOpen(false);
     setStep(0);
+    panel.scrollTop = 0; // nouvelle analyse : le lecteur en haut du mode
     return r;
+  }
+
+  // formulaire déplié ou replié en une ligne (seulement quand une analyse est affichée)
+  function setFormOpen(o) {
+    const show = o || !analysis;
+    form.hidden = !show;
+    editLine.hidden = show;
+    editBtn.setAttribute('aria-expanded', String(show));
+    editInfo.textContent = analysis ? tn('tools.seq.unit.nt', analysis.mrna.length) : '';
   }
 
   function useExample(x) {
@@ -191,6 +209,7 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
   input.addEventListener('input', () => { updateCount(); if (example && input.value !== example.dna) { example = null; renderNote(); } });
   reduced.addEventListener('change', () => { stop(); renderPlay(); });
   closeBtn.addEventListener('click', () => close());
+  editBtn.addEventListener('click', () => { setFormOpen(true); input.focus(); });
 
   // ── Rendu de l'étape k ──────────────────────────────────────────────────────────────────────
   function columnsPerLine() {
@@ -286,13 +305,25 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
       ...(s.template ? [el('p', { text: `${t('tools.seq.rowLong.template')} : ${a.template}` })] : []),
       ...(s.rna ? [el('p', { text: `${t('tools.seq.rowLong.mrna')} : ${a.mrna.slice(0, s.rna)}` })] : []),
     );
-    // la zone des brins (défilement propre) suit le cadre ; la fenêtre ne bouge pas
+    requestAnimationFrame(follow);
+  }
+
+  // Un seul niveau de défilement (le mode) : le bloc qui contient le cadre de lecture, entier, juste sous la partie
+  // collante (contrôles et message) ; étapes sans cadre : le haut des brins. Rien ne bouge s'il est déjà visible.
+  function follow() {
+    if (!open || player.hidden) return;
     const cur = strands.querySelector('.sm-cursor');
-    if (cur) {
-      const line = cur.parentElement;
-      const y0 = line.offsetTop, y1 = y0 + line.offsetHeight;
-      if (y0 < strands.scrollTop) strands.scrollTop = y0;
-      else if (y1 > strands.scrollTop + strands.clientHeight) strands.scrollTop = y1 - strands.clientHeight;
+    const target = cur ? cur.parentElement : strands;
+    // haut du bloc qui contient le cadre (sinon haut de la zone des brins) juste sous la partie collante (I-2) ; le
+    // défilement ne change donc qu'au passage d'un bloc au suivant
+    // (la partie collante ne colle qu'une fois le panneau défilé : sa position change avec le défilement, d'où
+    // quelques passes)
+    for (let i = 0; i < 3; i++) {
+      const d = target.getBoundingClientRect().top - (sticky.getBoundingClientRect().bottom + 6);
+      if (Math.abs(d) <= 1) break;
+      const before = panel.scrollTop;
+      panel.scrollTop += d;
+      if (panel.scrollTop === before) break; // bout du panneau atteint
     }
   }
 
@@ -319,7 +350,7 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     open = true;
     onOpen();
     code.open = !mq.matches;
-    openModal(panel, { initial: input, opener, onClose: () => { stop(); open = false; onClose(); } });
+    openModal(panel, { initial: !analysis ? input : bNext.disabled ? bFirst : bNext, opener, onClose: () => { stop(); open = false; onClose(); } });
     if (analysis) requestAnimationFrame(render);
   }
   function close() { if (open) closeModal(panel); }

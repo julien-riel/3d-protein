@@ -7,6 +7,7 @@ export default {
     listSep: ', ',
     open: {
       code: 'Code génétique',
+      tourText: 'Texte de la visite',
       codeKey: 'Code génétique (C)',
       sequence: 'Ta séquence',
       sequenceKey: 'Ta séquence (S)',
@@ -14,6 +15,7 @@ export default {
       glossaryKey: 'Glossaire (G)',
       simplifications: 'Simplifications assumées',
       tools: 'Outils et aide',
+      toolsShort: 'Outils',
     },
     code: {
       title: 'Code génétique',
@@ -42,6 +44,7 @@ export default {
       detailNone: 'Survolez une case, ou parcourez la table avec les flèches, pour voir l’acide aminé et ses autres codons.',
       none: 'Aucun codon au site P ou A du ribosome à ce moment (balayage, ou hors traduction).',
       noneShort: 'Aucun codon lu',
+      legendBasic: 'Basique (+) : Lys, Arg ; His partiellement',
       stepMore: 'Lire toute l’étape',
       stepLess: 'Réduire le texte de l’étape',
       noneSequence: 'Aucun codon lu à cette étape.',
@@ -61,8 +64,8 @@ export default {
       count: '{n} / {max} nt',
       examplesLabel: 'Exemples',
       examples: {
-        insulin: 'ARNm de l’insuline réécrit en ADN (ADNc : l’intron 1, dans la 5′UTR, est déjà retiré)',
-        insulinCoding: 'Cet exemple est un ADNc : le début de l’ARNm de l’insuline réécrit en ADN. Dans le gène INS, le brin codant porte en plus l’intron 1 ({intron} pb), entre les nucléotides {a} et {b} ; il est retiré par épissage avant la traduction.',
+        insulin: 'Début de l’ARNm de l’insuline réécrit en ADN (ADNc, sans l’intron 1)',
+        insulinCoding: 'Cet exemple est un ADNc : le début de l’ARNm de l’insuline réécrit en ADN. Dans le gène INS, le brin codant porte en plus l’intron 1 ({intron} pb), entre les nucléotides {a} et {b} ; sa copie dans le pré-ARNm est retirée par épissage avant la traduction.',
         insulinNote: 'Exemple de l’insuline : c’est un ADNc (l’ARNm réécrit en ADN), sans l’intron 1 ({intron} pb) qui sépare les nucléotides {a} et {b} dans le gène. L’extrait s’arrête au codon {codons} ; dans l’ARNm réel, la lecture continue jusqu’au codon {stopN} ({stop}).',
         insulinEnd: 'Dans l’ARNm réel de l’insuline, la lecture continue jusqu’au codon {stopN} ({stop}), un codon stop.',
         short: 'Court exemple, avec un codon stop',
@@ -70,6 +73,7 @@ export default {
         noStop: 'Sans codon stop',
       },
       quote: '« {c} »',
+      edit: 'Modifier la séquence',
       go: 'Transcrire et traduire',
       controls: 'Étapes',
       first: 'Première étape',
@@ -150,6 +154,10 @@ export default {
         ntRest: { one: 'Le dernier nucléotide ne forme pas un codon complet : il n’est pas lu.', other: 'Les {n} derniers nucléotides ne forment pas un codon complet : ils ne sont pas lus.' },
       },
     },
+    tourText: {
+      title: 'Texte de la visite',
+      lede: 'Toute la visite en texte, sans la 3D : chaque chapitre, ses étapes, puis « Aller plus loin » et les simplifications assumées.',
+    },
     simpl: {
       title: 'Simplifications assumées',
       lede: 'Ce que l’animation simplifie pour rester lisible, chapitre par chapitre. Sous le texte de chaque chapitre, la rubrique « Simplifications assumées » reprend celles du chapitre.',
@@ -157,6 +165,7 @@ export default {
       all: 'Toute la visite',
       yourSequenceGroup: 'Mode « Ta séquence »',
       jump: 'Aller à ce moment',
+      jumpLabel: 'Aller au chapitre {n} : {title}',
       openSequence: 'Ouvrir « Ta séquence »',
       also: 'Aussi : {list}.',
       chapterRef: 'chapitre {n} ({title})',

@@ -66,6 +66,7 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
     beatStep.replaceChildren(
       el('span', { class: 'num', text: t('ui.chapter.beat', { n: beat + 1, total: c.beats.length }) }), ' · ', t(`${k}.title`, params));
     beatText.textContent = t(`${k}.text`, params);
+    beatStep.title = beatStep.textContent; // ligne tronquée en écran étroit resserré : titre complet au survol
   }
 
   function renderItems() {
