@@ -34,7 +34,7 @@ export {
   TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach,
 } from './ribosome.js';
 export { createTrna, trnaLayout, trnaPose, nonCognateCodon, createSynthetase } from './trna.js';
-export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole, maturationState } from './protein.js';
+export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole, maturationState, A_CHAIN_BEAD } from './protein.js';
 export {
   elongationCycle, boundElongation, ELONGATION_STEPS, REJECTION_STEPS,
   splicingPhase, boundSplice, SPLICING_STEPS,

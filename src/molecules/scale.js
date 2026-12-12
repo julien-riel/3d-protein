@@ -153,6 +153,10 @@ export const GOLGI_CISTERNA_NM = 700;
 export const MATURATION_CARGO_ENLARGE = 1.6;
 /** Rayon d'un ion zinc dessiné (nm) : insulin-mature.js. */
 export const ZINC_RADIUS_NM = 0.28;
+/** Pas moyen des carbones α de 1MSO (nm ; mesuré sur la trace, vérifié par les tests). */
+export const CA_SPACING_NM = 0.38;
+/** Perles de la vue moléculaire du chapitre 10 : un peu réduites (l'hexamère se lit). */
+export const MATURATION_BEAD = 0.85;
 
 const round1 = (x) => Math.round(x * 10) / 10;
 const SIGNAL_AA = 24; // longueur du peptide signal : vérifiée contre src/data/insulin.js (PRO_OFFSET) par les tests
@@ -274,7 +278,9 @@ export const SCALE_CHEATS = Object.freeze([
   } },
   { id: 'signalCleavageTiming', params: {} },
   // chapitres 9 et 10 (jalon C6)
-  { id: 'foldingStylized', params: {} },
-  { id: 'maturationStylized', params: { k: MATURATION_CARGO_ENLARGE } },
+  // (chaîne repliée agrandie au pas des perles : ≈ AA_SPACING / pas des Cα, au-delà de la barre d'échelle)
+  { id: 'foldingStylized', params: { k: Math.round(AA_SPACING_NM / CA_SPACING_NM) } },
+  // (vue moléculaire : perles au pas réel des Cα, diamètre ≈ 2 AA_RADIUS / AA_SPACING × pas des Cα × réduction)
+  { id: 'maturationStylized', params: { k: MATURATION_CARGO_ENLARGE, bead: Math.round(100 * 2 * AA_RADIUS_NM / AA_SPACING_NM * CA_SPACING_NM * MATURATION_BEAD) / 100 } },
   { id: 'exportPath', params: { total: fact('mrnaExportTotalTime').value, slow: EXPORT_SLOW, passSlow: EXPORT_PASS_SLOW, passMax: fact('mrnaExportTransportTime').range[1], min: fact('mrnpTravelToPoreTime').range[0], max: fact('mrnpTravelToPoreTime').range[1] } },
 ].map((c) => Object.freeze({ ...c, key: `molecules.cheat.${c.id}`, params: Object.freeze(c.params) })));

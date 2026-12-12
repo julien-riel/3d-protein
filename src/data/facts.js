@@ -113,7 +113,7 @@ const RAW = [
 
   // Golgi, granules, maturation (§3 étape 8)
   ['granuleAcidificationTime', 30, 'min', 'approx', '§3 étape 8 ; §5.3', 'PMID 33146746', true, null],
-  ['granuleMaturationTime', 3, 'h', 'approx', '§3 étape 8 ; §5.3', 'PMID 33146746', true, null],
+  ['granuleMaturationTime', 3, 'h', 'approx', '§3 étape 8 ; §5.3', 'PMID 33146746 (cite Davidson, Rhodes & Hutton 1988)', true, 'citedViaReview'],
   ['storedInsulinHalfLife', 3, 'day', 'approx', '§3 étape 8 ; §5.3', 'PMID 33146746', true, null],
   ['storageBeforeReleaseMouse', 96, 'h', 'approx', '§3 étape 8', 'PMID 32736074', true, 'mouseData'],
   ['proinsulinHalfConversionTime', 45, 'min', 'approx', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
@@ -122,6 +122,7 @@ const RAW = [
   ['des6465Max', 5, 'percent', 'approx', '§3 étape 8', 'PMID 8495816', true, 'abstractOnly'],
   ['proinsulinConvertedFraction', 99, 'percent', 'atLeast', '§3 étape 8', 'PMID 32291281 ; PMID 34436456', true, null],
   ['convertasePhOptimum', 5.5, 'pH', 'approx', '§3 étape 8', 'PMID 34436456', true, null],
+  ['granulePh', { range: [5.0, 5.5] }, 'pH', 'approx', '§3 étape 8', 'PMID 34436456', true, null],
   ['pc2FullActivityPh', 5.2, 'pH', 'approx', '§3 étape 8', 'PMID 34436456', true, null],
   ['granuleDiameter', 300, 'nm', 'approx', '§3 étape 8 ; §5.1', 'PMID 12879249', true, null],
   ['granuleModelDiameter', 320, 'nm', 'exact', '§3 étape 8', 'PMID 37529283', true, null],

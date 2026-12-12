@@ -16,7 +16,8 @@ const { default: ch10, MATURATION_STEPS_C10: S10, cutsAt, trimBC, trimCA, CUT_AF
 const { DISULFIDES, REGIONS, SEQUENCES, CLEAVAGES, ALTERNATIVE_CLEAVAGES, STRUCTURE, PREPRO_LENGTH } = await import('../src/data/insulin.js');
 const { DISULFIDE_ORDER, hexamerTrace } = await import('../src/molecules/index.js');
 const { CHAPTER_MANIFEST } = await import('../src/chapters/manifest.js');
-const { SCALE_CHEATS } = await import('../src/molecules/scale.js');
+const SCALE = await import('../src/molecules/scale.js');
+const { SCALE_CHEATS } = SCALE;
 const fr = (await import('../src/i18n/fr/chapters.js')).default;
 const en = (await import('../src/i18n/en/chapters.js')).default;
 
@@ -188,4 +189,52 @@ test('raccords : 8 → 9 sans voile (même chaîne, même lieu), 9 → 10 sous v
   // étapes ordonnées : PC1/3 B/C → CPE → PC1/3 C/A → CPE → peptide C → hexamère → cœur → insuline mature
   const order = ch10.beats.map((b) => b.id);
   assert.deepEqual(order.slice(order.indexOf('pc13BC')), ['pc13BC', 'cpeBC', 'pc13CA', 'cpeCA', 'release', 'insulinHexamer', 'core', 'mature']);
+});
+
+test('topologie des ponts : 2 ponts entre A et B, 1 pont interne à la chaîne A ; aucun texte ne dit « A et B reliées par 3 ponts »', () => {
+  const inter = DISULFIDES.filter((d) => d.type === 'interchain'), intra = DISULFIDES.filter((d) => d.type === 'intrachain');
+  assert.deepEqual(inter.map((d) => d.id).sort(), ['B19-A20', 'B7-A7']);
+  assert.deepEqual(intra.map((d) => d.id), ['A6-A11']);
+  for (const d of inter) assert.deepEqual(d.chain.map((c) => c[0]).sort(), ['A', 'B']);
+  for (const d of intra) assert.deepEqual(d.chain.map((c) => c[0]), ['A', 'A']);
+  // textes : les chaînes sont reliées par {inter} ponts, le total ({n}) est nommé à part
+  const params = (ch, id) => ch.beats.find((b) => b.id === id).params;
+  for (const [ch, ns, id] of [[ch9, 'folding', 'folded'], [ch10, 'finalMaturation', 'release'], [ch10, 'finalMaturation', 'mature']]) {
+    assert.equal(params(ch, id).inter, '2', `${ns}.${id}`);
+    assert.equal(params(ch, id).n, '3', `${ns}.${id}`);
+    for (const L of [fr, en]) {
+      const text = L.chapters[ns].beats[id].text;
+      assert.match(text, /\{inter\}/, `${ns}.${id}`);
+      assert.doesNotMatch(text, /(reliées|joined) par \{n\}|joined by \{n\}/, `${ns}.${id}`);
+    }
+  }
+  const all = JSON.stringify([fr, en]);
+  assert.doesNotMatch(all, /(reliées par|joined by) (3|trois|three) (ponts|disulfide)/);
+});
+
+test('numérotations nommées : prépro au ch. 9 (texte du premier pont), proinsuline dans chaque étiquette du ch. 10', () => {
+  for (const L of [fr, en]) {
+    const f = L.chapters.folding, m = L.chapters.finalMaturation;
+    assert.match(f.beats.b19a20.text, /pr[ée]pro/i);
+    for (const k of ['b7a7', 'a6a11']) assert.doesNotMatch(f.beats[k].text, /\{i[ab]\}|Cys\{/);
+    for (const k of ['cut', 'rr', 'kr']) assert.match(m.labels[k], /\(pro/, k);
+    for (const k of ['pc13BC', 'cpeBC', 'pc13CA', 'cpeCA']) assert.match(m.beats[k].text, /pro/i, k);
+    assert.ok(m.seq.intermediate.includes('des-31,32'));
+  }
+  const p = (id) => ch10.beats.find((b) => b.id === id).params;
+  assert.equal(p('pc13BC').argPre, '56');
+  assert.equal(p('pc13CA').argPre, '89');
+});
+
+test('échelles des simplifications : pas des Cα de 1MSO ≈ 0,38 nm, repliement ≈ ×4, perle ≈ 0,34 nm, zinc au diamètre annoncé', () => {
+  const { CA_SPACING_NM, ZINC_RADIUS_NM } = SCALE;
+  const H = hexamerTrace().monomers[0];
+  let s = 0, n = 0;
+  for (const ch of [H.A, H.B]) for (let i = 1; i < ch.length; i++) { s += ch[i].distanceTo(ch[i - 1]); n++; }
+  assert.ok(Math.abs(s / n - CA_SPACING_NM) < 0.01, `pas des Cα ${s / n}`);
+  const cheat = (id) => SCALE_CHEATS.find((c) => c.id === id).params;
+  assert.equal(cheat('foldingStylized').k, 4);
+  assert.ok(Math.abs(cheat('maturationStylized').bead - 0.34) < 0.02);
+  assert.equal(cheat('zincSphere').d, 2 * ZINC_RADIUS_NM);
+  assert.ok(!ch10.cheats.includes('aminoAcidBeads'), 'perles du ch. 10 décrites par maturationStylized');
 });

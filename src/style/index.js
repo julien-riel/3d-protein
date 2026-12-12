@@ -196,6 +196,8 @@ const ROLE_PARAMS = Object.freeze({
   sec61: { rim: 0.6, lit: 0.86, chroma: 1.12 },
   // signal peptidase : violet sombre, sa pipette sortait trop claire (clarté 0,55 au lieu de 0,483, revue C5 passe 3)
   signalPeptidase: { lit: 0.61, chroma: 1.46 },
+  // zinc : noyau de lueur plus bas (revue C6 : halo ≈ 2 × sa surface, plus clair que le sujet ; DA §3.7)
+  zinc: { peak: 1.3 },
 });
 
 function material(role, { emphasis = 'actor', instanceColors = false, opacity, class: forced, dense = false, bilayer = false, rim, rimAlpha, relief, finish, seeThrough = false } = {}) {

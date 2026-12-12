@@ -298,6 +298,7 @@ export default {
   'data.fact.des6465Max': 'Intermédiaire des-64,65 (maximum, à 60 min)',
   'data.fact.proinsulinConvertedFraction': 'Part de la proinsuline convertie',
   'data.fact.convertasePhOptimum': 'pH optimal de PC1/3 et PC2',
+  'data.fact.granulePh': 'pH du granule mûr',
   'data.fact.pc2FullActivityPh': 'pH de pleine activité de PC2',
   'data.fact.granuleDiameter': 'Diamètre d’un granule de sécrétion',
   'data.fact.granuleModelDiameter': 'Diamètre du granule dans le modèle 3D cellPACK',

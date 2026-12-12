@@ -413,6 +413,13 @@ details.cheats li + li { margin-top: 4px; }
   .chapter { padding: 16px 18px; }
   .chapter .essential { font-size: 16px; margin-top: 10px; }
   .chapter.beyond-intro .essential { display: none; }
+  /* place insuffisante (mesurée, main.js) : introduction repliée, puis panneau resserré (revue C6) */
+  .chapter.tight .essential { display: none; }
+  .chapter.compact { padding: 12px 16px; }
+  .chapter.compact h1 { font-size: 1.3rem; }
+  .chapter.compact .where { margin-top: 2px; font-size: 13px; }
+  .chapter.compact .beat { margin-top: 6px; }
+  .chapter.compact details.more { margin-top: 6px; }
   /* barre de lecture sur deux rangs : la piste occupe toute la largeur (segments lisibles), puis les
      boutons, le temps et la vitesse */
   .transport {

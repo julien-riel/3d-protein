@@ -43,6 +43,8 @@
  *                                  // toujours le départ du peptide C (move) : voir boundMaturation.
  *     wiggle = 0.02,
  *     beadScale = 1,               // facteur de taille des perles et des liaisons (chaîne repliée : hélices lisibles)
+ *     bridgeWidth = 1,             // épaisseur des ponts disulfure (et de leur halo) : × (geste du pont, plan rapproché)
+ *     accent: [p, …],              // résidus (préproinsuline) teintés « cystéine » (soufre) : les deux cystéines d'un pont
  *   }
  *   foldedProinsulin({ firstPrepro, scale = 'real' }) → Vector3[] (avec .beadScale) : chaînes B et A tirées de 1MSO,
  *     à l'échelle réelle (scale 'beads' : agrandies au pas des perles, ancien comportement) ; peptide C et doublets
@@ -61,6 +63,9 @@ import { Path, straightPath, frameAt, newFrame, setInstance, hideInstance, dispo
 import { insulinTrace } from './insulin-mature.js';
 import { noise1 } from '../core/rng.js';
 import { boundMaturation, CLEAVAGE_AFTER } from './phases.js';
+
+/** Taille relative des perles de la chaîne A (second indice des chaînes A et B, sans la couleur : DA §2.8). */
+export const A_CHAIN_BEAD = 0.76;
 
 const SHAPES = ['knobbly', 'smooth', 'long', 'flat', 'sulfur'];
 const _dc = new THREE.Color(), _dg = new THREE.Color();
@@ -226,6 +231,10 @@ export function createPolypeptide(style, {
     slot[i] = m.userData.residues.length;
     m.userData.residues.push(i);
   });
+  // second indice, sans la couleur : les perles de la chaîne A sont un peu plus petites que celles de la chaîne B
+  // (chaînes A et B confondues en deutéranopie, DA §2.8)
+  const regionK = Array.from({ length: n }, (_, i) => (prepro(i) != null && prepro(i) >= 1 && prepro(i) <= PREPRO_LENGTH && regionOf(prepro(i)).id === 'aChain' ? A_CHAIN_BEAD : 1));
+  const accentColor = instanceColor(style, 'aaCysteine');
   const colors = {
     region: sequence.split('').map((c, i) => instanceColor(style, residueRole(c, prepro(i), 'region'))),
     class: sequence.split('').map((c, i) => instanceColor(style, residueRole(c, prepro(i), 'class'))),
@@ -289,7 +298,7 @@ export function createPolypeptide(style, {
       pos[i].copy(fr.p);
       size[i] = k;
       if (fold > 0) { pos[i].lerp(folded[i], fold); size[i] = k + (foldedBead - k) * fold; }
-      size[i] *= beadK;
+      size[i] *= beadK * (state.colorBy === 'class' ? 1 : regionK[i]);
       if (amp > 0) {
         const u = i * 0.5 + time * 0.15;
         pos[i].x += amp * noise1(u, seed); pos[i].y += amp * noise1(u + 17, seed); pos[i].z += amp * noise1(u + 33, seed);
@@ -318,7 +327,9 @@ export function createPolypeptide(style, {
     body.position.copy(drift.p);
     body.quaternion.copy(drift.q);
     layout(state);
-    const lens = state.colorBy === 'class' ? colors.class : colors.region;
+    const lens0 = state.colorBy === 'class' ? colors.class : colors.region;
+    const acc = state.accent?.length ? new Set(state.accent) : null;
+    const lens = acc ? lens0.map((c, i) => (acc.has(prepro(i)) ? accentColor : c)) : lens0;
     for (let i = 0; i < n; i++) {
       const m = meshes[shapeOf[i]];
       if (scale[i] <= 0) hideInstance(m, slot[i]);
@@ -354,8 +365,9 @@ export function createPolypeptide(style, {
       const a = Math.min(clamp01((Array.isArray(br) ? br[b.index] : br) ?? 0), fold) * near * Math.min(scale[b.i], scale[b.j]);
       if (a <= 0.01 || len > 2 * AA_SPACING) { hideInstance(rods, k); hideInstance(halos, k); return; }
       q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
-      setInstance(rods, k, pos[b.i], q, sc.set(bead * 0.3 * a, len, bead * 0.3 * a));
-      setInstance(halos, k, pos[b.i], q, sc.set(bead * 0.42 * a, len, bead * 0.42 * a)); // ≤ 1,5 × le bâtonnet : halo discret
+      const bw = state.bridgeWidth ?? 1;
+      setInstance(rods, k, pos[b.i], q, sc.set(bead * 0.3 * bw * a, len, bead * 0.3 * bw * a));
+      setInstance(halos, k, pos[b.i], q, sc.set(bead * 0.42 * bw * a, len, bead * 0.42 * bw * a)); // ≤ 1,5 × le bâtonnet : halo discret
     });
     if (!bridgePairs.length) { hideInstance(rods, 0); hideInstance(halos, 0); }
     rods.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;

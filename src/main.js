@@ -257,9 +257,10 @@ function start() {
     column.classList.toggle('has-info', info.isOpen);
     if (info.isOpen) $('chapter-more').open = false;
     requestAnimationFrame(() => {
-      // grand écran : quand la place manque (texte d'étape, liste « Dans la scène » et bandeau), l'introduction du
-      // chapitre se replie ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ; revue C5)
-      const wide = !matchMedia('(max-width: 760px)').matches && !info.isOpen;
+      // quand la place manque (texte d'étape, liste « Dans la scène » et bandeau), l'introduction du chapitre se
+      // replie, puis le panneau se resserre ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ;
+      // revue C5) ; écran étroit compris (revue C6 : texte d'étape rogné sous l'introduction)
+      const wide = !info.isOpen;
       const setLevel = (k) => { chapterEl.classList.toggle('tight', k >= 1); chapterEl.classList.toggle('compact', k >= 2); };
       // la réserve est mesurée pour de bon (marge basse provisoire) : un panneau qui tient n'a pas d'écart à lire
       const over = (reserve) => {
@@ -507,7 +508,8 @@ function start() {
   // (fonction pure du temps). Les frontières de chapitre ont déjà leur voile (veilOut = CUT).
   const CUT = 0.1;
   // demi-durée du voile d'une ellipse interne à un chapitre (chapter.ellipses)
-  const ELLIPSIS_HALF = 0.45;
+  // ellipse déclarée : voile plein (1) à l'instant de la coupe, 1,4 s en tout (revue C6 : coupe devinée sous 0,88)
+  const ELLIPSIS_HALF = 0.7;
   const chapterStarts = new Set(timeline.starts.slice(1));
   const beatTimes = [...new Set(CHAPTERS.flatMap((c, i) => (c.beats ?? []).map((b) => timeline.starts[i] + b.at * c.duration)))]
     .filter((g) => g > 0 && !chapterStarts.has(g));
@@ -548,11 +550,11 @@ function start() {
       engine.ambience.apply(timeline.placeWeights(timeline.time));
       // pic du voile à 0,88 : la coupe se devine sous le voile au lieu d'un aplat opaque
       // mouvement réduit : coupes internes d'une étape (plans fixes successifs), fondues comme les autres
-      let sub = 0;
+      let sub = 0, ell = 0;
       if (reduced) for (const c of loc.chapter.reducedCuts?.() ?? []) sub = Math.max(sub, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, CUT));
-      // ellipses d'un chapitre (secondes) : coupe sous voile, dans les deux modes (saut de temps déclaré)
-      for (const c of loc.chapter.ellipses ?? []) sub = Math.max(sub, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, ELLIPSIS_HALF));
-      engine.veil = veilPeakAt(timeline.time) * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : sub);
+      // ellipses d'un chapitre (secondes) : coupe sous voile plein, dans les deux modes (saut de temps déclaré)
+      for (const c of loc.chapter.ellipses ?? []) ell = Math.max(ell, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, ELLIPSIS_HALF));
+      engine.veil = Math.max(ell, veilPeakAt(timeline.time) * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : sub));
       engine.grainTime = reduced ? 0 : timeline.time;
       lastSynced = timeline.time;
       needsSync = false;
