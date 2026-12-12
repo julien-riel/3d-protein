@@ -275,6 +275,9 @@ function geneWorld(src, dst) {
   return dst;
 }
 
+// (membrane courbe : pas de fondu d'ancre entre deux points voisins, il tomberait hors de la membrane ; nucléosome :
+// la première perle de la liste qui convient, l'ancre reste sur une perle)
+const BEAD_NEAR = [10, 30];
 function labels(s, G, ctx) {
   const ov = ctx.overlay, tr = ctx.t, m = b.marks;
   const at = (p) => _c.copy(p).multiplyScalar(G);
@@ -290,7 +293,7 @@ function labels(s, G, ctx) {
   ov.label(at(b.toMol(b.cell.leadGranule(b.release, b.leadP))), tr('molecules.items.granule.name'), { alpha: fade(s, 2.2, S.release + 2.8, 0.5), dx: -46, dy: -40, expect: 'granuleMembrane|granuleCore' });
   b.cell.fusion(b.release, b.fusion);
   ov.label(at(b.toMol(b.fusion)), tr('data.glossary.exocytosis.term'), { alpha: fade(s, S.release + 2.8, E + 0.2, 0.5), dx: -50, dy: -46 });
-  ov.labelAmong(m.plasmaAll.map((p, i) => (b.plasmaW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.plasmaMembrane'), { prefer: [0.5, 0.3], alpha: fade(s, S.release + 0.4, E + 0.2), dx: 40, dy: 40, expect: 'plasmaMembrane' });
+  ov.labelAmong(m.plasmaAll.map((p, i) => (b.plasmaW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.plasmaMembrane'), { near: BEAD_NEAR, prefer: [0.5, 0.3], alpha: fade(s, S.release + 0.4, E + 0.2), dx: 40, dy: 40, expect: 'plasmaMembrane' });
   // dehors : la première des places candidates qui est dans l'image (écran étroit : le panneau couvre le bas)
   ov.labelAmong(m.outsideAll.map((p, i) => (b.outsideW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.extracellular'), { kind: 'tag', prefer: [0.6, -0.5], alpha: fade(s, S.release + 0.8, E + 0.2) });
   // granules neufs (reconstitution), nommés dès qu'ils se forment
@@ -300,7 +303,7 @@ function labels(s, G, ctx) {
   // chromatine (sur l'ADN de liaison du collier) et nucléosome (sur une perle), pendant la pause de la plongée
   const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
   ov.labelAmong(geneWorld(b.links, b.linksW), tr('molecules.items.chromatin.name'), { prefer: narrow ? [-0.05, 0.3] : [0.5, 0.3], alpha: fade(s, S.chromatin, S.gene), dx: -40, dy: -36, expect: 'dnaCoding' });
-  ov.labelAmong(geneWorld(b.beads, b.beadsW), tr('data.glossary.nucleosome.term'), { prefer: narrow ? [-0.4, 0.3] : [0.3, -0.3], alpha: fade(s, S.chromatin + 0.8, S.gene), dx: 40, dy: 34, expect: 'key:molecules.items.nucleosome' });
+  ov.labelAmong(geneWorld(b.beads, b.beadsW), tr('data.glossary.nucleosome.term'), { blend: true, order: true, prefer: narrow ? [-0.4, 0.3] : [0.3, -0.3], alpha: fade(s, S.chromatin + 0.8, S.gene), dx: 40, dy: 34, expect: 'key:molecules.items.nucleosome' });
   // gène : nommé sur l'ADN (le chromosome et la bande sont dans le texte de l'étape) ; TATA et +1 relayés par le
   // chapitre 1 (mêmes ancres)
   ov.label(gw(_b.copy(m.geneOn)), tr('chapters.betaCell.labels.gene'), { alpha: fade(s, S.gene + 0.8, DURATION), dx: 30, dy: -52, expect: 'key:molecules.items.insGene' });

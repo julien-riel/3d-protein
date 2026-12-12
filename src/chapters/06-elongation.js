@@ -20,7 +20,7 @@ import {
 import { nucleotideGeometry, disposeObject } from '../molecules/util.js';
 import { fogSafeDist } from './mrna-scene.js';
 import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
-import { initiationState, ribosomePosition, initiationClosingShot } from './05-initiation.js';
+import { initiationState, ribosomePosition, initiationClosingShot, NEAR_RIB } from './05-initiation.js';
 import { CHARGING_DURATION, INITIATION_DURATION, AUG_CENTER, ntX, TRNAI_SEED, TRNA_LOOK, RIBO_VIEW } from './translation-scene.js';
 
 const DURATION = manifestEntry('elongation').duration; // 54 s
@@ -727,7 +727,8 @@ const WIN = {
   ready: [-1, 1.4],
   sites: [-1, 3.9],
   siteE: [1.4, 4.9],
-  trial: (w) => [w.at[0] + 0.4, w.at[3] + 0.1],
+  // (éteint avant le départ rapide de l'ARNt rejeté : la pastille ne le suit pas à plus de 40 px par image ; revue D4)
+  trial: (w) => [w.at[0] + 0.3, w.at[3] - 0.2],
   mismatch: [C1.wrongs[0].at[1], C1.wrongs[C1.wrongs.length - 1].at[3] + 0.4],
   pair: [C1.steps[1][0], C1.steps[1][0] + 3.4],
   eef1aOff: [C1.steps[2][0], C1.steps[3][1] - 0.4],
@@ -764,7 +765,7 @@ function labels(s, ctx) {
   if (kSe > 0) ov.label(nt(AUG_CENTER - 3, _c), tr('chapters.elongation.labels.siteEEmpty'), { kind: 'tag', alpha: kSe, dx: -60, dy: 46, expect: ON_RNA });
   if (kR > 0) {
     LARGE_MARKS.forEach((p, i) => W_LARGE[i].copy(p).applyMatrix4(sc.rib.large.matrixWorld));
-    ov.labelAmong(W_LARGE, tr('chapters.initiation.labels.ribosome80S'), { alpha: kR, dx: 52, dy: -42, prefer: narrow ? [-0.2, 0.35] : [-0.3, 0.5], maxDepth: 60, expect: 'ribosome60S|ribosome40S' });
+    ov.labelAmong(W_LARGE, tr('chapters.initiation.labels.ribosome80S'), { blend: true, near: NEAR_RIB, alpha: kR, dx: 52, dy: -42, prefer: narrow ? [-0.2, 0.35] : [-0.3, 0.5], maxDepth: 60, expect: 'ribosome60S|ribosome40S' });
   }
   // premier cycle : chaque ARNt essayé est nommé avec son anticodon réel, puis « non apparié » au codon du site A
   // (cycles rapides : l'essai dure moins de 2,8 s, il n'est montré que dans le bandeau)
@@ -782,7 +783,8 @@ function labels(s, ctx) {
   // l'ARNt accepté de chacun des trois premiers cycles, avec son anticodon réel
   if (st.cycle <= 2 && incoming.group.visible) {
     const t0 = cyc.steps[0][0];
-    const kA = st.cycle === 0 ? fade(s, t0 + 0.6, S.bond) : fade(s, t0 + 0.2, t0 + 3.6);
+    // (cycles 2 et 3 : nommé une fois l'arrivée rapide amortie ; revue D4)
+    const kA = st.cycle === 0 ? fade(s, t0 + 0.6, S.bond) : fade(s, t0 + 0.45, t0 + 3.85);
     if (kA > 0) ov.label(elbow(incoming), tr('chapters.elongation.labels.trna', { aa: codon(st.k + 1).aa3, anticodon: aligned(matureAt(st.k + 1)) }), { alpha: kA, dx: narrow ? 40 : 110, dy: narrow ? 74 : -38, expect: ON_TRNA });
   }
   // appariement (premier cycle) : G–C, C–G, puis C•I (appariement bancal)

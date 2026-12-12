@@ -8,13 +8,13 @@ import * as THREE from 'three';
 import { manifestEntry } from './manifest.js';
 import { trackPose, CAMERA_MIN_MOVE } from '../core/math.js';
 import { fact } from '../data/facts.js';
-import { prepareFactorGeometry, prepareRibosomeGeometry, SCENE_UNITS_PER_NM } from '../molecules/index.js';
+import { prepareFactorGeometry, prepareRibosomeGeometry, prepareErMembraneGeometry, SCENE_UNITS_PER_NM } from '../molecules/index.js';
 import { fogSafeDist } from './mrna-scene.js';
 import { fitBeatShots, shotAt, cutsOf } from './reduced-shot.js';
 import { elongationClosingShot } from './06-elongation.js';
 import { RIBO_VIEW } from './translation-scene.js';
 import {
-  DUR7, S7, erState, buildErScene, disposeErScene, poseEr, L, W, N, G, EXIT, MEMBRANE_VIEW, chP, POINTS,
+  DUR7, S7, erState, buildErScene, buildErSceneSteps, disposeErScene, poseEr, L, W, N, G, EXIT, MEMBRANE_VIEW, chP, POINTS,
   CYCLES, SIGNAL, SIGNAL_OUT_CODON, OPEN_CODONS, RESUME_CODONS, RATE, codon, APPROACH, HOVER_SR, SIGNAL_REGIONS,
   setLoopProfile,
 } from './er-scene.js';
@@ -136,7 +136,10 @@ export default {
     holder.name = 'erTargeting-molecules';
     holder.userData.noPresence = true;
     root.add(holder);
-    const sc = pre?.sc ?? buildErScene(style, { srp: true, release: false });
+    // (construction commencée dans prepare : menée à son terme, jamais refaite)
+    let sc = pre?.sc;
+    if (!sc && pre?.steps) for (let r = pre.steps.next(); ; r = pre.steps.next()) if (r.done) { sc = r.value; break; }
+    sc ??= buildErScene(style, { srp: true, release: false });
     holder.add(sc.mol);
     group.add(sc.env);
     registerErPicking(ctx, sc, () => b?.cs);
@@ -151,8 +154,17 @@ export default {
     if (b) return true;
     for (const k of ['eef1a', 'eef2', 'srp', 'sec61', 'sec61Core', 'srpReceptor', 'signalPeptidase']) if (!prepareFactorGeometry(k, budget)) return false;
     if (!prepareRibosomeGeometry({ cutaway: { view: [...RIBO_VIEW] } }, budget)) return false;
+    // citerne du RE (mêmes options que buildErScene) et ses ribosomes arrimés (sous-unités entières, non coupées) :
+    // construits d'un bloc à l'entrée de la membrane, ils faisaient le gel de 120 à 150 ms à 267,7 s (revue D4)
+    if (!prepareErMembraneGeometry({ size: 26, seed: 707 }, budget) || !prepareRibosomeGeometry({}, budget)) return false;
     pre ??= {};
-    if (!pre.sc) { pre.sc = buildErScene(ctx.style, { srp: true, release: false }); return false; }
+    // scène construite pas à pas (une molécule par pas, tant que la tranche de temps le permet)
+    if (!pre.sc) {
+      pre.steps ??= buildErSceneSteps(ctx.style, { srp: true, release: false });
+      const t0 = performance.now();
+      do { const r = pre.steps.next(); if (r.done) { pre.sc = r.value; pre.steps = null; break; } } while (performance.now() - t0 < budget);
+      return false;
+    }
     if (!pre.decor) { pre.decor = erDecor(ctx, buildShots(ctx).views, 1705); return false; }
     if (!pre.compiled && ctx.precompile) {
       const g = new THREE.Group();

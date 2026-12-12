@@ -379,8 +379,14 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
  * Coque de demi-axes (a, b) centrée à l'origine, relief léger.
  */
 function cisternaShell(a, b, seed) {
+  const it = cisternaShellSteps(a, b, seed);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+// même coque, par étapes (générateur ; prepareErMembraneGeometry)
+function* cisternaShellSteps(a, b, seed) {
   const g = new THREE.SphereGeometry(1, 110, 56);
   g.deleteAttribute('uv');
+  yield;
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -390,10 +396,16 @@ function cisternaShell(a, b, seed) {
     v.multiplyScalar(t);
     v.y += 0.18 * Math.sin(v.x * 0.23 + seed) * Math.cos(v.z * 0.19 - seed);
     p.setXYZ(i, v.x, v.y, v.z);
+    if (i % 1500 === 1499) yield;
   }
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
+}
+
+/** Coque de la citerne du RE construite à l'avance, par tranches de `budgetMs` ms (vrai quand elle est prête). */
+export function prepareErMembraneGeometry({ size = 26, depth = 4, seed = 101 } = {}, budgetMs = 3) {
+  return prepareSharedGeometry(`er:cisterna:${size}:${depth}:${seed}`, () => cisternaShellSteps(size, depth, seed), budgetMs);
 }
 
 /**

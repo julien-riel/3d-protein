@@ -13,7 +13,7 @@ import {
   createTranscriptionComplex, transcriptionDnaSequence, BASE_ROLE, instanceColor, TRANSCRIPT_SHOWN_NT, DENSE,
   PURINE_RADIUS_NM, PYRIMIDINE_RATIO, nm, SCENE_UNITS_PER_NM,
 } from '../molecules/index.js';
-import { nucleotideGeometry, setInstance, smooth01 } from '../molecules/util.js';
+import { nucleotideGeometry, setInstance, smooth01, disposeObject } from '../molecules/util.js';
 import { preparePolIIGeometries } from '../molecules/polymerase.js';
 import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, GENE_RNA_TAIL, GENE_CUT, TAG_OFF, createGeneArms, geneDrift, toGeneFrame } from './gene-scene.js';
 
@@ -256,6 +256,10 @@ export default {
       setInstance(b.ntps, INCOMING, _c, undefined, b.R.radius * (letter === 'A' || letter === 'G' ? 1 : PYRIMIDINE_RATIO));
       b.ntpPos.copy(_c);
     } else {
+      // (couleur fixe hors vol : sinon celle du dernier NTP envoyé, qui dépendait du chemin suivi ; seekCheck)
+      b.ntps.setColorAt(INCOMING, b.baseColors.A);
+      b.incoming = null;
+      b.ntps.instanceColor.needsUpdate = true;
       setInstance(b.ntps, INCOMING, _c.set(0, 0, 0), undefined, 0);
     }
     b.ntps.instanceMatrix.needsUpdate = true;
@@ -285,9 +289,8 @@ export default {
     b.decor.dispose();
     b.arms.dispose();
     b.cx.dispose();
-    b.ntps.removeFromParent();
-    b.ntps.material.dispose();
-    b.ntps.dispose();
+    // (géométrie partagée relâchée : sinon sa référence restait prise et elle n'était jamais libérée ; revue D4)
+    disposeObject(b.ntps);
     b.group.removeFromParent();
     b = null;
   },
@@ -420,7 +423,8 @@ function labels(s, st, q, A, ctx) {
   // extrémités de l'ARN : 3′ avec la lettre à l'appariement (plus haut), seul à l'élongation ; 5′ de l'élongation
   // à la fin du chapitre
   if (A.hasRna) {
-    const k5 = fade(s, S.elongate + 0.6, DURATION + 1);
+    // (après les premiers pas accélérés : l'ARN y avance d'un nucléotide d'un coup, plus de 40 px par image ; revue D4)
+    const k5 = fade(s, S.elongate + 1.9, DURATION + 1);
     // ancre poussée vers le bout de la chaîne : le 2e nucléotide, plus proche de la caméra, couvre le bord intérieur
     // du premier
     if (k5 > 0 && q.n >= 3) L(_a.copy(A.rna5), '5′', { kind: 'end', color: strandColor.rna, alpha: k5, ...RNA5_OFF, away: W(cx.rnaBase(2, _e, q)), expect: `${BASE_ROLE[b.rnaSeq[0]]}|mrna` });

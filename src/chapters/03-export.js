@@ -575,32 +575,37 @@ const MRNP_PTS = Array.from({ length: 10 }, () => new THREE.Vector3());
 // lobes de NXF1–NXT1 (repère du facteur, src/molecules/factors.js) : domaine NTF2 et NXT1, loin de l'ARN
 const NXF_LOBES = [new THREE.Vector3(0.78, 0.82, 0.05), new THREE.Vector3(1.05, 0.7, 0.28)];
 const _n = new THREE.Vector3();
-const NXF_POOL = Array.from({ length: 4 }, () => new THREE.Vector3()), NXF_SCORE = [0, 0, 0, 0], NXF_PTS = [];
+const NXF_POOL = Array.from({ length: 4 }, () => new THREE.Vector3()), NXF_SCORE = [0, 0, 0, 0], NXF_W = [0, 0, 0, 0], NXF_E = [], NXF_A = [];
 /**
  * Lobes de NXF1–NXT1 qui dépassent de la pelote dans l'image : écart (dans le plan de l'image) au nucléotide
- * dessiné le plus proche, sans être derrière lui ; garde ceux qui dépassent au moins à 60 % du meilleur (l'étiquette
- * choisit ensuite, parmi eux, celui qui est hors interface).
+ * dessiné le plus proche, sans être derrière lui ; poids (NXF_W) des lobes qui dépassent au moins à 60 % du
+ * meilleur, en fondu de 50 à 70 % (l'étiquette choisit ensuite, parmi eux, celui qui est hors interface ; un lobe
+ * qui cesse de dépasser s'efface au lieu de sortir d'un coup : pas de saut d'ancre, revue D4).
  */
 function nxfLobes(nt) {
   const n = b.sc.rna.length;
   let k = 0, best = 0;
   for (const f of b.sc.nxf) for (const lobe of NXF_LOBES) {
     const l = f.group.localToWorld(NXF_POOL[k].copy(lobe));
-    let d2 = Infinity, dz = 0;
+    let d2 = Infinity;
     for (let i = 0; i < n; i += 6) {
       // écart dans le plan de l'image (direction de vue des plans du chapitre, TO_CAMERA : fonction du temps seul)
       const r = nt(i, _n).sub(l);
       const along = r.dot(TO_CAMERA);
-      const e = r.lengthSq() - along * along;
-      if (e < d2) { d2 = e; dz = -along; } // dz > 0 : le lobe est devant ce nucléotide
+      NXF_E[i / 6] = r.lengthSq() - along * along;
+      NXF_A[i / 6] = -along; // > 0 : le lobe est devant ce nucléotide
+      d2 = Math.min(d2, NXF_E[i / 6]);
     }
+    // devant / derrière : moyenne sur les nucléotides les plus proches (pondérée), continue quand le plus proche change
+    let dz = 0, sw = 0;
+    for (let j = 0; j * 6 < n; j++) { const w = Math.exp(-(NXF_E[j] - d2) / 0.08); dz += w * NXF_A[j]; sw += w; }
+    dz /= sw;
     NXF_SCORE[k] = Math.sqrt(d2) + 0.5 * Math.min(dz, 1);
     best = Math.max(best, NXF_SCORE[k]);
     k++;
   }
-  NXF_PTS.length = 0;
-  for (let j = 0; j < k; j++) if (NXF_SCORE[j] >= 0.6 * best) NXF_PTS.push(NXF_POOL[j]);
-  return NXF_PTS;
+  for (let j = 0; j < NXF_W.length; j++) NXF_W[j] = j < k && best > 0 ? THREE.MathUtils.smoothstep(NXF_SCORE[j] / best, 0.5, 0.7) : 0;
+  return NXF_POOL;
 }
 const ON_RNA = 'key:molecules.items.mrna|key:molecules.items.polyA|key:molecules.items.mrnpProtein';
 
@@ -620,25 +625,32 @@ function labels(s, st, ms, ctx) {
   const kCap = fade(s, -1, 5.5) + fade(s, DOCK[1] - 1.8, PASS[1] + 0.6);
   if (kCap > 0) L(capW(), tr('data.molecule.cap'), { alpha: kCap, dx: s > DOCK[0] ? 54 : -50, dy: -44, expect: 'cap' });
   // mRNP : un point de la pelote hors de l'interface
-  const kM = fade(s, 2.5, 8.5);
+  // (écran étroit : jusqu'à 6,6 s, ensuite NXF1 passe devant la pelote)
+  const kM = fade(s, 2.5, narrow ? 6.6 : 8.5);
   if (kM > 0) {
     for (let k = 0; k < MRNP_PTS.length; k++) nt(Math.round(rna.length * (0.3 + 0.05 * k)), MRNP_PTS[k]);
-    // (écran étroit : pastille au-dessus du point, vers le milieu : sous le point, elle tomberait sur le panneau)
-    ov.labelAmong(MRNP_PTS, tr('chapters.export.labels.mrnp'), { alpha: kM, dx: 50, dy: narrow ? -46 : 46, prefer: narrow ? [-0.1, 0.1] : [0.5, -0.1], maxDepth: 50, expect: ON_RNA });
+    // (écran étroit : pastille au-dessus du point, vers le milieu : sous le point, elle tomberait sur le panneau ;
+    // l'ancre suit `prefer`, sans barycentre : le premier point de la pelote y est caché par NXF1, le barycentre tombe
+    // entre les spires ; écran large : premier point visible de la liste)
+    ov.labelAmong(MRNP_PTS, tr('chapters.export.labels.mrnp'), { blend: !narrow, order: !narrow, alpha: kM, dx: 50, dy: narrow ? -46 : 46, prefer: narrow ? [-0.1, 0.1] : [0.5, -0.1], maxDepth: 50, expect: ON_RNA });
   }
   // NXF1–NXT1 : fixé, puis qui se détache
   const kN = st.grains * (fade(s, 4, 8.5) + fade(s, S.cytoplasm, NXF_OFF[1] + 2.5));
-  if (kN > 0.02) ov.labelAmong(nxfLobes(nt), tr('molecules.items.nxf1.name'), { alpha: Math.min(1, kN), dx: 46, dy: -44, prefer: narrow ? [0, 0.3] : [0.4, 0.3], maxDepth: 60, expect: 'nxf1' });
+  if (kN > 0.02) ov.labelAmong(nxfLobes(nt), tr('molecules.items.nxf1.name'), { weights: NXF_W, blend: true, order: true, near: [60, 160], alpha: Math.min(1, kN), dx: 46, dy: -44, prefer: narrow ? [0, 0.3] : [0.4, 0.3], maxDepth: 60, expect: 'nxf1' });
+  // (pore, barrière FG : pièces d'un même anneau, plein ; l'ancre glisse de l'une à l'autre plutôt que de s'effacer)
   // pore, puis enveloppe : l'un après l'autre (≥ 2,5 s lisibles chacun), jamais deux pastilles sur la même pièce ;
   // l'enveloppe sur la tranche de sa double membrane (liserés de la coupe), sinon sur la membrane gardée
   const kP = fade(s, 11.5, 14.7);
-  if (kP > 0) ov.labelAmong(lay.marks.pore, tr('molecules.items.nuclearPore.name'), { alpha: kP, dx: 56, dy: -40, prefer: [0.55, 0.1], maxDepth: 60, expect: 'nuclearPore' });
+  if (kP > 0) ov.labelAmong(lay.marks.pore, tr('molecules.items.nuclearPore.name'), { blend: true, near: [60, 160], alpha: kP, dx: 56, dy: -40, prefer: [0.55, 0.1], maxDepth: 60, expect: 'nuclearPore' });
   const kE = fade(s, 14.5, 18);
+  // (écran large et bas, 16:9 : la tranche du haut frôle le bord, l'étiquette vise celle du dessous ; l'ancre
+  // glisse le long de la tranche, droite, d'un point à l'autre)
+  const aspect = ctx.camera.camera?.aspect ?? 1.6, eY = 0.55 - 0.2 * smoothstep(1.62, 1.78, aspect);
   if (kE > 0) ov.labelAmong(lay.marks.membrane.length ? lay.marks.membrane : lay.marks.envelope, tr('molecules.items.nuclearEnvelope.name'),
-    { alpha: kE, dx: 40, dy: -40, prefer: narrow ? [0.4, 0.5] : [0.82, 0.55], maxDepth: 60, expect: 'nuclearEnvelope' });
+    { blend: true, near: [90, 200], alpha: kE, dx: 40, dy: -40, prefer: narrow ? [0.4, 0.5] : [0.82, eY], maxDepth: 60, expect: 'nuclearEnvelope' });
   // barrière FG : dans le canal
   const kF = fade(s, PASS[0] - 0.4, PASS[1] + 0.6);
-  if (kF > 0) ov.labelAmong(lay.marks.fg, tr('molecules.items.fgBarrier.name'), { alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
+  if (kF > 0) ov.labelAmong(lay.marks.fg, tr('molecules.items.fgBarrier.name'), { blend: true, order: !narrow, near: [60, 160], alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
   // côtés de l'enveloppe, une fois la mRNP sortie
   // (noyau : 0,8 s plus tôt, il sort du champ pendant le mouvement vers le cytoplasme ; ≥ 2,5 s lisibles)
   const kSn = fade(s, PASS[1] - 0.4, PASS[1] + 4.6);

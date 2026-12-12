@@ -13,9 +13,15 @@
 //       clear : points monde (Vector3[]) du sujet ; la pastille est sortie de leur boîte écran (+ 10 px), du côté
 //         `side` : jamais posée sur le sujet, et jamais de bascule d'un côté à l'autre.
 //       side : 'left' | 'right' | 'top' | 'bottom', côté de la boîte `clear` (par défaut : celui de dx, dy) ; fixe.
-//   labelAmong(points, text, { scale, offset, prefer, maxDepth, … })  étiquette ancrée sur celui des points
-//       candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
-//       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre)
+//   labelAmong(points, text, { scale, offset, prefer, maxDepth, weights, blend, order, near, … })
+//       étiquette ancrée sur celui des points candidats (× scale + offset → monde) qui tombe le plus près de `prefer` (NDC) dans l'image réelle, hors
+//       interface : pour nommer une fibre, une perle… quel que soit le cadrage (écran étroit, caméra libre) ;
+//       weights : poids (0..1) par point, fonction continue du temps (un point qui cesse de convenir s'efface au
+//       lieu de sortir d'un coup de la liste ; pas de saut d'ancre) ; blend : l'ancre glisse d'un candidat à l'autre
+//       (barycentre) au lieu de s'effacer entre deux, pour des points voisins sur une molécule (ARN) ou un objet
+//       plein ; order (avec blend) : le premier point de la liste qui convient (prefer ignoré), points voisins
+//       consécutifs le long d'une molécule ; near : distances (px) en deçà desquelles les candidats se fondent
+//       (par défaut 30–90, en fondu 40–90)
 //   scale(nmPerUnit)   barre d'échelle à la profondeur du point net (nm par unité de scène)
 //   note(text)         mention courte à côté de la barre (facteur de temps, « ralenti ×N »)
 //   sequence({ rows, cursor, mark, split })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
@@ -89,11 +95,11 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     },
     /** Étiquette posée sur celui des `points` (Vector3, × scale + offset) qui tombe le plus près de `prefer` (NDC)
      *  dans l'image réelle, hors interface et à moins de `maxDepth` de la caméra ; rien si aucun ne convient. */
-    labelAmong(points, text, { scale = 1, offset = null, prefer = [0.3, 0.2], maxDepth = 30, ...o } = {}) {
+    labelAmong(points, text, { scale = 1, offset = null, prefer = [0.3, 0.2], maxDepth = 30, weights = null, blend = false, order = false, near = null, ...o } = {}) {
       if (!points?.length) return;
       const before = count;
       api.label(_zero, text, o);
-      if (count > before) Object.assign(items[count - 1], { among: points, amScale: scale, amOffset: offset, prefer, maxDepth });
+      if (count > before) Object.assign(items[count - 1], { among: points, amScale: scale, amOffset: offset, prefer, maxDepth, amWeights: weights, amBlend: blend, amOrder: order, amNear: near });
     },
     /** Voile courant (0..1) : l'opacité des étiquettes est multipliée par 1 − voile. */
     veil: 0,
@@ -243,23 +249,93 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   }
   if (sequenceEl) addEventListener('resize', fitSequence);
 
-  // choisit le point d'ancrage d'une étiquette « parmi » (écrit it.p) ; faux si aucun ne convient
+  // choisit le point d'ancrage d'une étiquette « parmi » (écrit it.p) ; renvoie l'opacité de l'étiquette (0 : aucun
+  // point ne convient). Fonction continue de la pose de caméra, donc du temps (revue D4 : sauts d'étiquettes) :
+  //   - score d'un candidat : sa distance (px) à `prefer` ; au-delà des limites (bords, interface, profondeur), sur
+  //     une bande de AMONG_GHOST px, le point, qui ne convient plus (poids nul, en fondu sur les AMONG_EDGE px qui
+  //     précèdent la limite), garde sa place dans le classement, majorée progressivement : le suivant n'entre
+  //     qu'une fois l'étiquette effacée ;
+  //   - ancre : moyenne des voisins du meilleur à l'écran, pondérée par leur score (poids 1 au meilleur, 0 à
+  //     AMONG_TIE de plus) : d'un point au voisin, l'ancre glisse le long de la molécule ;
+  //   - opacité : nulle quand un candidat éloigné à l'écran est en balance avec le meilleur (passage d'un bout de la
+  //     molécule à l'autre : fondu sortant puis entrant, au lieu d'un saut), et à la limite où le meilleur cesse de
+  //     convenir (un point qui sort cède sa place en fondu, le suivant entre en fondu).
+  const AMONG_TIE = 30, AMONG_EDGE = 24, AMONG_PENALTY = 400, AMONG_GHOST = 60, AMONG_NEAR = [30, 90], AMONG_FAR_TIE = 40, AMONG_CHAIN_TIE = 60, AMONG_SPREAD = [40, 90];
+  const amW = [], amS = [], amE = [], amX = [], amY = [], amJ = [], amR = [];
   function pickAmong(it, camera, zones, W, H) {
     // candidats hors de la bande de fondu des bords (32 px) : un autre point de la molécule plutôt qu'une étiquette
     // qui s'efface
-    const mx = 1 - (2 * (EDGE_PX + EDGE_FADE)) / W, my = 1 - (2 * (EDGE_PX + EDGE_FADE)) / H;
-    let best = Infinity;
-    for (const q of it.among) {
+    const mx = Math.min(0.85, 1 - (2 * (EDGE_PX + EDGE_FADE)) / W), my = Math.min(0.8, 1 - (2 * (EDGE_PX + EDGE_FADE)) / H);
+    const dPx = AMONG_EDGE / (0.05 * it.maxDepth); // profondeur → px équivalents (fondu sur 5 % de maxDepth)
+    let n = 0, s1 = Infinity;
+    for (let j = 0; j < it.among.length; j++) {
+      const q = it.among[j], wj = it.amWeights ? Math.max(0, Math.min(1, it.amWeights[j] ?? 1)) : 1;
       _w.copy(q).multiplyScalar(it.amScale);
       if (it.amOffset) _w.add(it.amOffset);
       const depth = _v.copy(_w).sub(camera.position).dot(_fwd);
-      if (depth <= 0.3 || depth > it.maxDepth) continue;
+      if (depth <= 0.3) continue;
       _v.copy(_w).project(camera);
-      if (Math.abs(_v.x) > Math.min(0.85, mx) || Math.abs(_v.y) > Math.min(0.8, my) || inZones(_v.x, _v.y, zones)) continue;
-      const e = (_v.x - it.prefer[0]) ** 2 + (_v.y - it.prefer[1]) ** 2;
-      if (e < best) { best = e; it.p.copy(_w); }
+      // marge (px) jusqu'à la limite où le point cesse de convenir (négative au-delà) : bords, zones, profondeur
+      let m = Math.min((mx - Math.abs(_v.x)) * W / 2, (my - Math.abs(_v.y)) * H / 2, (Math.min(depth - 0.3, it.maxDepth - depth)) * dPx);
+      for (const z of zones) {
+        const ex = Math.max(z[0] - _v.x, 0, _v.x - z[2]) * W / 2, ey = Math.max(z[1] - _v.y, 0, _v.y - z[3]) * H / 2;
+        // (dedans : distance au bord le plus proche, négative)
+        m = Math.min(m, ex > 0 || ey > 0 ? Math.hypot(ex, ey) : -Math.min((_v.x - z[0]) * W / 2, (z[2] - _v.x) * W / 2, (_v.y - z[1]) * H / 2, (z[3] - _v.y) * H / 2));
+      }
+      if (m <= -AMONG_GHOST) continue;
+      const e = THREE.MathUtils.smoothstep(m, 0, AMONG_EDGE) * wj;
+      const s = Math.hypot(_v.x - it.prefer[0], _v.y - it.prefer[1]) * H / 2 + AMONG_PENALTY * THREE.MathUtils.smoothstep(-m, 0, AMONG_GHOST) + AMONG_PENALTY * (1 - wj);
+      (amW[n] ??= new THREE.Vector3()).copy(_w);
+      amS[n] = s; amE[n] = e; amX[n] = (_v.x + 1) / 2 * W; amY[n] = (1 - _v.y) / 2 * H; amJ[n] = j;
+      if (s < s1) s1 = s;
+      n++;
     }
-    return best < Infinity;
+    if (!n) return 0;
+    if (api.debugAmong) it.amDbg = Array.from({ length: n }, (_, i) => [amJ[i], Math.round(amX[i]), Math.round(amY[i]), Math.round(amS[i] - s1), +amE[i].toFixed(2)]);
+    if (it.amBlend) return pickBlend(it, n, s1, camera, W, H);
+    let ib = 0;
+    for (let i = 1; i < n; i++) if (amS[i] < amS[ib]) ib = i;
+    // voisins du meilleur à l'écran (moins de AMONG_NEAR[0] px) : l'ancre glisse de l'un à l'autre ; candidats
+    // éloignés (au-delà de AMONG_NEAR[1] px) en balance avec lui : l'étiquette s'efface (opacité nulle à égalité)
+    let sw = 0, kEdge = 0, kFar = 1;
+    it.p.set(0, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const tie = 1 - THREE.MathUtils.smoothstep(amS[i] - s1, 0, AMONG_TIE);
+      const near = it.amNear ?? AMONG_NEAR, far = THREE.MathUtils.smoothstep(Math.hypot(amX[i] - amX[ib], amY[i] - amY[ib]), near[0], near[1]);
+      // (fondu plus large que le glissement : la bascule reste invisible quand la molécule bouge vite)
+      kFar = Math.min(kFar, 1 - (1 - THREE.MathUtils.smoothstep(amS[i] - s1, 0, AMONG_FAR_TIE)) * far);
+      const r = amE[i] * tie * (1 - far);
+      if (!(r > 0)) continue;
+      sw += r; kEdge = Math.max(kEdge, r);
+      it.p.addScaledVector(amW[i], r);
+    }
+    if (!(sw > 0)) return 0;
+    it.p.multiplyScalar(1 / sw);
+    return kEdge * kFar;
+  }
+  // fondu (blend) : ancre = barycentre des candidats en balance (sur la corde de deux voisins d'un ARN, dans le
+  // volume d'un objet plein ; continue) ; s'ils sont loin de l'ancre à l'écran (dispersion pondérée, px, au-delà de
+  // `near`), l'étiquette s'efface pendant que l'ancre glisse de l'un à l'autre (déplacement visible borné)
+  function pickBlend(it, n, s1, camera, W, H) {
+    let sw = 0, kEdge = 0, rest = 1;
+    it.p.set(0, 0, 0);
+    for (let i = 0; i < n; i++) {
+      // (order : le premier point de la liste qui convient, en fondu sur le suivant quand il cesse de convenir)
+      const w = (amR[i] = it.amOrder ? amE[i] * rest : amE[i] * (1 - THREE.MathUtils.smoothstep(amS[i] - s1, 0, AMONG_CHAIN_TIE)));
+      rest *= 1 - amE[i];
+      if (!(w > 0)) continue;
+      sw += w; kEdge = Math.max(kEdge, w);
+      it.p.addScaledVector(amW[i], w);
+    }
+    if (!(sw > 0)) return 0;
+    if (it.amOrder) kEdge = sw;
+    it.p.multiplyScalar(1 / sw);
+    _v.copy(it.p).project(camera);
+    const ax = (_v.x + 1) / 2 * W, ay = (1 - _v.y) / 2 * H;
+    let spread = 0;
+    for (let i = 0; i < n; i++) if (amR[i] > 0) spread += (amR[i] * Math.hypot(amX[i] - ax, amY[i] - ay)) / sw;
+    const lim = it.amNear ?? AMONG_SPREAD;
+    return kEdge * (1 - THREE.MathUtils.smoothstep(spread, lim[0], lim[1]));
   }
   const EDGE_PX = 24; // distance minimale (px) d'une ancre au bord de l'image
   const EDGE_FADE = 8; // largeur (px) du fondu, au-delà de EDGE_PX
@@ -319,7 +395,8 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     placed.length = 0;
     for (let i = 0; i < count; i++) {
       const it = items[i];
-      if (it.among && !pickAmong(it, camera, zones, W, H)) continue;
+      let amK = 1;
+      if (it.among) { amK = pickAmong(it, camera, zones, W, H); if (!(amK > 0.01)) continue; }
       if (_v.copy(it.p).sub(camera.position).dot(_fwd) <= 0.05) continue; // derrière la caméra
       _v.copy(it.p).project(camera);
       if (Math.abs(_v.x) > 1.02 || Math.abs(_v.y) > 1.02) continue;
@@ -328,7 +405,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
       const edge = Math.min(ax, W - ax, ay, H - ay);
       if (edge < EDGE_PX) continue;
       // (sous le voile d'une coupe, les étiquettes s'effacent avec l'image : × (1 − voile))
-      let alpha = it.alpha * Math.min(1, (edge - EDGE_PX) / EDGE_FADE) * (1 - api.veil);
+      let alpha = it.alpha * amK * Math.min(1, (edge - EDGE_PX) / EDGE_FADE) * (1 - api.veil);
       // même étiquette au même point (raccord sans voile : sortant qui s'efface, entrant) : une seule, la plus opaque
       const twin = placed.find((q) => q.text === it.text && Math.abs(q.ax - ax) < 6 && Math.abs(q.ay - ay) < 6);
       if (twin) {
@@ -434,7 +511,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
   }
 
   return {
-    api, inert, outgoing, setOutgoingFade, begin, render, get count() { return count; },
+    api, inert, outgoing, setOutgoingFade, begin, render, get count() { return count; }, get items() { return items.slice(0, count); },
     /** Codon lu à cet instant (bandeau du chapitre courant), ou null. */
     get codon() { return seq?.codon ?? null; },
   };

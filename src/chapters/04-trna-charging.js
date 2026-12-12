@@ -414,7 +414,7 @@ function labels(s, ctx) {
   const trnaPoint = (t, name) => t.group.localToWorld(t.anchor(name, undefined, _l));
   // MetRS : sur sa face visible (dos de la pince), au début et à la fin
   const kS = fade(s, 0.3, 5.7); // (pas en fin de chapitre : la MetRS y est floue, hors du plan de netteté)
-  if (kS > 0) { SYN_MARKS.forEach((p, i) => W(p) && SYN_W[i].copy(_l)); ov.labelAmong(SYN_W, tr('chapters.trnaCharging.labels.metRs'), { alpha: kS, dx: 54, dy: 44, prefer: narrow ? [0.3, 0.3] : [0.5, -0.2], maxDepth: 40, expect: 'aars' }); }
+  if (kS > 0) { SYN_MARKS.forEach((p, i) => W(p) && SYN_W[i].copy(_l)); ov.labelAmong(SYN_W, tr('chapters.trnaCharging.labels.metRs'), { blend: true, near: [50, 130], alpha: kS, dx: 54, dy: 44, prefer: narrow ? [0.3, 0.3] : [0.5, -0.2], maxDepth: 40, expect: 'aars' }); }
   // méthionine libre, puis Met-AMP
   const kM = fade(s, 0.6, MET_IN[1] + 0.2);
   if (kM > 0) ov.label(W(sc.met.position), tr('chapters.trnaCharging.labels.met'), { alpha: kM, dx: 46, dy: -40, expect: 'aaHydrophobic' });
@@ -428,7 +428,8 @@ function labels(s, ctx) {
   // ARNt de l'alanine : nommé, puis son anticodon non reconnu
   const kW = fade(s, WRONG_IN[0], WRONG_OUT[0] + 0.1); // éteint avant que l'ARNt rejeté ne gagne le bord haut
   if (kW > 0 && sc.wrong.group.visible) ov.label(trnaPoint(sc.wrong, 'elbow'), tr('chapters.trnaCharging.labels.wrongTrna'), { alpha: kW, dx: -54, dy: -40, expect: ON_TRNA });
-  const kWa = fade(s, S.reject + 0.3, WRONG_OUT[0] + 1.6); // après le départ du nom du Met-AMP (≤ 3 étiquettes)
+  // (éteint avant que l'ARNt rejeté ne file : sinon la pastille le suit à plus de 40 px par image ; revue D4)
+  const kWa = smoothstep(S.reject + 0.02, S.reject + 0.52, s) * (1 - smoothstep(WRONG_OUT[0] + 0.35, WRONG_OUT[0] + 0.6, s)); // dès le départ du nom du Met-AMP (≤ 3 étiquettes)
   if (kWa > 0 && sc.wrong.group.visible) ov.label(trnaPoint(sc.wrong, 'anticodon'), tr('chapters.trnaCharging.labels.wrongAnticodon', { anticodon: WRONG_ANTICODON }), { alpha: kWa, kind: 'tag', dx: narrow ? 40 : -60, dy: 40, expect: ON_TRNA });
   // ARNt initiateur : nommé, son anticodon, son extrémité 3′
   const kI = fade(s, RIGHT_IN[0] + 0.3, S.transfer + 0.5);

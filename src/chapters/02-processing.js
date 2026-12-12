@@ -461,9 +461,9 @@ function pose(s, frame, ctx) {
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0), _f = new THREE.Vector3();
-const PRE_PTS_N = 19, PRE_POOL = Array.from({ length: PRE_PTS_N }, () => new THREE.Vector3()), PRE_PTS = [];
+const PRE_PTS_N = 37, PRE_POOL = Array.from({ length: PRE_PTS_N }, () => new THREE.Vector3()), PRE_PTS = [];
 const MID_PTS = Array.from({ length: 10 }, () => new THREE.Vector3());
-const INTRON_PTS = Array.from({ length: 8 }, () => new THREE.Vector3());
+const INTRON_PTS = Array.from({ length: 24 }, () => new THREE.Vector3()); // (serrés : l'ancre glisse de l'un à l'autre)
 // « Dans la scène » : ADN (brins, bases, paires inconnues) → gène INS ; bases d'ARN → pré-ARNm, puis ARNm mature ;
 // nucléosomes → chromatine
 function chipKey(key) {
@@ -561,7 +561,8 @@ function labels(s, st, ms, ctx) {
     const A = b.cx.anchors(q);
     const k5 = fade(s, -1, GROW[0]);
     b.holder.localToWorld(_a.copy(A.rna5));
-    L(_a, '5′', { kind: 'end', color: P.mrna, alpha: k5 * (1 - smoothstep(1.6, 2.2, s)), dx: -24, dy: -22, expect: `${BASE_ROLE[b.cx.model.sequence[0]]}|mrna` });
+    // (même décalage qu'à la fin du chapitre 1, à l'opposé du 2e nucléotide : la marque ne saute pas au raccord)
+    L(_a, '5′', { kind: 'end', color: P.mrna, alpha: k5 * (1 - smoothstep(1.6, 2.2, s)), dx: -24, dy: -22, away: b.holder.localToWorld(b.cx.rnaBase(2, _f, q)), expect: `${BASE_ROLE[b.cx.model.sequence[0]]}|mrna` });
     const kc = fade(s, 2.0, GROW[0]);
     if (kc > 0) {
       capWorld(_b, q);
@@ -574,15 +575,20 @@ function labels(s, st, ms, ctx) {
   if (kPol > 0) L(b.sc.end.pol.group.localToWorld(_b.set(POL_TOP[0], POL_TOP[1], POL_TOP[2])), tr('molecules.items.rnaPolII.name'), { alpha: kPol, dx: -50, dy: -40, expect: 'rnaPolII' });
   // (jusqu'au milieu du mouvement vers l'intron 1 : ensuite, l'ARN du lacet passe sous l'encadré d'échelle ou hors champ)
   // (écran étroit : 0,9 s plus tôt, et jusqu'au départ du mouvement vers l'intron 1, où le lacet sort du champ)
-  const kAll = narrow ? fade(s, S.transcribe + 0.3, S.intron1 - 2.9) : fade(s, S.transcribe + 1.2, S.intron1 - 1.6);
+  const kAll = narrow ? fade(s, S.transcribe - 0.05, S.intron1 - 3.25) : fade(s, S.transcribe + 0.9, S.intron1 - 2.2);
   if (kAll > 0) {
     // l'étiquette se pose sur celui des points qui est dans le champ, jamais sur l'ARN en aval, près de la Pol II
     PRE_PTS.length = 0;
-    // nucléotides dessinés du pré-ARNm, à 25 du dernier transcrit (hors de la Pol II) vers l'amont, tous les 15, puis
+    // nucléotides dessinés du pré-ARNm, à 25 du dernier transcrit (hors de la Pol II) vers l'amont, tous les 5, puis
     // tous les 60 (écran étroit : le lacet proche peut sortir du cadre) ; un point du chemin manque le fil (agitation)
-    const last = Math.min(Math.floor(st.grown), rna.length) - 1;
-    for (let k = 0; k < PRE_PTS_N; k++) PRE_PTS.push(R(Math.max(0, last - 25 - (k < 10 ? 15 * k : 135 + 60 * (k - 9))), PRE_POOL[k]));
-    ov.labelAmong(PRE_PTS, tr('data.molecule.preMrna'), { alpha: kAll, dx: 40, dy: 50, prefer: narrow ? [-0.1, 0.2] : [0.45, 0.25], maxDepth: 45, expect: ON_RNA });
+    // (abscisses fractionnaires, fixes par rapport au dernier nucléotide transcrit : les points glissent le long de
+    // l'ARN qui sort au lieu de sauter d'un nucléotide à chaque ajout ; revue D4, sauts d'étiquettes)
+    const last = Math.min(st.grown, rna.length) - 1;
+    for (let k = 0; k < PRE_PTS_N; k++) {
+      const x = Math.max(0, last - 25 - (k < 28 ? 5 * k : 135 + 60 * (k - 27))), i0 = Math.floor(x);
+      PRE_PTS.push(R(i0, PRE_POOL[k]).lerp(R(Math.min(i0 + 1, rna.length - 1), _e), x - i0));
+    }
+    ov.labelAmong(PRE_PTS, tr('data.molecule.preMrna'), { blend: true, order: true, alpha: kAll, dx: 40, dy: 50, prefer: narrow ? [-0.1, 0.2] : [0.45, 0.25], maxDepth: 45, expect: ON_RNA });
   }
 
   splicingLabels(s, st, ms, ctx, 'intron1', SPLICE1, st.sos1, GENE.segments[0].key, GENE.segments[2].key, true);
@@ -610,7 +616,7 @@ function labels(s, st, ms, ctx) {
     L(_a, tr('data.molecule.cap'), { alpha: kEnd, dx: -40, dy: -40, expect: 'cap' });
     const e2 = seg.exon2, e3 = seg.exon3;
     for (let k = 0; k < MID_PTS.length; k++) R(Math.round(k < 5 ? e2.from + ((e2.to - e2.from) * (k + 0.5)) / 5 : e3.from + ((e3.to - e3.from) * (k - 4.5)) / 5), MID_PTS[k]);
-    ov.labelAmong(MID_PTS, tr('data.molecule.mrna'), { alpha: kEnd, dx: 46, dy: -44, prefer: [0.45, 0.3], maxDepth: 45, expect: ON_RNA });
+    ov.labelAmong(MID_PTS, tr('data.molecule.mrna'), { blend: true, order: !narrow, alpha: kEnd, dx: 46, dy: -44, prefer: [0.45, 0.3], maxDepth: 45, expect: ON_RNA });
   }
 
   // facteurs de temps
@@ -652,7 +658,7 @@ function splicingLabels(s, st, ms, ctx, id, K, kSos, leftKey, rightKey, detail) 
       for (let k = 0; k < INTRON_PTS.length; k++) R(Math.round(g.from + ((g.to - g.from) * (k + 0.5)) / INTRON_PTS.length), INTRON_PTS[k]);
       // (écran étroit : point visé vers le milieu et pastille au-dessus : ni le bord droit ni le panneau)
       const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
-      ov.labelAmong(INTRON_PTS, tr(gene.key), { alpha: kI, dx: 40, dy: narrow ? -50 : 50, prefer: narrow ? [-0.1, 0.25] : [0.35, -0.1], maxDepth: 45, expect: ON_RNA });
+      ov.labelAmong(INTRON_PTS, tr(gene.key), { blend: true, order: true, alpha: kI, dx: 40, dy: narrow ? -50 : 50, prefer: narrow ? [-0.1, 0.25] : [0.35, -0.1], maxDepth: 45, expect: ON_RNA });
     }
   }
   // splicéosome : nommé dès qu'il est posé sur l'intron (intron 1 : relais des bornes, sans trou d'étiquettes),

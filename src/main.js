@@ -106,13 +106,16 @@ function start() {
   // Acteurs présents (classes acteur, enveloppe, lueur ; pas la foule ni les membranes) : la caméra libre n'y
   // entre pas ; le hors-foyer par acteur les lit (focusState).
   const _sphere = new THREE.Sphere();
+  // (bornes recalculées dès que les instances ou les sommets ont changé : calculées une fois, elles dépendaient
+  // de l'instant de la première mesure, et la lecture différait d'un saut ; seekCheck, revue D4)
   function subjectSphere(o) {
     if (o.isInstancedMesh) {
-      if (!o.boundingSphere) o.computeBoundingSphere();
+      if (!o.boundingSphere || o.userData._bsv !== o.instanceMatrix.version) { o.computeBoundingSphere(); o.userData._bsv = o.instanceMatrix.version; }
       return _sphere.copy(o.boundingSphere).applyMatrix4(o.matrixWorld);
     }
-    const g = o.geometry;
-    if (!g.boundingSphere) g.computeBoundingSphere();
+    // (bornes désactivées, rayon ≥ 1e4 : laissées telles quelles)
+    const g = o.geometry, gv = g.attributes.position?.version;
+    if (!g.boundingSphere || (g.boundingSphere.radius < 1e4 && g.userData._bsv !== gv)) { g.computeBoundingSphere(); g.userData._bsv = gv; }
     if (g.boundingSphere.radius < 1e4) return _sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
     // géométrie déformable (bornes désactivées) : sphère des sommets, échantillonnés
     const pos = g.attributes.position, step = Math.max(1, Math.floor(pos.count / 96));
@@ -184,6 +187,7 @@ function start() {
         let best = Infinity, bi = -1;
         for (let i = 0; i < o.count; i++) {
           o.getMatrixAt(i, _im);
+          if (_im.determinant() === 0) continue; // instance cachée (échelle nulle)
           _p.setFromMatrixPosition(_im).applyMatrix4(o.matrixWorld);
           _q.copy(_p).project(cam);
           if (Math.abs(_q.x) > 1 || Math.abs(_q.y) > 1 || _q.z >= 1) continue;
@@ -738,7 +742,7 @@ function start() {
   // Outils de vérification (développement, ou ?debug) : même instant => même image.
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
     window.__app = {
-      timeline, engine, rig, picking, style,
+      timeline, engine, rig, picking, style, overlay, focusState,
       seek: (time, render = true) => { timeline.pause(); timeline.seek(time); step(0); if (render) engine.render(); },
       /** Une image de lecture : avance de dt secondes (horloge de la ligne de temps) puis rend. */
       advance: (dt) => { step(dt); engine.render(); },

@@ -419,7 +419,17 @@ const TRNA_CODONS = [SIGNAL_OUT_CODON, ...CYCLES.filter((c) => c.d > 0).map((c) 
  * Scène du RE. lumenOnly : chaîne et environnement seulement (chapitre 9 : le ribosome est parti) ; chainFolded :
  * positions repliées de la chaîne (tableau de Vector3 lu à chaque image, voir createPolypeptide).
  */
-export function buildErScene(style, { srp = true, release = true, membrane = true, lumenOnly = false, chainFolded } = {}) {
+export function buildErScene(style, opts = {}) {
+  const it = buildErSceneSteps(style, opts);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/**
+ * Même construction, par étapes (générateur : une molécule par pas) : le chapitre 7 la mène dans prepare(), par
+ * tranches de quelques millisecondes pendant la fin du chapitre 6 (gel de 145 ms à 267,9 s quand elle était faite
+ * d'un bloc ; revue D4). Le résultat est identique à buildErScene (mêmes graines, même ordre).
+ */
+export function* buildErSceneSteps(style, { srp = true, release = true, membrane = true, lumenOnly = false, chainFolded } = {}) {
   if (lumenOnly) return buildLumenScene(style, { membrane, chainFolded });
   const sequence = SEQUENCES.mrna.seq.slice(0, N_RNA);
   const segments = [
@@ -429,18 +439,23 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
   ];
   // mêmes graines et même chemin qu'aux chapitres 5 et 6 : les nucléotides communs sont posés à l'identique
   const rna = createRna(style, { sequence, segments, cap: true, path: straightPath([ntX(0), 0, 0], [1, 0, 0], (N_RNA - 1) * NT_SPACING), pickKey: 'molecules.items.mrna', seed: 1501 });
+  yield;
   const rib = createRibosome(style, { seed: 1502, cutaway: { view: [...RIBO_VIEW] } });
   rib.group.position.copy(RIB);
+  yield;
   const trnas = new Map();
   for (const n of new Set(TRNA_CODONS)) {
     const t = trnaFor(n);
     const tr = createTrna(style, { ...TRNA_LOOK, codon: t.codon, anticodon: t.mature, withEef1a: true, seed: 1600 + n });
     tr.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
     trnas.set(n, tr);
+    yield;
   }
   const ef2 = createEef2(style, { seed: 1801, dense: true });
   ef2.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
+  yield;
   const chain = createErChain(style, chainFolded);
+  yield;
   // centre peptidyl-transférase (lueur de l'ARNr, pendant l'hydrolyse par eRF1)
   const ptc = style.mesh(new THREE.IcosahedronGeometry(1, 3), 'rrna');
   ptc.name = 'er:ptc';
@@ -464,17 +479,20 @@ export function buildErScene(style, { srp = true, release = true, membrane = tru
     shade.set(n, { mesh: m, actor: m.material.uniforms.uColor.value.clone(), known: style.color('trna', { emphasis: 'known' }) });
   }
   const sc = { rna, rib, trnas, ef2, chain, ptc, mol, shade };
+  yield;
   if (srp) {
     sc.srp = createFactor(style, 'srp', { seed: 1901 });
     mol.add(sc.srp.group);
+    yield;
   }
   if (release) {
     sc.erf1 = createFactor(style, 'erf1', { seed: 1911, dense: true });
     sc.erf3 = createFactor(style, 'erf3', { seed: 1912, dense: true });
     for (const f of [sc.erf1, sc.erf3]) f.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; });
     mol.add(sc.erf1.group, sc.erf3.group);
+    yield;
   }
-  buildEnv(style, sc, membrane);
+  yield* buildEnvSteps(style, sc, membrane);
   return sc;
 }
 
@@ -492,6 +510,10 @@ function buildLumenScene(style, { membrane, chainFolded }) {
 }
 
 function buildEnv(style, sc, membrane) {
+  const it = buildEnvSteps(style, sc, membrane);
+  while (!it.next().done);
+}
+function* buildEnvSteps(style, sc, membrane) {
   // environnement : membrane du RE, Sec61 (avec son bouchon), récepteur de la SRP, signal peptidase
   const env = new THREE.Group();
   env.name = 'er:environment';
@@ -501,6 +523,7 @@ function buildEnv(style, sc, membrane) {
     sc.er.group.quaternion.copy(QM);
     sc.er.group.position.copy(CENTER).sub(v3(0, sc.er.surfaceY(0), 0).applyQuaternion(QM));
     env.add(sc.er.group);
+    yield;
     // Sec61 : coque translucide dessinée AVANT la chaîne (les résidus dans le canal gardent leur teinte), sa
     // profondeur écrite après ; les deux hélices de la porte latérale à part (elles s'écartent)
     sc.sec61 = createFactor(style, 'sec61Core', { seed: 1921, seeThrough: true });
@@ -523,6 +546,7 @@ function buildEnv(style, sc, membrane) {
       for (const c of m.children) if (c.userData.depthProxy) c.renderOrder = 1.2;
     }
     env.add(sc.sec61.group);
+    yield;
     // bouchon : courte hélice (opaque, plus sombre que la coque) qui ferme le canal côté lumière ; le peptide signal
     // l'écarte, hors de l'anneau, côté lumière
     sc.plug = style.mesh(new THREE.CapsuleGeometry(0.1, 0.24, 4, 10), 'sec61', { dense: true });
@@ -532,6 +556,7 @@ function buildEnv(style, sc, membrane) {
     sc.sr = createFactor(style, 'srpReceptor', { seed: 1931 });
     sc.sr.group.quaternion.copy(QSR);
     env.add(sc.sr.group);
+    yield;
     sc.spc = createFactor(style, 'signalPeptidase', { seed: 1941 });
     sc.spc.group.quaternion.copy(QSPC);
     env.add(sc.spc.group);

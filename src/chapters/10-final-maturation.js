@@ -1007,6 +1007,9 @@ export default {
     ctx.style.setPresence(b.mol.pc13.group, b.pcK * frame.presence);
     ctx.style.setPresence(b.mol.cpe.group, b.cpeK * frame.presence);
     for (const c of b.mol.chains) ctx.style.setPresence(c.group, frame.presence);
+    // Golgi et cargaison voilés au détachement du granule : fondu propre appliqué à chaque image (le raccord ne
+    // le réapplique que quand la présence change : en lecture, le Golgi ne s'effaçait pas ; seekCheck 455–462 s)
+    for (const o of [b.ov.golgi.group, b.ov.cargo, b.ov.cargoC]) ctx.style.setPresence(o, frame.presence);
     // lumière ambrée et brouillard du granule : les perles sortaient plus sombres que leur hex (clarté −0,02 à
     // −0,04 ; revue C6 J-06) ; gain de couleur des chaînes, mesuré à la pipette par instance (debug.swatchLit)
     const gain = CHAIN_GAIN[narrowOf(ctx) ? 1 : 0];

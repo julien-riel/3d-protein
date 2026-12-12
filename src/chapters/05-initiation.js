@@ -476,7 +476,9 @@ const SMALL_MARKS = [v3(0.2, -0.85, 1.5), v3(1.2, -0.75, 1.3), v3(-0.9, -0.95, 1
 const LARGE_MARKS = [v3(-1.6, 2.4, 0.9), v3(-2.0, 1.9, 0.6), v3(0.2, 2.95, 0.4), v3(1.9, 2.3, 0.8), v3(-0.6, 2.8, 0.7)];
 const HAND_MARKS = [v3(-0.9, 0.12, 0.9), v3(0.3, 0.1, 1.1), v3(-1.1, 0.1, -0.2), v3(0.9, 0.15, 0.5)];
 const UTR_PTS = Array.from({ length: Math.floor((AUG_CENTER - 4) / 3) }, (_, k) => 2 + 3 * k); // 5′UTR seulement
-const W_UTR = UTR_PTS.map(() => new THREE.Vector3());
+const W_UTR = UTR_PTS.map(() => new THREE.Vector3()), W_UTR_W = UTR_PTS.map(() => 1), _utr = new THREE.Vector3();
+// (sous-unités : objets pleins, l'ancre glisse d'une marque à l'autre plutôt que de s'effacer ; revue D4)
+export const NEAR_RIB = [50, 130];
 const W_SMALL = SMALL_MARKS.map(() => new THREE.Vector3()), W_LARGE = LARGE_MARKS.map(() => new THREE.Vector3()), W_HAND = HAND_MARKS.map(() => new THREE.Vector3());
 
 // Au plus 3 étiquettes à la fois, par fenêtres successives sans chevauchement ; chaque terme reste ≥ 2,5 s.
@@ -504,19 +506,28 @@ function labels(s, ctx) {
   // 40S et Met-ARNtᵢ
   // (pas à l'étape 1 : le plan d'ouverture, serré sur l'ARNt, ne montre la 40S entière qu'à la fin de l'étape)
   const kS = fade(s, WIN.factors[0], WIN.factors[1]);
-  if (kS > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.small'), { alpha: kS, dx: 50, dy: 46, prefer: narrow ? [0.2, -0.1] : [0.3, -0.45], maxDepth: 60, expect: 'ribosome40S' }); }
+  if (kS > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.small'), { blend: true, near: NEAR_RIB, alpha: kS, dx: 50, dy: 46, prefer: narrow ? [0.2, -0.1] : [0.3, -0.45], maxDepth: 60, expect: 'ribosome40S' }); }
   const kT = fade(s, WIN.hold[0], WIN.hold[1]) + fade(s, WIN.start[0], WIN.start[1]);
   // (étape du codon initiateur : le Met-ARNtᵢ nommé à son coude, l'anticodon et l'AUG à l'interface)
   if (kT > 0) ov.label(tPoint('elbow'), tr('chapters.initiation.labels.initiator'), { alpha: kT, dx: -56, dy: -40, expect: ON_TRNA });
   // balayage : le 43S en marche et la 5′UTR qu'il parcourt
   const kB = fade(s, WIN.scan[0], WIN.scan[1]);
   // (sur la 40S qui avance, pas sur l'ARNt)
-  if (kB > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.scan'), { kind: 'tag', alpha: kB, dx: 56, dy: 40, prefer: narrow ? [0.25, -0.1] : [0.35, -0.4], maxDepth: 60, expect: 'ribosome40S' }); }
+  if (kB > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.scan'), { kind: 'tag', blend: true, near: NEAR_RIB, alpha: kB, dx: 56, dy: 40, prefer: narrow ? [0.25, -0.1] : [0.35, -0.4], maxDepth: 60, expect: 'ribosome40S' }); }
   const kU = fade(s, WIN.scan[0], WIN.scan[1]);
   if (kU > 0) {
-    // un nucléotide visible de la 5′UTR, en aval du 43S (encore à parcourir) ou en amont (déjà parcouru)
-    UTR_PTS.forEach((i, k) => nt(i, W_UTR[k]));
-    ov.labelAmong(W_UTR, tr('chapters.initiation.labels.utr5'), { kind: 'tag', alpha: kU, dx: 30, dy: 40, prefer: [0.45, -0.25], maxDepth: 60, expect: ON_RNA });
+    // un point visible de la 5′UTR, en aval du 43S (encore à parcourir) ou en amont (déjà parcouru) : abscisses fixes
+    // par rapport au 43S qui avance (fractionnaires, dans la 5′UTR) ; des nucléotides fixes défilaient sous la caméra
+    // qui suit le 43S et l'ancre sautait d'un point au suivant (revue D4)
+    // (hors de la 5′UTR : poids nul, en fondu sur 3 nt ; pas de points empilés à la borne ; points alignés et
+    // proches en balance avec `prefer` : fondu large)
+    const uMin = UTR_PTS[0], uMax = UTR_PTS[UTR_PTS.length - 1];
+    UTR_PTS.forEach((_, k) => {
+      const u = st.pIndex + 3 * (k - (UTR_PTS.length >> 1)), x = Math.min(uMax, Math.max(uMin, u)), i0 = Math.floor(x);
+      nt(i0, W_UTR[k]).lerp(nt(Math.min(i0 + 1, uMax), _utr), x - i0);
+      W_UTR_W[k] = smoothstep(uMin, uMin + 3, u) * (1 - smoothstep(uMax - 3, uMax, u));
+    });
+    ov.labelAmong(W_UTR, tr('chapters.initiation.labels.utr5'), { kind: 'tag', blend: true, order: !narrow, near: [80, 160], weights: W_UTR_W, alpha: kU, dx: 30, dy: 40, prefer: [0.45, -0.25], maxDepth: 60, expect: ON_RNA });
   }
   // l'AUG au site P
   const kA = fade(s, WIN.start[0], WIN.start[1]);
@@ -533,8 +544,8 @@ function labels(s, ctx) {
   const k80 = fade(s, WIN.ready[0], DURATION + 1);
   if ((kL > 0 || k80 > 0) && sc.largeG.visible) {
     LARGE_MARKS.forEach((p, i) => W_LARGE[i].copy(p).applyMatrix4(sc.rib.large.matrixWorld));
-    if (kL > 0) ov.labelAmong(W_LARGE, tr('chapters.initiation.labels.large'), { alpha: kL, dx: 52, dy: -42, prefer: narrow ? [0.2, 0.35] : [0.4, 0.5], maxDepth: 60, expect: 'ribosome60S' });
-    if (k80 > 0) ov.labelAmong(W_LARGE, tr('chapters.initiation.labels.ribosome80S'), { alpha: k80, dx: 52, dy: -42, prefer: narrow ? [-0.2, 0.35] : [-0.3, 0.5], maxDepth: 60, expect: 'ribosome60S|ribosome40S' });
+    if (kL > 0) ov.labelAmong(W_LARGE, tr('chapters.initiation.labels.large'), { blend: true, near: NEAR_RIB, alpha: kL, dx: 52, dy: -42, prefer: narrow ? [0.2, 0.35] : [0.4, 0.5], maxDepth: 60, expect: 'ribosome60S' });
+    if (k80 > 0) ov.labelAmong(W_LARGE, tr('chapters.initiation.labels.ribosome80S'), { blend: true, near: NEAR_RIB, alpha: k80, dx: 52, dy: -42, prefer: narrow ? [-0.2, 0.35] : [-0.3, 0.5], maxDepth: 60, expect: 'ribosome60S|ribosome40S' });
   }
   // sites P et A
   const kP = fade(s, WIN.ready[0], DURATION + 1);

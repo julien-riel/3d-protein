@@ -58,7 +58,7 @@ Jalon C2 clos à 72,5/100 en esthétique (seuil 75, six passes) et 97/100 en sci
 - **« Dans la scène »** : ne tient pas compte de l'occlusion ni de la netteté.
 - **Mouvement réduit** : 107,84 s (3,9 % sous l'interface), plan fixe large à 98,5 s, fin du chapitre 1 à 79,88 s.
 - **Divers** : anneaux du pore et nucléosomes trop clairs hors foyer ; entrée du chapitre 2 à 80 s (36 à 65 ms) ; palier de qualité de départ instable ; « boîte TATA » au bord gauche en mobile à 45 s.
-- **Chapitres 0–1** : 3′ de l'ARN non nommé pendant le vol du NTP ; « NTP » trop bref ; Pol II en coupe lue comme deux objets ; à-coups 66,4–68,3 s et écart lecture/saut à 66–70 s ; sujet net ne correspondant pas au texte à 20 s ; chromatine trop petite à 27 s ; étiquettes mal ancrées à 17, 60,5 et 66 s.
+- **Chapitres 0–1** : 3′ de l'ARN non nommé pendant le vol du NTP ; « NTP » trop bref ; Pol II en coupe lue comme deux objets ; à-coups 66,4–68,3 s (l'ARN avance d'un nucléotide par pas pendant la transcription accélérée) ; sujet net ne correspondant pas au texte à 20 s ; chromatine trop petite à 27 s ; étiquettes mal ancrées à 17, 60,5 et 66 s.
 - **Socle** : estompage de sélection sur horloge réelle ; géométries de `prepare` non libérées ; chunk de plus de 900 kB.
 
 Jalon C3 clos à 77,5/100 en esthétique (seuil 75, trois passes) et 99/100 en science. Restent à traiter :
@@ -89,7 +89,7 @@ Jalon C5 clos **sous le seuil** : 71,25/100 en esthétique après quatre passes 
 - **Peptide C de la proinsuline (366,4–376 s)** : milieu de l'arc violet ardoise (clarté 0,40–0,53 pour 0,813), assombri hors foyer ; élargir la zone nette (`focusRange` ≈ 3,8) ou rapprocher `PRO_FOCUS`.
 - **Liaison étirée dans le canal (305–314 s)** : bâtonnet droit d'environ 5 diamètres de perle, gris puis orange, à travers Sec61 (`outsideSlots`, `setLoopProfile`) ; borner la longueur d'une liaison.
 - **Départ de la SRP (296,5–304 s)** : la SRP reste immobile puis s'efface sur place ; trajectoire courbe d'au moins 4 unités dès 299,5 s. Elle masque Sec61 et est l'objet le plus lumineux (Y 0,59 contre 0,20) de 299 à 302,6 s.
-- **Gel de 142 ms à 267,9 s en lecture** : probablement la préparation du chapitre 7 (`prepare`, `ctx.precompile`), à étaler ; saut à froid dans le chapitre ≈ 0,7 s.
+- **Saut à froid dans le chapitre 7** : ≈ 0,7 s.
 - **Colonne de gauche** : niveau (normal, introduction repliée, resserré) décidé par étape, donc titre et texte qui bougent d'une étape à l'autre ; le décider par chapitre. À 60 s, mode resserré alors que la place semble suffire.
 - **Étiquettes** : « GTP hydrolysés » débordant sur l'étape 6 (302,5–303,5 s) ; « Bouchon écarté » visant l'amas du peptide signal, « Peptide signal en boucle » affiché avant que la boucle se lise (303,6–309 s) ; en mobile, étiquettes sur le sujet à 306, 346 et 371,5 s, Sec61 sous l'encadré d'échelle à 293 et 350,5 s, bout du domaine Alu contre le panneau.
 - **Cadrage** : Sec61 à 18 % de la hauteur à 296,6 s ; translocon coupé par le haut à 289,6 s ; chaîne sortant par le haut à 347,8 s ; plan réduit de la coupure large (signal peptidase à 20 %).
@@ -99,8 +99,6 @@ Jalon C5 clos **sous le seuil** : 71,25/100 en esthétique après quatre passes 
 
 Jalon C6 clos **sous le seuil** : 66,25/100 en esthétique après quatre passes (63,75 ; 65 ; 70 ; 66,25 ; seuil 75) suivies d'une finition non renotée, 100/100 en science. Critères hiérarchie, cadrage et mouvement à 2/4 à la dernière passe. Restent à traiter :
 
-- **Sauts d'étiquettes, chapitres 0 à 8** (`cameraScan`, option `jump`) : 44 sauts de plus de 40 px en une image à 1440×900, dont 14 de plus de 100 px, dus aux changements d'ancre (`labelAmong`) : Pré-ARNm 90,1–91,6 s (423 px), Intron 2 vers 108 s, ARNm 130 s, Complexe du pore 145 s, NXF1–NXT1 151–157 s, 5′UTR 196,7–199,5 s, Balayage 201 s, 60S 211,7 s, Chaîne libérée 348 s. Les chapitres 9 et 10 sont à 0 saut aux trois formats.
-- **`seekCheck` en écart à 455 et 462 s** (acidification) : lecture et saut ne donnent pas la même image ; cause non cherchée.
 - **Hiérarchie pendant les coupures (464–490 s)** : zinc et voisines assombris, mais le plan net n'a pas pu être resserré (écart lecture/saut de 3/255) ; à revoir par un réviseur.
 - **Cadrage** : vésicule de transport à ≈ 8 % de la hauteur (421–428 s) ; Golgi sous la colonne et la barre de lecture pendant le bourgeonnement et l'acidification (448,5–457,5 s, `uiScan` 29–43 %) ; en mobile, proinsuline repliée à ≈ 14 % (417 s) et hexamère à ≈ 20 % (493 s) ; `stepStartCheck` ne voit pas ces cas (il compte toute la charge du Golgi).
 - **Deutéranopie** : cystéines, chaînes A et B du même jaune (compensé par les étiquettes, le bâtonnet blanc et la taille des perles de A) ; CPE translucide et voisines du même beige à 487 s.
@@ -122,10 +120,22 @@ Jalon D4 (construction, côté interface et plateforme ; chapitres 3D non modifi
 
 Reste ouvert après D4 :
 
-- **Gel à l'approche du chapitre 7 (≈ 267,9 s)** : 145 ms en production, 782 ms en développement ; cause : `buildErScene` appelé d'un bloc dans `prepare` du chapitre 7 (`07-er-targeting.js`), la compilation des shaders est déjà parallèle (12 ms). À découper dans le code du chapitre.
-- **Mémoire** : après 0 → 518 → 0 s, géométries 25 → 26 (une de plus), textures 20 → 20 ; non localisée par chapitre.
 - **Mobile, texte d'étape coupé d'une ligne (16 px)** à 220,6–227,6 s et 349,6 s ; dernière ligne sous le fondu à 18 autres instants (171–392 s). La colonne est bornée à 36 % de la hauteur (cadrage déterministe) : à traiter par des textes plus courts ou un autre partage de l'écran.
 - **Table du code, colonne de 355 à 500 px** : codon et acide aminé serrés (2 px) pour tenir sur une ligne.
+
+Jalon D4 (construction, côté 3D : mise en scène, étiquettes, fluidité ; récit et faits inchangés). Traité :
+
+- **Sauts d'étiquettes** : 0 saut de plus de 40 px sur 0–518 s à 1440×900 (44 avant), 1440×800 et 390×844, jamais plus de 3 étiquettes. Choix d'ancre continu (`src/ui/overlay.js`, `labelAmong`) : un candidat qui cesse de convenir s'efface en fondu au lieu de céder sa place d'un coup ; options `weights`, `blend` (l'ancre glisse d'un point voisin à l'autre, en fondu si les candidats en balance sont loin), `order` (premier point d'une liste qui convient), `near`. Points candidats qui glissent avec la molécule (pré-ARNm, 5′UTR), fenêtres retouchées (chapitres 1, 2, 4, 6, 8). `labelDurations` : aucune nouvelle étiquette sous 2,8 s aux trois formats (une de moins à 1440×900) ; `labelRays` : aucune nouvelle ancre hors de son objet (échantillons de 1 à 262 s).
+- **`seekCheck` sur toute la piste (pas de 4 s)** : deux causes trouvées et corrigées. 50–70 s : couleur du NTP caché qui dépendait du dernier NTP envoyé, lue par le hors-foyer (`01-transcription.js`, et `main.js` qui ignore les instances d'échelle nulle) ; 454–462 s : le voile du Golgi (fondu propre `userData.fade`) n'était appliqué qu'au saut, jamais en lecture (`10-final-maturation.js`). Bornes des acteurs recalculées quand leurs sommets changent (`main.js`).
+- **Gel à 267,7 s** : 141–151 ms (développement) → 25 ms. Cause : les sous-unités entières du ribosome des ribosomes arrimés à la membrane du RE, construites d'un bloc ; préparées par tranches (`prepareRibosomeGeometry`, `prepareErMembraneGeometry`), scène du RE construite pas à pas (`buildErSceneSteps`).
+- **Mémoire** : géométries 26 → 26 → 26 après deux allers-retours 0 → 518 → 0 s (une de plus par aller-retour avant : géométrie partagée des NTP jamais relâchée au chapitre 1).
+
+Reste ouvert après D4 (3D) :
+
+- **Image la plus lente aux frontières** (développement, lecture image par image) : 51 ms à l'entrée du chapitre 2 (80 s, inchangé), 35–45 ms à la préparation des chapitres 3 et 4 (123,3 et 153,2 s), 29 ms vers 368,3 s (préparation du chapitre 9), 34 ms à l'entrée du chapitre 10 (421 s).
+- **Étiquettes courtes déjà présentes** : « Barrière FG » 2,3–2,5 s, « Complexe du pore nucléaire » 2,7 s ; en mobile, « Pré-ARNm » morcelé (87,8–90,6 s, étiquette couverte), comme avant.
+- **`stepStartCheck`** : les 6 échecs des chapitres 0 et 2 restent (sujet petit à 6,8, 13,8, 26,3 et 30,8 s ; coiffe absente à 80 s ; sujet petit à 87,3 s).
+- **Cadrage et hiérarchie des chapitres 5 et 6, couleurs à l'écran des chapitres 6 à 10, mobile (texte coupé, panneau débordant)** : non traités, voir les jalons C5 et C6 et la liste ci-dessus.
 
 ## Risques
 

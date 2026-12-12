@@ -303,8 +303,9 @@ const WIN = {
   cytosol0: [-1, ELLIPSIS8 - 0.2],
   chainIn0: [-1, ELLIPSIS8 - 0.2],
   trnaPe: [ELLIPSIS8 + 0.2, loc(C109.start) + 1.6],
-  incoming109: [loc(C109.start) + 0.1, loc(C109.end) + 0.3],
-  incoming110: [loc(C110.start) + 0.1, loc(C110.end) + 0.4],
+  // (nommés une fois l'arrivée rapide finie : la pastille ne file pas à plus de 40 px par image ; revue D4)
+  incoming109: [loc(C109.start) + 0.55, loc(C109.end) + 0.45],
+  incoming110: [loc(C110.start) + 0.55, loc(C110.end) + 0.5],
   stop: [S.stop - 0.4, S.release - 0.1],
   trnaP: [S.stop + 0.6, S.release - 0.2],
   // (eRF1·eRF3 entrent au début de leur étape, nommés aussitôt)
@@ -312,7 +313,8 @@ const WIN = {
   erf3: [S.release + 0.3, S.release + 4.6],
   ggq: [S.hydrolysis - 0.6, S.hydrolysis + 3.0],
   trnaP2: [S.hydrolysis + 0.8, S.hydrolysis + 4.3],
-  released: [S.hydrolysis + 1.4, S.recycle + 0.4],
+  // (éteinte avant que les résidus du tunnel ne s'effacent : l'extrémité C passerait d'un coup à un autre résidu ; revue D4)
+  released: [S.hydrolysis + 1.2, S.recycle - 0.85],
   sec61: [S.hydrolysis + 2.8, S.recycle + 0.9],
   subunits: [S.recycle - 0.4, S.lumen + 0.1],
   large60S: [S.recycle + 0.5, S.lumen - 0.1],
