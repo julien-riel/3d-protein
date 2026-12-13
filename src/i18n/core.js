@@ -33,11 +33,17 @@ export function mergeDictionaries(sources) {
   return { map, collisions };
 }
 
-/** Remplace {nom} par params.nom. */
+/** Remplace {nom} par params.nom ; notation de séquence (« 3′-UUC-5′ ») jamais coupée en fin de ligne. */
 export function interpolate(str, params) {
-  if (!params || typeof str !== 'string') return str;
-  return str.replace(/\{(\w+)\}/g, (m, k) => (params[k] ?? m));
+  if (typeof str !== 'string') return str;
+  return keepSequences(params ? str.replace(/\{(\w+)\}/g, (m, k) => (params[k] ?? m)) : str);
 }
+
+// « 5′-AUG-3′ » : gluon de mot (U+2060, invisible) de part et d'autre de chaque tiret : le navigateur ne coupe
+// plus la notation après un tiret (revue D5, 227 s)
+const SEQUENCE_NOTATION = /([35]′)-([A-Za-z…]+)-([35]′)/g;
+const WJ = '\u2060';
+export const keepSequences = (s) => (s.includes('′-') ? s.replace(SEQUENCE_NOTATION, `$1${WJ}-${WJ}$2${WJ}-${WJ}$3`) : s);
 
 /** Paramètres d'un texte : les nombres passent par `fmt` (format de la langue), le reste est gardé tel quel
  * (une plage « 1–6 » n'est pas un nombre). */

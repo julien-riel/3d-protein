@@ -34,6 +34,10 @@ const LOCUS_IN_NUCLEUS = new THREE.Vector3(0.12, 0.1, 0.55);
 // rayon du pore traversé (repère de la cellule ; pore agrandi et vide : simplification « crossedPore »)
 const PORE_HOLE = BETA_CELL_DRAW.pathPoreHoleOfCell * CELL_DRAW;
 // mouvement réduit : un plan fixe par étape (instant représentatif de l'étape), coupe franche entre deux
+// formation des granules neufs [début, fin] (s) : à l'arrivée sur le Golgi ; en mouvement réduit (plan fixe dès le
+// début de l'étape), dès le début de l'étape : ils ne restent pas des points de 2 px pendant la moitié de l'étape
+// (revue D5)
+const RESTOCK = (ctx) => (ctx.reducedMotion ? [S.restock + 0.4, S.restock + 3] : [MOVE.restock[1] - 1, MOVE.restock[1] + 1.6]);
 const REDUCED_AT = { cell: 0, release: MOVE.exo[1], restock: MOVE.restock[1], nucleus: MOVE.nucleus[1], chromatin: (HOLD[0] + HOLD[1]) / 2, gene: DURATION };
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -234,7 +238,7 @@ export default {
     const motion = ctx.motion;
     // cellule : exocytose du granule de tête (avancement linéaire sur l'étape), puis granules neufs près du Golgi
     const release = Math.min(1, Math.max(0, (s - S.release) / (S.restock - 0.5 - S.release)));
-    b.cell.update({ time: frame.seconds, motion, release, restock: smoothstep(MOVE.restock[1] - 1, MOVE.restock[1] + 1.6, s) });
+    b.cell.update({ time: frame.seconds, motion, release, restock: smoothstep(RESTOCK(ctx)[0], RESTOCK(ctx)[1], s) });
     b.release = release;
     b.dna.update({ ...GENE_DNA_STATE, time: frame.seconds, motion: 0 });
     b.arms.update({});
@@ -297,7 +301,7 @@ function labels(s, G, ctx) {
   // dehors : la première des places candidates qui est dans l'image (écran étroit : le panneau couvre le bas)
   ov.labelAmong(m.outsideAll.map((p, i) => (b.outsideW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.extracellular'), { kind: 'tag', prefer: [0.6, -0.5], alpha: fade(s, S.release + 0.8, E + 0.2) });
   // granules neufs (reconstitution), nommés dès qu'ils se forment
-  ov.label(at(m.restock), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, MOVE.restock[1] - 1, MOVE.nucleus[0] + 0.4), dx: 40, dy: 34, expect: 'granuleMembrane|granuleCore' });
+  ov.label(at(m.restock), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, RESTOCK(ctx)[0], MOVE.nucleus[0] + 0.4), dx: 40, dy: 34, expect: 'granuleMembrane|granuleCore' });
   // ellipse : la reconstitution des stocks prend des heures (SCIENCE.md §3 étape 0)
   if (s >= S.restock + 0.5 && s < S.nucleus) ov.note(tr('ui.chapter.timeSkip'));
   // chromatine (sur l'ADN de liaison du collier) et nucléosome (sur une perle), pendant la pause de la plongée

@@ -22,6 +22,7 @@
  *   style.setHighlight(objet, valeur)  repère #FFD166 (§7.2) sur un objet et ses enfants : 0 rien,
  *                                      ~0,5 survol, 1 sélection (appelé par l'application, pas par les chapitres)
  *   style.setPresence(objet, k)        fondu d'apparition (0..1) d'un objet et de ses enfants (application)
+ *   style.setContext(objet, k)         atténuation de contexte (0..1) d'une masse qui n'est pas le sujet de l'étape (chapitres)
  *
  * Socle (déterminisme, lueurs) :
  *   - InstancedMesh : sphère englobante recalculée des instances (clé du tri des transparents), jamais figée.
@@ -118,6 +119,7 @@ export { PostPipeline, POST_09 } from './post.js';
 export { PALETTE, PLACES, PLACE_IDS, UI_COLORS } from './palette.js';
 
 const _gray = new THREE.Color();
+const CONTEXT_DIM = 0.7; // assombrissement d'un acteur à pleine atténuation de contexte (setContext)
 /** Réglages de l'option dense (opacité ~0,85, ombre propre plus marquée). */
 const DENSE = Object.freeze({ opacity: 0.92, wrap: 0.25, rim: 0.9, rimAlpha: 0.3 });
 
@@ -161,7 +163,8 @@ const FINISH = Object.freeze({
   smooth: { spec: 0.85, micro: 0, specCap: 0.8 }, // reflet net d'une surface polaire, lisible contre le mat
   // grande coque vue de près (Pol II en gros plan) : relief à grains ≈ 3 × plus larges (pas de « papier froissé »),
   // reflet et bords éclairés baissés (pas de traits blancs sur la moitié de l'image)
-  broad: { microFreq: 4, spec: 0.2, specCap: 0.12, semEdge: 0.05 },
+  // (revue D5 : grain de 4 « papier froissé » ; retour au grain de la direction, §3.1, en plus faible)
+  broad: { micro: 0.006, microFreq: 11, spec: 0.2, specCap: 0.12, semEdge: 0.05 },
   // petite perle claire isolée et nommée (méthionine, adénosine de l'ATP) : modelé plus plein, son centre éclairé
   // atteint l'hex (revue C3 passe 2 : −0,06 à −0,08 en clarté sinon, « gris »)
   lit: { core: 0.95, wrap: 1.0, lit: 1.05 },
@@ -194,15 +197,19 @@ const ROLE_PARAMS = Object.freeze({
   // comme la Pol II) : le reflet, que la compensation du centre éclairé ne compte pas, y éclaircissait la
   // pipette de +0,03 à +0,05 en clarté une fois le splicéosome net
   spliceosome: { opacity: 0.8, ...FINISH.broad },
+  // Pol II : vue de près en coupe, sa pipette sortait trop sombre (clarté 0,49–0,54 pour 0,557) et trop saturée (chroma
+  // +0,02 à +0,036 ; revue D5, ΔE jusqu'à 0,08) : couleur du corps éclaircie, chroma baissée
+  rnaPolII: { lit: 1.14, chroma: 0.88 },
   // NXF1–NXT1 : petite protéine sombre devant la pelote claire ; la lumière transmise et le liseré des lobes
   // l'éclaircissaient de +0,045 à +0,06 en clarté (pipette éclairée, revue C2 passe 5) : couleur du corps baissée
   // (gain linéaire) et sa chroma relevée (la pipette perdait ≈ 20 % de chroma) : l'hex mesuré à l'écran reste #277A55
   nxf1: { lit: 0.8, chroma: 1.3 },
-  // PDI et PC1/3 : enzymes translucides sombres sur le fond sombre de la lumière du RE et du granule, à 1,6–2,4:1
-  // (revue C6 passe 4) : gain d'écran (après la compensation du centre éclairé) ; ≥ 3:1 mesuré (debug.contrastOf).
-  // La teinte de PC1/3 reste plus sombre que le peptide C lavande qu'elle touche
+  // PDI : enzyme translucide sombre sur le fond sombre de la lumière du RE, à 1,6–2,4:1 (revue C6 passe 4) : gain
+  // d'écran (après la compensation du centre éclairé) ; ≥ 3:1 mesuré (debug.contrastOf).
   pdi: { screenGain: 1.6 },
-  pc13: { screenGain: 2.5, chroma: 1.5 },
+  // PC1/3 : le gain d'écran la rendait lavande claire (clarté 0,63 pour 0,37, ΔE 0,23) sur le peptide C lavande
+  // (revue D5) : corps sombre à son hex, opaque et mat ; lisible sur le fond sombre du granule par un liseré clair
+  pc13: { ...FINISH.matte, opacity: 0.9, rim: 1.5, rimPow: 3.2, rimAlpha: 0.9, rimLight: 0.75 },
   // pore nucléaire : ses anneaux, grands et clairs, passent souvent flous au premier plan (cytoplasme) : assombris
   // hors foyer (×0,55 à plein flou), pas d'aplat blanc devant la mRNP (revue C2 passe 5)
   nuclearPore: { oofDim: 0.55 },
@@ -445,6 +452,22 @@ export const style = {
         if (!show && o.visible) { o.visible = false; o.userData.presenceHidden = true; }
         else if (show && o.userData.presenceHidden) { o.visible = true; o.userData.presenceHidden = false; }
       }
+    });
+  },
+  /**
+   * Atténuation de contexte (0..1) d'un acteur et de ses enfants, posée par son chapitre : quand l'étape parle d'autre
+   * chose (bulle, bases, ARNt), la grande masse qui l'entoure passe vers la teinte « déjà vue » (désaturée de moitié,
+   * §2.1) et s'assombrit (× CONTEXT_DIM à 1). Fonction pure : la couleur d'origine du matériau est gardée à part.
+   * Pas pour les couleurs par instance (couleur de base blanche).
+   */
+  setContext(object, k = 0) {
+    object?.traverse?.((o) => {
+      const m = o.material, u = m?.uniforms?.uColor, role = m?.userData?.role;
+      if (!u || !role || o.isInstancedMesh || u === AMBIENT_UNIFORMS.crowdTint || u === AMBIENT_UNIFORMS.particleTint) return;
+      const d = (m.userData.context ??= { base: u.value.clone(), to: new THREE.Color() });
+      const l = d.base.r * 0.2126 + d.base.g * 0.7152 + d.base.b * 0.0722;
+      d.to.setRGB(l, l, l).lerp(d.base, 0.5).multiplyScalar(CONTEXT_DIM);
+      u.value.copy(d.base).lerp(d.to, Math.min(1, Math.max(0, k)));
     });
   },
   shapes: { blobGeometry, membraneGeometry, ringGeometry },

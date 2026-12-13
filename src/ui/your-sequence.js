@@ -80,6 +80,9 @@ export function createYourSequence({ onOpen = () => {}, onClose = () => {} } = {
     el('header', { class: 'sm-head' }, el('div', {}, title, lede), closeBtn),
     el('div', { class: 'sm-grid' }, main, el('div', { class: 'sm-side' }, code)));
   document.body.append(panel);
+  // hauteur de l'en-tête collant : les contrôles et la table du code se collent dessous (ui.css)
+  const head = panel.querySelector('.sm-head');
+  new ResizeObserver(() => panel.style.setProperty('--sm-head-h', `${head.offsetHeight}px`)).observe(head);
 
   // ── État ────────────────────────────────────────────────────────────────────────────────────
   let analysis = null, steps = [], k = 0, timer = 0, open = false;

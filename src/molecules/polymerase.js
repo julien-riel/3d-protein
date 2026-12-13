@@ -68,7 +68,9 @@ export function polIILayout() {
   };
 }
 
-const BUMPS = [{ freq: 1.8, amp: 0.06 }, { freq: 4.5, amp: 0.035 }, { freq: 9.5, amp: 0.02, billow: true }];
+// (couche fine en crêtes divisée par deux et normales adoucies, revue D5 : relief « papier froissé » strié de reflets)
+const BUMPS = [{ freq: 1.8, amp: 0.06 }, { freq: 4.5, amp: 0.03 }, { freq: 9.5, amp: 0.01, billow: true }];
+const SOFT = 0.55;
 
 // Vue en coupe : tranchée le long de la bulle et de l'hybride, ouverte vers la caméra (direction `view`)
 function cutSdf(f, L, view) {
@@ -117,8 +119,8 @@ function polIIParts(view) {
   const tag = view ? `:cut:${view.map((v) => v.toFixed(3)).join(',')}` : '';
   const cut = (f) => (view ? cutSdf(f, L, view) : f);
   return {
-    core: [`polII:core${tag}`, () => cut(coreSdf(L)), { bounds: [[-1.8, -1.75, -1.6], [1.6, 0.95, 1.45]], res: 64, bumps: BUMPS, seed: 61 }],
-    clamp: [`polII:clamp${tag}`, () => cut(clampSdf(L)), { bounds: [[-1.6, -0.3, -1.3], [1.0, 1.15, 0.05]], res: 56, bumps: BUMPS, seed: 62 }],
+    core: [`polII:core:v2${tag}`, () => cut(coreSdf(L)), { bounds: [[-1.8, -1.75, -1.6], [1.6, 0.95, 1.45]], res: 64, bumps: BUMPS, seed: 61, normalSoft: SOFT }],
+    clamp: [`polII:clamp:v2${tag}`, () => cut(clampSdf(L)), { bounds: [[-1.6, -0.3, -1.3], [1.0, 1.15, 0.05]], res: 56, bumps: BUMPS, seed: 62, normalSoft: SOFT }],
   };
 }
 

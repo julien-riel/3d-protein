@@ -10,7 +10,7 @@ import { manifestEntry } from './manifest.js';
 import { smoothstep, trackPose, CAMERA_MIN_MOVE } from '../core/math.js';
 import { fact } from '../data/facts.js';
 import { MRNA, SEQUENCES, CODONS, REGIONS } from '../data/insulin.js';
-import { HUMAN_TRNA, START_CODON, complementRna } from '../data/genetic-code.js';
+import { HUMAN_TRNA, START_CODON, complementRna, pairing } from '../data/genetic-code.js';
 import { aminoAcid, aminoAcidClass } from '../data/amino-acids.js';
 import {
   createRna, createRibosome, createTrna, createEef2, createPolypeptide, prepareFactorGeometry, prepareRibosomeGeometry,
@@ -296,7 +296,10 @@ function pose(s, ctx) {
     incoming.group.visible = true;
   }
   const kShade = st.transferred ? sm((s - CYCLES[st.cycle].steps[4][1]) / 0.6) : 0; // dès la fin du transfert
-  for (const [id, h] of sc.shade) h.mesh.material.uniforms.uColor.value.copy(h.actor).lerp(h.known, sc.trnas.get(id) === carrier ? kShade : 0);
+  // (ARNt du site P, dès le début du cycle : un peu désaturé, il se distingue de l'ARNt essayé ou apporté au site A ;
+  // revue D5 : deux ARNt du même framboise lus comme une seule masse)
+  const kP = Math.max(P_SHADE * sm((s - CYCLES[st.cycle].start) / 0.6), kShade);
+  for (const [id, h] of sc.shade) h.mesh.material.uniforms.uColor.value.copy(h.actor).lerp(h.known, sc.trnas.get(id) === carrier ? kP : 0);
   for (const [id, l] of sc.lens) {
     const k = lensAt(id, s);
     l.mesh.material.uniforms.uColor.value.copy(l.from).lerp(l.to, k);
@@ -415,6 +418,7 @@ function growBox(m) {
 }
 const _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3();
 const PTC_BACK = v3(0, 0.04, -0.2);
+const P_SHADE = 0.55; // part de la teinte « déjà vue » de l'ARNt du site P pendant le cycle
 const FRAME_TR = new THREE.Vector3();
 const _m4 = new THREE.Matrix4(), _col = new THREE.Color(), HL_GROW = new THREE.Matrix4().makeScale(1.04, 1.04, 1.04);
 
@@ -434,14 +438,17 @@ const FRONT_PTS = () => [
   ...SITE_PTS(), W(L.cca.E), W(L.anticodon.E.clone().addScaledVector(E_EXIT, 0.55)), W(L.cca.E.clone().addScaledVector(E_EXIT, 0.55)),
   W(L.anticodon.A.clone().add(v3(0.3, 1.5, 0.5))),
 ];
-const FRONT_VIEW = [0.1, 0.35, 1];
+// (tourné de 15° autour de la verticale, revue D5 : les silhouettes des ARNt des sites P et A se séparent)
+const FRONT_VIEW = [0.355, 0.35, 0.94];
 const FRONT_AT = 15.0;
 // liaison peptidique : plan serré sur le PTC, les deux extrémités CCA et leurs acides aminés (de face)
-const BOND_VIEW = [0.05, 0.3, 1];
+const BOND_VIEW = [0.31, 0.3, 0.95];
 const BOND_AT = 17.4;      // arrivé (≥ 2,2 s plus tard) avant le transfert (19,6 s)
-const BOND_PTS = () => [L.cca.P, L.cca.A, L.ptc.clone().add(v3(0, 0.3, 0)), L.cca.P.clone().add(v3(-0.1, -0.7, 0)), L.cca.A.clone().add(v3(0.1, -0.7, 0))].map(W);
+// (les deux ARNt entiers, jusqu'aux sites P et A sur l'ARNm : ils restent à mi-hauteur, hors de la barre et de l'encadré
+// d'échelle ; revue D5)
+const BOND_PTS = () => [L.cca.P, L.cca.A, L.ptc.clone().add(v3(0, 0.3, 0)), L.cca.P.clone().add(v3(-0.1, -0.7, 0)), L.cca.A.clone().add(v3(0.1, -0.7, 0)), L.anticodon.P.clone().add(v3(-0.3, -0.3, 0)), L.anticodon.A.clone().add(v3(0.3, -0.3, 0))].map(W);
 const BOND_DIST = 3.4;     // distance minimale du plan
-const BOND_PULL = 1.25;    // recul : la paroi de la 60S n'emplit plus l'image, les ARNt entrent davantage dans le cadre
+const BOND_PULL = 1.0;     // (les deux ARNt entiers sont cadrés, revue D5 : plus de recul)
 const BACK_AT = 21.8;      // retour au plan de face pour la translocation (eEF2 : 23,0 s)
 // accélération : le tunnel de la 60S (estompée), la chaîne qui y progresse, les sites P et A ; vu de l'avant et de la
 // gauche : le tunnel, qui monte vers l'arrière, se lit à gauche d'eEF2 (devant le site A), qui ne le masque plus
@@ -495,7 +502,7 @@ function buildShots(ctx) {
     { ...decode, at: 0.3 + CAMERA_MIN_MOVE },
     // accommodation (eEF1A·GDP s'écarte), puis la liaison au plus près, puis la translocation de face
     front,
-    fk(BOND_AT, BOND_PTS(), BOND_VIEW, BOND_DIST, 0.1, BOND_PULL),
+    fk(BOND_AT, BOND_PTS(), BOND_VIEW, BOND_DIST, 0.05, BOND_PULL),
     { ...front, at: BACK_AT },
     // accélération : le tunnel en coupe
     fk(S.accelerate, TUNNEL_PTS(), TUNNEL_VIEW, 4.4, 0.06),
@@ -527,7 +534,8 @@ const CODON2 = codon(2);
 const trnaText = (key) => { const t = HUMAN_TRNA[key]; return { aa: aminoAcid(t.aa).code3, anticodon: aligned(t.mature) }; };
 const BEAT_PARAMS = {
   ready: { codon: CODON2.rnaCodon, aa: CODON2.aa3 },
-  trial: { aa1: trnaText('LysAAG').aa, ac1: trnaText('LysAAG').anticodon, aa2: trnaText('GlyGGC').aa, ac2: trnaText('GlyGGC').anticodon, codon: CODON2.rnaCodon },
+  // (les deux ARNt essayés au premier cycle ; ce que dit le texte de leurs paires est vérifié par tests/elongation.test.js)
+  trial: { aa1: trnaText(CYCLES[0].wrongs[0].key).aa, ac1: trnaText(CYCLES[0].wrongs[0].key).anticodon, aa2: trnaText(CYCLES[0].wrongs[1].key).aa, ac2: trnaText(CYCLES[0].wrongs[1].key).anticodon, codon: CODON2.rnaCodon },
   decode: { aa: CODON2.aa3, anticodon: aligned(incomingTrna(2).mature), codon: CODON2.rnaCodon },
   bond: {},
   translocate: { codon: codon(3).rnaCodon },
@@ -802,7 +810,7 @@ function labels(s, ctx) {
   const kX = fade(s, WIN.residues[0], WIN.residues[1]);
   if (kX > 0 && st.cycle === 0) {
     const met = b.cs.visible > 0 ? sc.chain.anchors(b.cs).nTerminus : carrier.group.localToWorld(carrier.anchor('aminoAcid', undefined, _b));
-    ov.label(met, tr('chapters.elongation.labels.residue', { aa: codon(1).aa3 }), { alpha: kX, dx: narrow ? -60 : -110, dy: 12, expect: `${ON_CHAIN}|${ON_AA}` });
+    ov.label(met, tr('chapters.elongation.labels.residue', { aa: codon(1).aa3 }), { alpha: kX, dx: narrow ? -60 : -150, dy: narrow ? 12 : 44, expect: `${ON_CHAIN}|${ON_AA}` });
     ov.label(incoming.group.localToWorld(incoming.anchor('aminoAcid', undefined, _c)), tr('chapters.elongation.labels.residue', { aa: codon(2).aa3 }), { alpha: kX, dx: narrow ? 60 : 110, dy: 12, expect: `${ON_CHAIN}|${ON_AA}` });
   }
   // translocation : eEF2·GTP ; l'ARNm avance d'un codon (3 nt)
@@ -846,12 +854,17 @@ function labels(s, ctx) {
   const c = Math.floor(pos + 1e-6);
   const cols = Array.from({ length: 2 * H + 2 }, (_, i) => c - H + i); // + 1 colonne de réserve (défilement)
   const seq = SEQUENCES.mrna.seq;
-  const acRow = cols.map(() => ' ');
-  const put = (n, mature) => { const a = aligned(mature); for (let i = 0; i < 3; i++) { const col = pCenter(n) - 1 + i - (c - H); if (col >= 0 && col < cols.length) acRow[col] = a[i]; } };
+  const acRow = cols.map(() => ' '), acUnpaired = cols.map(() => false);
+  // (unpaired : bases de l'anticodon sans paire avec le codon d'en face, calculées par pairing : ARNt rejeté)
+  const put = (n, mature, unpaired = false) => {
+    const a = aligned(mature), p = unpaired ? pairing(codon(n).rnaCodon, mature) : null;
+    for (let i = 0; i < 3; i++) { const col = pCenter(n) - 1 + i - (c - H); if (col >= 0 && col < cols.length) { acRow[col] = a[i]; acUnpaired[col] = !!p && !p[i]; } }
+  };
   if (st.eExit < 0.5) put(st.k, matureAt(st.k));                       // site P, puis E
   // (à l'arrivée seulement, comme le cadre de la scène : ARNt accepté arrivé au site A ; essai : à l'arrêt, pendant la vérification)
   if (st.arrive >= 0.999) put(st.k + 1, matureAt(st.k + 1));          // au site A, puis P
-  else if (st.wrong && st.wrong.check > 0 && st.wrong.reject < 0.5) put(st.k + 1, HUMAN_TRNA[cyc.wrongs[st.wrong.index].key].mature);
+  const trial = !(st.arrive >= 0.999) && st.wrong && st.wrong.check > 0 && st.wrong.reject < 0.5;
+  if (trial) put(st.k + 1, HUMAN_TRNA[cyc.wrongs[st.wrong.index].key].mature, true);
   const chainRow = cols.map(() => ' '), chainCol = cols.map(() => null);
   for (let n = 1; n <= st.chain; n++) {
     const col = pCenter(n) - (c - H);
@@ -861,10 +874,12 @@ function labels(s, ctx) {
   ov.sequence({
     rows: [
       { label: tr('chapters.elongation.seq.mrna'), five: '5′', three: '3′', color: pal.mrna, letters: cols.map((i) => (i >= 0 && i < seq.length ? seq[i] : ' ')) },
-      { label: tr('chapters.elongation.seq.anticodons'), five: '3′', three: '5′', color: pal.trna, letters: acRow },
+      { label: tr('chapters.elongation.seq.anticodons'), five: '3′', three: '5′', color: pal.trna, letters: acRow, unpaired: acUnpaired },
       { label: tr('chapters.elongation.seq.chain'), five: 'N', three: 'C', color: pal[REGION_ROLE[codon(st.chain || 1).region]], letters: chainRow, plain: true, colors: chainCol },
     ],
     cursor: H + 2, cursorSpan: 3, scroll: pos - c,
+    // essai : mention sous l'anticodon rejeté, dans la rangée de la chaîne (vide à droite du site P)
+    fills: trial && acUnpaired.some(Boolean) ? [{ row: 2, col: H + 1, span: H + 1, text: tr('chapters.elongation.seq.unpaired'), alert: true }] : [],
     // codon au site A (table du code génétique) : le suivant dès que ses lettres occupent le cadre de la bande
     // (mi-translocation, 1,5 nucléotide de défilement)
     codon: { codon: codon(st.k + 1 + (st.translocate >= 1.5 ? 1 : 0)).rnaCodon, site: 'A' },

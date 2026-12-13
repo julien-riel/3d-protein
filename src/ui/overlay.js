@@ -27,13 +27,16 @@
 //   sequence({ rows, cursor, mark, split })  bandeau de séquence dans le panneau du chapitre (§7.4, version compacte) :
 //       rows = [{ label, five, three, color, letters: ['A', 'T', …], plain, colors }] (lettres alignées colonne à colonne ;
 //       plain : lettres d'acides aminés, sans couleur de base ; colors : teinte hex par lettre (contraste AA gardé) ;
+//       unpaired : colonnes (booléens) d'une base non appariée (anticodon d'un ARNt rejeté) : lettre atténuée, soulignée
+//       de la couleur d'erreur de l'interface ;
 //       couleurs des bases, ' ' : case vide, 'N' : base inconnue), cursor : colonne encadrée (cursorSpan colonnes,
 //       1 par défaut : un codon = 3), mark : colonne du +1,
 //       split : { col, left, right } limite entre deux segments (trait avant la colonne col, noms de part et d'autre)
 //       scroll : défilement fractionnaire (0..1 colonne, vers la gauche) des lettres et du +1 ; la première colonne
 //         s'efface et la dernière (colonne de réserve) apparaît à mesure ; cadre et repères `sites` restent fixes
 //       sites : [{ col, span, text }] repères fixes sur la ligne du haut (sites E, P, A du ribosome)
-//       fills : [{ row, col, span, text }] mention dans une rangée, sur span colonnes (protéine au site A : « eRF1 »)
+//       fills : [{ row, col, span, text, alert }] mention dans une rangée, sur span colonnes (protéine au site A : « eRF1 ») ;
+//         alert : couleur d'erreur de l'interface, texte calé à gauche (« ✗ non apparié »)
 //       codon : { codon: 'GCC', site: 'A' | 'P' } codon lu à cet instant (encadré), repris par la table du code
 //         génétique ; absent quand aucun codon n'est lu (balayage, hors traduction)
 // L'application appelle begin() avant la mise à jour des chapitres, puis render() à chaque image (les
@@ -152,7 +155,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
     }
     for (const f of seq.fills ?? []) {
       const e = document.createElement('span');
-      e.className = 'seq-fill';
+      e.className = `seq-fill${f.alert ? ' seq-alert' : ''}`;
       e.style.gridRow = String(f.row + 2);
       e.style.gridColumn = `${f.col + 3} / span ${f.span ?? 1}`;
       e.textContent = f.text;
@@ -213,6 +216,7 @@ export function createOverlay(root, { sequenceEl = null, panelEl = null } = {}) 
           else e.style.boxShadow = `inset 0 -3px 0 ${tint}`;
         }
         if (ch === 'I' && !r.plain) e.classList.add('seq-base-large'); // teinte sombre : grand texte gras (contraste AA ≥ 3:1)
+        if (r.unpaired?.[c] && ch !== ' ') e.classList.add('seq-unpaired');
         out.push(e);
       });
       const three = document.createElement('span');

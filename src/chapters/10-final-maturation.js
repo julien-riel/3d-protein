@@ -388,10 +388,16 @@ function buildLattice(style, g, beadGeo) {
   // couleurs de rôle (palette), pour le grisé du plan final
   const colA = style.color('chainA', { screen: true }), colB = style.color('chainB', { screen: true }), colZ = style.color('zinc');
   for (const [m, c] of [[mA, colA], [mB, colB], [mZ, colZ]]) { for (let i = 0; i < m.count; i++) m.setColorAt(i, c); }
-  return { group, sites, ptsA, ptsB, mA, mB, mZ, colA, colB, colZ, dim: 0 };
+  // décor du plan final : teinte de la foule du granule (ambre désaturée, style.places), assombrie
+  const colDecor = new THREE.Color(style.places.granule.crowd).multiplyScalar(CORE_DECOR);
+  for (const m of [mA, mB, mZ]) m.userData.spec0 = m.material.uniforms.uSpec.value;
+  return { group, sites, ptsA, ptsB, mA, mB, mZ, colA, colB, colZ, colDecor, dim: 0 };
 }
 const _m4 = new THREE.Matrix4(), _p = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _sc = new THREE.Vector3(), _t = new THREE.Vector3();
-const CORE_DARK = 0.22; // clarté du cœur dense au plan final (× sa luminance)
+// plan final : le cœur dense devient le décor du granule (revue D5 : perles grises brillantes, « jouet ») : teinte de la
+// foule du lieu × CORE_DECOR, mat (reflet × 0,1), voilé (opacité × CORE_VEIL)
+const CORE_DECOR = 0.55;
+const CORE_VEIL = 0.6;
 // cœur assombri et flou autour du sujet dès le début du mouvement vers le plan final (≈ 505,6 → 507,2 s ; J-01)
 const CORE_DIM = [S.mature - 4.4, S.mature - 2.8];
 const CHAIN_GAIN = [1.1, 1.0]; // gain de couleur des chaînes, vue moléculaire (compensation du lieu, J-06) : bureau, écran étroit
@@ -428,17 +434,17 @@ function poseLattice(s, g, L) {
   fill(L.mA, L.ptsA, AA_RADIUS * BEAD * 0.95 * A_CHAIN_BEAD);
   fill(L.mB, L.ptsB, AA_RADIUS * BEAD * 0.95);
   fill(L.mZ, g.zinc, ZN_R);
-  // plan final : le cœur dense passe au second plan (gris sombre : contraste ≥ 3:1 avec le sujet, DA §2.1-5),
-  // l'insuline mise en avant reste en couleur
+  // plan final : le cœur dense passe au second plan, en décor du granule (ambre sombre désaturée, mate et voilée :
+  // contraste ≥ 3:1 avec le sujet, DA §2.1-5) ; l'insuline mise en avant reste en couleur
   const dim = Math.round(20 * ramp(s, CORE_DIM[0], CORE_DIM[1])) / 20;
   if (dim !== L.dim) {
     L.dim = dim;
     // (le zinc du cœur aussi : plus de bleu ciel saturé autour du sujet)
     for (const [mesh, hex] of [[L.mA, L.colA], [L.mB, L.colB], [L.mZ, L.colZ]]) {
-      const c = hex.clone(), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; // gris de même luminance (linéaire)
-      c.lerp(new THREE.Color(l, l, l).multiplyScalar(CORE_DARK), dim);
+      const c = hex.clone().lerp(L.colDecor, dim);
       for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, c);
       mesh.instanceColor.needsUpdate = true;
+      mesh.material.uniforms.uSpec.value = mesh.userData.spec0 * (1 - 0.9 * dim);
     }
   }
 }
@@ -905,7 +911,7 @@ function band(s, ctx) {
   const c0 = J.start - H;
   const cols = Array.from({ length: 2 * H + 2 }, (_, c) => c0 + c);
   // un résidu retiré à la fois (dès qu'il s'est écarté de moitié) ; la ligne devient l'intermédiaire des-31,32 dès
-  // que la CPE a retiré Arg31-Arg32
+  // que la CPE a retiré Arg31-Arg32, puis « insuline + peptide C » dès la coupure C/A
   const gone = new Set(trimDepartures(s).filter((x) => x.go >= 0.5).map((x) => x.pos));
   const desBC = gone.has(BC.start) && gone.has(BC.end);
   const cutDone = cutsAt(s).includes(J.end);
@@ -914,7 +920,7 @@ function band(s, ctx) {
   const colors = cols.map((p) => pal[roleOf(p)]);
   const name = (k) => tr(`chapters.finalMaturation.seq.${k}`);
   ctx.overlay.sequence({
-    rows: [{ label: name(which === 'bc' && !desBC ? 'row' : 'intermediate'), five: 'N', three: 'C', color: pal.chainB, plain: true, letters, colors }],
+    rows: [{ label: name(which === 'bc' ? (desBC ? 'intermediate' : 'row') : cutDone ? 'split' : 'intermediate'), five: 'N', three: 'C', color: pal.chainB, plain: true, letters, colors }],
     cursor: H, cursorSpan: 2, mark: -1,
     ...(cutDone && { split: { col: H + 2, left: name(which === 'bc' ? 'chainB' : 'cPeptide'), right: name(which === 'bc' ? 'cPeptide' : 'chainA') } }),
   });
@@ -933,9 +939,9 @@ const BEAT_PARAMS = {
   hexamer: { zn: String(ZN) },
   acidify: { min: fact('granuleAcidificationTime').value, ph0: PH[0], ph1: PH[1] },
   pc13BC: { arg: String(CUT.bc.after.pro), argPre: String(CUT.bc.after.prepro) },
-  cpeBC: { a: String(pro(BC.start)), b: String(pro(BC.end)) },
+  cpeBC: { a: String(pro(BC.start)), b: String(pro(BC.end)), aPre: String(BC.start), bPre: String(BC.end) },
   pc13CA: { arg: String(CUT.ca.after.pro), argPre: String(CUT.ca.after.prepro) },
-  cpeCA: { a: String(pro(CA.start)), b: String(pro(CA.end)) },
+  cpeCA: { a: String(pro(CA.start)), b: String(pro(CA.end)), aPre: String(CA.start), bPre: String(CA.end) },
   release: { c: String(lenOf(CPEP)), a: String(lenOf(ACH)), b: String(lenOf(BCH)), inter: String(BONDS.inter), n: String(BONDS.n) },
   insulinHexamer: { chains: String(CHAINS), zn: String(ZN), his: String(STRUCTURE.hexamer.hisB10PerZinc) },
   mature: { a: String(lenOf(ACH)), b: String(lenOf(BCH)), inter: String(BONDS.inter), n: String(BONDS.n), days: fact('storedInsulinHalfLife').value },
@@ -1084,7 +1090,9 @@ export default {
     ctx.style.setPresence(b.mol.flash, frame.presence);
     ctx.style.setPresence(b.ov.halo, frame.presence);
     b.mol.lattice.mZ.userData.fade = 1 - 0.75 * ramp(s, CORE_DIM[0], CORE_DIM[1]);
-    ctx.style.setPresence(b.mol.lattice.mZ, frame.presence);
+    // (voile du décor : chaînes du cœur dense en partie transparentes au plan final)
+    b.mol.lattice.mA.userData.fade = b.mol.lattice.mB.userData.fade = 1 - (1 - CORE_VEIL) * ramp(s, CORE_DIM[0], CORE_DIM[1]);
+    for (const m of [b.mol.lattice.mA, b.mol.lattice.mB, b.mol.lattice.mZ]) ctx.style.setPresence(m, frame.presence);
     if (frame.presence < 1) { ctx.style.setPresence(b.decorOv.group, frame.presence); ctx.style.setPresence(b.decorMol.group, frame.presence); }
     b.decorOv.update(s, ctx.motion);
     b.decorMol.update(s, ctx.motion);

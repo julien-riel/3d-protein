@@ -486,7 +486,7 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
         // liseré fin (DA §2.6) : près de Sec61 et au bord de la coupe, il s'efface en fondu (attribut edgeFade) et
         // s'amincit, au lieu d'un bout de tube coupé net (revue C5 passe 3)
         const curve = new THREE.CatmullRomCurve3(pts), seg = pts.length * 3, rad = 8, len = curve.getLength();
-        const tube = new THREE.TubeGeometry(curve, seg, 0.06, rad, false);
+        const tube = new THREE.TubeGeometry(curve, seg, 0.075, rad, false);
         const pos = tube.attributes.position, c = new THREE.Vector3(), q = new THREE.Vector3();
         const fade = new Float32Array(pos.count);
         for (let i = 0; i < pos.count; i++) {
@@ -504,8 +504,9 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
     }
     const geo = mergeGeometries(edges);
     edges.forEach((e) => e.dispose());
-    // (classe membrane, translucide, comme la bicouche ; plus un tube opaque texturé : effet « tuyauterie »)
-    const line = style.mesh(geo, 'erMembrane', { opacity: 0.14, rimAlpha: 0.3 });
+    // (classe membrane, translucide, comme la bicouche ; plus un tube opaque texturé : effet « tuyauterie » ;
+    // assez dense pour que la tranche se lise en deux traits, faces cytosolique et luminale : revue D5, 289–302 s)
+    const line = style.mesh(geo, 'erMembrane', { opacity: 0.4, rimAlpha: 0.6 });
     line.name = 'er:cutEdge';
     group.add(line);
     edgeMeshes.push(line);

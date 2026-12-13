@@ -133,7 +133,9 @@ export function peptidylAttach(transfer = 0, L = ribosomeLayout(), { accommodate
   return { point: L.cca.P.clone().lerp(L.cca.A, k), onA };
 }
 
-const BUMPS = [{ freq: 1.4, amp: 0.07 }, { freq: 3.6, amp: 0.045 }, { freq: 8, amp: 0.025, billow: true }];
+// (couche fine en crêtes divisée par deux et normales adoucies, revue D5 : relief « papier froissé » strié de reflets)
+const BUMPS = [{ freq: 1.4, amp: 0.07 }, { freq: 3.6, amp: 0.04 }, { freq: 8, amp: 0.012, billow: true }];
+const SOFT = 0.55;
 
 export function smallSubunitSdf() {
   const body = ellipsoid([0.3, -0.8, 0.25], [1.95, 0.72, 1.35]);
@@ -188,10 +190,10 @@ export function largeSubunitSdf(L, { cutaway = false, view = null } = {}) {
 }
 
 // Clé, SDF et options de maillage de chaque géométrie (mêmes pour la construction directe et anticipée)
-const SMALL_PART = () => ['ribosome:40S:v2', () => smallSubunitSdf(), { bounds: [[-2.6, -1.9, -2.0], [2.3, 0.6, 2.0]], res: 72, bumps: BUMPS, seed: 23 }];
-const LARGE_PART = () => ['ribosome:60S:v4', () => largeSubunitSdf(ribosomeLayout()), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11 }];
-const CUT_PART = (view) => [`ribosome:60S:v5:cut${view ? `:${view.map((v) => v.toFixed(3)).join(',')}` : ''}`,
-  () => largeSubunitSdf(ribosomeLayout(), { cutaway: true, view }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 92, bumps: BUMPS, seed: 11 }];
+const SMALL_PART = () => ['ribosome:40S:v3', () => smallSubunitSdf(), { bounds: [[-2.6, -1.9, -2.0], [2.3, 0.6, 2.0]], res: 72, bumps: BUMPS, seed: 23, normalSoft: SOFT }];
+const LARGE_PART = () => ['ribosome:60S:v5', () => largeSubunitSdf(ribosomeLayout()), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 76, bumps: BUMPS, seed: 11, normalSoft: SOFT }];
+const CUT_PART = (view) => [`ribosome:60S:v6:cut${view ? `:${view.map((v) => v.toFixed(3)).join(',')}` : ''}`,
+  () => largeSubunitSdf(ribosomeLayout(), { cutaway: true, view }), { bounds: [[-3.0, -0.25, -2.4], [2.8, 3.5, 2.0]], res: 92, bumps: BUMPS, seed: 11, normalSoft: SOFT }];
 const getPart = ([key, f, o]) => sharedGeometry(key, () => meshSdf(f(), o));
 
 /** Géométries des deux sous-unités (partagées : construction déterministe). */

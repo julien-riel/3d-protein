@@ -15,7 +15,7 @@ import {
 } from '../molecules/index.js';
 import { nucleotideGeometry, setInstance, smooth01, disposeObject } from '../molecules/util.js';
 import { preparePolIIGeometries } from '../molecules/polymerase.js';
-import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, GENE_RNA_TAIL, GENE_CUT, TAG_OFF, createGeneArms, geneDrift, toGeneFrame } from './gene-scene.js';
+import { GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_SHOT, GENE_RNA_TAIL, GENE_CUT, GENE_MARKS, TAG_OFF, createGeneArms, geneDrift, toGeneFrame, polBall, geneFit, transcriptEndShot } from './gene-scene.js';
 
 const DURATION = 42;
 const N_MAX = TRANSCRIPT_SHOWN_NT; // exon 1 (42 nt) puis le début de l'intron 1
@@ -23,6 +23,7 @@ const N_SLOW = 10;                 // nucléotides ajoutés au ralenti, en gros 
 
 // Temps forts (secondes) ; `at` des beats = fraction de la durée
 const S = { promoter: 0, open: 6.5, pairing: 11, elongate: 24.5, transcript: 33 };
+const POL_CONTEXT = 0.6; // atténuation de la Pol II pendant les étapes « bulle » et « une base à la fois »
 const BEATS = Object.values(S);
 const STEP = (S.elongate - S.pairing) / N_SLOW; // ≈ 1,35 s par nucléotide au ralenti
 const NTP_NAMED = 3; // pas où le NTP en vol est nommé
@@ -103,19 +104,21 @@ function buildShots(ctx) {
   // plans : promoteur (raccord avec le chapitre 0), ouverture, gros plan sur la base appariée vue d'au-dessus du
   // sillon, recul sur l'élongation, plan d'ensemble du transcrit (exon 1 puis début de l'intron 1). Cibles et
   // directions données dans le repère du gène, puis tournées dans celui de la scène (GENE_FRAME).
-  const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
   const key = (at, target, dir, dist) => ({ at, target: toGeneFrame(target), dir: v3(...toGeneFrame(dir)).normalize().toArray(), dist });
   const shots = [
     { at: S.promoter, target: GENE_SHOT.target, dir: GENE_SHOT.dir, dist: GENE_SHOT.dist },
     key(S.promoter + 0.8, [0.3, 0.6, 0], [0.18, 0.38, 1], 9.5), // départ tôt : pas d’image figée au raccord
     key(S.open, [0.1, 0.1, 0], [0.25, 0.45, 1], 7.5),
     key(S.pairing - 1.2, [0.1, 0.05, 0.05], [0.06, 1, 0.32], 4.6),
-    key(S.elongate + 0.4, [-0.8, 2.2, -1.1], [0.28, 0.55, 1], 10.5), // assez large pour garder le bout 5′ dans l'image
-    // transcrit entier au centre-droite de l'image (cible relevée : il descend vers le milieu), jonction exon | intron nette ;
-    // écran étroit (panneau en bas) : cible plus basse et plan plus large, la jonction reste au-dessus du panneau
-    key(S.transcript, [-0.8, narrow ? 2.1 : 2.6, -1.0], [0.3, 0.45, 1], narrow ? 14 : 10),
-    // (écran étroit : plan plus large, le bout 5′, où naît la coiffe au chapitre 2, reste sous l'encadré d'échelle)
-    key(S.transcript + 4.5, [-0.8, narrow ? 2.7 : 2.5, -1.0], [0.24, 0.45, 1], narrow ? 15 : 9.3), // lente avancée : pas d'image figée en fin de chapitre
+    // élongation puis transcrit entier : plans cadrés (fitShot) sur la Pol II, l'hybride et le transcrit jusqu'à son
+    // bout 5′, dans la zone libre de l'image (avant : cibles fixes, Pol II et hybride dans le coin bas droit, sous le
+    // panneau sur écran étroit ; revue D5)
+    // (le chemin entier dès l'élongation : l'ARN qui sort par le canal reste dans l'image jusqu'à son bout 5′)
+    // (écran étroit : départ 1,6 s avant l'étape : l'hybride, hors du gros plan, est cadré au changement de texte)
+    { at: S.elongate + ((ctx.camera.camera?.aspect ?? 1.6) < 1 ? -1.6 : 0.4), ...geneFit(ctx, [...polBall(0.8), GENE_MARKS.hybrid, GENE_MARKS.rnaMid, GENE_MARKS.rna5], [0.28, 0.55, 1], 10, 14) },
+    { at: S.transcript, ...geneFit(ctx, [...polBall(0.8), GENE_MARKS.hybrid, GENE_MARKS.rnaMid, GENE_MARKS.rna5], [0.3, 0.45, 1], 10, 14) },
+    // lente avancée (direction voisine) : pas d'image figée en fin de chapitre ; = premier plan du chapitre 2
+    { at: S.transcript + 4.5, ...transcriptEndShot(ctx) },
   ];
   const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { shots, views };
@@ -181,8 +184,11 @@ export default {
 
     // séquences pour le bandeau et les lettres : brin codant (5′→3′), transcrit (préfixe du transcrit primaire)
     const coding = transcriptionDnaSequence({ upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM });
+    // (coque de la Pol II : son groupe, pour l'atténuation de contexte)
+    let pol = null;
+    cx.group.traverse((o) => { if (!pol && o.isMesh && o.userData.role === 'rnaPolII') pol = o.parent; });
     b = {
-      group, holder, cx, arms, ntps, pool, baseColors, decor, shots, views, coding, ntpPos: new THREE.Vector3(),
+      pol, group, holder, cx, arms, ntps, pool, baseColors, decor, shots, views, coding, ntpPos: new THREE.Vector3(),
       rnaSeq: cx.model.sequence, R: { radius: nm(PURINE_RADIUS_NM) * 0.95 },
       armOff: [[0, 0, 0], [0, 0, 0]], end0: [cx.axis(0, new THREE.Vector3()), cx.axis(cx.dna.length - 1, new THREE.Vector3())],
     };
@@ -265,6 +271,8 @@ export default {
     b.ntps.instanceMatrix.needsUpdate = true;
 
     b.decor.update(frame.seconds, motion);
+    // Pol II atténuée quand l'étape nomme la bulle puis les bases (sujet : l'ADN ouvert, le NTP ; revue D5)
+    ctx.style.setContext(b.pol, POL_CONTEXT * smoothstep(S.open, S.open + 0.8, s) * (1 - smoothstep(S.elongate - 0.4, S.elongate + 0.4, s)));
 
     // caméra : piste de plans (vitesse angulaire bornée) ; en mouvement réduit, le plan fixe de l'étape (coupe franche)
     if (ctx.reducedMotion) {
@@ -433,7 +441,9 @@ function labels(s, st, q, A, ctx) {
 
   // élongation : l'hybride ARN-ADN ; ensemble : exon 1 et début de l'intron 1 sur le transcrit
   const kHyb = fade(s, S.elongate + 1, S.transcript + 0.4);
-  if (kHyb > 0) L(cx.baseTip('template', q.active - 4, _a, q).add(_f.set(0, -0.55, 0.3)), tr('molecules.items.hybrid.name'), { alpha: kHyb });
+  // (écran étroit : plan plus large, l'ancre voisine du « 3′ » : pastille à gauche, sinon les deux se chassent ; revue D5)
+  const hybOff = (ctx.camera.camera?.aspect ?? 1.6) < 1 ? { dx: -70, dy: 46 } : {};
+  if (kHyb > 0) L(cx.baseTip('template', q.active - 4, _a, q).add(_f.set(0, -0.55, 0.3)), tr('molecules.items.hybrid.name'), { alpha: kHyb, ...hybOff });
   const kSeg = fade(s, S.transcript + 0.6, DURATION + 1);
   if (kSeg > 0 && A.hasRna) {
     const e1 = GENE.segments[0], i1 = GENE.segments[1];

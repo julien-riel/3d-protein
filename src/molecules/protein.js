@@ -238,6 +238,7 @@ export function createPolypeptide(style, {
   // (chaînes A et B confondues en deutéranopie, DA §2.8)
   const regionK = Array.from({ length: n }, (_, i) => (prepro(i) != null && prepro(i) >= 1 && prepro(i) <= PREPRO_LENGTH && regionOf(prepro(i)).id === 'aChain' ? A_CHAIN_BEAD : 1));
   const accentColor = instanceColor(style, 'aaCysteine');
+  const ACCENT_BEAD = 1.45; // rayon relatif d'une cystéine d'un pont mise en valeur (accent)
   const colors = {
     region: sequence.split('').map((c, i) => instanceColor(style, residueRole(c, prepro(i), 'region'))),
     class: sequence.split('').map((c, i) => instanceColor(style, residueRole(c, prepro(i), 'class'))),
@@ -339,10 +340,13 @@ export function createPolypeptide(style, {
     for (const m of Object.values(meshes)) { const u = m.material.uniforms?.uSpec; if (u) u.value = m.userData.specBase * specK; }
     const acc = state.accent?.length ? new Set(state.accent) : null;
     const lens = acc ? lens0.map((c, i) => (acc.has(prepro(i)) ? accentColor : c)) : lens0;
+    // second indice, sans la couleur : cystéines d'un pont (accent) plus grosses (jaune soufre confondu avec les
+    // chaînes en deutéranopie, revue D5)
+    const accK = (i) => (acc?.has(prepro(i)) ? ACCENT_BEAD : 1);
     for (let i = 0; i < n; i++) {
       const m = meshes[shapeOf[i]];
       if (scale[i] <= 0) hideInstance(m, slot[i]);
-      else setInstance(m, slot[i], pos[i], qi.identity(), AA_RADIUS * size[i] * scale[i]);
+      else setInstance(m, slot[i], pos[i], qi.identity(), AA_RADIUS * size[i] * scale[i] * accK(i));
       m.setColorAt(slot[i], tint(lens[i], dimOf(i)));
       if (i + 1 < n) {
         const k = Math.min(scale[i], scale[i + 1]);

@@ -107,6 +107,8 @@ export const intersect = (a, b) => (x, y, z) => Math.max(a(x, y, z), b(x, y, z))
  * @param {number} [o.res=56]
  * @param {Array<{freq:number, amp:number, billow?:boolean}>} [o.bumps]  relief : amp en unités de scène
  * @param {number} [o.seed=1]
+ * @param {number} [o.normalSoft=1]  part du relief prise par les normales (< 1 : ombrage adouci, silhouette inchangée ;
+ *   grandes coques : pas de « papier froissé » strié de reflets)
  */
 export function meshSdf(f, o = {}) {
   const it = meshSdfSteps(f, o);
@@ -117,7 +119,7 @@ export function meshSdf(f, o = {}) {
  * Même maillage que meshSdf, en étapes (générateur : une tranche de la grille par étape, puis le maillage) :
  * pour le construire à l'avance par tranches de quelques ms (prepare des chapitres). Renvoie la géométrie.
  */
-export function* meshSdfSteps(f, { bounds, cell, res = 56, bumps = [], seed = 1 } = {}) {
+export function* meshSdfSteps(f, { bounds, cell, res = 56, bumps = [], seed = 1, normalSoft = 1 } = {}) {
   const [lo, hi] = bounds;
   const ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
   const h = cell ?? Math.max(...ext) / res;
@@ -208,7 +210,7 @@ export function* meshSdfSteps(f, { bounds, cell, res = 56, bumps = [], seed = 1 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(index);
-  yield* sdfReliefSteps(g, f, h, bumps, seed);
+  yield* sdfReliefSteps(g, f, h, bumps, seed, normalSoft);
   g.computeBoundingSphere();
   g.computeBoundingBox();
   return g;
@@ -239,9 +241,10 @@ function sdfRelief(g, f, h, bumps, seed) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
 }
 
-function* sdfReliefSteps(g, f, h, bumps, seed) {
+function* sdfReliefSteps(g, f, h, bumps, seed, normalSoft = 1) {
   const relief = reliefField(bumps, seed);
-  const F = (x, y, z) => f(x, y, z) - relief(x, y, z);
+  // normales : champ au relief atténué (normalSoft) ; les sommets prennent le relief entier
+  const F = (x, y, z) => f(x, y, z) - normalSoft * relief(x, y, z);
   const p = g.attributes.position;
   const nrm = new Float32Array(p.count * 3);
   const e = h * 0.5;

@@ -36,6 +36,32 @@ export const TAG_OFF = Object.freeze({ dx: 0, dy: -38 });
  */
 export const GENE_RNA_TAIL = Object.freeze([[-2.1, 2.4, -4.9], [-1.7, 3.1, -4.9], [-0.9, 3.55, -4.8], [0.1, 3.8, -4.7], [1.1, 3.9, -4.6], [2.1, 3.95, -4.5]]);
 
+/**
+ * Repères de cadrage de la fin de la transcription (repère de la Pol II, mesurés sur la scène, revue D5) : centre et
+ * rayon du corps de la Pol II, site actif (hybride), milieu et bout 5′ du transcrit entier.
+ */
+export const GENE_MARKS = Object.freeze({ pol: [-0.04, -0.6, 0], polR: 2.1, hybrid: [0.03, 0.06, -0.26], rnaMid: [-1.63, 1.3, -3.7], rna5: [0.2, 3.95, -4.7] });
+/** Boule de points (repère de la Pol II) autour du corps de la Pol II, rayon k × polR. */
+export const polBall = (k = 1) => {
+  const r = GENE_MARKS.polR * k, c = GENE_MARKS.pol;
+  return [c, ...[[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]].map((o) => [c[0] + o[0], c[1] + o[1], c[2] + o[2]])];
+};
+/**
+ * Plan cadré (ctx.camera.fitShot) sur des points du repère de la Pol II, vus dans une direction du même repère :
+ * tous dans la zone libre de l'image, quel que soit le format. → { target, dir, dist } (repère de la scène).
+ */
+export function geneFit(ctx, pts, dir, dist, distNarrow) {
+  const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
+  const d = new THREE.Vector3(...toGeneFrame(dir)).normalize();
+  const k = ctx.camera.fitShot(pts.map((p) => new THREE.Vector3(...toGeneFrame(p))), d, { minDist: narrow ? distNarrow : dist });
+  return { target: k.target, dir: k.dir, dist: k.dist };
+}
+/**
+ * Plan de fin de la transcription = premier plan du chapitre 2 (raccord sans voile) : la Pol II et le transcrit
+ * entier, jusqu'à son bout 5′ (où naît la coiffe), dans la zone libre ; ni coin ni panneau (revue D5).
+ */
+export const transcriptEndShot = (ctx) => geneFit(ctx, [...polBall(0.8), GENE_MARKS.hybrid, GENE_MARKS.rnaMid, GENE_MARKS.rna5], [0.24, 0.45, 1], 9.3, 15);
+
 /** Coupe de la Pol II : ouverte vers les caméras des plans rapprochés (repère de la Pol II). */
 export const GENE_CUT = Object.freeze({ view: [0.1, 0.75, 0.66] });
 

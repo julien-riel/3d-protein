@@ -498,5 +498,5 @@ export default {
   'data.glossary.scanning.term': 'Scanning',
   'data.glossary.scanning.definition': 'Movement of the 43S complex along the 5′UTR, from 5′ to 3′, to the start codon.',
   'data.glossary.kozakContext.term': 'Kozak context',
-  'data.glossary.kozakContext.definition': 'Nucleotides around the AUG that favor its recognition (chiefly a purine at −3 and a G at +4).',
+  'data.glossary.kozakContext.definition': 'Nucleotides around the AUG that favor its recognition (chiefly a purine at −3 and a G at +4; positions counted from the A of AUG, +1).',
 };

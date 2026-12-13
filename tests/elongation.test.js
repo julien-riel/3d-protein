@@ -48,6 +48,17 @@ test('ARNt apportés : ARNt humain réel (HUMAN_TRNA) de l’acide aminé du cod
   assert.equal(aligned(matureAt(1)), 'UAC');
 });
 
+test('Étape « essais » : le texte dit vrai des deux ARNt essayés au premier cycle (aucune paire ; deux sur trois, sauf celle du milieu)', () => {
+  const c = CODONS[T.CYCLES[0].k];
+  const [w1, w2] = T.CYCLES[0].wrongs;
+  // « ne forme aucune paire Watson-Crick avec lui »
+  assert.ok(pairing(c.rnaCodon, HUMAN_TRNA[w1.key].mature).every((x) => x !== 'wc'), `${w1.key} / ${c.rnaCodon}`);
+  // « forme deux paires sur trois, mais pas celle du milieu »
+  assert.deepEqual(pairing(c.rnaCodon, HUMAN_TRNA[w2.key].mature).map(Boolean), [true, false, true], `${w2.key} / ${c.rnaCodon}`);
+  const p = elongation.beats.find((b) => b.id === 'trial').params;
+  assert.equal(p.codon, c.rnaCodon);
+});
+
 test('ARNt essayés et rejetés : réels, d’un autre acide aminé, au moins un appariement manquant', () => {
   const wrongs = T.CYCLES.flatMap((c) => c.wrongs.map((w) => ({ ...w, n: c.k + 1 })));
   assert.ok(wrongs.length >= 3);

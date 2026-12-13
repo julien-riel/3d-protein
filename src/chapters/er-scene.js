@@ -611,6 +611,7 @@ const E_EXIT = v3(-0.3, 1.7, 2.7);
 const AT_FRONT = v3(0.12, 0, 0.35);
 const EEF2_AWAY = v3(1.6, 0.9, 2.4);
 const ERF3_AWAY = v3(1.8, 1.2, 2.2);
+const ERF3_VEIL = 0.6; // opacité relative d'eRF3 (fondu propre, setPresence) : eRF1 visible au travers
 const RIB_AWAY = N.clone().negate().multiplyScalar(5).addScaledVector(MEMBRANE_VIEW, -1.5);
 /** Déplacement de la 40S (avec l'ARNm et l'ARNt) qui quitte la membrane (recyclage), à l'instant g ; la 60S reste. */
 export const ribAway = (g, out = new THREE.Vector3()) => out.copy(RIB_AWAY).multiplyScalar(sm(erState(g).gone));
@@ -719,6 +720,8 @@ export function poseEr(sc, st, ctx) {
       sc.erf3.group.position.copy(site).sub(_c.copy(FACTOR_INFO.erf3.anchors.erf1Site).applyQuaternion(sc.erf1.group.quaternion)).addScaledVector(ERF3_AWAY, sm(e.off3));
       sc.erf3.group.quaternion.copy(sc.erf1.group.quaternion);
       sc.erf3.update({ time, motion, visible: 1 });
+      // (eRF3, posé devant eRF1 vu de la caméra, le cachait : voilé, eRF1 se lit au travers ; revue D5, 337–343 s)
+      sc.erf3.group.userData.fade = ERF3_VEIL;
       // (mouvement réduit : plan fixe, eRF3 qui part passe flou devant eRF1 : il s'efface plus tôt ; revue C5)
       ctx.style.setPresence(sc.erf3.group, ctx.reducedMotion ? 1 - sm(e.off3 / 0.35) : 1 - sm((e.off3 - 0.3) / 0.7));
       sc.erf3.group.visible = e.off3 < 1;

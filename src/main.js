@@ -561,10 +561,13 @@ function start() {
   let wasNarrow = null;
   // bas de l'encadré d'échelle sur écran étroit, facteur de temps compris (deux lignes : facteur, puis trait)
   const NARROW_SCALE_BOTTOM = 106;
+  // largeur réservée à l'encadré d'échelle sur grand écran (px ; la plus longue note mesurée : ≈ 545 px)
+  const SCALE_RESERVE = 560;
   // bords de la barre d'échelle (repli si elle est cachée)
   const scaleRect = () => { const e = document.querySelector('.scalebar'); const r = e?.getBoundingClientRect(); return r && r.height > 0 ? r : null; };
   const scaleTop = (fallback) => (scaleRect() ? scaleRect().top - 8 : fallback);
   const scaleBottom = (fallback) => (scaleRect() ? Math.max(56, scaleRect().bottom + 8) : fallback);
+  let scaleZone = null, labelZones = [];
   function updateLayout() {
     const W = window.innerWidth, H = window.innerHeight;
     engine.setSize(W, H);
@@ -577,6 +580,12 @@ function start() {
       const col = column.getBoundingClientRect();
       // toute la bande de la colonne : sa hauteur varie avec le texte et la fiche
       zones.push(toNdc({ left: col.left, right: col.right, top: col.top, bottom: tr.top }));
+      // encadré d'échelle (en bas à droite) : zone de l'interface comme l'en-tête (revue D5) ; largeur réservée pour
+      // la plus longue note de temps (le texte change d'un chapitre à l'autre ; cadrage déterministe)
+      // (zone de la caméra seulement : les étiquettes s'écartent de l'encadré réel, mesuré à chaque image, overlay.js)
+      const sr = scaleRect();
+      scaleZone = toNdc({ left: Math.min(sr ? sr.left - 8 : W, W - 24 - SCALE_RESERVE), right: W - 16, top: scaleTop(tr.top - 48), bottom: tr.top });
+      zones.push(scaleZone);
       const left = col.right + 24, right = W - 24, top = 64, bottom = tr.top - 16;
       // zone libre des plans fixes (mouvement réduit) : au-dessus de la barre d'échelle (en bas à droite)
       rig.setFraming({ x: ((left + right) / 2 / W) * 2 - 1, y: 1 - ((top + bottom) / 2 / H) * 2, rect: toNdc({ left, right, top, bottom: Math.min(bottom, scaleTop(tr.top - 48)) }) });
@@ -600,6 +609,7 @@ function start() {
       rig.setFraming({ x: 0, y: 1 - ((56 + colTop) / 2 / H) * 2, rect: toNdc({ left: 32, right: W - 32, top, bottom }) });
     }
     rig.setUiZones(zones);
+    labelZones = zones.filter((z) => z !== scaleZone);
     // « Dans la scène » ouvert par défaut sur grand écran, replié sur écran étroit
     if (narrow !== wasNarrow) { $('scene-items').open = !narrow; wasNarrow = narrow; }
     refreshColumn();
@@ -719,7 +729,7 @@ function start() {
     engine.focusRange = rig.focusRange;
     if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
     overlay.api.veil = engine.veil;
-    overlay.render(engine.camera, rig.focusPoint, rig.uiZones);
+    overlay.render(engine.camera, rig.focusPoint, labelZones);
     // codon lu à cet instant (bandeau du chapitre courant) : table du code génétique ; écran de fin au bout de la piste
     codePanel.setCurrent(overlay.codon, timeline.playing);
     if (endScreen.update({ toolOpen: codePanel.isDockedOpen })) refreshColumn();

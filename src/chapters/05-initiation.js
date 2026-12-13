@@ -25,6 +25,7 @@ import {
 
 const DURATION = INITIATION_DURATION;
 const S = { cap: 0, scan: 6, start: 13, factors: 17.5, join: 21.5, ready: 26 };
+const SMALL_CONTEXT = 0.45; // atténuation de la 40S (coiffe, balayage, codon initiateur)
 const BEATS = Object.values(S);
 const APPROACH = [1.4, 4.8];
 // balayage : de LOAD_P à l'AUG (centre), ralenti ×SCAN_SLOW par rapport au fait scanningRate (≈ 100 nt/s, levure)
@@ -408,6 +409,8 @@ function pose(s, ctx) {
   _ax.copy(_ax0).lerp(X, st.approach).normalize();
   sc.trna.update({ time, motion, charged: 1, anticodonAxis: _ax, anticodonDown: DOWN });
   b.decor.update(s, motion);
+  // 40S atténuée de la coiffe au codon initiateur (sujets : coiffe, balayage de la 5′UTR, ARNt et AUG ; revue D5)
+  ctx.style.setContext(sc.rib.small, SMALL_CONTEXT * smoothstep(S.cap, S.cap + 0.8, s) * (1 - smoothstep(S.factors - 1.2, S.factors - 0.4, s)));
   b.group.updateMatrixWorld(true);
   b.holder.updateMatrixWorld(true);
   // appariement : les six bases (codon AUG, anticodon UAC) cerclées pendant l'étape du codon initiateur

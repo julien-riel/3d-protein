@@ -156,7 +156,7 @@ const FRAG = /* glsl */`
 uniform float uCore, uRim, uRimPow, uOpacity, uSpec, uBack, uWrap, uRimAlpha, uHighlight, uGain, uFade;
 uniform float uPeak;
 varying vec2 vOof;
-uniform float uComp, uCap, uDesat, uBilayer, uOofDim;
+uniform float uComp, uCap, uDesat, uBilayer, uOofDim, uRimLight;
 uniform vec3 uLightDir;
 varying vec3 vN;
 varying vec3 vV;
@@ -231,7 +231,8 @@ void main() {
   sp = min(sp, uSpecCap * lumB(base)) * (1.0 - 0.6 * uClose);
   // corps (diffus) : couleur compensée ; lumière transmise, liseré et bords : couleur d'origine modérée
   vec3 rb = vRimBase;
-  vec3 c = (base * (0.18 + 0.82 * wrap) * uCore + rb * back + rb * fr * uRim) * uGain;
+  // (rimLight : liseré éclairci vers un gris clair ; corps sombre lisible sur fond sombre par son contour, revue D5)
+  vec3 c = (base * (0.18 + 0.82 * wrap) * uCore + rb * back + mix(rb, vec3(0.6), uRimLight) * fr * uRim) * uGain;
   #ifdef USE_SEM_EDGE
     c += mix(rb, vec3(1.0), 0.6) * pow(1.0 - ndv, 3.0) * uSemEdge * uGain * (1.0 - uClose);
   #endif
@@ -301,7 +302,8 @@ export const LIGHT_DIR = Object.freeze([0.4, 0.75, 0.55]);
  */
 export const CLASS_PARAMS = Object.freeze({
   actor: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.64, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 0, mask: 1, comp: 1, cap: 0.62, desat: 0.4, lOffset: 0.02 },
-  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.57, peak: 1.0, desat: 0.4, lOffset: 0.02, chromaK: 1.15 },
+  // (specCap 0,15 : reflet plafonné sur les grandes coques, revue D5 ; 0,25 par défaut)
+  shell: { core: 0.75, rim: 1.6, rimPow: 2.4, opacity: 0.46, spec: 0.5, specCap: 0.15, back: 0.9, wrap: 0.6, micro: 0.008, microFreq: 11, semEdge: 0.12, order: 1, mask: 1, comp: 1, cap: 0.57, peak: 1.0, desat: 0.4, lOffset: 0.02, chromaK: 1.15 },
   // enveloppes : cap 0,57 pour que plusieurs couches empilées (60S) restent sous le seuil du bloom.
   // lueurs : corps à l'hex du rôle (clarté abaissée s'il le faut), sous le seuil du bloom (cap 0,62 < 0,75) ;
   // noyau face à la caméra porté à peak × cap ≈ 1,2 (≈ 1,6 × le seuil) : seul lui fait le halo. Pas de reflet
@@ -355,7 +357,7 @@ function centerK(p) {
 /**
  * Crée un matériau gelée.
  * @param {object} p  core, rim, rimPow, opacity, spec, back, wrap, micro, microFreq, semEdge, side, color,
- *                   comp, cap, peak, glow, desat, bilayer
+ *                   comp, cap, peak, glow, desat, bilayer, rimLight (0..1 : liseré éclairci vers le gris clair)
  */
 export function jellyMaterial(p) {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -368,7 +370,7 @@ export function jellyMaterial(p) {
     // n'ajoute que sa part (opacité / 0,8) au lieu d'afficher l'hex à elle seule (un second cœur qui brûle)
     uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 },
     uCenterK: { value: centerK(p.glow ? { ...p, opacity: Math.max(p.opacity, CLASS_PARAMS.glow.opacity) } : p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
-    uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 }, uOofDim: { value: p.oofDim ?? 1 },
+    uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 }, uOofDim: { value: p.oofDim ?? 1 }, uRimLight: { value: p.rimLight ?? 0 },
     uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) }, uClose: { value: 0 },
   }]);
   uniforms.uFocus = FOCUS_UNIFORM; // partagé (merge copie les valeurs)

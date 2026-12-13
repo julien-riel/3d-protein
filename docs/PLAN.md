@@ -145,6 +145,38 @@ Jalon D4 (gestes clés, côté 3D et colonne mobile ; récit et faits inchangés
 - **Peptide C de la proinsuline (366,4–376 s)** : zone nette 3,0 → 3,8 (`PRO_RANGE`, reprise au début du chapitre 9) ; flou du haut de l'arc 0,8–1,6 px → 0 ; `swatchLit` ΔE 0,067 → 0,014 (370 s), 0,108 → 0,05 (375,8 s).
 - **Mobile, texte d'étape coupé (220,6–227,6 s, 349,6 s)** : au niveau 3, si le texte d'étape dépasse encore, le titre du chapitre est masqué à l'œil (gardé pour les lecteurs d'écran, `bare`, main.js et ui.css) et le fondu du bas raccourci : aux 79 débuts d'étape, texte entier (10 px au moins au-dessus du bas) ; titre masqué à 7 débuts d'étape (171,6 ; 220,6 ; 225,2 ; 239,8 ; 297,1 ; 312,6 ; 349,6 s). Bureau inchangé (niveau 3 réservé à l'écran étroit).
 
+### Jalon D5
+
+Corrections de la revue finale (science d'abord, puis esthétique). Mesuré avant et après, vu à 1440×900, 1440×800 et 390×844.
+
+Science, traité :
+
+- Sources vérifiées ajoutées à `SCIENCE.md` §10 (PDB 2KQP : Yang et al., J. Biol. Chem. 285:7847–7851, 2010 ; PDB 1MSO : Smith, Pangborn et Blessing, Acta Cryst. D 59:474–482, 2003) et reprises dans les crédits ; définition de Kozak (positions comptées depuis le A de l'AUG, +1) au glossaire et à l'étape « codon initiateur ».
+- Textes précisés (FR et EN) : longueur de l'ARNm mature sans la queue poly(A) ; position bancale de l'inosine ; essais d'ARNt de l'élongation (aucune paire Watson-Crick pour l'un, deux sur trois pour l'autre, données tirées de `CYCLES[0].wrongs` et vérifiées par un test) avec « ✗ non apparié » au bandeau ; numérotation proinsuline / préproinsuline des sites de CPE ; insuline et peptide C libérés en quantités égales, rangée « Insuline + peptide C » au bandeau après la coupure.
+
+Esthétique, traité :
+
+- **ARNt séparés (227–243 s)** : recouvrement à l'écran 0,16–0,19 → 0,04 ; paire centrée (bas de l'ARNt 768 → 642 px sur 900).
+- **Relief « papier froissé » des grandes coques** : bosses adoucies et normales lissées (Pol II, 40S, 60S, ARNt), reflet plafonné : stries claires de la Pol II 0,032 → 0,023, de la 40S 0,052–0,074 → 0,039–0,048.
+- **Couleurs** : compensation de la Pol II par rôle (`rnaPolII`, `style/index.js`) : ΔE au net 0,029–0,08 → 0,015–0,022 (1440×900, 42–70 s). Atténuation de contexte (`style.setContext`) : Pol II pendant les étapes « bulle » et « une base à la fois » (44,5–62,5 s), 40S de la coiffe au codon initiateur (189–205 s).
+- **PC1/3 (464–484 s)** : corps sombre à son hex, mat et opaque, liseré clair (`rimLight`) : clarté 0,60–0,69 → 0,35–0,50, ΔE 0,19–0,29 → 0,005–0,05 au bureau ; liseré à 4,0–5,5:1 du fond.
+- **Cadrage** : élongation et transcrit (62–80 s) cadrés par `fitShot` sur la Pol II, l'hybride et le transcrit jusqu'au bout 5′, plan de fin partagé avec le début du chapitre 2 (`gene-scene.js`) ; en mobile, échecs de `stepStartCheck` à 62,5 et 71 s levés, « Hybride ARN-ADN » 2,1 → 7,4 s. Intron 2 : recadrage lent sur le splicéosome et le lasso au branchement (109,1 s). Coupure en 3′ : plan serré tenu jusqu'après la coupure (écart visible 119,6–120,4 s), puis recul vers la queue. Granules neufs en mouvement réduit : formés dès 14,4 s (16,5 avant), ≈ 12 % de la hauteur. Encadré d'échelle ajouté aux zones d'interface de la caméra (grand écran).
+- **Fin (506–518 s)** : cœur dense en décor du granule (ambre désaturée sombre, mate, voilée) au lieu de perles grises brillantes ; clarté p50 0,31 → 0,26, contraste avec le sujet ≈ 4,8:1.
+- **Deutéranopie (389–417 s)** : cystéines d'un pont 1,45 fois plus grosses (indice de taille).
+- **Membrane du RE (289–302 s)** : tranche de la bicouche plus dense (opacité 0,14 → 0,4), lue en deux traits.
+- **Mineurs** : notation « 3′-UUC-5′ » jamais coupée (gluon de mot, `i18n/core.js`) ; en-tête collant dans « Ta séquence » ; titre d'étape entier en mobile (296–302 s) ; eRF3 voilé devant eRF1 (337–343 s).
+
+Non-régression (plages touchées, trois formats et mouvement réduit) : aucun nouvel échec de `stepStartCheck` ni de `reducedCheck` (trois échecs de moins en mouvement réduit à 70,9–79,9 s, un de moins à 80 s en mobile), `seekCheck` 0 écart, 0 saut d'étiquette, aucune nouvelle étiquette sous 2,8 s. Balayage final au bureau (1440×900, 0–518 s) : `seekCheck` tous les 4 s 0 écart, `cameraScan` 0 saut, mouvement ≤ 2,8 %/image (14,6 s), rotation ≤ 28,8°/s, 3 étiquettes au plus ; console sans erreur ni avertissement ; anglais complet sur les étapes touchées.
+
+Reste ouvert après D5 :
+
+- **ARNt, ΔE** : non corrigé par rôle (moyenne juste, clarté 0,538 pour 0,541 ; dispersion) : médiane ≈ 0,013, mais 0,058 en mobile à 180 s et 0,076–0,09 à 214 s (dans le ribosome).
+- **Sujets sous « Outils »** : à 55 s, l'ADN qui traverse l'image passe sous l'en-tête (brin traversant, non compté par le cadrage) ; 91 et 124 s non repris.
+- **Pastilles posées sur l'objet (10 et 173 s)**, **perles « jouet » des chapitres 9–10**, **guirlande de l'ARNm (126–136 s)** : non traités.
+- **Mobile, 394,5 et 515 s** : rangée « Dans la scène » / « Simplifications » sous le bas du panneau, atteinte en faisant défiler (inchangé).
+- **Intron 2, approche (107,3–108,3 s)** : boucle de l'intron sous la barre de lecture pendant ≈ 1 s (`uiScan`).
+- **PC1/3** : corps à 1,2–1,65:1 du fond (sombre voulu), lisible par son liseré seulement.
+
 ## Risques
 
 | Risque | Parade |

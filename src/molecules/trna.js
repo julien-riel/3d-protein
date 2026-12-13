@@ -68,9 +68,10 @@ function trnaSdf() {
   const L = trnaLayout();
   const e = L.elbow;
   const loop = ellipsoid([0, 0.13, 0.0], [0.21, 0.15, 0.18]);
-  const acArm = capsule([0, 0.18, 0.02], [0, e.y - 0.07, e.z - 0.12], 0.17, 0.18);
-  const accArm = capsule([0, e.y + 0.08, e.z - 0.05], [L.acceptorEnd.x, L.acceptorEnd.y, L.acceptorEnd.z], 0.18, 0.15);
-  const corner = ellipsoid([0, e.y + 0.03, e.z + 0.03], [0.24, 0.24, 0.25]);
+  // (bras affinés, revue D5 : deux ARNt voisins se lisaient comme une seule masse ; le L se lit)
+  const acArm = capsule([0, 0.18, 0.02], [0, e.y - 0.07, e.z - 0.12], 0.15, 0.155);
+  const accArm = capsule([0, e.y + 0.08, e.z - 0.05], [L.acceptorEnd.x, L.acceptorEnd.y, L.acceptorEnd.z], 0.155, 0.13);
+  const corner = ellipsoid([0, e.y + 0.03, e.z + 0.03], [0.21, 0.21, 0.22]);
   const tLoop = sphere([0.06, e.y + 0.17, e.z + 0.17], 0.14);
   const dLoop = sphere([-0.07, e.y - 0.08, e.z + 0.15], 0.13);
   return smoothUnion(0.1, loop, acArm, accArm, corner, tLoop, dLoop);
@@ -112,7 +113,8 @@ export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, amino
   group.name = 'trna';
   const body = new THREE.Group();
   group.add(body);
-  const geo = sharedGeometry('trna:body:v2', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 3.2, amp: 0.03 }, { freq: 7, amp: 0.026 }, { freq: 14, amp: 0.012, billow: true }], seed: 7 }));
+  // relief allégé (revue D5) : bosses moins hautes, le contour du L reste net
+  const geo = sharedGeometry('trna:body:v3', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 3.2, amp: 0.02 }, { freq: 7, amp: 0.013 }, { freq: 14, amp: 0.006, billow: true }], seed: 7 }));
   // dense : corps plus opaque, liseré réduit (lisible devant une coque claire, ex. la 60S)
   const mesh = style.mesh(geo, 'trna', { emphasis, ...(dense && { dense: true }), ...(finish && { finish }), ...(rim !== undefined && { rim }), ...(rimAlpha !== undefined && { rimAlpha }) });
   mesh.name = 'trna:body';

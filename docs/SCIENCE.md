@@ -795,7 +795,7 @@ Métadonnées vérifiées via l'API RCSB Data (`data.rcsb.org/rest/v1/core/entry
 | Facteur d’initiation (eIF) | Initiation factor (eIF) | Protéine qui aide à placer le ribosome sur le codon initiateur (eIF4F sur la coiffe, eIF2, eIF3…). | Protein that helps position the ribosome on the start codon (eIF4F on the cap, eIF2, eIF3…). |
 | Complexe de pré-initiation 43S | 43S preinitiation complex | Petite sous-unité 40S portant des facteurs d’initiation et le complexe ternaire eIF2·GTP·Met-ARNtᵢ. | 40S small subunit carrying initiation factors and the eIF2·GTP·Met-tRNAᵢ ternary complex. |
 | Balayage | Scanning | Glissement du complexe 43S le long de la 5′UTR, de 5′ vers 3′, jusqu’au codon initiateur. | Movement of the 43S complex along the 5′UTR, from 5′ to 3′, to the start codon. |
-| Contexte de Kozak | Kozak context | Nucléotides qui entourent l’AUG et favorisent sa reconnaissance (surtout une purine en −3 et un G en +4). | Nucleotides around the AUG that favor its recognition (chiefly a purine at −3 and a G at +4). |
+| Contexte de Kozak | Kozak context | Nucléotides qui entourent l’AUG et favorisent sa reconnaissance (surtout une purine en −3 et un G en +4 ; positions comptées depuis le A de l’AUG, +1). | Nucleotides around the AUG that favor its recognition (chiefly a purine at −3 and a G at +4; positions counted from the A of AUG, +1). |
 
 
 Notes de rédaction (usage des termes, hors définitions) :
@@ -901,7 +901,8 @@ Notes de rédaction (usage des termes, hors définitions) :
 - Guo et al. 2018, *J Biol Chem*, région n du peptide signal : PMID 29229776
 - Cramer, Bushnell & Kornberg 2001, *Science* : PMID 11313498 ; Gnatt et al. 2001, *Science*, complexe d'élongation de la Pol II (hybride ARN-ADN de 9 pb, PDB 1I6H) : PMID 11313499 ; Bernecky et al. 2016, *Nature* : PMID 26789250
 - Voorhees et al. 2014, *Cell* : PMID 24930395 ; Voorhees & Hegde 2016, *Science* : PMID 26721998
-- Yang et al. 2010, *J Biol Chem*, structure de la proinsuline : PMID 20106974
+- Yang, Hua, Liu, Shimizu, Choquette, Mackin & Weiss 2010, « Solution structure of proinsulin: connecting domain flexibility and prohormone processing », *J Biol Chem* 285:7847–7851 (PDB 2KQP, analogue de proinsuline) : PMID 20106974 (citation primaire de 2KQP vérifiée sur l'API RCSB Data le 13 déc. 2026)
+- Smith, Pangborn & Blessing 2003, « The structure of T6 human insulin at 1.0 Å resolution », *Acta Cryst D* 59:474–482 (PDB 1MSO) : citation primaire de 1MSO vérifiée sur l'API RCSB Data le 13 déc. 2026
 - Khatter et al. 2015, *Nature* : PMID 25901680 ; Anger et al. 2013, *Nature* : PMID 23636399 ; Natchiar et al. 2017 : PMID 29143818
 - Mécanisme d'épissage (deux transestérifications, lasso) : PMC6934263, PMC6450755, PMC5156311
 - Rasmussen & Lis 1993, *PNAS*, pause de la Pol II et formation de la coiffe (20–30 nt) sur trois gènes de choc thermique de drosophile : PMID 8367444 (résumé consulté)

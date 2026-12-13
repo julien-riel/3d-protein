@@ -498,5 +498,5 @@ export default {
   'data.glossary.scanning.term': 'Balayage',
   'data.glossary.scanning.definition': 'Glissement du complexe 43S le long de la 5′UTR, de 5′ vers 3′, jusqu’au codon initiateur.',
   'data.glossary.kozakContext.term': 'Contexte de Kozak',
-  'data.glossary.kozakContext.definition': 'Nucléotides qui entourent l’AUG et favorisent sa reconnaissance (surtout une purine en −3 et un G en +4).',
+  'data.glossary.kozakContext.definition': 'Nucléotides qui entourent l’AUG et favorisent sa reconnaissance (surtout une purine en −3 et un G en +4 ; positions comptées depuis le A de l’AUG, +1).',
 };

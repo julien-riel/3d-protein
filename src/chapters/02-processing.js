@@ -14,7 +14,7 @@ import {
   createTranscriptionComplex, transcriptionComplexSteps, createRna, createSpliceosome, preMrnaModel, matureMrnaModel, splicingPhase, spliceShortening,
   prepareFactorGeometry, TRANSCRIPT_SHOWN_NT, SCENE_UNITS_PER_NM, BASE_ROLE,
 } from '../molecules/index.js';
-import { geneDrift, toGeneFrame, GENE_FRAME, GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_RNA_TAIL, GENE_CUT } from './gene-scene.js';
+import { geneDrift, toGeneFrame, GENE_FRAME, GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_RNA_TAIL, GENE_CUT, transcriptEndShot } from './gene-scene.js';
 import {
   createGeneEnd, looseCoil, looseCenter, blendedPath, fogSafeDist, LOOSE, END_SHOT, INTRON_SCALE, DOWNSTREAM_NT, POLYA_SHOWN, RNA_SEED, PROCESSING_DURATION,
 } from './mrna-scene.js';
@@ -118,8 +118,8 @@ const signalIndex = (rna) => rna.length - 1 - (MRNA.polyASite - MRNA.polyASignal
 /** État du complexe du chapitre 1 (fin de la transcription montrée), coiffe en cours de pose. */
 const cxState = (cap) => ({ transcribed: TRANSCRIPT_SHOWN_NT, translocation: 1, bubbleOpen: 1, cap });
 const toW = (v) => v.applyQuaternion(GENE_FRAME); // repère du gène → scène (sans l'agitation, pour les plans)
-// départ du recul du clivage après le début de l'étape (s) ; écran étroit : plus tard, le plan serré dure plus
-const recul = (narrow) => (narrow ? 1.4 : 0.8);
+// départ du recul après la coupure (s) : le plan serré du clivage garde la coupure et l'écart qui s'ouvre (revue D5)
+const POLYA_SHOT = CUT_AT + 0.8;
 // départ du mouvement vers l'ARNm entier avant l'étape (s)
 const matureLead = (narrow) => (narrow ? 1.4 : 2.2);
 // écran étroit : inclinaison de la direction d'un plan vers l'axe d'un sujet trop long (intron 1, course de la Pol II ;
@@ -234,7 +234,7 @@ function buildShots(ctx, sc) {
   // d'où sort l'ARN peut passer sous le panneau
   const capT = cap5.clone().lerp(v3(...toGeneFrame([-0.8, 2.5, -1.0])), narrow ? 0.35 : 0.25);
   const shots = [
-    { at: S.cap, target: toGeneFrame([-0.8, narrow ? 2.7 : 2.5, -1.0]), dir: v3(...toGeneFrame([0.24, 0.45, 1])).normalize().toArray(), dist: narrow ? 15 : 9.3 }, // = fin du chapitre 1
+    { at: S.cap, ...transcriptEndShot(ctx) }, // = fin du chapitre 1
     // (écran étroit : départ immédiat, la coiffe naît sous l'encadré d'échelle dans le plan de fin du chapitre 1)
     key(S.cap + (narrow ? 0.1 : 0.6), capT, [0.2, 0.42, 1], narrow ? 12.5 : 7.8),
     // une clé marque le début d'un mouvement (≥ 2,2 s) : chaque plan arrive avant le texte de son étape
@@ -258,23 +258,24 @@ function buildShots(ctx, sc) {
     // (écran étroit : la boucle au branchement et à la ligature seulement ; étendue, elle ne tient pas)
     // (écran étroit : départ 2,4 s avant, le trajet traverse un champ vide : arrivé avant le changement de texte)
     fit(S.intron2 - (narrow ? 2.4 : 1.5), [...splice('intron2', [SPLICE2[1], SPLICE2[2], SPLICE2[3]]), ...loop('intron2', narrow ? [SPLICE2[1], SPLICE2[2]] : [SPLICE2[0], SPLICE2[1], SPLICE2[2]])], 12, 15),
+    // puis, la boucle repliée (au branchement), recadrage lent sur le splicéosome et le lasso : la boucle étendue de
+    // l'approche, gardée dans le cadre, les laissait dans le coin haut droit (revue D5)
+    ...(narrow ? [] : [fit(SPLICE2[1] - 0.2, [...splice('intron2', [SPLICE2[1], SPLICE2[2], SPLICE2[3]]), ...loop('intron2', [SPLICE2[1], SPLICE2[2]])], 13, 15)]),
     // clivage : plan serré du site : le signal AAUAAA et le site de clivage (≥ 35 % de la hauteur libre), arrivé à
-    // l'étape ; puis recul, avant la coupure, sur le site, l'ARN en aval et la Pol II ensemble (sa course entière, au-
-    // dessus de la barre de lecture) : la coupure et le départ de la Pol II dans le même plan
+    // l'étape, tenu jusqu'après la coupure : l'écart net qui s'ouvre entre l'extrémité 3′ et l'ARN en aval (avant : recul
+    // avant la coupure, coupure d'un fil de 1 px dans le plan large ; revue D5) ; puis recul sur la queue poly(A)
     fit(S.cleavage - 2.2, [site(S.cleavage + 1), signal(S.cleavage + 1), ...ball(site(S.cleavage + 1), 0.8), ...ball(signal(S.cleavage + 1), 0.8)], 6, 8),
-    // (écran étroit : recul 0,6 s plus tard, achevé avant la coupure : le signal, qui en sort, nommé ≥ 2,5 s)
-    fit(S.cleavage + recul(narrow), [site(CUT_AT + 1), site(S.cleavage + 1), ...ball(polAt(LEAVE[0]), 2), ...ball(polAt(narrow ? (LEAVE[0] + LEAVE[1]) / 2 : LEAVE[1]), 2), ...(narrow ? [] : [signal(CUT_AT + 1)])], 14, 17,
-      tilted(site(CUT_AT + 1), polAt(LEAVE[1]))), // (écran étroit : vu en biais le long de la course de la Pol II, jusqu'à sa moitié)
     // queue poly(A) entière (jusqu'à son extrémité 3′) et signal, avec la Pol II partie (entière dans le cadre
     // jusqu'à la fin de sa course) ; l'extrémité 3′ reste en place : le site de clivage recule à mesure que la
     // queue s'allonge ; écran étroit : la queue seule, du site au début de l'étape à sa position finale)
-    fit(S.polyA - 1.4, [site(S.polyA), site(S.mature), ...(narrow ? [P(rna.length + POLYA_SHOWN - 1, S.mature), ...ball(site(S.mature), 1.5)] : [...ball(polAt(LEAVE[1]), 1.6), P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature)])], 11, 14),
+    fit(POLYA_SHOT, [site(S.polyA), site(S.mature), ...(narrow ? [P(rna.length + POLYA_SHOWN - 1, S.mature), ...ball(site(S.mature), 1.5)] : [...ball(polAt(LEAVE[1]), 1.6), P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature)])], 11, 14),
     // l'ARNm mature entier (coiffe et queue dans le champ) = premier plan du chapitre 3 ; arrivé au début de l'étape
     // (écran étroit : départ 1,4 s avant l'étape ; plus tôt, la queue passe sous le panneau pendant sa propre étape)
     key(S.mature - matureLead(narrow), narrow ? looseView.clone().add(v3(...LOOSE.aimNarrow)) : looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),
   ];
   // plan fixe de chaque étape (mouvement réduit)
-  const reduced = [1, 3, 5, 6, 7, 9, 10];
+  // (grand écran : un plan de plus pour l'intron 2, le recadrage sur le splicéosome)
+  const reduced = narrow ? [1, 3, 5, 6, 7, 8, 9] : [1, 3, 5, 7, 8, 9, 10];
   const views = shots.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { shots, views, reduced, centers: { c0: exitView, c1: looseView } };
 }
@@ -522,17 +523,13 @@ function focusPoint(s, st, ms, ctx, out) {
   const i2 = S.intron2 - ((ctx.camera.camera?.aspect ?? 1.6) < 1 ? 2.6 : 1.7);
   _c.lerp(spliceFocus(1, ms, _d), up(i2));
   _c.lerp(W(rna.nucleotidePosition(rna.length - 1, ms, _d)), up(S.cleavage - 2.4));
-  // après la coupure, la Pol II qui part (et son ARN qui se dégrade) : nette sur écran étroit, où la caméra la suit ;
-  // à mi-chemin avec l'extrémité 3′ sinon ; rendue à l'extrémité 3′ avec le plan serré de la queue poly(A)
+  // après la coupure : l'extrémité 3′ reste nette (plan serré, puis plan de la queue poly(A))
   const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
-  b.sc.end.pol.group.getWorldPosition(_d);
-  // (mise au point entre le site et la Pol II, sur tous les écrans ; rampe du recul, jamais basculée à une étape)
-  _c.lerp(_d, 0.5 * up(S.cleavage + recul(narrow), false) * (1 - up(S.polyA - 1.4)));
   // (dès le mouvement vers le plan de l'ARNm entier, qui commence 2,2 s avant l'étape : l'extrémité 3′ en sort)
   // (sur la rampe de la caméra : le point net reste dans l'image)
   // (écran étroit : plan de la queue seule ; le site de clivage, poussé par la queue qui s'allonge, sort du champ :
   // point net sur l'extrémité 3′ de la queue, cadrée et nommée)
-  if (narrow) _c.lerp(W(rna.nucleotidePosition(rna.length + Math.max(0, st.polyA - 1), ms, _d)), up(S.polyA - 1.4));
+  if (narrow) _c.lerp(W(rna.nucleotidePosition(rna.length + Math.max(0, st.polyA - 1), ms, _d)), up(POLYA_SHOT));
   _c.lerp(W(_d.copy(b.sc.looseC)), up(S.mature - matureLead(narrow)));
   // au milieu d'un mouvement vers un sujet hors champ (épissages, clivage), le point net passe par la cible de la
   // caméra (au centre du cadre, dans le plan de l'ARN) : il ne sort jamais de l'image
@@ -613,9 +610,8 @@ function labels(s, st, ms, ctx) {
   if (kSig > 0) L(R(off + 2.5, _a), MRNA.polyASignal.motif, { kind: 'tag', alpha: kSig, dx: -10, dy: 44, expect: ON_RNA });
   const kSite = fade(s, S.cleavage + (narrow ? 0 : 0.6), CUT_AT + 1.6);
   if (kSite > 0) L(R(rna.length - 1, _b), tr('chapters.processing.labels.cleavageSite'), { alpha: kSite, dx: 50, dy: -46, expect: ON_RNA });
-  // Pol II : nommée dès l'arrivée du plan large (≥ 2,5 s lisibles), retirée au début du mouvement vers le plan de la queue
-  const kDown = fade(s, S.cleavage + 2.6, S.polyA);
-  if (kDown > 0) L(b.sc.end.pol.group.localToWorld(_c.set(POL_TOP[0], POL_TOP[1], POL_TOP[2])), tr('molecules.items.rnaPolII.name'), { alpha: kDown, dx: 60, dy: -50, expect: 'rnaPolII' });
+  // (Pol II : plus nommée au clivage : le plan serré tenu jusqu'après la coupure ne la montre plus, et le recul vers
+  // la queue ne la garde que 1,3 s ; elle est nommée au début du chapitre et à la fin de la transcription)
   // queue poly(A) : étiquette sur son extrémité 3′ (le dernier A ajouté), jusqu'à la fin
   const kTail = fade(s, TAIL[0] + 0.8, DURATION + 1);
   if (kTail > 0 && st.polyA > 4) L(baseWorld(rna, rna.length + st.polyA - 1, _c), `${tr('data.molecule.polyATail')} · 3′`, { alpha: kTail, dx: 50, dy: 46, expect: 'key:molecules.items.polyA' });
