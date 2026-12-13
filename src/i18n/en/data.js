@@ -233,6 +233,7 @@ export default {
   'data.caveat.drosophilaData': 'Measured in Drosophila (heat-shock genes), from the article abstract',
   'data.caveat.mouseBetaActin': 'Measured for β-actin mRNA in mouse embryonic fibroblasts',
   'data.caveat.reporterGene': 'Measured on a reporter gene (β-globin) in human cells, from the article’s abstract',
+  'data.caveat.bacterialModel': 'Model from probing data on the E. coli 70S ribosome (bacterial), from the abstract',
 
   // Numerical facts (src/data/facts.js)
   'data.fact.glucoseTranslationFold1h': 'Increase in preproinsulin mRNA translation after 1 h of glucose exposure',

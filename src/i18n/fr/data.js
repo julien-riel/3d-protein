@@ -233,6 +233,7 @@ export default {
   'data.caveat.drosophilaData': 'Mesuré chez la drosophile (gènes de choc thermique), d’après le résumé de l’article',
   'data.caveat.mouseBetaActin': 'Mesuré pour l’ARNm de la β-actine dans des fibroblastes embryonnaires de souris',
   'data.caveat.reporterGene': 'Mesuré sur un gène rapporteur (β-globine) dans des cellules humaines, d’après le résumé de l’article',
+  'data.caveat.bacterialModel': 'Modèle tiré de données de sondage sur le ribosome 70S d’E. coli (bactérie), d’après le résumé',
 
   // Faits chiffrés (src/data/facts.js)
   'data.fact.glucoseTranslationFold1h': 'Hausse de la traduction des ARNm de préproinsuline après 1 h d’exposition au glucose',

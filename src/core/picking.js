@@ -14,6 +14,23 @@ import * as THREE from 'three';
 // (dont le rôle est celui de la première instance)
 export const roleForKey = (key) => { const m = /[bB]ase([ACGTU])$/.exec(key); return m ? `base${m[1]}` : null; };
 
+// sous ce fondu, un objet est tenu pour invisible (on ne le désigne pas au clic)
+const MIN_FADE = 0.05;
+const fadeOfMaterial = (m) => {
+  if (Array.isArray(m)) return Math.max(0, ...m.map(fadeOfMaterial));
+  return m?.uniforms?.uFade?.value ?? 1;
+};
+/** Vrai si l'objet est réellement affiché : lui et tous ses ancêtres visibles, fondu (uFade du matériau, produit des
+ *  userData.fade de la chaîne) d'au moins MIN_FADE. */
+export function isPickable(obj) {
+  let fade = 1;
+  for (let o = obj; o; o = o.parent) {
+    if (!o.visible) return false;
+    fade *= o.userData?.fade ?? 1;
+  }
+  return fade >= MIN_FADE && fadeOfMaterial(obj.material) >= MIN_FADE;
+}
+
 export class Picking {
   /**
    * @param {THREE.Camera} camera
@@ -116,7 +133,7 @@ export class Picking {
     this.raycaster.setFromCamera(this.ndc, this.camera);
     const objects = [];
     for (const obj of this.entries.keys()) {
-      if (!obj.visible) continue;
+      if (!isPickable(obj)) continue; // caché par un ancêtre ou fondu : le rayon passe au travers
       objects.push(obj);
     }
     const hits = this.raycaster.intersectObjects(objects, false);

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
-import { flatten, mergeDictionaries, moduleDict, detectLang, interpolate, createI18n, formatParams } from '../src/i18n/core.js';
+import { flatten, mergeDictionaries, moduleDict, detectLang, interpolate, createI18n, formatParams, frenchTypography } from '../src/i18n/core.js';
 import { CHAPTER_MANIFEST } from '../src/chapters/manifest.js';
 
 const root = new URL('../src/i18n/', import.meta.url);
@@ -102,5 +102,28 @@ test('simplifications assumées : aucun « NaN », « undefined » ni paramètre
       assert.equal(typeof text, 'string', `${lang} ${c.key} absent`);
       assert.ok(!/NaN|undefined|\{\w+\}/.test(text), `${lang} ${c.key} : ${text}`);
     }
+  }
+});
+
+test('typographie française à l’affichage : espaces insécables en français seulement, notations intactes', () => {
+  const NNBSP = '\u202F', NBSP = '\u00A0';
+  assert.equal(frenchTypography('Pourquoi ? Voilà ; enfin !'), `Pourquoi${NNBSP}? Voilà${NNBSP}; enfin${NNBSP}!`);
+  assert.equal(frenchTypography('Codon : AUG'), `Codon${NBSP}: AUG`);
+  assert.equal(frenchTypography('des « ciseaux » isolés'), `des «${NNBSP}ciseaux${NNBSP}» isolés`);
+  // notations et références : aucune espace à remplacer, rien ne change
+  for (const s of ['rapport 2:1', 'J. Biol. Chem. 285:7847–7851', 'https://pubmed.ncbi.nlm.nih.gov/?term=x', '5′-AUG-3′', '10:30', 'Pourquoi?'])
+    assert.equal(frenchTypography(s), s);
+  const maps = { fr: new Map([['k', 'Codon : {c} ; « {q} » ?']]), en: new Map([['k', 'Codon : {c} ?']]) };
+  const i18n = createI18n(maps, 'fr');
+  // paramètres (séquences) insérés tels quels, après la typographie
+  assert.equal(i18n.t('k', { c: '5′ : x', q: 'a' }), `Codon${NBSP}: 5′ : x${NNBSP}; «${NNBSP}a${NNBSP}»${NNBSP}?`);
+  assert.equal(i18n.tIn('en', 'k', { c: 'UGA' }), 'Codon : UGA ?');
+  i18n.setLang('en');
+  assert.equal(i18n.t('k', { c: 'UGA' }), 'Codon : UGA ?');
+  // dictionnaires réels : aucune espace ordinaire ne subsiste avant : ; ? ! ni dans les guillemets
+  const map = mergeDictionaries(fr.sources).map;
+  for (const [k, v] of map) {
+    const out = frenchTypography(v);
+    assert.ok(!/ [:;?!»]|« /.test(out), `${k} : ${out}`);
   }
 });

@@ -45,6 +45,23 @@ const SEQUENCE_NOTATION = /([35]′)-([A-Za-z…]+)-([35]′)/g;
 const WJ = '\u2060';
 export const keepSequences = (s) => (s.includes('′-') ? s.replace(SEQUENCE_NOTATION, `$1${WJ}-${WJ}$2${WJ}-${WJ}$3`) : s);
 
+// Typographie française, à l'affichage : espace fine insécable (U+202F) avant ; ? ! et à l'intérieur des guillemets,
+// espace insécable (U+00A0) avant le deux-points. Seule une espace déjà présente est remplacée (« 2:1 », 285:7847,
+// URL, heures restent tels quels) ; appliquée au modèle avant l'interpolation : paramètres (séquences) intacts.
+const SP = '[ \u00A0\u202F]';
+const FR_RULES = [
+  [new RegExp(`${SP}+([;?!])`, 'g'), '\u202F$1'],
+  [new RegExp(`${SP}+:`, 'g'), '\u00A0:'],
+  [new RegExp(`«${SP}*`, 'g'), '«\u202F'],
+  [new RegExp(`${SP}*»`, 'g'), '\u202F»'],
+];
+export function frenchTypography(s) {
+  if (typeof s !== 'string') return s;
+  for (const [re, by] of FR_RULES) s = s.replace(re, by);
+  return s;
+}
+const typeset = (lang, s) => (lang === 'fr' ? frenchTypography(s) : s);
+
 /** Paramètres d'un texte : les nombres passent par `fmt` (format de la langue), le reste est gardé tel quel
  * (une plage « 1–6 » n'est pas un nombre). */
 export function formatParams(params, fmt) {
@@ -90,20 +107,22 @@ export function createI18n(maps, lang = DEFAULT_LANG) {
   const listeners = new Set();
   return {
     t(key, params) {
-      const v = maps[current]?.get(key) ?? maps[DEFAULT_LANG]?.get(key);
-      return v === undefined ? key : interpolate(v, params);
+      const own = maps[current]?.get(key);
+      const v = own ?? maps[DEFAULT_LANG]?.get(key);
+      return v === undefined ? key : interpolate(typeset(own === undefined ? DEFAULT_LANG : current, v), params);
     },
     has(key) { return maps[current]?.has(key) ?? false; },
     /** Texte d'une clé dans une langue donnée (glossaire bilingue), sans changer de langue. */
     tIn(lang, key, params) {
       const v = maps[lang]?.get(key);
-      return v === undefined ? key : interpolate(v, params);
+      return v === undefined ? key : interpolate(typeset(lang, v), params);
     },
     /** Texte accordé au nombre n : clé `${key}.one` ou `${key}.other` ; {n} reçoit fmt(n) (format de la langue). */
     tn(key, n, params = {}, fmt = String) {
       const k = `${key}.${pluralForm(current, n)}`;
-      const v = maps[current]?.get(k) ?? maps[DEFAULT_LANG]?.get(k);
-      return v === undefined ? k : interpolate(v, { ...params, n: fmt(n) });
+      const own = maps[current]?.get(k);
+      const v = own ?? maps[DEFAULT_LANG]?.get(k);
+      return v === undefined ? k : interpolate(typeset(own === undefined ? DEFAULT_LANG : current, v), { ...params, n: fmt(n) });
     },
     getLang: () => current,
     setLang(l) {

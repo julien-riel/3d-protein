@@ -542,6 +542,15 @@ details.cheats li + li { margin-top: 4px; }
   .code-step { margin-top: 3px; }
   .code-top .ct-current { margin: 4px 0 1px; padding-top: 2px; padding-bottom: 2px; }
 }
+/* fenêtre très basse (moins de 860 px, 1440 × 800 à 813) : rangées encore plus compactes, pour que les rangées G
+   restent visibles sans défilement */
+@media (min-width: 761px) and (max-height: 859px) {
+  .code-panel .ct-cell, .code-panel .ct-codon, .code-panel .ct-aa { line-height: 1.02; }
+  .code-panel .ct-b3 { padding-top: 0; padding-bottom: 0; } /* (sinon la 3ᵉ base fixe la hauteur de rangée à 18 px) */
+  .code-panel .ct-start { outline-offset: -1.5px; } /* cadre du codon initiateur sans toucher les lettres */
+  .code-panel .ct-group:not(:first-of-type) tr:first-child > td,
+  .code-panel .ct-group:not(:first-of-type) tr:first-child > .ct-b3 { border-top-width: 2px; }
+}
 .code-head h2 { margin: 0; font: 400 1.35rem/1.2 var(--serif); letter-spacing: -0.01em; flex: none; }
 .code-summary { display: none; margin: 0; font-size: 14px; color: var(--text-2); min-width: 0; flex: 1; }
 .code-panel.collapsed .code-summary { display: block; }

@@ -34,6 +34,7 @@ const CAVEATS = [
   'drosophilaData', // mesuré chez la drosophile (gènes de choc thermique), d'après le résumé
   'mouseBetaActin', // ARNm de la β-actine, fibroblastes embryonnaires de souris (PMID 20844488)
   'reporterGene', // gène rapporteur (β-globine) dans des cellules humaines, d'après le résumé
+  'bacterialModel', // modèle tiré du ribosome 70S d'E. coli (bactérie), d'après le résumé
 ];
 
 /** Identifiant de réserve → clé i18n. */
@@ -141,7 +142,7 @@ const RAW = [
   ['nucleosomeDiameter', 11, 'nm', 'approx', '§4.2 ; §5.1', null, false, null],
   ['nucleosomeBp', 147, 'bp', 'exact', '§5.1', 'PDB 1KX5', true, null],
   // tours de superhélice (gauche) de l'ADN autour de l'octamère : géométrie des nucléosomes dessinés (chapitre 0)
-  ['trnaPlaneAngleAP', 45, 'deg', 'approx', '§3 étape 5', 'PMID 10688361 (configuration « S » : PMID 1614849)', true, null],
+  ['trnaPlaneAngleAP', 45, 'deg', 'approx', '§3 étape 5', 'PMID 10688361 (configurations R et S définies : PMID 1614849)', true, 'bacterialModel'],
   ['nucleosomeTurns', 1.65, null, 'approx', '§5.1', 'PMID 21195232 (citant Luger et al. 1997, PMID 9305837) ; superhélice gauche : PMID 30266901', true, 'citedViaReview'],
   ['ribosome80sSize', { range: [26, 30] }, 'nm', 'approx', '§0 point 8 ; §5.1', 'PDB 6QZP (mesure)', true, null],
   ['ribosome80sMass', 4.3, 'MDa', 'approx', '§5.1', 'PMC3973290 (Fig. 1)', false, 'inconsistentSources'],
