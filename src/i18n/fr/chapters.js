@@ -148,6 +148,7 @@ export default {
         mismatch: 'Codon {codon} : appariement incomplet',
         eef1aGtp: 'eEF1A·GTP',
         trna: 'ARNt-{aa} · 3′-{anticodon}-5′',
+        trnaSiteA: 'Site A · ARNt-{aa} · 3′-{anticodon}-5′',
         paired: '5′-{codon}-3′ apparié à 3′-{anticodon}-5′',
         eef1aGdp: 'eEF1A·GDP se détache',
         ptc: 'Centre peptidyl-transférase (ARNr)',

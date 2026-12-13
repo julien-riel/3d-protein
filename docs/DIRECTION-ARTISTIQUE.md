@@ -191,7 +191,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | eRF3 (`erf3`) | `#C9AE86` | choisie | Chamois ; toujours collé à eRF1. C5 reprise 1 : remplace `#D1D486` (paille claire), confondue avec la chaîne A en deutéranopie (ΔE 0,027 → 0,101) ; proche d'eEF1A (même famille de GTPases), jamais à l'écran en même temps |
 | Récepteur du SRP (`srpReceptor`) | `#80AAD7` | choisie | Bleu doux, dans la membrane du RE à côté du translocon |
 | Aminoacyl-ARNt synthétase (`aars`) | `#ADC1A9` | imposée | |
-| PDI (`pdi`) | `#8A6E97` | imposée | |
+| PDI (`pdi`) | `#9E82AC` | imposée | D5 passe 4 (suite) : éclaircie depuis `#8A6E97` (L OKLab 0,58 → 0,65) et membrane du RE atténuée derrière elle pendant le repliement : contraste ≥ 3:1 avec son entourage sans auréole (2,3:1 à 404 s avant). Deutéranopie : plus proche `clathrin` 0,039 (jamais ensemble), peptide signal 0,066 ; vision normale : peptide C 0,14 |
 | Signal peptidase (`signalPeptidase`) | `#7A3E9D` | imposée | C5 : violet foncé (était #C2673B, orange confondu avec la chaîne B qu'elle touche au site de coupure) ; ARNt et eRF1, proches en daltonisme, ne sont jamais à l'écran avec elle |
 | PC1/3 et PC2 (`pc13`) | `#4A3F73` | imposée, assombrie (revue C6, était `#736DC3`) | Violet sombre : nettement plus sombre que le peptide C lavande qu'elle touche |
 | Carboxypeptidase E (`cpe`) | `#D15264` | imposée | |

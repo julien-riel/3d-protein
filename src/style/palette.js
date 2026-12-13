@@ -50,7 +50,7 @@ export const PALETTE = Object.freeze({
   erf3: '#C9AE86',            // eRF3 (GTPase de terminaison, partenaire d'eRF1 ; C5 : chamois, distinct de la chaîne A en deutéranopie)
   srpReceptor: '#80AAD7',     // récepteur du SRP (membrane du RE)
   aars: '#ADC1A9',            // aminoacyl-ARNt synthétases
-  pdi: '#8A6E97',             // protéine disulfure isomérase
+  pdi: '#9E82AC',             // protéine disulfure isomérase (D5 passe 4 suite : éclaircie depuis #8A6E97, contraste ≥ 3:1 sans auréole)
   signalPeptidase: '#7A3E9D', // signal peptidase (C5 : violet, distinct de la chaîne B qu'elle touche)
   pc13: '#4A3F73',            // prohormone convertases PC1/3 et PC2 (C6 : assombrie, distincte du peptide C lavande)
   cpe: '#D15264',             // carboxypeptidase E

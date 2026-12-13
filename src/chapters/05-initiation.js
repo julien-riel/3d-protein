@@ -499,6 +499,7 @@ const WIN = {
   hold: [1.0, 4.4],            // le 43S : Met-ARNtᵢ, 40S, facteurs (après le glissement de caméra du raccord)
   cap: [4.0, 7.5],             // la coiffe et eIF4F, les extrémités 5′ et 3′
   scan: [7.5, 12.6],           // le balayage, la 5′UTR
+  scanOut: 12.1,               // (fin des deux étiquettes du balayage : avant, un fragment de 0,2 s au bout du fondu ; revue D5 passe 4 suite)
   start: [12.6, 17.3],         // l'AUG, le Met-ARNtᵢ
   factors: [17.3, 21.6],       // les facteurs qui partent, la 40S
   join: [21.6, 26.1],          // la 60S
@@ -528,10 +529,10 @@ function labels(s, ctx) {
   // chapitre 5 ; revue D5 passe 2)
   if (kH > 0 && narrow) ov.label(tPoint('anticodon').lerp(sc.trna.group.localToWorld(sc.trna.anchor('elbow', undefined, _b)), 0.4), tr('chapters.initiation.labels.initiator'), { alpha: kH, dx: 60, dy: -30, expect: ON_TRNA });
   // balayage : le 43S en marche et la 5′UTR qu'il parcourt
-  const kB = fade(s, WIN.scan[0], WIN.scan[1]);
+  const kB = fade(s, WIN.scan[0], WIN.scanOut);
   // (sur la 40S qui avance, pas sur l'ARNt)
   if (kB > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.scan'), { kind: 'tag', blend: true, near: NEAR_RIB, alpha: kB, dx: 56, dy: 40, prefer: narrow ? [0.25, -0.1] : [0.35, -0.4], maxDepth: 60, expect: 'ribosome40S' }); }
-  const kU = fade(s, WIN.scan[0], WIN.scan[1]);
+  const kU = fade(s, WIN.scan[0], WIN.scanOut);
   if (kU > 0) {
     // un point visible de la 5′UTR, en aval du 43S (encore à parcourir) ou en amont (déjà parcouru) : abscisses fixes
     // par rapport au 43S qui avance (fractionnaires, dans la 5′UTR) ; des nucléotides fixes défilaient sous la caméra

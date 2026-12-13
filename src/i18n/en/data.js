@@ -217,6 +217,7 @@ export default {
   'data.unit.molecules': 'molecules',
   'data.unit.gPerMl': 'g/mL',
   'data.unit.pH': 'pH',
+  'data.unit.deg': '°',
 
   // Caveats on facts
   'data.caveat.rodentData': 'Rodent data (rat islets, MIN6 cell line), not measured this way in humans',
@@ -314,6 +315,7 @@ export default {
   'data.fact.insGeneExtendedLength': 'Length of the INS gene if the DNA were stretched out',
   'data.fact.nucleosomeDiameter': 'Nucleosome diameter',
   'data.fact.nucleosomeBp': 'DNA wrapped around one nucleosome',
+  'data.fact.trnaPlaneAngleAP': 'Angle between the planes of the A- and P-site tRNAs',
   'data.fact.nucleosomeTurns': 'Turns of DNA around one nucleosome (left-handed superhelix)',
   'data.fact.ribosome80sSize': 'Size of the 80S ribosome',
   'data.fact.ribosome80sMass': 'Mass of the 80S ribosome',

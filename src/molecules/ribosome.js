@@ -19,6 +19,9 @@
  *   TUNNEL_CAPACITY { range: [30, 40], value } (facts exitTunnelCapacity) ;
  *   emergedResidues(chainLength) → { value, min, max } résidus sortis du tunnel ;
  *   aSiteDelivery({ arrive, accommodate, reject }) → { anticodon, cca, elbowHint, eef1a, visible } (pure) ;
+ *   trnaElbowAt(anticodon, L, out) → direction du coude d'un ARNt selon la position de son anticodon : les plans des
+ *     ARNt des sites A et P font ≈ 45° (facts trnaPlaneAngleAP), coudes écartés chacun de la moitié de part et
+ *     d'autre de elbowDir ; interpolée pendant la translocation, bornée au-delà des sites (pure) ;
  *   peptidylAttach(transfer, L, { accommodate = 1 }) → { point, onA } : attache de l'extrémité C (P avant, A après le transfert).
  *
  *   createRibosome(style, { seed, emphasis, largeOpacity, smallOpacity, largeRimAlpha, cutaway,
@@ -94,6 +97,16 @@ export function ribosomeLayout() {
   };
 }
 
+const ELBOW_HALF = THREE.MathUtils.degToRad(fact('trnaPlaneAngleAP').value / 2);
+/** Direction du coude d'un ARNt dont l'anticodon est en `anticodon` (repère du ribosome) : voir l'en-tête. */
+export function trnaElbowAt(anticodon, L = ribosomeLayout(), out = new THREE.Vector3()) {
+  const c = L.codonSpacing;
+  const f = Math.max(-1, Math.min(1, (anticodon.x - c / 2) / (c / 2)));
+  const a = f * ELBOW_HALF;
+  // rotation de elbowDir (+z) autour de la normale à l'ARNm (+y) : vers −x (côté 5′) au site P, +x au site A
+  return out.set(Math.sin(a), 0, Math.cos(a));
+}
+
 /**
  * Arrivée d'un aminoacyl-ARNt au site A (fonction pure ; positions dans le repère du ribosome assemblé).
  *   arrive 0..1      : le complexe ternaire eEF1A·GTP·aa-ARNt entre par l'espace entre les sous-unités, côté A
@@ -117,7 +130,7 @@ export function aSiteDelivery(params = {}, L = ribosomeLayout()) {
   const ccaArrive = L.ccaAT.clone().add(L.deliveryStart.clone().sub(L.anticodon.A).multiplyScalar(u)).add(bend);
   const cca = ccaArrive.lerp(L.cca.A, acc);
   const leave = smooth01(clamp01(accommodate) / 0.3);
-  return { anticodon, cca, elbowHint: L.elbowDir.clone(), eef1a: Math.min(1 - leave, 1), visible: ar > 0.001 || reject < 1 ? 1 : 0 };
+  return { anticodon, cca, elbowHint: trnaElbowAt(anticodon, L), eef1a: Math.min(1 - leave, 1), visible: ar > 0.001 || reject < 1 ? 1 : 0 };
 }
 
 /**

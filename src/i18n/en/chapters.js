@@ -146,6 +146,7 @@ export default {
         mismatch: 'Codon {codon}: incomplete pairing',
         eef1aGtp: 'eEF1A·GTP',
         trna: 'tRNA-{aa} · 3′-{anticodon}-5′',
+        trnaSiteA: 'A site · tRNA-{aa} · 3′-{anticodon}-5′',
         paired: '5′-{codon}-3′ paired with 3′-{anticodon}-5′',
         eef1aGdp: 'eEF1A·GDP comes off',
         ptc: 'Peptidyl transferase center (rRNA)',

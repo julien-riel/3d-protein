@@ -48,6 +48,9 @@ const GROW = [S.transcribe + 0.6, S.transcribe + 4.6];
 // nette jusque-là ; puis le plan de l'intron 1 continue le long du transcrit, jusqu'à la coiffe
 const PRE_AT = S.transcribe + 1.9;
 const PRE_U = [6, 21]; // début du premier lacet du chemin de sortie (unités depuis la Pol II)
+// (cadrage : le lacet jusqu'à 18 unités seulement ; jusqu'à 21, le plan ne tenait pas sous la brume et le pré-ARNm
+// restait collé au bord haut, sous l'en-tête ; revue D5 passe 4 suite)
+const PRE_FIT_END = 18;
 const PRE_FOCUS_U = 15; // point net du pré-ARNm : au-delà de l'ARN en aval (≈ 11 unités une fois le transcrit achevé)
 const DNA_SWAP = S.transcribe + 2.4;
 
@@ -93,7 +96,8 @@ export function processingState(s) {
 // sujet nommé par chaque étape (rôles) : c'est lui qui doit être net, entier et hors interface (debug.frameCheck)
 const SUBJECT = {
   cap: ['mrna', 'cap'], // (la coiffe est posée pendant l'étape, de 1,4 à 4,2 s : au début, le sujet est l'extrémité 5′)
-  transcribe: ['mrna', 'intron', 'cap'],
+  // (et la Pol II, que le texte de l'étape nomme deux fois : au début de l'étape, le pré-ARNm ne fait que sortir)
+  transcribe: ['mrna', 'intron', 'cap', 'rnaPolII'],
   intron1: ['intron', 'mrna', 'spliceosome'],
   intron2: ['intron', 'mrna', 'spliceosome'],
   cleavage: ['mrna', 'rnaPolII'], // le site, puis la Pol II qui s'en va (texte de l'étape)
@@ -120,6 +124,7 @@ const cxState = (cap) => ({ transcribed: TRANSCRIPT_SHOWN_NT, translocation: 1, 
 const toW = (v) => v.applyQuaternion(GENE_FRAME); // repère du gène → scène (sans l'agitation, pour les plans)
 // départ du recul après la coupure (s) : le plan serré du clivage garde la coupure et l'écart qui s'ouvre (revue D5)
 const POLYA_SHOT = CUT_AT + 0.8;
+const TAIL_DIM = 0.7; // estompage de la chromatine floue pendant le plan de la queue poly(A)
 // départ du mouvement vers l'ARNm entier avant l'étape (s)
 const matureLead = (narrow) => (narrow ? 1.4 : 2.2);
 // écran étroit : inclinaison de la direction d'un plan vers l'axe d'un sujet trop long (intron 1, course de la Pol II ;
@@ -226,7 +231,7 @@ function buildShots(ctx, sc) {
   const exitView = toW(v3(2.2, 0.2, -1.6));
   // la Pol II et le premier lacet du chemin de sortie (l'ARN y défile : pré-ARNm coloré, puis l'exon 3 et le site
   // poly(A) une fois le transcrit achevé ; l'ARN en aval ne couvre que les premières unités)
-  const preB = [...ball(polAt(0), 1.5), ...Array.from({ length: 7 }, (_, k) => toW(sc.end.path.point(PRE_U[0] + ((PRE_U[1] - PRE_U[0]) * k) / 6, new THREE.Vector3())))];
+  const preB = [...ball(polAt(0), 1.5), ...Array.from({ length: 7 }, (_, k) => toW(sc.end.path.point(PRE_U[0] + ((PRE_FIT_END - PRE_U[0]) * k) / 6, new THREE.Vector3())))];
   const exitPts = [...ball(polAt(0), 2.2), ...Array.from({ length: 10 }, (_, k) => toW(sc.end.path.point(1 + k, new THREE.Vector3())))];
   const looseView = toW(sc.looseC.clone()); // = premier plan du chapitre 3
   const cap5 = toW(sc.capPoint.clone());
@@ -269,8 +274,8 @@ function buildShots(ctx, sc) {
     // jusqu'à la fin de sa course) ; l'extrémité 3′ reste en place : le site de clivage recule à mesure que la
     // queue s'allonge ; écran étroit : la queue seule, du site au début de l'étape à sa position finale)
     // (grand écran : marge plus large et le début de la queue en boule : elle restait collée au bord haut ; revue D5
-    // passe 2)
-    fit(POLYA_SHOT, [site(S.polyA), site(S.mature), ...(narrow ? [P(rna.length + POLYA_SHOWN - 1, S.mature), ...ball(site(S.mature), 1.5)] : [...ball(polAt(LEAVE[1]), 1.6), P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature), ...ball(site(S.mature), 1.5)])], 11, 14, dirW, narrow ? 0.05 : 0.1),
+    // passe 2 ; boule de 3 autour du site : la jonction queue / ARNm restait sous l'en-tête droit ; passe 4 suite)
+    fit(POLYA_SHOT, [site(S.polyA), site(S.mature), ...(narrow ? [P(rna.length + POLYA_SHOWN - 1, S.mature), ...ball(site(S.mature), 1.5)] : [...ball(polAt(LEAVE[1]), 1.6), P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature), ...ball(site(S.mature), 3)])], 11, 14, dirW, narrow ? 0.05 : 0.1),
     // l'ARNm mature entier (coiffe et queue dans le champ) = premier plan du chapitre 3 ; arrivé au début de l'étape
     // (écran étroit : départ 1,4 s avant l'étape ; plus tôt, la queue passe sous le panneau pendant sa propre étape)
     key(S.mature - matureLead(narrow), narrow ? looseView.clone().add(v3(...LOOSE.aimNarrow)) : looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),
@@ -425,6 +430,13 @@ function pose(s, frame, ctx) {
   cx.rna.group.visible = !st.swapped;
   end.update({ time, motion, bubbleOpen: 1 - smoothstep(LEAVE[0], LEAVE[1], s) });
   end.dna.group.visible = s >= DNA_SWAP;
+  // plan de la queue poly(A) : la chromatine et l'ADN, flous au premier plan, s'estompent (rampe du mouvement de
+  // caméra, aller et retour) ; le sujet reste la queue (revue D5 passe 4 suite)
+  const narrowNow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
+  const kTail = smoothstep(POLYA_SHOT, POLYA_SHOT + 2.2, s) * (1 - smoothstep(S.mature - matureLead(narrowNow), S.mature - matureLead(narrowNow) + 2.2, s));
+  end.arms.group.userData.fade = end.dna.group.userData.fade = 1 - TAIL_DIM * kTail;
+  // (appliqué à chaque image, présence du raccord comprise : l'état reste une fonction de l'instant)
+  for (const g of [end.arms.group, end.dna.group]) ctx.style.setPresence(g, frame.presence ?? 1);
   rna.group.visible = st.swapped;
   // la Pol II s'éloigne vers l'aval (+x) après la coupure, avec l'ARN en aval, puis sort du champ
   end.pol.group.visible = down.group.visible = st.swapped && st.leave < 1;

@@ -16,7 +16,7 @@ import { HUMAN_TRNA } from '../data/genetic-code.js';
 import { SIGNAL_REGIONS } from '../data/signal-peptide.js';
 import {
   createRna, createRibosome, createTrna, createEef2, createPolypeptide, createFactor, createErMembrane,
-  ribosomeLayout, aSiteDelivery, elongationCycle, trnaPose, straightPath, Path, TUNNEL_CAPACITY, FACTOR_INFO,
+  ribosomeLayout, aSiteDelivery, elongationCycle, trnaPose, trnaElbowAt, straightPath, Path, TUNNEL_CAPACITY, FACTOR_INFO,
   NT_SPACING, AA_SPACING, REGION_ROLE, AA_SHAPE, aminoAcidOptions, SEC61_GATE_RODS, sec61Rod,
 } from '../molecules/index.js';
 import { TERMINATION_ELLIPSIS, TRANSLOCATION_CODONS_SHOWN, TERMINATION_LEAD_CODONS } from '../molecules/scale.js';
@@ -395,6 +395,10 @@ function heldSlot(o, out, engage = 0) {
 // brouillard (revue C5). Réglé par la mise en page (setLoopProfile, avant le calcul des plans) ; l'état reste une
 // fonction pure du temps pour une mise en page donnée.
 const LOOP_WIDE = Object.freeze({ n: 4.0, g: 2.0, wd: 1.6 }), LOOP_NARROW = Object.freeze({ n: 2.8, g: 1.2, wd: -2.6 });
+// irrégularité fixe (déterministe) du tracé : boucle penchée d'un côté, un flanc plus bombé ; avant, un cercle presque
+// parfait, « collier » (revue D5 passe 4 suite). Aux deux bouts, le terme en N reste positif (pas de traversée de la
+// membrane) : |0,45 sin 2θ sin θ/2| < n (1 − cos θ)/2 près de θ = 0 et 2π
+const LOOP_IRREG = Object.freeze({ n: 0.45, g: 0.4 });
 let loopProfile = LOOP_WIDE;
 export function setLoopProfile(narrow) { loopProfile = narrow ? LOOP_NARROW : LOOP_WIDE; }
 function loopShape(B, A, lam, free, g = 0) {
@@ -404,8 +408,8 @@ function loopShape(B, A, lam, free, g = 0) {
     const th = 2 * Math.PI * t;
     const env = Math.sin(th / 2), a = 0.07 * Math.min(1, k * 2);
     out.copy(B).lerp(A, t)
-      .addScaledVector(N, LP.n * k * (1 - Math.cos(th)) / 2 + 0.25 * k * Math.sin(3 * th) * env + a * Math.sin(4 * th + 0.9 * g) * env)
-      .addScaledVector(G, -LP.g * k * Math.sin(th) + 0.3 * k * Math.sin(2 * th) * (1 - Math.cos(th)) / 2 + a * Math.sin(3 * th + 0.7 * g + 1) * env)
+      .addScaledVector(N, LP.n * k * (1 - Math.cos(th)) / 2 + 0.25 * k * Math.sin(3 * th) * env + LOOP_IRREG.n * k * Math.sin(2 * th) * env + a * Math.sin(4 * th + 0.9 * g) * env)
+      .addScaledVector(G, -LP.g * k * Math.sin(th) + 0.3 * k * Math.sin(2 * th) * (1 - Math.cos(th)) / 2 + LOOP_IRREG.g * k * Math.sin(3 * th + 0.6) * env + a * Math.sin(3 * th + 0.7 * g + 1) * env)
       .addScaledVector(WD, LP.wd * k * Math.sin(1.5 * th) * env + 0.2 * k * Math.sin(2.5 * th) + a * Math.sin(5 * th + 1.1 * g + 2) * env);
     // proinsuline libre : elle s'écarte de la membrane, en se resserrant
     if (free > 0) out.addScaledVector(N, 0.45 * free * Math.sin(Math.PI * Math.min(1, t * 1.1)) + 0.15 * free);
@@ -625,7 +629,7 @@ const RIB_AWAY = N.clone().negate().multiplyScalar(5).addScaledVector(MEMBRANE_V
 export const ribAway = (g, out = new THREE.Vector3()) => out.copy(RIB_AWAY).multiplyScalar(sm(erState(g).gone));
 const X = v3(1, 0, 0), DOWN = v3(0, -1, 0);
 const _away = new THREE.Vector3();
-const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _e2 = new THREE.Vector3();
 
 function cyclePose(el) {
   const u = el.translocate / 3;
@@ -684,14 +688,14 @@ export function poseEr(sc, st, ctx) {
   // (repos, cycle achevé : l'arrivant est au site P, le porteur est parti)
   if (carrier && el.eExit < 1) {
     carrier.group.position.copy(W(o.pAc));
-    carrier.group.quaternion.copy(trnaPose(o.pAc, o.pCca, L.elbowDir, _q));
+    carrier.group.quaternion.copy(trnaPose(o.pAc, o.pCca, trnaElbowAt(o.pAc, L, _e2), _q));
     carrier.update({ time, motion, charged: el.transferred ? 0 : 1, peptidyl: el.transferred ? 0 : 1, eef1a: 0, visible: 1 - sm((el.eExit - 0.2) / 0.35), ...(el.eExit > 0 ? {} : { anticodonAxis: X, anticodonDown: DOWN }) });
     carrier.group.visible = true;
   }
   // l'ARNt du site P à la terminaison reste en place (désacylé après l'hydrolyse)
   if (incoming && el.arrive > 0.001) {
     incoming.group.position.copy(W(o.aAc)).add(_away);
-    incoming.group.quaternion.copy(trnaPose(o.aAc, o.aCca, o.d.elbowHint, _q));
+    incoming.group.quaternion.copy(trnaPose(o.aAc, o.aCca, trnaElbowAt(o.aAc, L, _e2), _q));
     const peptidyl = el.transferred && st.release < 0.5 ? 1 : 0;
     incoming.update({ time, motion, charged: el.transferred ? (st.release >= 0.5 ? 0 : 1) : 1, peptidyl, eef1a: el.eef1a, visible: sm(el.arrive / 0.15) * kRib, anticodonAxis: X, anticodonDown: DOWN });
     incoming.group.visible = !riboGone;
@@ -805,7 +809,7 @@ export function poseErEnv(sc, st, ctx) {
   // environnement : la membrane s'approche (mouvement relatif), puis reste en place
   if (sc.er) {
     sc.env.position.copy(N).multiplyScalar(st.off);
-    sc.er.update({ time, motion, veil: st.erVeil ?? 0 });
+    sc.er.update({ time, motion, veil: st.erVeil ?? 0, dim: st.erDim ?? 0 });
     sc.sec61.update({ time, motion: motion * 0.5 });
     // bouchon : au centre du canal, poussé côté lumière et de côté quand le peptide signal s'insère
     chP(0, 0, 0.12, 0, sc.plug.position).addScaledVector(N, 0.62 * st.plug).addScaledVector(WD, 0.42 * st.plug).addScaledVector(G, -0.35 * st.plug);

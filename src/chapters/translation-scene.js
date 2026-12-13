@@ -7,7 +7,7 @@
 // complexe 43S posé de sorte que son ARNt du site P soit exactement à cette pose (même graine, même horloge).
 import * as THREE from 'three';
 import { MRNA } from '../data/insulin.js';
-import { NT_SPACING, ribosomeLayout, trnaPose } from '../molecules/index.js';
+import { NT_SPACING, ribosomeLayout, trnaPose, trnaElbowAt } from '../molecules/index.js';
 
 /** Durées des chapitres 4 et 5 (s) : l'horloge d'agitation du chapitre 5 prolonge celle du chapitre 4. */
 export const CHARGING_DURATION = 28;
@@ -29,7 +29,7 @@ export const TRNA_LOOK = Object.freeze({ dense: true, aminoAcidFinish: 'lit' });
 
 const L = ribosomeLayout();
 /** Orientation de l'ARNt initiateur au site P (repère du ribosome = monde, sans rotation du ribosome). */
-export const TRNAI_QUAT = Object.freeze(trnaPose(L.anticodon.P, L.cca.P, L.elbowDir));
+export const TRNAI_QUAT = Object.freeze(trnaPose(L.anticodon.P, L.cca.P, trnaElbowAt(L.anticodon.P, L)));
 
 /** Position (monde) du groupe du 43S au début du chapitre 5 : en avant et au-dessus du site d'accrochage. */
 export const RIB_START = Object.freeze(new THREE.Vector3(ntX(LOAD_P) + 0.9, 3.1, 3.2));

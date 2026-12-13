@@ -217,6 +217,7 @@ export default {
   'data.unit.molecules': 'molécules',
   'data.unit.gPerMl': 'g/mL',
   'data.unit.pH': 'pH',
+  'data.unit.deg': '°',
 
   // Réserves sur les faits
   'data.caveat.rodentData': 'Données de rongeurs (îlots de rat, lignée MIN6), non mesurées ainsi chez l’humain',
@@ -314,6 +315,7 @@ export default {
   'data.fact.insGeneExtendedLength': 'Longueur du gène INS si l’ADN était étendu',
   'data.fact.nucleosomeDiameter': 'Diamètre d’un nucléosome',
   'data.fact.nucleosomeBp': 'ADN enroulé autour d’un nucléosome',
+  'data.fact.trnaPlaneAngleAP': 'Angle entre les plans des ARNt des sites A et P',
   'data.fact.nucleosomeTurns': 'Tours d’ADN autour d’un nucléosome (superhélice gauche)',
   'data.fact.ribosome80sSize': 'Taille du ribosome 80S',
   'data.fact.ribosome80sMass': 'Masse du ribosome 80S',

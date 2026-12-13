@@ -14,7 +14,7 @@ import { HUMAN_TRNA, START_CODON, complementRna, pairing } from '../data/genetic
 import { aminoAcid, aminoAcidClass } from '../data/amino-acids.js';
 import {
   createRna, createRibosome, createTrna, createEef2, createPolypeptide, prepareFactorGeometry, prepareRibosomeGeometry,
-  ribosomeLayout, aSiteDelivery, elongationCycle, trnaPose, straightPath, emergedResidues, TUNNEL_CAPACITY,
+  ribosomeLayout, aSiteDelivery, elongationCycle, trnaPose, trnaElbowAt, straightPath, emergedResidues, TUNNEL_CAPACITY,
   NT_SPACING, AA_SPACING, SCENE_UNITS_PER_NM, DENSE, ELONGATION_ELLIPSIS, REGION_ROLE, AA_SHAPE, aminoAcidOptions,
 } from '../molecules/index.js';
 import { nucleotideGeometry, disposeObject } from '../molecules/util.js';
@@ -245,7 +245,7 @@ export function cyclePose(st) {
   return { u, pAc, pCca, aAc, aCca, d, w };
 }
 
-const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _e2 = new THREE.Vector3();
 const X = v3(1, 0, 0), DOWN = v3(0, -1, 0), UP = v3(0, 1, 0);
 
 /** Pose la scène à l'instant s (fonction pure de s). */
@@ -280,7 +280,8 @@ function pose(s, ctx) {
   // désacylé, du site P au site E, puis il part
   const tP = carrier;
   tP.group.position.copy(W(o.pAc));
-  tP.group.quaternion.copy(trnaPose(o.pAc, o.pCca, L.elbowDir, _q));
+  // (coudes des ARNt des sites P et A écartés : plans à ≈ 45°, trnaElbowAt ; le L se lit de face)
+  tP.group.quaternion.copy(trnaPose(o.pAc, o.pCca, trnaElbowAt(o.pAc, L, _e2), _q));
   const firstChain = st.k > 1 || st.transfer > 0;
   tP.update({
     time, motion, charged: st.transferred ? 0 : 1, peptidyl: st.transferred ? 0 : firstChain ? 1 : 0, eef1a: 0,
@@ -291,7 +292,7 @@ function pose(s, ctx) {
   // aminoacyl-ARNt : arrivée avec eEF1A, état A/T, accommodation, puis du site A au site P
   if (st.arrive > 0.001) {
     incoming.group.position.copy(W(o.aAc));
-    incoming.group.quaternion.copy(trnaPose(o.aAc, o.aCca, o.d.elbowHint, _q));
+    incoming.group.quaternion.copy(trnaPose(o.aAc, o.aCca, trnaElbowAt(o.aAc, L, _e2), _q));
     incoming.update({ time, motion, charged: 1, peptidyl: st.transferred ? 1 : 0, eef1a: st.eef1a, visible: sm(st.arrive / 0.15), anticodonAxis: X, anticodonDown: DOWN });
     incoming.group.visible = true;
   }
@@ -793,7 +794,8 @@ function labels(s, ctx) {
     const t0 = cyc.steps[0][0];
     // (cycles 2 et 3 : nommé une fois l'arrivée rapide amortie ; revue D4)
     const kA = st.cycle === 0 ? fade(s, t0 + 0.6, S.bond) : fade(s, t0 + 0.45, t0 + 3.85);
-    if (kA > 0) ov.label(elbow(incoming), tr('chapters.elongation.labels.trna', { aa: codon(st.k + 1).aa3, anticodon: aligned(matureAt(st.k + 1)) }), { alpha: kA, dx: narrow ? 40 : 110, dy: narrow ? 74 : -38, expect: ON_TRNA });
+    // (premier cycle : le site A nommé à l'arrivée, dans la même étiquette ; le site P l'est depuis 218 s)
+    if (kA > 0) ov.label(elbow(incoming), tr(st.cycle === 0 ? 'chapters.elongation.labels.trnaSiteA' : 'chapters.elongation.labels.trna', { aa: codon(st.k + 1).aa3, anticodon: aligned(matureAt(st.k + 1)) }), { alpha: kA, dx: narrow ? 40 : 110, dy: narrow ? 74 : -38, expect: ON_TRNA });
   }
   // appariement (premier cycle) : G–C, C–G, puis C•I (appariement bancal)
   const kP = fade(s, WIN.pair[0], WIN.pair[1]);

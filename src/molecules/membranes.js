@@ -429,6 +429,7 @@ export function prepareErMembraneGeometry({ size = 26, depth = 4, seed = 101 } =
 const EDGE_R = 0.05, BILAYER_VEIL = 0.18;
 // voile renforcé des feuillets (opacité, liseré) pendant l'approche : DA §2.6 (voile 0,2–0,3, deux liserés)
 const SHEET_VEIL = [0.2, 0.5];
+const SHEET_DIM = 0.55; // atténuation maximale (state.dim = 1) de l'opacité des feuillets et de leurs liserés
 export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, depth = 4, stack = 0, avoid = [], section = null } = {}) {
   const R = createRng(seed);
   const group = new THREE.Group();
@@ -563,15 +564,18 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
   const edgeBase = edgeMeshes.map((m) => [m.material.uniforms.uOpacity.value, m.material.uniforms.uRimAlpha.value]);
   function update(state = {}) {
     const time = state.time ?? 0, motion = state.motion ?? 1, veil = Math.max(0, Math.min(1, state.veil ?? 0));
+    // state.dim (0..1) : membrane en arrière-plan atténuée derrière un acteur sombre (PDI : contraste ≥ 3:1 sans
+    // auréole, revue D5 passe 4 suite)
+    const kd = 1 - SHEET_DIM * Math.max(0, Math.min(1, state.dim ?? 0));
     sheets.forEach((m, i) => {
-      m.material.uniforms.uOpacity.value = sheetBase[i][0] + (SHEET_VEIL[0] - sheetBase[i][0]) * veil;
-      m.material.uniforms.uRimAlpha.value = sheetBase[i][1] + (SHEET_VEIL[1] - sheetBase[i][1]) * veil;
+      m.material.uniforms.uOpacity.value = (sheetBase[i][0] + (SHEET_VEIL[0] - sheetBase[i][0]) * veil) * kd;
+      m.material.uniforms.uRimAlpha.value = (sheetBase[i][1] + (SHEET_VEIL[1] - sheetBase[i][1]) * veil) * kd;
     });
     // liserés de la tranche plus marqués, voile de la bicouche entre eux à 0,25
     edgeMeshes.forEach((m, i) => {
       const [o, r] = m.name === 'er:cutVeil' ? [0.25, 0] : [0.6, 0.7];
-      m.material.uniforms.uOpacity.value = edgeBase[i][0] + (o - edgeBase[i][0]) * veil;
-      m.material.uniforms.uRimAlpha.value = edgeBase[i][1] + (r - edgeBase[i][1]) * veil;
+      m.material.uniforms.uOpacity.value = (edgeBase[i][0] + (o - edgeBase[i][0]) * veil) * kd;
+      m.material.uniforms.uRimAlpha.value = (edgeBase[i][1] + (r - edgeBase[i][1]) * veil) * kd;
     });
     sites.forEach((s, i) => {
       drift3(time, s.seed, 0.015 * motion, 0.12, d);

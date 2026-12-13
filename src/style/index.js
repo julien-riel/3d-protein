@@ -173,9 +173,10 @@ const FINISH = Object.freeze({
   // perle soufrée (cystéine) : plafond de clarté relevé, sous le seuil du bloom : teintée en jaune soufre (accent des
   // ponts), son centre éclairé plafonnait à 0,76–0,80 de clarté pour 0,87 (revue C6 C10-07) ; liseré renforcé
   // (second indice de la cystéine, sans la couleur : revue C6 C10-08)
-  sulfur: { cap: 0.74, rim: 1.0, hull: { px: 2.5, opacity: 0.9, depth: true } },
+  sulfur: { cap: 0.74, rim: 1.0, hull: { px: 2.5, opacity: 0.9, depth: true, accent: 'aaCysteine' } },
   // (hull : liseré sombre de 2 à 3 px autour de la perle soufrée, qui la sépare des perles orange voisines en
-  // deutéranopie, où jaune et orange se rapprochent ; revue D5 passe 3)
+  // deutéranopie, où jaune et orange se rapprochent ; revue D5 passe 3. Seulement sur une cystéine nette, peinte
+  // en jaune soufre, d'une molécule qui n'est pas une voisine : jamais d'encre sur une perle floue, §3.5)
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,
@@ -187,7 +188,9 @@ const ROLE_PARAMS = Object.freeze({
   // centre éclairé reste à l'hex (revue C3 passe 1 : contraste 2,0–2,5:1 → ≈ 3:1)
   // (liseré, reflet et bords « SEM » bas : l'ARNt est fin, presque tout son corps est vu en incidence rasante et
   // le liseré l'éclaircissait au-dessus de son hex selon son orientation ; revue C3 passe 2)
-  trna: { wrap: 1.2, rim: 0.35, spec: 0.3, semEdge: 0.04, closeFade: true },
+  // (hull : liseré sombre de 1,5 px, net seulement : deux ARNt qui se chevauchent aux sites P et A se séparent, et
+  // l'ARNt se détache de la 60S claire ; revue D5 passe 4 suite)
+  trna: { wrap: 1.2, rim: 0.35, spec: 0.3, semEdge: 0.04, closeFade: true, hull: { px: 1.5, opacity: 0.9, depth: true } },
   // 40S : coque claire vue de près, sa pipette sortait trop claire (+0,04 à +0,10 en clarté) et pâle (−0,02 à −0,05
   // de chroma), avec un aspect de « papier froissé » (revue C3 passe 1) : couleur du corps baissée, chroma relevée,
   // grain large et liseré plus bas (« broad », comme la Pol II)
@@ -216,7 +219,7 @@ const ROLE_PARAMS = Object.freeze({
   // passe 4 : la coque arrière sortait floue (sans profondeur, le flou de profondeur lui donnait celle du fond : halo
   // noir de 40 à 80 px, lu comme une ombre portée ; revue D5 passe 3) : coque mince (≈ 2–3 px) qui écrit la
   // profondeur, nette au plan de la PDI ; sans elle, contraste 2,0–2,8:1
-  pdi: { opacity: 0.86, wrap: 1.6, rim: 2.4, rimPow: 2.8, rimAlpha: 1.0, rimLight: 1.0, hull: { px: 3.5, opacity: 1, depth: true } },
+  pdi: { opacity: 0.86, wrap: 1.6, rim: 2.4, rimPow: 2.8, rimAlpha: 1.0, rimLight: 1.0, hull: { px: 2.5, opacity: 1, depth: true } },
   // pont disulfure : bâtonnet clair, noyau le long de l'axe (sinon seul le bout face à la caméra ressortait, revue
   // D5 passe 2) ; plafond bas, sans surcroît au noyau : à × 1,75 (pic × 1,15), le bloom en faisait une tache blanche de
   // 40 à 80 px qui effaçait les cystéines et fondait les trois ponts (revue D5 passe 3). Prix : blanc cassé à l'écran
@@ -320,10 +323,21 @@ function depthProxy(m) {
  */
 // depth : la coque écrit la profondeur (nette au plan de l'acteur, pas floue comme le fond qu'elle recouvre) ;
 // px : épaisseur constante à l'écran (px pour une image de 900 px de haut) au lieu de grow (unités de scène)
-function backHull(m, { grow = 0, px = 0, opacity, depth = false }) {
+// accent : rôle de couleur ; seules les instances peintes exactement de cette couleur (cystéines mises en valeur, ni
+// grisées ni teintées de leur chaîne) portent le liseré
+function backHull(m, { grow = 0, px = 0, opacity, depth = false, accent = null }) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uGrow: { value: grow }, uPx: { value: px / 450 }, uOpacity: { value: opacity }, uFade: { value: 1 } },
+    // uOof (partagé avec l'acteur) et uFocus : comme l'encre (§3.5), le liseré s'efface dès ≈ 0,5 px de flou, par
+    // instance pour les perles ; uInk : 0 sur une voisine du sujet (userData.noInk, revue D5 passe 4 suite)
+    uniforms: { uGrow: { value: grow }, uPx: { value: px / 450 }, uOpacity: { value: opacity }, uFade: { value: 1 },
+      uOof: m.material.uniforms.uOof ?? { value: new THREE.Vector2(0, 1) }, uFocus: FOCUS_UNIFORM, uInk: { value: 1 },
+      uAccent: { value: accent ? color(accent, { screen: true }).clone() : new THREE.Color() } },
+    defines: accent ? { USE_ACCENT: '' } : {},
     vertexShader: /* glsl */`uniform float uGrow, uPx;
+uniform vec2 uOof;
+uniform vec4 uFocus;
+uniform vec3 uAccent;
+varying float vK;
 // gonflement en repère caméra (uPx : proportionnel à la profondeur, épaisseur constante à l'écran), puis recul
 // d'autant vers l'arrière : dans les creux du relief, la coque gonflée ne perce pas la face avant
 void main() {
@@ -334,13 +348,31 @@ void main() {
   n = mat3(instanceMatrix) * n;
 #endif
   vec4 mv = modelViewMatrix * p;
+  float o = max(0.0, uOof.x);
+#ifdef USE_INSTANCING
+  if (uOof.x < 0.0) {
+    float zi = max(0.1, -(modelViewMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0))).z);
+    o = smoothstep(0.5, 1.6, uFocus.z * max(0.0, abs(zi - uFocus.x) - uFocus.y) / zi);
+  }
+#endif
+  vK = 1.0 - smoothstep(0.0, 0.15, o);
+#if defined(USE_ACCENT) && defined(USE_INSTANCING_COLOR)
+  vK *= 1.0 - step(0.03, distance(instanceColor, uAccent));
+#elif defined(USE_ACCENT)
+  vK = 0.0;
+#endif
   float g = uGrow + uPx * (-mv.z) / projectionMatrix[1][1];
   mv.xyz += normalize(normalMatrix * n) * g;
   mv.z -= 2.0 * g;
   gl_Position = projectionMatrix * mv;
 }`,
-    fragmentShader: /* glsl */`uniform float uOpacity, uFade;
-void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uOpacity * uFade); }`,
+    fragmentShader: /* glsl */`uniform float uOpacity, uFade, uInk;
+varying float vK;
+void main() {
+  float a = uOpacity * uFade * uInk * vK;
+  if (a < 0.004) discard; // (rien d'écrit, profondeur comprise, sur une perle floue)
+  gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+}`,
     side: THREE.BackSide, transparent: true, depthWrite: depth,
   });
   mat.name = `${m.material.name}:hull`;
@@ -353,12 +385,15 @@ void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uOpacity * uFade); }`,
     h.instanceMatrix = m.instanceMatrix;
     Object.defineProperty(h, 'count', { configurable: true, get: () => m.count, set() {} });
     Object.defineProperty(h, 'boundingSphere', { configurable: true, get: () => m.boundingSphere, set() {} });
+    Object.defineProperty(h, 'instanceColor', { configurable: true, get: () => m.instanceColor, set() {} });
     h.frustumCulled = false;
   } else h = new THREE.Mesh(m.geometry, mat);
   h.name = mat.name;
   h.renderOrder = m.renderOrder - 0.1;
   h.raycast = () => {};
   h.userData.hull = true;
+  // voisine du sujet (noInk posé par le chapitre sur l'acteur ou sur la coque) : pas de liseré
+  h.onBeforeRender = () => { mat.uniforms.uInk.value = h.userData.noInk || m.userData.noInk ? 0 : 1; };
   m.add(h);
 }
 

@@ -398,6 +398,8 @@ export default {
     const bi = Math.max(0, BEATS.filter((x) => s >= x).length - 1);
     const pose = (x) => {
       const st = erState(G_END + x);
+      // membrane du RE atténuée tant que la PDI travaille (fond clair derrière elle : contraste ≥ 3:1 sans auréole)
+      st.erDim = ramp(x, S.collapse, S.collapse + 1.5) * (1 - ramp(x, S.folded, S.folded + 1.5));
       poseErEnv(b.sc, st, ctx);
       chainTargets(x, b.g, b.target);
       b.cs = {
@@ -509,6 +511,9 @@ function labels(s, ctx) {
   // (avec la PDI quand elle est là : une pastille ne naît pas sur elle ; ses points glissent depuis le centre du
   // cœur selon sa présence : boîte continue, pas de saut de pastille quand elle arrive ou repart)
   // (étiquettes du plan replié : sans la PDI, qui s'en va ; sa boîte, emportée au loin, faisait courir la pastille)
+  // (pastilles des chaînes hors du cœur une fois le repliement avancé : à 2 s, le tracé irrégulier de la boucle
+  // n'était pas encore ramassé, la pastille de la chaîne A sautait de 50 px ; à 3 s, ≤ 34 px ; revue D5 passe 4 suite)
+  const CLEAR_AFTER = 3;
   const coreClear = (withPdi = true) => {
     const pts = [...range(B.start, B.end), ...range(A.start, A.end)].filter((p) => p % 2 === 0).map((p) => res(p, new THREE.Vector3()));
     const k = withPdi && b.pdi.group.visible ? clamp01(b.pdiK) : 0;
@@ -521,8 +526,8 @@ function labels(s, ctx) {
   const spec = {
     // (mêmes ancres et décalages qu'à la fin du chapitre 8, er-chapter.js)
     proinsulin: () => ({ p: res(narrow ? mid(region('cPeptide')) : 60, _a), text: tr('chapters.termination.labels.proinsulin', { n: String(LAST_N - SIGNAL.end) }), o: { dx: narrow ? 30 : 110, dy: narrow ? 50 : -40, expect: ON_CHAIN } }),
-    chainB: () => ({ p: res(mid(B), _a), text: tr('chapters.termination.labels.chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
-    chainA: (at = mid(A)) => ({ p: res(at, _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN, ...(s > S.collapse + 2 && { clear: coreClear() }) } }),
+    chainB: () => ({ p: res(mid(B), _a), text: tr('chapters.termination.labels.chainB'), o: { dx: narrow ? -40 : -90, dy: -40, expect: ON_CHAIN, ...(s > S.collapse + CLEAR_AFTER && { clear: coreClear() }) } }),
+    chainA: (at = mid(A)) => ({ p: res(at, _a), text: tr('chapters.termination.labels.chainA'), o: { dx: narrow ? 40 : 90, dy: 40, expect: ON_CHAIN, ...(s > S.collapse + CLEAR_AFTER && { clear: coreClear() }) } }),
     pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: 70, expect: 'pdi', clear: coreClear(), side: 'bottom' } },
     folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN, clear: coreClear(false) } }),
     cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN, clear: coreClear(false) } }),

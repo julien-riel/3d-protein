@@ -14,7 +14,7 @@
 
 const UNITS = [
   'nm', 'um', 'MDa', 'kbPerMin', 'ntPerS', 'aaPerS', 'ms', 's', 'min', 'h', 'day',
-  'nt', 'bp', 'aa', 'codons', 'percent', 'fold', 'moleculesPerS', 'molecules', 'gPerMl', 'pH',
+  'nt', 'bp', 'aa', 'codons', 'percent', 'fold', 'moleculesPerS', 'molecules', 'gPerMl', 'pH', 'deg',
 ];
 
 /** Identifiant d'unité → clé i18n. */
@@ -141,6 +141,7 @@ const RAW = [
   ['nucleosomeDiameter', 11, 'nm', 'approx', '§4.2 ; §5.1', null, false, null],
   ['nucleosomeBp', 147, 'bp', 'exact', '§5.1', 'PDB 1KX5', true, null],
   // tours de superhélice (gauche) de l'ADN autour de l'octamère : géométrie des nucléosomes dessinés (chapitre 0)
+  ['trnaPlaneAngleAP', 45, 'deg', 'approx', '§3 étape 5', 'PMID 10688361 (configuration « S » : PMID 1614849)', true, null],
   ['nucleosomeTurns', 1.65, null, 'approx', '§5.1', 'PMID 21195232 (citant Luger et al. 1997, PMID 9305837) ; superhélice gauche : PMID 30266901', true, 'citedViaReview'],
   ['ribosome80sSize', { range: [26, 30] }, 'nm', 'approx', '§0 point 8 ; §5.1', 'PDB 6QZP (mesure)', true, null],
   ['ribosome80sMass', 4.3, 'MDa', 'approx', '§5.1', 'PMC3973290 (Fig. 1)', false, 'inconsistentSources'],

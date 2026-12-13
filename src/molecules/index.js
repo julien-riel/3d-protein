@@ -31,7 +31,7 @@ export {
 export { createChromatin } from './chromatin.js';
 export {
   createRibosome, ribosomeLayout, ribosomeGeometries, prepareRibosomeGeometry, subunitPose, ANTICODON_LIFT,
-  TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach,
+  TUNNEL_CAPACITY, emergedResidues, aSiteDelivery, peptidylAttach, trnaElbowAt,
 } from './ribosome.js';
 export { createTrna, trnaLayout, trnaPose, nonCognateCodon, createSynthetase } from './trna.js';
 export { createAminoAcid, createPolypeptide, foldedProinsulin, residueRole, maturationState, A_CHAIN_BEAD } from './protein.js';

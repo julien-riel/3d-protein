@@ -256,6 +256,30 @@ Encore ouvert :
 
 Balayage final au bureau (1440×900, 0–518 s) : `seekCheck` tous les 2 s (259 instants) 0 écart ; `cameraScan` 0 dépassement, 0 saut, mouvement ≤ 2,8 %/image (21 s), rotation ≤ 27,8°/s (170 s), 3 étiquettes au plus ; console sans erreur de l'application ; `npm test` (176) et `npm run build` passent. `reducedCheck`, `focusScan` et `uiScan` n'ont pas été repassés sur toute la durée.
 
+### Passe 4, suite (13 décembre 2026)
+
+Fait :
+
+- **Encre des cystéines (régression de 469 s)** : la coque sombre ne se dessine que sur les cystéines nettes (flou par instance, mêmes uniformes que le corps) et de teinte soufre (`accent`), jamais sur un acteur `noInk` (voisines du chapitre 10) ; plus d'anneau noir sur les perles floues à 469, 499 et 515 s ; à 393 s, seules les deux cystéines en accent sont cernées ; hexamère de 442 s sans encre.
+- **PDI (388–410 s)** : teinte `#9E82AC` (DA §3), membrane du RE estompée au chapitre 9 pendant le repliement (`erDim`), coque 3,5 → 2,5 px ; contraste sur l'anneau à 404 s : 2,32 → 3,41 (bureau), 3,33 (1440×800), 3,70 (mobile) ; 3,01–4,48 sur 388–410 s, trois formats.
+- **ARNt des sites P et A** : plans des deux ARNt écartés de ±22,5° (angle ≈ 45° entre les plans, fait `trnaPlaneAngleAP`, SCIENCE.md §3 étape 5, PMID 10688361 et 1614849), au chapitre 6, au chapitre 5 (ARNtᵢ) et aux chapitres 7–8 ; à 241 s les deux L se lisent de part et d'autre au lieu d'être vus par la tranche ; liseré sombre net de 1,5 px autour des ARNt (séparation de deux ARNt qui se chevauchent) ; le premier ARNt accepté est nommé « Site A · ARNt-Ala · 3′-CGI-5′ » (5,8 s), le site P l'étant depuis 218 s.
+- **Cadrages** : 91 s, le plan du pré-ARNm cadre le lacet jusqu'à 18 unités (le plan tient : 24,2 → 28,4, bureau ; le pré-ARNm n'est plus collé sous l'en-tête) ; 124 s, chromatine et ADN flous du premier plan estompés (× 0,3) pendant le plan de la queue poly(A), jonction queue / ARNm sortie de sous l'en-tête (boule de 3 unités autour du site).
+- **Débuts d'étape et fragments** : 87,5 s, la Pol II comptée dans le sujet de l'étape (le texte la nomme deux fois) : 0,19 → 0,47 / 0,33 / 0,40 ; 259,8 s : 0,29 → 0,38 (bureau) ; « Balayage » et « 5′UTR » finissent 0,5 s plus tôt : fragments de 0,2 s supprimés (4,0–4,1 s et 3,9–4,1 s).
+- **Proinsuline (356–379 s)** : irrégularité fixe du tracé de la boucle (penchée d'un côté, un flanc plus bombé), terme en N toujours positif aux deux bouts (pas de traversée de la membrane) ; pastilles des chaînes A et B hors du cœur à 3 s du début du repliement au lieu de 2 (saut de « Chaîne A » 56 → 33 px).
+
+Encore ouvert :
+
+- **ARNt** : contraste ARNt / entourage sous 3:1 (228,5 s : 2,14 bureau, 2,46 mobile ; 241 s : 1,18 / 1,42) ; un liseré clair (3,6:1 à 241 s) délavait l'ARNt en blanc, retiré ; le liseré sombre abaisse la mesure (2,56 → 2,14 à 228,5 s) tout en séparant les deux ARNt ; L non retouché dans sa géométrie.
+- **Cadrages 101, 217 et 506 s** : non traités.
+- **Mobile, traversée du pore (148–150 s)** : la vue en coupe du bureau ne tient pas en portrait (plan non tenu à la distance limite du brouillard, 21,8 ; moitiés du pore aux bords ; 24 % du sujet sous le panneau) : plan mobile inchangé.
+- **PDI** : ΔE de la nuance rendue 0,006–0,059 selon l'instant (au-dessus de 0,03 à 404 s en 1440×800 et en mobile).
+- **`stepStartCheck` mobile** (antérieurs, plan mobile de l'export inchangé) : 20 s (hors cadre), 106,5 s (hors cadre), 137 s, 147,8 s et 151,3 s (sous l'interface), 143,4 s (pore absent). 1440×800 : 0 échec.
+- **`reducedCheck`** (bureau) : chapitres 0 et 1 (20–62 s, bras de chromatine, antérieur) et 397–405 s (b7a7) ; 107,8 s ne sort plus.
+- **`uiScan`** (bureau, acteurs nets ≥ 50 % sous l'interface) : coiffe et eIF4F 190–221 s, ARNm 107–125 s, voisines et ponts de l'hexamère 466–489 s, isolés à 21,5, 87, 121,5 et 296 s ; pas de base de comparaison.
+- « boîte TATA » 2,0 s en mobile (antérieur) ; « Pré-ARNm » en mobile : fragments de 0,3 et 0,5 s vers 88–90 s.
+
+Contrôles : `cameraScan` (avec sauts) 0–518 s en 1440×800 et en mobile : 0 dépassement (mouvement, rotation, échelle, étiquettes ≤ 3, luminance), 0 saut d'étiquette compté (le saut de « Chaîne A » à 384,5 s, 49–56 px, créé par la boucle irrégulière, ramené à 28–34 px) ; `seekCheck` tous les 4 s (130 instants par format) en 1440×800 et en mobile : 0 écart ; `focusScan` bureau 0–518 s : rien ; lecture réelle à 60 images/s : Pol II en fondu 0,01 → 1 de 40,0 à 41,5 s, recul de 417–421 s continu (pas ≤ 0,065 unité par image, coupe au voile de 421 s) ; `npm test` (176) et `npm run build` passent.
+
 ## Risques
 
 | Risque | Parade |
