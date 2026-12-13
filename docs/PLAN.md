@@ -202,6 +202,29 @@ Reste ouvert après D5 :
 - **PC1/3** : corps à 1,2–1,65:1 du fond (sombre voulu), lisible par son liseré seulement.
 - **Après la passe 3** : ponts disulfure blanc cassé (ΔE 0,06–0,13, choix contre le bloom) ; PDI à 1,4–3,4:1 si l'on compte les perles voisines dans l'anneau (≥ 3:1 avec le fond du lieu) ; traînée floue devant le lasso (94–106 s) non traitée ; « Membrane du RE » absente 298,7–303 s (limite de 3 étiquettes) ; mobile : « Coiffe 5′ » 2,5 s (146,3 s), « boîte TATA » 2,0 s (34,4 s) ; cinquième bouton de fin en mobile non reproduit (390×844, les cinq visibles).
 
+### Clôture du jalon D5 (13 décembre 2026)
+
+Revue scientifique finale : 98,5 puis 100/100 après corrections (aucun critère bloquant en défaut).
+Revue esthétique finale, trois réviseurs indépendants successifs : 68,75 ; 70 ; 72,5/100. Le seuil de 75 n'est pas atteint ; le dernier rapport ne contient aucun constat bloquant. Le jalon est clos sous le seuil, décision à confirmer par l'auteur du projet.
+
+Constats du dernier réviseur, non traités (par ordre d'utilité) :
+
+1. 192 s : 43S coupé en haut à droite, Met-ARNtᵢ sous « Outils », coiffe minuscule près du panneau.
+2. 386–409 s : auréole sombre autour de la PDI (coque arrière ajoutée pour le contraste), lue comme une ombre portée.
+3. 7–14 s : membrane plasmique en disque plat, granule lisse à facettes, contenu non libéré à l'image.
+4. 14–20 s : granules neufs à environ 1 % de la hauteur ; Golgi flou sur 60 % de l'image.
+5. 26–31 s : fibre de chromatine à environ 8 % de la hauteur.
+6. 91 et 124 s : pré-ARNm et queue poly(A) sous l'en-tête droit ; nucléosomes flous au premier plan.
+7. 464–490 s : voisines encore presque aussi claires que le sujet.
+8. 148–150 s : traversée du pore illisible, surtout en mobile.
+9. 290–297 s : membrane du RE quasi invisible avant l'arrimage.
+10. 228–245 s : ARNt peu lisibles en L ; sites P et A fondus à 228–237 s.
+11. 506 s : cœur dense sous le panneau ; 101 et 217 s : ARNm sous le panneau.
+12. Étiquettes clés tenues 2,5–3 s seulement (108,5 ; 467,5 ; 209 s).
+13. Raccord 421 s (saut d'échelle) ; entrée brusque de la Pol II à 40–41 s.
+14. Panneau : défilement non remis à zéro au changement de chapitre ; simplifications en 14 px ; « Aller plus loin » rogné en mobile.
+15. Deutéranopie : eRF1/eRF3, chaînes A/B et cystéines distinguées par la taille seulement.
+
 ## Risques
 
 | Risque | Parade |
