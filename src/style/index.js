@@ -173,7 +173,9 @@ const FINISH = Object.freeze({
   // perle soufrée (cystéine) : plafond de clarté relevé, sous le seuil du bloom : teintée en jaune soufre (accent des
   // ponts), son centre éclairé plafonnait à 0,76–0,80 de clarté pour 0,87 (revue C6 C10-07) ; liseré renforcé
   // (second indice de la cystéine, sans la couleur : revue C6 C10-08)
-  sulfur: { cap: 0.74, rim: 1.0 },
+  sulfur: { cap: 0.74, rim: 1.0, hull: { px: 2.5, opacity: 0.9, depth: true } },
+  // (hull : liseré sombre de 2 à 3 px autour de la perle soufrée, qui la sépare des perles orange voisines en
+  // deutéranopie, où jaune et orange se rapprochent ; revue D5 passe 3)
 });
 const ROLE_PARAMS = Object.freeze({
   aaHydrophobic: FINISH.matte, aaPolar: FINISH.smooth,
@@ -211,7 +213,10 @@ const ROLE_PARAMS = Object.freeze({
   // son hex, plus opaque, et liseré clair (comme PC1/3) qui la détache du fond ; contraste retombé à 1,3–2,3:1 :
   // ombrage plus plat (wrap), liseré plus clair et fond local sombre (coque arrière, backHull) : 3,0–4,7:1 avec le fond
   // du lieu (revue D5 passe 3)
-  pdi: { opacity: 0.86, wrap: 1.6, rim: 1.8, rimPow: 2.8, rimAlpha: 0.9, rimLight: 1.0, hull: { grow: 0.25, opacity: 1 } },
+  // passe 4 : la coque arrière sortait floue (sans profondeur, le flou de profondeur lui donnait celle du fond : halo
+  // noir de 40 à 80 px, lu comme une ombre portée ; revue D5 passe 3) : coque mince (≈ 2–3 px) qui écrit la
+  // profondeur, nette au plan de la PDI ; sans elle, contraste 2,0–2,8:1
+  pdi: { opacity: 0.86, wrap: 1.6, rim: 2.4, rimPow: 2.8, rimAlpha: 1.0, rimLight: 1.0, hull: { px: 3.5, opacity: 1, depth: true } },
   // pont disulfure : bâtonnet clair, noyau le long de l'axe (sinon seul le bout face à la caméra ressortait, revue
   // D5 passe 2) ; plafond bas, sans surcroît au noyau : à × 1,75 (pic × 1,15), le bloom en faisait une tache blanche de
   // 40 à 80 px qui effaçait les cystéines et fondait les trois ponts (revue D5 passe 3). Prix : blanc cassé à l'écran
@@ -276,7 +281,7 @@ function material(role, { emphasis = 'actor', instanceColors = false, opacity, c
   // profondeur ; sinon, trié avant le cœur (centres presque confondus), il le cache entièrement
   if (cls === 'glow' && opacity !== undefined && opacity < p.opacity) m.depthWrite = false;
   m.name = `style:${role}`;
-  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthPass, depthWrite: m.depthWrite, closeFade: !!q.closeFade };
+  m.userData = { role, styleClass: cls, mask: p.mask, order: p.order, dense, seeThrough: !!seeThrough, depthPass, depthWrite: m.depthWrite, closeFade: !!q.closeFade, hull: FINISH[finish]?.hull };
   return m;
 }
 
@@ -313,19 +318,43 @@ function depthProxy(m) {
  * noire et translucide, dessinée avant l'acteur, sans profondeur ni masque d'encre : un anneau sombre autour de la
  * silhouette, qui la détache du fond de son lieu (contraste ≥ 3:1, DA §2 règle 5) sans éclaircir son corps.
  */
-function backHull(m, { grow, opacity }) {
+// depth : la coque écrit la profondeur (nette au plan de l'acteur, pas floue comme le fond qu'elle recouvre) ;
+// px : épaisseur constante à l'écran (px pour une image de 900 px de haut) au lieu de grow (unités de scène)
+function backHull(m, { grow = 0, px = 0, opacity, depth = false }) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uGrow: { value: grow }, uOpacity: { value: opacity }, uFade: { value: 1 } },
-    vertexShader: /* glsl */`uniform float uGrow;
-void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normalize(normal) * uGrow, 1.0); }`,
+    uniforms: { uGrow: { value: grow }, uPx: { value: px / 450 }, uOpacity: { value: opacity }, uFade: { value: 1 } },
+    vertexShader: /* glsl */`uniform float uGrow, uPx;
+// gonflement en repère caméra (uPx : proportionnel à la profondeur, épaisseur constante à l'écran), puis recul
+// d'autant vers l'arrière : dans les creux du relief, la coque gonflée ne perce pas la face avant
+void main() {
+  vec4 p = vec4(position, 1.0);
+  vec3 n = normal;
+#ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+  n = mat3(instanceMatrix) * n;
+#endif
+  vec4 mv = modelViewMatrix * p;
+  float g = uGrow + uPx * (-mv.z) / projectionMatrix[1][1];
+  mv.xyz += normalize(normalMatrix * n) * g;
+  mv.z -= 2.0 * g;
+  gl_Position = projectionMatrix * mv;
+}`,
     fragmentShader: /* glsl */`uniform float uOpacity, uFade;
 void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uOpacity * uFade); }`,
-    side: THREE.BackSide, transparent: true, depthWrite: false,
+    side: THREE.BackSide, transparent: true, depthWrite: depth,
   });
   mat.name = `${m.material.name}:hull`;
   mat.userData.mask = -1;
-  mat.userData.depthWrite = false;
-  const h = new THREE.Mesh(m.geometry, mat);
+  mat.userData.depthWrite = depth;
+  let h;
+  if (m.isInstancedMesh) {
+    // perles instanciées (cystéines) : mêmes instances que l'objet, comme depthProxy
+    h = new THREE.InstancedMesh(m.geometry, mat, m.instanceMatrix.count);
+    h.instanceMatrix = m.instanceMatrix;
+    Object.defineProperty(h, 'count', { configurable: true, get: () => m.count, set() {} });
+    Object.defineProperty(h, 'boundingSphere', { configurable: true, get: () => m.boundingSphere, set() {} });
+    h.frustumCulled = false;
+  } else h = new THREE.Mesh(m.geometry, mat);
   h.name = mat.name;
   h.renderOrder = m.renderOrder - 0.1;
   h.raycast = () => {};
@@ -391,6 +420,7 @@ function instanced(geometry, role, count, options = {}) {
   m.renderOrder = m.material.userData.order;
   m.userData.role = role;
   if (m.material.userData.depthPass) depthProxy(m);
+  if (m.material.userData.hull) backHull(m, m.material.userData.hull);
   return m;
 }
 

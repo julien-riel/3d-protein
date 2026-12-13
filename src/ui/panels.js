@@ -27,10 +27,13 @@ export function createChapterPanel({ timeline, chapters, onSelectItem }) {
   const cheats = $('chapter-cheats'), cheatList = $('chapter-cheats-list');
   let sceneItems = [];
   let beat = -1;
+  let shown = -1;
 
   function render() {
     const i = timeline.index;
     const c = chapters[i];
+    // nouveau chapitre : panneau défilé en haut, titre du chapitre visible (revue D5 passe 3)
+    if (i !== shown) { shown = i; $('chapter').scrollTop = 0; $('column').scrollTop = 0; }
     const k = `chapters.${c.id}`;
     title.textContent = t(`${k}.title`);
     where.replaceChildren(

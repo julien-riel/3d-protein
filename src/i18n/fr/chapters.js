@@ -65,7 +65,7 @@ export default {
         cross: { title: 'La traversée', text: 'Coiffe 5′ en tête, la mRNP traverse le canal du pore : son récepteur d’export s’accroche aux filaments FG qui le remplissent. Mesurée pour l’ARNm de la β-actine dans des cellules de souris, la traversée complète dure environ {total} ms : l’accrochage au panier et le décrochage côté cytoplasme durent chacun environ {dock} ms ; le passage du canal lui-même ne prend que {min} à {max} ms.' },
         cytoplasm: { title: 'Dans le cytoplasme', text: 'L’ARNm arrive dans le cytoplasme et NXF1–NXT1 s’en détache. L’ARNm est prêt à être traduit par les ribosomes.' },
       },
-      labels: { mrnp: 'mRNP (ARNm et protéines)', nucleusSide: 'Noyau', cytoplasmSide: 'Cytoplasme' },
+      labels: { mrnp: 'mRNP (ARNm et protéines)', nucleusSide: 'Noyau', cytoplasmSide: 'Cytoplasme', channel: 'Canal central (barrière FG)', channelShort: 'Canal central' },
     },
     trnaCharging: {
       title: 'Charge des ARNt',

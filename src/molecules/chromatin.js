@@ -19,7 +19,7 @@
  *     fadeStart = 0,         // longueur (unités) sur laquelle le départ de chaque bras apparaît en fondu
  *     shareKey,              // facultatif : géométries des bras partagées sous cette clé (mêmes bouts, même graine)
  *     seed,
- *   }) → { group, arms: [{ group, linker, beads }], territory, update(state), pickables, pickKey, dispose(),
+ *   }) → { group, arms: [{ group, linker, beads, centers, links }], territory, update(state), pickables, pickKey, dispose(),
  *          nearestFiberPoint(p, out), beadPoint(arm, i, out) }   (points d'ancrage d'étiquettes)
  *   state = { territory = true, armOffsets: [[x,y,z], …] } : fibres de territoire visibles ; déplacement de chaque
  *     bras (il suit le bout d'ADN auquel il est raccordé quand l'ADN glisse dans la polymérase)
@@ -34,6 +34,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng, noise1 } from '../core/rng.js';
 import { DNA, SIZES, nm } from './scale.js';
+import { fact } from '../data/facts.js';
 import { setInstance, disposeObject, sharedGeometry } from './util.js';
 import { blobGeometry } from '../style/shapes.js';
 
@@ -90,7 +91,11 @@ export function createChromatin(style, {
   const armOpts = look.emphasis ? { emphasis: look.emphasis } : {};
   // shareKey : géométries des bras partagées (deux chapitres en scène avec les mêmes bras : rien à reconstruire)
   const shared = (k, build) => (shareKey ? sharedGeometry(`${shareKey}:${k}`, build) : build());
-  const beadGeo = ends.length ? shared('bead', () => blobGeometry({ detail: 5, seed: seed + 9, radii: [beadR, beadR * 0.6, beadR], bumps: [{ freq: 2.2, amp: 0.08 }, { freq: 5, amp: 0.03 }] })) : null;
+  // nucléosome (revue D5 passe 4) : cœur d'histones en disque, l'ADN de liaison enroulé autour en superhélice gauche de
+  // nucleosomeTurns tours (≈ 1,65), axe de l'ADN à 0,76 rayon de la particule (≈ 4,2 nm pour 11 nm), pas stylisé
+  const wrapR = beadR * 0.76, wrapPitch = DNA.radius * 2.6, TURNS = fact('nucleosomeTurns').value;
+  const coreR = wrapR - DNA.radius * 0.55, coreH = Math.max(beadR * 0.42, TURNS * wrapPitch * 0.5);
+  const beadGeo = ends.length ? shared('bead:v2', () => blobGeometry({ detail: 6, seed: seed + 9, radii: [coreR, coreH, coreR], bumps: [{ freq: 2.2, amp: 0.07 }, { freq: 5, amp: 0.03 }] })) : null;
   const arms = ends.map((e, a) => {
     const p0 = v3(...e.point), d0 = v3(...e.dir).normalize();
     // les bras s'écartent du cône de la caméra (ils ne passent pas devant le gène)
@@ -101,24 +106,58 @@ export function createChromatin(style, {
     const pts = walk(R, p0, d0, Math.ceil(armLength / step), step, { turn: 0.28, keep });
     const arm = new THREE.Group();
     arm.name = `chromatin:arm${a}`;
-    const linker = style.mesh(shared(`linker${a}`, () => {
-      const g = bumpyTube(pts, DNA.radius * 0.95, { segments: pts.length * 3, radial: 7, seed: seed + a, bump: 0.12 });
-      // départ du bras en fondu (ADN de liaison lisse raccordé à une double hélice détaillée : pas de cylindre net)
+    // nucléosomes : un tous les beadSpacing environ, après un premier tronçon d'ADN de liaison nu (même tirage
+    // qu'avant) ; chacun écarté de la marche du rayon d'enroulement, l'ADN fait le tour de son cœur
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const L = curve.getLength();
+    const list = [];
+    for (let s = beadSpacing * 1.4; s < L - beadR; s += beadSpacing * R.range(0.85, 1.2)) {
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(R.range(0, 6.3), R.range(0, 6.3), R.range(0, 6.3)));
+      list.push({ s, p: curve.getPointAt(s / L), q });
+    }
+    // chemin de l'ADN : marche échantillonnée, chaque nucléosome remplacé par sa superhélice (entrée tangente à la
+    // marche au milieu de l'enroulement : centre C = P + N·R, base (−N, T, A) directe, avance −pas·θ/2π : gauche)
+    const path = [];
+    const Lb = wrapR * 1.9, ds = step / 3, T = new THREE.Vector3(), Ax = new THREE.Vector3(), N = new THREE.Vector3();
+    let k = 0;
+    for (let s = 0; s <= L + 1e-6; s += ds) {
+      while (k < list.length && s > list[k].s + Lb) k++;
+      const bd = list[k];
+      if (bd && s >= bd.s - Lb && s <= bd.s + Lb) {
+        if (bd.done) continue;
+        bd.done = true;
+        curve.getTangentAt(bd.s / L, T);
+        Ax.set(0, 1, 0).applyQuaternion(bd.q).addScaledVector(T, -Ax.dot(T));
+        if (Ax.lengthSq() < 1e-6) Ax.set(T.y, -T.x, 0);
+        Ax.normalize();
+        N.crossVectors(Ax, T).normalize();
+        const C = bd.p.clone().addScaledVector(N, wrapR);
+        const nW = Math.ceil(TURNS * 26);
+        for (let w = 0; w <= nW; w++) {
+          const th = -TURNS * Math.PI + (2 * TURNS * Math.PI * w) / nW;
+          path.push(C.clone().addScaledVector(N, -wrapR * Math.cos(th)).addScaledVector(T, wrapR * Math.sin(th)).addScaledVector(Ax, (-wrapPitch * th) / (2 * Math.PI)));
+        }
+        bd.p = C;
+        bd.q = new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), Ax);
+        continue;
+      }
+      path.push(curve.getPointAt(Math.min(1, s / L)));
+    }
+    const linker = style.mesh(shared(`linker:v2:${a}`, () => {
+      const g = bumpyTube(path, DNA.radius * 0.95, { segments: path.length * 2, radial: 7, seed: seed + a, bump: 0.12 });
+      // départ du bras en fondu (ADN de liaison lisse raccordé à une double hélice détaillée : pas de cylindre net) ;
+      // longueur comptée le long du chemin
       if (fadeStart > 0) {
-        const segs = pts.length * 3, n = g.attributes.position.count, f = new Float32Array(n), L = (pts.length - 1) * step;
-        for (let i = 0; i < n; i++) { const x = (Math.floor(i / 8) / segs) * L / fadeStart; f[i] = x >= 1 ? 1 : x * x * (3 - 2 * x); }
+        // (anneaux du tube répartis en abscisse curviligne : TubeGeometry)
+        const segs = path.length * 2, n = g.attributes.position.count, f = new Float32Array(n);
+        let Lp = 0;
+        for (let i = 1; i < path.length; i++) Lp += path[i].distanceTo(path[i - 1]);
+        for (let i = 0; i < n; i++) { const x = (Math.floor(i / 8) / segs) * Lp / fadeStart; f[i] = x >= 1 ? 1 : x * x * (3 - 2 * x); }
         g.setAttribute('edgeFade', new THREE.BufferAttribute(f, 1));
       }
       return g;
     }), look.role ?? 'crowd', armOpts);
     linker.name = 'chromatin:linker';
-    // nucléosomes : un tous les beadSpacing environ, après un premier tronçon d'ADN de liaison nu
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    const L = curve.getLength();
-    const list = [];
-    for (let s = beadSpacing * 1.4; s < L - beadR; s += beadSpacing * R.range(0.85, 1.2)) {
-      list.push({ p: curve.getPointAt(s / L), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(R.range(0, 6.3), R.range(0, 6.3), R.range(0, 6.3))) });
-    }
     const beads = style.instanced(beadGeo, look.role ?? 'crowd', Math.max(1, list.length), armOpts);
     beads.name = 'chromatin:nucleosomes';
     list.forEach((b, i) => setInstance(beads, i, b.p, b.q, 1));
@@ -126,7 +165,9 @@ export function createChromatin(style, {
     beads.instanceMatrix.needsUpdate = true;
     arm.add(linker, beads);
     body.add(arm);
-    return { group: arm, linker, beads, centers: list.map((x) => x.p) }; // centers : nucléosomes (repère du bras)
+    // centers : nucléosomes ; links : ADN de liaison à mi-chemin de deux nucléosomes voisins (repère du bras)
+    const links = list.slice(0, -1).map((x, i) => curve.getPointAt((x.s + list[i + 1].s) / 2 / L));
+    return { group: arm, linker, beads, centers: list.map((x) => x.p), links };
   });
 
   // ── Fibres de territoire : épaisses et floues, hors de la sphère et du cône libres ──

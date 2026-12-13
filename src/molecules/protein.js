@@ -141,7 +141,7 @@ export function createAminoAcid(style, { code = 'G', role } = {}) {
  */
 // trace : chaînes A et B d'un monomère (nm ; défaut : insulinTrace(), centré ; un monomère de hexamerTrace() garde
 // sa place dans l'hexamère) ; outward : direction de la boucle C (défaut : du centre du monomère vers B30–A1)
-export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real', trace, outward: outDir } = {}) {
+export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real', trace, outward: outDir, loopShape = null } = {}) {
   const t = trace ?? insulinTrace(); // nm
   let sum = 0, cnt = 0;
   for (const ch of [t.A, t.B]) for (let i = 1; i < ch.length; i++) { sum += ch[i].distanceTo(ch[i - 1]); cnt++; }
@@ -165,11 +165,14 @@ export function foldedProinsulin({ firstPrepro = 25, count, scale = 'real', trac
   const loopLen = aReg.start - bReg.end - 1;
   // boucle (doublets basiques + peptide C) : arc ondulé (deux vagues hors du plan) dont l'ampleur m est réglée
   // pour que sa longueur vaille ≈ 0,9 pas par liaison (perles ni superposées ni écartées en bâtonnets)
+  // loopShape { skew, tilt, wave } : boucle souple irrégulière (copies d'un hexamère : pas six pétales identiques ;
+  // stylisation, la boucle n'a pas de structure fixe) ; null : forme d'origine
+  const { skew = 0, tilt = 0, wave = 1 } = loopShape ?? {};
   const curve = (m) => {
-    const c1 = b30.clone().addScaledVector(outward, 5.8 * cs * m).addScaledVector(side, 3.7 * cs * m);
-    const c2 = a1.clone().addScaledVector(outward, 5.8 * cs * m).addScaledVector(side, -3.7 * cs * m);
+    const c1 = b30.clone().addScaledVector(outward, 5.8 * cs * m * (1 + 0.35 * skew)).addScaledVector(side, 3.7 * cs * m).addScaledVector(third, tilt * cs * m);
+    const c2 = a1.clone().addScaledVector(outward, 5.8 * cs * m * (1 - 0.35 * skew)).addScaledVector(side, -3.7 * cs * m).addScaledVector(third, 0.5 * tilt * cs * m);
     const bz = new THREE.CubicBezierCurve3(b30, c1, c2, a1);
-    return (u, out = new THREE.Vector3()) => bz.getPoint(u, out).addScaledVector(third, 1.6 * cs * m * Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u));
+    return (u, out = new THREE.Vector3()) => bz.getPoint(u, out).addScaledVector(third, 1.6 * wave * cs * m * Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u));
   };
   const lengthOf = (f) => { let s = 0; const a = f(0), b = new THREE.Vector3(); for (let i = 1; i <= 64; i++) { f(i / 64, b); s += a.distanceTo(b); a.copy(b); } return s; };
   const want = (loopLen + 1) * cs * 0.9;

@@ -140,6 +140,8 @@ const RAW = [
   ['insGeneExtendedLength', 0.49, 'um', 'approx', '§5.1', 'calcul : 1 431 × 0,34 nm', false, 'derivedFromUnverified'],
   ['nucleosomeDiameter', 11, 'nm', 'approx', '§4.2 ; §5.1', null, false, null],
   ['nucleosomeBp', 147, 'bp', 'exact', '§5.1', 'PDB 1KX5', true, null],
+  // tours de superhélice (gauche) de l'ADN autour de l'octamère : géométrie des nucléosomes dessinés (chapitre 0)
+  ['nucleosomeTurns', 1.65, null, 'approx', '§5.1', 'PMID 21195232 (citant Luger et al. 1997, PMID 9305837) ; superhélice gauche : PMID 30266901', true, 'citedViaReview'],
   ['ribosome80sSize', { range: [26, 30] }, 'nm', 'approx', '§0 point 8 ; §5.1', 'PDB 6QZP (mesure)', true, null],
   ['ribosome80sMass', 4.3, 'MDa', 'approx', '§5.1', 'PMC3973290 (Fig. 1)', false, 'inconsistentSources'],
   ['insulinMonomerSize', 3, 'nm', 'approx', '§0 point 8 ; §5.1', 'PDB 2HIU (mesure)', true, null],

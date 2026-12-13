@@ -90,7 +90,10 @@ function molLayout(narrow) {
   const mons = HEX.monomers.map((m, i) => {
     const radial = v3(m.center.x, 0, m.center.z).normalize();
     const up = Math.sign(m.center.y) || 1;
-    const F = foldedProinsulin({ firstPrepro: FIRST, scale: 'beads', trace: m, outward: radial.clone().addScaledVector(v3(0, up, 0), 0.45) });
+    // boucles du peptide C irrégulières d'une copie à l'autre (rng.js) : pas une « fleur » à six pétales (revue D5)
+    const r = (k) => 2 * rand01(4409, i, k) - 1;
+    const F = foldedProinsulin({ firstPrepro: FIRST, scale: 'beads', trace: m, outward: radial.clone().addScaledVector(v3(0, up, 0), 0.45 + 0.3 * r(0)),
+      loopShape: { skew: r(1), tilt: 1.8 * r(2), wave: 1 + 0.5 * r(3) } });
     return { i, m, radial, up, F, dimer: Math.floor(i / 2), bChain: m.chains?.b ?? null };
   });
   // dimères (monomères 2k et 2k + 1, accolés par leurs brins B24–B26 dans 1MSO, vérifié par les tests) : une
@@ -199,6 +202,9 @@ const cutK = (s) => ramp(s, S.pc13BC - 0.6, S.pc13BC + 0.6) * (1 - ramp(s, S.rel
 // pendant les coupures, les voisines (≈ 30 % de l'image, beiges, nettes) concurrençaient le sujet : assombries
 // davantage (D4 ; × 0,6 → × 0,35 de luminance)
 const NEIGHBOUR_CUT_DIM = 0.3;
+// coupures, passe 4 : voisines encore aussi claires que le sujet net, parfois nettes elles-mêmes (blurLum, 480–486 s ;
+// revue D5 passe 3) : assombries davantage (× ≈ 0,24 de luminance au lieu de × 0,4) et peptides C plus gris
+const NEIGHBOUR_CUT_DARK = 0.2;
 const H_LOOP_KEEP = 5; // résidus du peptide C gardés nets de part et d'autre des jonctions (coupures)
 const dimOthers = (s) => 0.55 * (ramp(s, S.pc13BC, S.pc13BC + 1) * (1 - ramp(s, S.release + 3, S.release + 5))) + NEIGHBOUR_CUT_DIM * cutK(s) + 0.6 * ramp(s, S.mature, S.mature + 1.2);
 /** Demi-profondeur nette pendant les coupures : la jonction et la molécule suivie nettes, les voisines devant et
@@ -641,7 +647,7 @@ function pose(s, ctx) {
     { from: CPEP.start, to: CA.end, amount: cGone(s) },
   ];
   bondsShown = s >= S.pc13BC;
-  const dimO = dimOthers(s), cDim = cOthers(s), gone = othersGone(s);
+  const dimO = dimOthers(s), cDim = cOthers(s), gone = othersGone(s), kCut = cutK(s);
   const inkOff = s >= S.pc13BC - 0.6 && s < S.release + 1.2;
   // molécule suivie : milieu de sa boucle de peptide C estompé pendant les coupures (il passait net au premier
   // plan, en haut à droite ; revue D5 passe 2) ; les jonctions coupées restent nettes
@@ -658,7 +664,7 @@ function pose(s, ctx) {
       // sujet ni confondus avec le blanc des ponts (revue C6 C10-02)
       // (ponts des voisines atténués avec elles : barres blanches au premier plan flou ; revue D5 passe 2)
       bridgeGlow: i === g.H ? 1 : 1 - 0.8 * Math.min(1, dimO / 0.55),
-      dim: i === g.H ? hDim : (dimO <= 0 && cDim <= 0) ? [] : [{ from: FIRST, to: ACH.end, amount: dimO, dark: NEIGHBOUR_DARK }, { from: BC.start, to: CA.end, amount: Math.max(dimO, cDim), desat: 0.5, dark: 0.4 }],
+      dim: i === g.H ? hDim : (dimO <= 0 && cDim <= 0) ? [] : [{ from: FIRST, to: ACH.end, amount: dimO, dark: NEIGHBOUR_DARK + NEIGHBOUR_CUT_DARK * kCut }, { from: BC.start, to: CA.end, amount: Math.max(dimO, cDim), desat: 0.5 + 0.3 * kCut, dark: 0.4 + 0.4 * kCut }],
     };
     // gros plans des coupures : liseré d'encre réservé à la molécule suivie (voisines nettes cerclées d'encre sur la
     // moitié de l'image ; revue D5 passe 2)
@@ -833,10 +839,12 @@ const WIN = {
   dimer: [S.hexamer + 0.4, S.hexamer + 3.8], zinc: [S.hexamer + 6.0, S.hexamer + 9.6], proHexamer: [S.hexamer + 7.2, S.budding - 0.3],
   tgnB: [S.budding + 0.3, S.budding + 4.0], immatureGranule: [S.budding + 1.0, S.pc13BC - 0.3], clathrin: [S.budding + 0.3, S.acidify + 4.5],
   ph: [S.acidify + 1.6, S.pc13BC - 0.3],
-  pc13a: [S.pc13BC + 0.2, S.pc13BC + CUT_AT + 2.6], cutBC: [S.pc13BC + CUT_AT, S.cpeBC - 0.3],
-  cpea: [S.cpeBC - 0.2, S.cpeBC + TRIM_END + 1.6], rr: [S.cpeBC + 0.3, S.cpeBC + TRIM_END + 0.3],
-  pc13b: [S.pc13CA - 0.2, S.pc13CA + CUT_AT + 2.6], cutCA: [S.pc13CA + CUT_AT, S.cpeCA - 0.3],
-  cpeb: [S.cpeCA - 0.2, S.cpeCA + TRIM_END + 1.6], kr: [S.cpeCA + 0.3, S.cpeCA + TRIM_END + 0.3],
+  // (coupures : mention tenue ≥ 4 s, jusqu'au début du passage de la CPE ; avant 2,9 s, revue D5 passe 3 ; elle
+  // cède la place au doublet retiré, même ancre)
+  pc13a: [S.pc13BC + 0.2, S.pc13BC + CUT_AT + 2.6], cutBC: [S.pc13BC + CUT_AT, S.cpeBC + 0.9],
+  cpea: [S.cpeBC - 0.2, S.cpeBC + TRIM_END + 1.6], rr: [S.cpeBC + 0.6, S.cpeBC + TRIM_END + 0.3],
+  pc13b: [S.pc13CA - 0.2, S.pc13CA + CUT_AT + 2.6], cutCA: [S.pc13CA + CUT_AT, S.cpeCA + 0.9],
+  cpeb: [S.cpeCA - 0.2, S.cpeCA + TRIM_END + 1.6], kr: [S.cpeCA + 0.6, S.cpeCA + TRIM_END + 0.3],
   cPeptide: [S.release + 1.2, S.insulinHexamer - 0.3], insulin: [S.release + 2.0, S.insulinHexamer - 0.3],
   insHexamer: [S.insulinHexamer + 0.3, S.core - 0.1], zincN: [S.insulinHexamer + 1.0, S.core - 0.3], his: [S.insulinHexamer + 1.6, S.core - 0.3],
   core: [S.core - 0.3, S.mature - 2.0], // (fermée avant que le cœur passe au gris du plan final)

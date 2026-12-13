@@ -225,6 +225,37 @@ Constats du dernier réviseur, non traités (par ordre d'utilité) :
 14. Panneau : défilement non remis à zéro au changement de chapitre ; simplifications en 14 px ; « Aller plus loin » rogné en mobile.
 15. Deutéranopie : eRF1/eRF3, chaînes A/B et cystéines distinguées par la taille seulement.
 
+### Passe 4 sur les constats esthétiques (13 décembre 2026)
+
+Mesures avant → après, à 1440×900 (bureau), 1440×800 et 390×844 (mobile) ; captures dans le dossier de travail de la passe (hors dépôt).
+
+Corrigé :
+
+- **Exocytose (7–14 s)** : membrane plasmique en voile courbe, cœur dense bosselé, hexamères qui sortent par le pore (7 à 9 grains visibles à 10,5–13 s). **TGN (14–20 s)** : granule qui bourgeonne au rebord de la citerne trans, à 37–50 % de la hauteur, Golgi au fond ; étiquette « Appareil de Golgi » sur la citerne (rayon d'étiquette juste sur les trois formats). `stepStartCheck` 14 s : passe sur les trois formats.
+- **Chromatine (26–31 s)** : plan rapproché sur le collier, ADN enroulé en superhélice gauche (1,65 tour, `nucleosomeTurns` ajouté à `facts.js` et au §5.1 de SCIENCE.md avec sources ; stylisation déclarée au §7.1 n° 18 et dans le panneau). Collier ≈ 8 % → perles ≈ 120 px. `stepStartCheck` 26,5 s : hauteur 0,31 / 0,37 / 0,34 ; 31 s : 0,31 / 0,34 / 0,41. « Chromatine » 3,3–3,5 s, « Nucléosome » 2,8–3,0 s. Caméra 6–38 s : ≤ 2,8 %/image, ≤ 24,9°/s.
+- **Initiation (189–205 s)** : 43S, Met-ARNtᵢ et coiffe dans le cadre, recul ≈ 25 % ; `stepStartCheck` 189, 195 et 202 s passe sur les trois formats.
+- **PDI (386–409 s)** : auréole remplacée par un liseré sombre de ≈ 3 px à épaisseur constante à l'écran, liseré clair renforcé. Contraste (anneau 10 px) bureau 3,21 / 3,14 / 3,36 / 2,66 → 3,10 / 3,08 / 3,70 / 2,32 à 388 / 393 / 398 / 404 s ; mobile 3,73 / 2,84 / 2,81 / 2,65 → 3,73 / 3,10 / 3,22 / 2,87.
+- **Coupures (464–490 s)** : voisines plus sombres et désaturées pendant les coupures (luminance max. 0,034–0,202 → 0,018–0,059 ; sujet net 0,073–0,233) ; étiquette de coupure 2,9 → 4,1 s.
+- **Pore (148–150 s)** : plan de traversée en coupe (bureau ; les deux moitiés du pore visibles, plan qui tient dans l'image), « Canal central (barrière FG) », en mobile « Canal central », 2,8 s, rayon juste ; terme ajouté au glossaire (SCIENCE.md §8).
+- **Membrane du RE (287–300 s)** : feuillets voile 0,13 → 0,2 et liseré 0,1 → 0,5 ; lisérés de coupe 0,32 → 0,6, double ligne visible avant l'arrimage.
+- **Étiquettes tenues** : « Splicéosome » (intron 2) 2,9 → 4,1 s ; « Facteurs d'initiation » 2,6 → 4,0 s (bureau), 3,4 s (mobile), plus d'extinction à 209 s.
+- **Mouvement** : recul de fin du chapitre 9 (distance × 1,6, de 417,4 à ≈ 419,6 s) avant le voile de 421 s, hauteur du sujet 0,70 → 0,34 (bureau), ≤ 1,7 %/image ; Pol II en fondu d'entrée sur 1,6 s (39,9–41,5 s ; fondu 0,09 / 0,59 / 0,99 à 40,2 / 40,8 / 41,4 s), étiquette après le fondu (3,7–3,8 s).
+- **Interface** : panneau remis en haut au changement de chapitre ; simplifications en 16 px (interligne 1,55) ; « Aller plus loin » masqué entier quand sa ligne passe sous le bas du panneau (16 débuts d'étape rognés en mobile avant) ; 17 px entre le « C » terminal et le cadre « stop » dans « Ta séquence ».
+- **Deutéranopie** : eRF1 assombri `#B0604A` → `#9A4A36` (DA §3 mise à jour ; rapport de luminance rendu eRF3/eRF1 1,34 → 1,52 à 340 s ; contraste d'eRF1 sur son anneau 2,75 → 3,5) ; liseré sombre de 2,5 px autour des cystéines (coque arrière instanciée) ; boucles du peptide C de l'hexamère irrégulières d'une copie à l'autre (`rng.js`), plus de « fleur » à six pétales identiques.
+- **Déterminisme** : le granule qui bourgeonne restait visible (à fondu nul) après la fin du chapitre 0 en lecture et pas après un saut (test de déterminisme à 41 s) ; corrigé.
+
+Encore ouvert :
+
+- **ARNt en L, sites P et A (228–245 s)** et **cadrages 91, 101, 124, 217 et 506 s** : non traités dans cette passe.
+- **Proinsuline « collier parfait » (356–379 s)** : non traitée.
+- **Optionnels** (traînée floue avant le lasso, sujet petit à 87,5 s, SRP hors champ en mouvement réduit mobile à 278,5 s) : non traités ; `stepStartCheck` 87,5 s « petit » (0,18–0,20) sur les trois formats.
+- **PDI à 404 s** : contraste bureau 2,66 → 2,32 (sous 3:1, comme avant).
+- **`stepStartCheck`** : 259,8 s « petit » (0,29) au bureau ; en mobile, 20 s (trajet vers le noyau, hors cadre), 106,5 s, 137–151 s (export, plan mobile inchangé) et 232,2 s ; base de comparaison incomplète pour 20, 106,5, 232,2 et 259,8 s.
+- **`reducedCheck`** : échecs aux chapitres 0 et 1 (bras de chromatine hors cadre à 38–62 s : présents aussi avec l'ancienne chromatine, plus marqués, 0,32–0,40 contre 0,18–0,32) et 107,8 et 397–405 s.
+- **Fragments d'étiquettes** : « Balayage » 0,2 s à 201 s (bureau) et « 5′UTR » 0,2 s en mobile pendant le recul de l'initiation ; « boîte TATA » 2,0 s en mobile à 34,4 s (antérieur).
+
+Balayage final au bureau (1440×900, 0–518 s) : `seekCheck` tous les 2 s (259 instants) 0 écart ; `cameraScan` 0 dépassement, 0 saut, mouvement ≤ 2,8 %/image (21 s), rotation ≤ 27,8°/s (170 s), 3 étiquettes au plus ; console sans erreur de l'application ; `npm test` (176) et `npm run build` passent. `reducedCheck`, `focusScan` et `uiScan` n'ont pas été repassés sur toute la durée.
+
 ## Risques
 
 | Risque | Parade |

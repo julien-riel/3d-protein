@@ -187,7 +187,7 @@ Classe de matériau entre parenthèses quand ce n'est pas « acteur ».
 | Facteurs d'initiation eIF (`eif`) | `#D48490` | imposée | |
 | eEF1A (`eef1a`) | `#CCB987` | imposée | |
 | eEF2 (`eef2`) | `#9179BB` | choisie | Lilas grisé, entre 40S et ARNt |
-| eRF1 (`erf1`) | `#B0604A` | imposée | C5 : rouille, teinte distincte d'eRF3 (chamois), pas seulement plus sombre |
+| eRF1 (`erf1`) | `#9A4A36` | imposée | C5 : rouille, teinte distincte d'eRF3 (chamois), pas seulement plus sombre. D5 passe 4 : assombri depuis `#B0604A` (L OKLab 0,58 → 0,51) : contraste de luminance avec eRF3 2,1:1 → 2,9:1, lisible aussi en deutéranopie (ΔE simulé le plus proche : `nxf1` 0,046, jamais à l'écran ensemble ; `rrna` 0,048 → 0,064) |
 | eRF3 (`erf3`) | `#C9AE86` | choisie | Chamois ; toujours collé à eRF1. C5 reprise 1 : remplace `#D1D486` (paille claire), confondue avec la chaîne A en deutéranopie (ΔE 0,027 → 0,101) ; proche d'eEF1A (même famille de GTPases), jamais à l'écran en même temps |
 | Récepteur du SRP (`srpReceptor`) | `#80AAD7` | choisie | Bleu doux, dans la membrane du RE à côté du translocon |
 | Aminoacyl-ARNt synthétase (`aars`) | `#ADC1A9` | imposée | |

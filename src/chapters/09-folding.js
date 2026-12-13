@@ -15,6 +15,7 @@ import { terminationClosingShot, TERMINATION_FOCUS, LUMEN_VIEW, LUMEN_VIEW_NARRO
 import { DUR7, DUR8, CLOCK0, erState, buildErScene, disposeErScene, poseErEnv, chainState, setLoopProfile, N, chP, W, EXIT, SIGNAL, LAST_N, codon } from './er-scene.js';
 
 const DURATION = 45;
+const PULL_BACK = { lead: 3.6, scale: 1.6 }; // recul de fin de chapitre (s avant la fin, facteur de distance)
 const S = { free: 0, collapse: 6.5, b19a20: 13, b7a7: 21, a6a11: 29, folded: 37 };
 const BEATS = Object.values(S);
 const G_END = DUR7 + DUR8; // horloge commune (er-scene) à la fin du chapitre 8
@@ -283,6 +284,9 @@ function buildShots(ctx, g) {
     // (proinsuline repliée : le cœur et ses trois ponts, le début de la boucle C ; la boucle peut déborder)
     shiftRight(fk(S.folded - 0.4, [...core, ...range(B.end + 1, B.end + 8).map((p) => g.FOLD[p - 1]), ...range(A.start - 8, A.start - 1).map((p) => g.FOLD[p - 1])], 3.4, narrow ? 0.1 : 0.14, g.foldedView), narrow ? 0 : FOLDED_SHIFT),
   ];
+  // recul avant le voile vers la vésicule du chapitre 10 : le saut d'échelle s'annonce (revue D5 passe 3)
+  const last = keys[keys.length - 1];
+  keys.push({ ...last, at: DURATION - PULL_BACK.lead, dist: last.dist * PULL_BACK.scale });
   const views = keys.map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 3 }));
   return { keys, views };
 }

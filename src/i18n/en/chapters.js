@@ -63,7 +63,7 @@ export default {
         cross: { title: 'The passage', text: '5′ cap first, the mRNP passes through the pore channel: its export receptor grips the FG filaments that fill it. Measured for β-actin mRNA in mouse cells, the whole passage takes about {total} ms: docking at the basket and release on the cytoplasmic side each take about {dock} ms; crossing the channel itself takes only {min} to {max} ms.' },
         cytoplasm: { title: 'In the cytoplasm', text: 'The mRNA reaches the cytoplasm and NXF1–NXT1 comes off. The mRNA is ready to be translated by ribosomes.' },
       },
-      labels: { mrnp: 'mRNP (mRNA and proteins)', nucleusSide: 'Nucleus', cytoplasmSide: 'Cytoplasm' },
+      labels: { mrnp: 'mRNP (mRNA and proteins)', nucleusSide: 'Nucleus', cytoplasmSide: 'Cytoplasm', channel: 'Central channel (FG barrier)', channelShort: 'Central channel' },
     },
     trnaCharging: {
       title: 'tRNA charging',

@@ -329,9 +329,12 @@ function buildShots(ctx, sc, lay) {
     // (écran étroit : vue plus plongeante, la zone libre est au-dessus du panneau)
     // (la tête et le haut du bâtonnet : le bâtonnet entier, du panier à la sortie, ne tient pas sous le brouillard ;
     // écran étroit : la tête jusqu'au milieu du passage, puis elle sort par le haut, le pore reste au centre)
-    fk(PASS[0] - 0.3, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), ...lay.marks.fg.slice(0, 12),
-      ...[PASS[0], (PASS[0] + PASS[1]) / 2, ...(narrow ? [] : [PASS[1]])].map(head), ...(narrow ? [] : [rod(PASS[1]), ...edgeR])],
-      narrow ? [0.14, 0.45, 1] : [0.14, -0.04, 1], 27 * F, [PASS[0], (PASS[0] + PASS[1]) / 2]),
+    // (grand écran, revue D5 passe 4 : plan de coupe de la sortie dès l'entrée dans le canal, le pore centré, ses deux
+    // moitiés de part et d'autre du canal ; avant, l'enveloppe de la tranche ne tenait pas, la moitié gauche du pore
+    // passait sous le panneau)
+    narrow ? fk(PASS[0] - 0.3, [...ring(-lay.gap / 2 - 1), ...ring(lay.gap / 2), ...lay.marks.fg.slice(0, 12),
+      ...[PASS[0], (PASS[0] + PASS[1]) / 2].map(head)], [0.14, 0.45, 1], 27 * F, [PASS[0], (PASS[0] + PASS[1]) / 2])
+      : fk(PASS[0] - 0.3, [...ring(-lay.gap / 2), ...ring(lay.gap / 2), ...[PASS[0], PASS[1], REL[0] + 2].map(head), rod(PASS[1])], [0.12, 0.02, 1], 25),
     // libération côté cytoplasme : la tête et le bâtonnet ; puis départ de NXF1–NXT1 (vers la droite), la tête
     // suivie jusqu'à la fin du chapitre ; le dernier plan arrive avant le départ de NXF1–NXT1 (1 s de calme avant)
     fk(PASS[1] - 0.2, [...ring(lay.gap / 2), ...along([PASS[1], REL[0] + 2, REL[1]])], narrow ? [0.12, 0.5, 1] : [0.12, 0.06, 1], 24 * F, [PASS[1], REL[0] + 2, REL[1]]),
@@ -670,12 +673,13 @@ function labels(s, st, ms, ctx) {
   const kE = fade(s, 14.9, 18.6);
   // (grand écran : l'accrochage cadre la tranche de la double membrane, à droite du pore ; l'étiquette vise la
   // ligne du haut, pastille dessous, entre les deux membranes ; l'ancre glisse le long de la tranche)
-  if (kE > 0) ov.labelAmong(lay.marks.membrane.length ? lay.marks.membrane : lay.marks.envelope, tr('molecules.items.nuclearEnvelope.name'),
+  if (kE > 0) ov.labelAmong(lay.marks.membrane.length && narrow ? lay.marks.membrane : lay.marks.envelope, tr('molecules.items.nuclearEnvelope.name'),
     // (grand écran : pastille à gauche de l'ancre, la tranche part vers le bord droit ; candidats dispersés)
     { blend: true, near: narrow ? [90, 200] : [160, 340], alpha: kE, dx: narrow ? 40 : -40, dy: narrow ? -40 : 40, prefer: narrow ? [0.4, 0.5] : [0.8, 0.72], maxDepth: narrow ? 60 : 90, expect: 'nuclearEnvelope' });
-  // barrière FG : dans le canal
+  // barrière FG : dans le canal, nommé (revue D5 passe 4 : « canal central (barrière FG) » ; écran étroit : « canal
+  // central », pastille courte, la barrière FG reste dans « Dans la scène »)
   const kF = fade(s, PASS[0] - 0.4, PASS[1] + 0.9);
-  if (kF > 0) ov.labelAmong(lay.marks.fg, tr('molecules.items.fgBarrier.name'), { blend: true, order: !narrow, near: [60, 160], alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
+  if (kF > 0) ov.labelAmong(lay.marks.fg, tr(narrow ? 'chapters.export.labels.channelShort' : 'chapters.export.labels.channel'), { blend: true, order: !narrow, near: [60, 160], alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
   // côtés de l'enveloppe, une fois la mRNP sortie
   // (noyau : 0,8 s plus tôt, il sort du champ pendant le mouvement vers le cytoplasme ; ≥ 2,5 s lisibles)
   const kSn = fade(s, PASS[1] - 0.4, PASS[1] + 4.6);

@@ -239,6 +239,9 @@ export function erState(g) {
     sr: { bound: ramp(g, 19.6, 21.0), away: ramp(g, 26.2, 28.8) },
     engage: ramp(g, 24.6, 25.6), // (engagement plus vif : la SRP part dès qu'il est fini, à ≈ 299,6 s ; D4)
     hover, off: approach + hover,
+    // membrane du RE lisible pendant l'approche (revue D5 passe 4 : voile ≈ 0,22 et deux liserés, 290–297 s), puis
+    // rendue à son voile léger une fois le ribosome posé (gros plans de la coupe)
+    erVeil: ramp(g, 13.0, 15.0) * (1 - ramp(g, 23.5, 26.0)),
     insert: ramp(g, 29.0, 38.0),
     gate: ramp(g, 28.8, 31.2),
     plug: ramp(g, 29.4, 32.4),
@@ -802,7 +805,7 @@ export function poseErEnv(sc, st, ctx) {
   // environnement : la membrane s'approche (mouvement relatif), puis reste en place
   if (sc.er) {
     sc.env.position.copy(N).multiplyScalar(st.off);
-    sc.er.update({ time, motion });
+    sc.er.update({ time, motion, veil: st.erVeil ?? 0 });
     sc.sec61.update({ time, motion: motion * 0.5 });
     // bouchon : au centre du canal, poussé côté lumière et de côté quand le peptide signal s'insère
     chP(0, 0, 0.12, 0, sc.plug.position).addScaledVector(N, 0.62 * st.plug).addScaledVector(WD, 0.42 * st.plug).addScaledVector(G, -0.35 * st.plug);

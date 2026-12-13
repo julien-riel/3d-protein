@@ -192,7 +192,7 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .seq-alert { color: var(--error); text-align: left; position: relative; z-index: 2; }
 .seq-site { grid-row: 1; font: 13px/1 var(--sans); color: var(--text-2); text-align: center; white-space: nowrap; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
 .seq-cursor { border: 1.5px solid var(--text); border-radius: 3px; align-self: stretch; margin: -1px -1px; pointer-events: none; }
-details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; max-width: 62ch; }
+details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 16px; line-height: 1.55; max-width: 62ch; } /* texte courant ≥ 16 px (DA §7.1) */
 details.cheats li + li { margin-top: 4px; }
 
 .scene-items { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -689,7 +689,7 @@ details.cheats li + li { margin-top: 4px; }
 .sm-aa.end-n::before, .sm-aa.end-c::after { position: absolute; top: 0; font: 600 13px/1.3 var(--mono); color: var(--text-2); }
 .sm-aa.end-n::before { content: "N"; right: calc(100% + 3px); }
 .sm-aa.end-c::after { content: "C"; left: calc(100% + 3px); }
-.sm-aa-stop { color: var(--text); font: 600 13px/1.2 var(--sans); border: 1px dashed var(--text-2); border-radius: 3px; }
+.sm-aa-stop { color: var(--text); font: 600 13px/1.2 var(--sans); border: 1px dashed var(--text-2); border-radius: 3px; margin-left: 14px; } /* ≥ 4 px après le « C » terminal (revue D5 passe 3) */
 .sm-cursor { z-index: 1; }
 .sm-chain-label { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
 .sm-chain { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

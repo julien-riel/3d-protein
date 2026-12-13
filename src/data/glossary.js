@@ -5,7 +5,7 @@
 const IDS = [
   'gene', 'dna', 'mrna', 'preMrna', 'templateStrand', 'codingStrand', 'promoter', 'tataBox',
   'transcriptionFactor', 'rnaPolymeraseII', 'transcription', 'exon', 'intron', 'splicing', 'lariat',
-  'branchPoint', 'spliceosome', 'cap5', 'polyATail', 'polyASignal', 'utr', 'nuclearPoreComplex', 'mrnp', 'cleavageSite',
+  'branchPoint', 'spliceosome', 'cap5', 'polyATail', 'polyASignal', 'utr', 'nuclearPoreComplex', 'poreChannel', 'mrnp', 'cleavageSite',
   'codon', 'anticodon', 'inosine', 'readingFrame', 'trna', 'aminoacylTrnaSynthetase', 'ribosome', 'apeSites',
   'startCodon', 'stopCodon', 'elongationFactor', 'releaseFactor', 'peptidylTransferase', 'ribozyme',
   'translation', 'polysome', 'signalPeptide', 'srp', 'sec61Translocon', 'roughEr', 'signalPeptidase', 'cytosol',
@@ -79,6 +79,7 @@ export const GLOSSARY_MOMENTS = Object.freeze({
   cleavageSite: { chapter: 'processing', s: 36.5 },
   mrnp: { chapter: 'export', s: null },
   nuclearPoreComplex: { chapter: 'export', s: 12 },
+  poreChannel: { chapter: 'export', s: 17 }, // (étiquette « Canal central » à la traversée, 147,7 s)
   trna: { chapter: 'trnaCharging', s: 10 },
   aminoacylTrnaSynthetase: { chapter: 'trnaCharging', s: 2 },
   anticodon: { chapter: 'initiation', s: 16 },

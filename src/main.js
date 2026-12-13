@@ -138,7 +138,9 @@ function start() {
     const visit = (o) => {
       if (!o.visible) return;
       const u = o.material?.userData;
-      if (o.isMesh && u && u.mask >= 1 && (o.material.uniforms?.uFade?.value ?? 1) >= 0.5) {
+      // (userData.subject : maillage sans liseré d'encre compté comme acteur pour le cadrage et les contrôles, ex. la
+      // membrane d'un granule vu de près ; jamais pour le hors-foyer par acteur, voir focusState)
+      if (o.isMesh && u && (u.mask >= 1 || o.userData.subject) && (o.material.uniforms?.uFade?.value ?? 1) >= 0.5) {
         const sp = subjectSphere(o);
         if (sp.radius > 0 && sp.radius <= 1e3) out.push({ center: sp.center.clone(), radius: sp.radius, role: o.userData.role ?? u.role, object: o, points: subjectPoints(o) });
       }
@@ -177,7 +179,7 @@ function start() {
     };
     const entries = [];
     let sharp = null;
-    const list = subjects();
+    const list = subjects().filter((s) => s.object.material.userData.mask >= 1);
     for (const s of list) {
       if (s.object.isInstancedMesh) {
         // InstancedMesh : centres des instances dans le champ ; le flou de chaque instance est décidé dans le
@@ -422,8 +424,9 @@ function start() {
       }
       // rangée « Dans la scène » / « Simplifications » dont la ligne de titre passe sous le bas du panneau : masquée
       // entière plutôt que fantôme dans le fondu (revue C6 R-15) ; elle revient quand on fait défiler le panneau
+      // (« Aller plus loin » aussi : coupé à mi-hauteur en écran étroit, revue D5 passe 3)
       const bottom = chapterEl.getBoundingClientRect().bottom - 6;
-      for (const d of [$('scene-items'), $('chapter-cheats')]) {
+      for (const d of [$('chapter-more'), $('scene-items'), $('chapter-cheats')]) {
         d.classList.remove('clipped');
         const sum = d.querySelector('summary');
         if (!d.hidden && sum && sum.getBoundingClientRect().bottom > bottom) d.classList.add('clipped');

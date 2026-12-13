@@ -215,6 +215,11 @@ function buildShots(ctx, sc) {
     const ac = initiatorAnticodon(initiationState(x)).add(v3(-scanShift(x), 0, 0));
     return [0, 0.7, 1.4].map((h) => ac.clone().add(v3(0, h, 0).applyQuaternion(TRNAI_QUAT))).concat([ac.clone().add(v3(0, -0.35, 0))]);
   };
+  // Met-ARNtᵢ entier (anticodon → méthionine), à l'instant x
+  const trnaPts = (x) => {
+    const ac = initiatorAnticodon(initiationState(x)).add(v3(-scanShift(x), 0, 0));
+    return [0, 1.0, 2.0].map((h) => ac.clone().add(v3(0, h, 0).applyQuaternion(TRNAI_QUAT)));
+  };
   const capPts = () => [v3(ntX(-3), 0, 0), v3(ntX(-2), -0.4, 0), v3(ntX(0), 0, 0).addScaledVector(CAP_DIR, 2.5)];
   const F = narrow ? 0.85 : 1;
   const fk = (at, pts, dir, minDist, margin = 0.06) => {
@@ -228,7 +233,10 @@ function buildShots(ctx, sc) {
     // accroché près de la coiffe ; la caméra suit ensuite le balayage (décalage scanShift)
     // (part plus tôt : la coiffe et eIF4F, sujets de l'étape, restaient sous le panneau jusqu'à ≈ 195 s ; revue D5
     // passe 2 ; avant 2,4 s)
-    fk(0.8, [...ribAt(APPROACH[1], SMALL_BOX), ...handAt(APPROACH[1]), ...capPts(), ...nts(APPROACH[1], 0, 30)], D1, 8.5, 0.1),
+    // (revue D5 passe 4 : le 43S en approche et le Met-ARNtᵢ entier, de l'anticodon à la méthionine, dans le cadre ;
+    // avant, seule la position d'arrivée était cadrée : 43S coupé en haut à droite, ARNt sous les boutons à 192 s,
+    // eIF4F dominant au premier plan ; recul ≈ 25 %)
+    fk(0.8, [...[APPROACH[0] + 1.2, APPROACH[1]].flatMap((x) => [...ribAt(x, SMALL_BOX), ...trnaPts(x)]), ...handAt(APPROACH[1]), ...capPts(), ...nts(APPROACH[1], 0, 30)], D1, 8.5 * 1.25, 0.1),
     // l'AUG dans le site P : gros plan, presque à l'horizontale, sur l'appariement (codon sous l'anticodon, les trois
     // paires de bases lisibles) ; l'ARNt entier, les codons voisins
     // (écran étroit : vu un peu plus haut, la 40S ne passe pas devant l'AUG)
@@ -546,7 +554,8 @@ function labels(s, ctx) {
   if (kAc > 0 && b.sc.pairG.visible) ov.label(AC_TIP, tr('chapters.trnaCharging.labels.anticodon', { anticodon: INIT_ANTICODON }), { kind: 'tag', alpha: kAc, dx: narrow ? 46 : 64, dy: narrow ? -34 : -44, expect: ON_TRNA });
   // facteurs d'initiation : nommés avant et pendant leur départ
   // facteurs : nommés tant qu'ils sont encore sur la 40S (ils s'effacent en partant)
-  const kF = fade(s, WIN.factors[0] - 0.3, FACTORS_OFF[0] + 1.5);
+  // (tenu toute l'étape, ≥ 4 s, jusqu'à la fin de leur départ ; avant 2,6 s, éteint dès 209 s : revue D5 passe 3)
+  const kF = fade(s, WIN.factors[0] - 0.3, FACTORS_OFF[1] + 0.3);
   if (kF > 0 && sc.hand.group.visible) { HAND_MARKS.forEach((p, i) => W_HAND[i].copy(p).applyMatrix4(sc.hand.mesh.matrixWorld)); ov.labelAmong(W_HAND, tr('chapters.initiation.labels.factors'), { alpha: Math.min(1, kF), dx: -48, dy: -46, prefer: narrow ? [-0.2, 0.3] : [-0.2, 0.4], maxDepth: 60, expect: 'eif' }); }
   // 60S, puis le ribosome 80S
   const kL = fade(s, WIN.join[0], WIN.join[1]);

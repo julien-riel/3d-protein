@@ -273,6 +273,11 @@ export default {
     b.decor.update(frame.seconds, motion);
     // Pol II atténuée quand l'étape nomme la bulle puis les bases (sujet : l'ADN ouvert, le NTP ; revue D5)
     ctx.style.setContext(b.pol, POL_CONTEXT * smoothstep(S.open, S.open + 0.8, s) * (1 - smoothstep(S.elongate - 0.4, S.elongate + 0.4, s)));
+    // entrée de Pol II par le haut de l'image : en fondu sur 1,6 s pendant qu'elle entre dans le champ (revue D5
+    // passe 3 : elle apparaissait d'un coup vers 40 s) ; fondu du chapitre compris
+    // (fondu propre en userData.fade : le fondu de présence d'un raccord le multiplie au lieu de l'écraser)
+    b.pol.userData.fade = POL_IN(s);
+    ctx.style.setPresence(b.pol, frame.presence);
 
     // caméra : piste de plans (vitesse angulaire bornée) ; en mouvement réduit, le plan fixe de l'étape (coupe franche)
     if (ctx.reducedMotion) {
@@ -327,6 +332,7 @@ const POOL = 14, INCOMING = POOL; // réserve de NTP, puis le NTP qui arrive
 const NTP_W = []; // positions (monde) de la réserve de NTP : ancres de leur étiquette
 const _m4 = new THREE.Matrix4();
 const fade = (s, a, b, w = 0.6) => smoothstep(a, a + w, s) * (1 - smoothstep(b - w, b, s));
+const POL_IN = (s) => smoothstep(1.9, 3.5, s);
 
 // lettres des bases : décalées à l'écran (avec un trait), matrice d'un côté, ARN de l'autre (traits parallèles)
 const TPL_OFF = Object.freeze({ dx: -40, dy: 30 });
@@ -366,7 +372,7 @@ function labels(s, st, q, A, ctx) {
     L(_b.copy(A.plusOne), '+1', { kind: 'tag', alpha: kProm, ...TAG_OFF });
   }
   // Pol II : nommée sur son corps (elle descend sur le promoteur), ≥ 3 s
-  const kPol = fade(s, 1.2, S.open + 0.4);
+  const kPol = fade(s, 2.6, S.open + 0.4); // (Pol II en fondu d'entrée jusqu'à 3,5 s)
   if (kPol > 0) L(_c.copy(A.activeSite).add(_f.set(POL_BODY[0] + 0.6 * st.polDrop, POL_BODY[1] + 7 * st.polDrop, POL_BODY[2] + 0.8 * st.polDrop)), tr('molecules.items.rnaPolII.name'), { alpha: kPol, dx: 40, dy: -40, expect: 'rnaPolII' });
 
   // ouverture : les deux brins nommés sur leur squelette, puis leurs polarités (au plus 4 à la fois)

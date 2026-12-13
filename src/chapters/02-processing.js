@@ -672,7 +672,8 @@ function splicingLabels(s, st, ms, ctx, id, K, kSos, leftKey, rightKey, detail) 
   }
   // splicéosome : nommé dès qu'il est posé sur l'intron (intron 1 : relais des bornes, sans trou d'étiquettes),
   // jusqu'après le branchement (≥ 2,5 s)
-  const kS = Math.min(kSos, fade(s, detail ? K[0] + 1.0 : lo + 1.3, detail ? K[2] + 1 : K[2] + 0.6));
+  // (intron 2 : tenu ≥ 4 s, revue D5 passe 3 ; avant K[2] + 0,6, 2,9 s)
+  const kS = Math.min(kSos, fade(s, detail ? K[0] + 1.0 : lo + 1.3, detail ? K[2] + 1 : K[2] + 1.8));
   if (kS > 0) ov.label(b.sc.sos[detail ? 0 : 1].group.getWorldPosition(_d).add(_e.set(0, 0.8, 0)), tr('molecules.items.spliceosome.name'), { alpha: kS, dx: -50, dy: -48, expect: 'spliceosome' });
   // lasso : du branchement à son départ
   const kL = fade(s, detail ? K[2] + 0.5 : K[1] + 0.1, K[4] + (detail ? -0.4 : 0.3));

@@ -13,7 +13,7 @@ import { easeInOut, smoothstep, slerpDir } from '../core/math.js';
 import { fact } from '../data/facts.js';
 import { GENE } from '../data/insulin.js';
 import { createBetaCell, createChromatin, SIZES, SCENE_UNITS_PER_NM, BETA_CELL_DRAW } from '../molecules/index.js';
-import { GENE_SHOT, GENE_DNA_STATE, GENE_UPSTREAM, TAG_OFF, createGeneDna, createGeneArms, geneDrift } from './gene-scene.js';
+import { GENE_SHOT, GENE_FRAME, GENE_DNA_STATE, GENE_UPSTREAM, TAG_OFF, createGeneDna, createGeneArms, geneDrift } from './gene-scene.js';
 
 const DURATION = 38;
 const D0 = GENE_SHOT.dist; // distance caméra-cible dans le monde (constante)
@@ -25,19 +25,33 @@ const S = { cell: 0, release: 7, restock: 14, nucleus: 20, chromatin: 26.5, gene
 // sous le panneau à 63 % à 7,8 s ; revue D5 passe 3 ; fusion du granule à 8,6 s sur les deux formats : partie à 7 s,
 // elle le réduisait déjà à 27 % de la hauteur au début de l'étape)
 const EXO_WIDE = [S.release, S.release + 3.2], EXO_NARROW = [3.8, S.release];
+// reconstitution (revue D5 passe 4) : l'ellipse de temps (« quelques heures plus tard ») est une coupe sous voile plein
+// au début de l'étape (chapter.ellipses) ; plan rapproché sur le granule qui bourgeonne à la face trans, lente
+// approche pendant l'étape (avant : retour en vue large puis approche, granules neufs à ≈ 1 % de la hauteur)
+const RESTOCK_SHOT = [S.restock, S.restock + 5.5];
 const RELEASE0 = S.release + 1.6; // début de la fusion du granule de tête (s) : granule entier au début de l'étape 2
 let MOVES, MOVE;
 /** Mouvements selon la mise en page (enter, relayout) : l'image reste une fonction du temps à mise en page donnée. */
 function setMoves(narrow) {
   const exo = narrow ? EXO_NARROW : EXO_WIDE;
-  MOVES = [[exo[0], exo[1], 'cell', 'exo'], [13.3, 15.4, 'exo', 'mid'], [15.4, 16.9, 'mid', 'restock'], [19.6, 22.4, 'restock', 'nucleus']];
-  MOVE = { exo: MOVES[0], restock: [MOVES[1][0], MOVES[2][1]], nucleus: MOVES[3] };
+  MOVES = [[exo[0], exo[1], 'cell', 'exo'], [RESTOCK_SHOT[0], RESTOCK_SHOT[1], 'restockIn', 'restock'], [19.6, 22.4, 'restock', 'nucleus']];
+  MOVE = { exo: MOVES[0], restock: RESTOCK_SHOT, nucleus: MOVES[2] };
+  // écran étroit : pendant la pause, la caméra tourne vers l'axe du collier (vu en fuite, il ne déborde plus des
+  // côtés de l'image ; les perles lointaines sont floues)
+  holdDist = HOLD_DIST;
+  holdTilt = narrow ? HOLD_TILT : 0;
 }
-setMoves(false);
+let holdDist, holdTilt;
 const narrowOf = (ctx) => (ctx.camera.camera?.aspect ?? 1.6) < 1;
 const DIVE = [22.4, 33.3];   // plongée : du noyau entier au gène
-const HOLD = [26.8, 30.8];   // pause de la plongée sur le collier de nucléosomes (perles lisibles)
-const HOLD_DIST = 82;        // distance de la pause (repère de la bibliothèque : perle de 11 nm ≈ 35 px sur 900 px)
+// pause de la plongée sur le collier de nucléosomes, en plan rapproché (revue D5 passe 4 : l'ADN enroulé se voit sur
+// les nucléosomes les plus proches du gène ; avant : 82 unités, collier à ≈ 8 % de la hauteur)
+const HOLD = [26.3, 30.6];
+const HOLD_BACK = [29.5, 30.9]; // retour de la cible au gène, avant l'étape « gène » (31 s)
+const HOLD_AIM = 0.2;        // cible de la pause entre les nucléosomes amont 1 et 2 (0 → 1)
+const HOLD_DIST = 24;        // distance de la pause (repère de la bibliothèque : perle de 11 nm ≈ 120 px sur 900 px)
+const HOLD_TILT = 0.4;       // écran étroit : rotation de la vue vers l'axe du collier pendant la pause (rad, ≈ 23°)
+setMoves(false);
 const DIVE_END = 1.18;       // fin de la plongée un peu en retrait du plan du gène (× D0), rejoint ensuite lentement
 const CELL_DRAW = 40;        // diamètre de construction de la cellule (createBetaCell)
 // échelle propre de la cellule → repère de la bibliothèque (0,18 unité par nm)
@@ -50,13 +64,18 @@ const PORE_HOLE = BETA_CELL_DRAW.pathPoreHoleOfCell * CELL_DRAW;
 // formation des granules neufs [début, fin] (s) : à l'arrivée sur le Golgi ; en mouvement réduit (plan fixe dès le
 // début de l'étape), dès le début de l'étape : ils ne restent pas des points de 2 px pendant la moitié de l'étape
 // (revue D5) ; approche plus courte, granules formés dès 18 s (des points de 5 px à 17 s ; revue D5 passe 2)
-const RESTOCK = (ctx) => (ctx.reducedMotion ? [S.restock + 0.4, S.restock + 3] : [MOVE.restock[1] - 0.5, MOVE.restock[1] + 1.3]);
-const REDUCED_AT = { cell: 0, release: MOVE.exo[1], restock: MOVE.restock[1], nucleus: MOVE.nucleus[1], chromatin: (HOLD[0] + HOLD[1]) / 2, gene: DURATION };
+// (bourgeonnement vu dès la coupe : le granule gonfle au rebord trans puis s'en détache)
+const RESTOCK = (ctx) => (ctx.reducedMotion ? [S.restock + 0.4, S.restock + 3] : [S.restock + 0.5, S.restock + 4.5]);
+const REDUCED_AT = { cell: 0, release: MOVE.exo[1], restock: RESTOCK_SHOT[1], nucleus: MOVE.nucleus[1], chromatin: HOLD_BACK[0] - 0.3, gene: DURATION };
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const nrm = (a) => v3(...a).normalize().toArray();
+const RESTOCK_DIR = nrm([0.12, 0.2, 1]); // direction du plan des granules neufs (repère de la cellule, vers la caméra)
 const lerp3 = (a, z, k) => [a[0] + (z[0] - a[0]) * k, a[1] + (z[1] - a[1]) * k, a[2] + (z[2] - a[2]) * k];
 
+// sujet de chaque étape (rôles ; le premier est le rôle principal) : granule de tête, granule qui bourgeonne,
+// collier de nucléosomes, gène
+const BEAT_SUBJECT = { release: ['granuleMembrane', 'granuleCore'], restock: ['granuleMembrane', 'granuleCore'], chromatin: ['dnaCoding'], gene: ['dnaCoding', 'dnaTemplate'] };
 // valeurs insérées dans les textes des temps forts (src/data)
 const BEAT_PARAMS = {
   chromatin: { d: String(fact('nucleosomeDiameter').value), bp: String(fact('nucleosomeBp').value) },
@@ -78,7 +97,7 @@ function zoomPose(A, Z, k) {
 }
 
 /** Pose de la caméra dans le repère de la bibliothèque (unités à 0,18/nm) à l'instant s : fonction pure. */
-function molPose(s, P) {
+function molPose(s, P, tilt = holdTilt) {
   if (s < DIVE[0]) {
     let i = 0;
     while (i + 1 < MOVES.length && s >= MOVES[i + 1][0]) i++;
@@ -90,12 +109,22 @@ function molPose(s, P) {
   let dist;
   if (s >= DIVE[1]) return { target: GENE_SHOT.target.slice(), dir: GENE_SHOT.dir.slice(), dist: D0 * (DIVE_END + (1 - DIVE_END) * easeInOut(Math.min(1, (s - DIVE[1]) / (DURATION - DIVE[1])))) };
   const logLerp = (d0, d1, k) => Math.exp(Math.log(d0) + (Math.log(d1) - Math.log(d0)) * k);
-  if (s < HOLD[0]) dist = logLerp(N.dist, HOLD_DIST * 1.2, smoothstep(DIVE[0], HOLD[0], s));
-  else if (s < HOLD[1]) dist = logLerp(HOLD_DIST * 1.2, HOLD_DIST, smoothstep(HOLD[0], HOLD[1], s));
-  else dist = logLerp(HOLD_DIST, Dend, smoothstep(HOLD[1], DIVE[1], s));
+  if (s < HOLD[0]) dist = logLerp(N.dist, holdDist * 1.2, smoothstep(DIVE[0], HOLD[0], s));
+  else if (s < HOLD[1]) dist = logLerp(holdDist * 1.2, holdDist, smoothstep(HOLD[0], HOLD[1], s));
+  else dist = logLerp(holdDist, Dend, smoothstep(HOLD[1], DIVE[1], s));
   const w = (dist - Dend) / (N.dist - Dend);
   const u = Math.log(N.dist / dist) / Math.log(N.dist / Dend);
-  return { target: lerp3(GENE_SHOT.target, N.target, w), dir: slerpDir(N.dir, GENE_SHOT.dir, smoothstep(0, 1, u)), dist };
+  // pendant la pause, la cible glisse vers les nucléosomes les plus proches du gène (bras amont, P.hold) : deux ou
+  // trois d'entre eux dans l'image, ADN enroulé lisible ; elle revient au gène avant la fin de la plongée
+  const hk = smoothstep(DIVE[0] + 1.5, HOLD[0], s) * (1 - smoothstep(HOLD_BACK[0], HOLD_BACK[1], s));
+  const tg = lerp3(GENE_SHOT.target, N.target, w);
+  if (P.hold) for (let i = 0; i < 3; i++) tg[i] += hk * (P.hold[i] - GENE_SHOT.target[i]);
+  let dir = slerpDir(N.dir, GENE_SHOT.dir, smoothstep(0, 1, u));
+  if (tilt && P.holdAxis) {
+    const d = new THREE.Vector3(...dir), ax = new THREE.Vector3(...P.holdAxis).projectOnPlane(d).normalize();
+    dir = d.multiplyScalar(Math.cos(tilt * hk)).addScaledVector(ax, Math.sin(tilt * hk)).toArray();
+  }
+  return { target: tg, dir, dist, hold: hk };
 }
 
 /** Pose effective : en mouvement réduit, le plan fixe de l'étape en cours (coupe franche d'une étape à l'autre). */
@@ -114,6 +143,9 @@ function poseAt(s, P, reduced) {
 const EXO_TILT = Math.sin(THREE.MathUtils.degToRad(10)); // vue 10° côté extérieur : le col du pore se lit en ellipse
 function aimExo(ctx) {
   const P = b.P.exo, n = b.fusionN, G = D0 / P.dist;
+  // écran étroit : cible remontée vers le granule (il arrive de 2,3 rayons sous la membrane ; avec la cible à 0,6 rayon (1,6 désormais),
+  // il passait sous l'en-tête à 7–8,6 s, 46 % de sa membrane ; revue D5 passe 4)
+  P.target = (narrowOf(ctx) ? b.exoTarget.narrow : b.exoTarget.wide).slice();
   const tgt = v3(...P.target).multiplyScalar(G), F = b.fusionMol.clone().multiplyScalar(G);
   const at = (MOVE.exo[1] + S.restock) / 2;
   let dir = v3(0, 0.15, 1).projectOnPlane(n).normalize();
@@ -153,7 +185,10 @@ export default {
   duration: DURATION,
   // cytoplasme, puis noyau quand la caméra traverse l'enveloppe nucléaire (raccord sans voile avec le chapitre 1)
   place: [[0, 'cytoplasm'], [25.3 / DURATION, 'nucleus']],
-  beats: Object.entries(S).map(([id, at]) => ({ id, at: at / DURATION, params: BEAT_PARAMS[id] })),
+  // ellipse de temps de la reconstitution des stocks : coupe sous voile plein (secondes du chapitre)
+  ellipses: [S.restock],
+  // sujets nommés des étapes (contrôles de cadrage, revue D5 passe 4) ; la cellule et le noyau : vues d'ensemble
+  beats: Object.entries(S).map(([id, at]) => ({ id, at: at / DURATION, params: BEAT_PARAMS[id], ...(BEAT_SUBJECT[id] ? { subject: BEAT_SUBJECT[id] } : {}) })),
   cheats: ['betaCellOwnScale', 'betaCellDetails', 'membranesStylized', 'exocytosisStylized', 'diveScale', 'crossedPore', 'chromatinStylized', 'nucleoplasmSparse'],
 
   enter(ctx) {
@@ -167,7 +202,7 @@ export default {
     group.add(world);
 
     // cellule en coupe, placée pour que le gène soit à l'origine
-    const cell = createBetaCell(style, { diameter: CELL_DRAW, exocytosis: 14 });
+    const cell = createBetaCell(style, { diameter: CELL_DRAW, exocytosis: 14, restockView: RESTOCK_DIR });
     const nc = cell.anchors.nucleus, Rn = cell.anchors.nucleusRadius;
     const locusCell = nc.clone().addScaledVector(LOCUS_IN_NUCLEUS, Rn);
     cell.group.scale.setScalar(CELL_SCALE);
@@ -215,30 +250,36 @@ export default {
       cell: { target: cellC.toArray(), dir: nrm([0.2, 0.55, 1]), dist: D * 1.9 },
       // direction réglée par aimExo (la membrane vue exactement par la tranche depuis la caméra réelle)
       exo: { target: toMol(A.fusion.clone().addScaledVector(n, -A.granuleRadius * 0.6)).toArray(), dir: v3(0, 0.15, 1).projectOnPlane(n).normalize().toArray(), dist: (2 * rg) / (0.34 * 2 * Math.tan(THREE.MathUtils.degToRad(17))) },
-      // granules neufs et Golgi vus de face, par la coupe (aucun feuillet du RE entre eux et la caméra)
-      restock: { target: toMol(A.restock).lerp(toMol(A.golgi), 0.2).toArray(), dir: nrm([0.12, 0.2, 1]), dist: D * 0.28 },
-      // plan de passage : le pôle de sécrétion et le Golgi ensemble, de face
-      mid: { target: toMol(A.fusion).lerp(toMol(A.restock), 0.5).toArray(), dir: nrm([0.1, 0.2, 1]), dist: D * 0.9 },
+      // granule qui bourgeonne au rebord trans, vu par la coupe, le Golgi derrière lui (granule ≈ 50 % de la hauteur)
+      restock: { target: toMol(A.bud).lerp(toMol(A.budRim), 0.35).toArray(), dir: RESTOCK_DIR.slice(), dist: (2 * rg) / (0.5 * 2 * Math.tan(THREE.MathUtils.degToRad(17))) },
       nucleus: { target: toMol(nc).lerp(nucFront, 0.3).toArray(), dir: nrm([0.1, 0.22, 1]), dist: Rn * CELL_SCALE * 4.2 },
     };
-    b = { cell, P, locusCell, nc, Rn, fusionMol: toMol(A.fusion), fusionN: n.clone() };
+    P.restockIn = { ...P.restock, dist: P.restock.dist * 1.06 };
+    b = { cell, P, locusCell, nc, Rn, fusionMol: toMol(A.fusion), fusionN: n.clone(),
+      exoTarget: { wide: P.exo.target.slice(), narrow: toMol(A.fusion.clone().addScaledVector(n, -A.granuleRadius * 1.6)).toArray() } };
     aimExo(ctx);
     placePore(ctx);
 
     // repères d'étiquettes (repère de la bibliothèque)
     const marks = {
       nucleus: toMol(nc.clone().add(v3(-0.45, 0.75, 0.5).normalize().multiplyScalar(Rn))),
-      golgi: toMol(A.golgi), restock: toMol(A.freshGranule),
+      golgi: toMol(A.golgi), restock: toMol(A.freshGranule), trans: A.transCisterna.map(toMol),
       plasmaAll: A.plasmaMembraneAll.map(toMol), outsideAll: A.extracellularAll.map(toMol),
       geneOn: dna.codingBaseTip(GENE_UPSTREAM + 24, GENE_DNA_STATE, new THREE.Vector3()), // sur une paire de bases du gène
       // repères du promoteur, aux mêmes places qu'au début du chapitre 1 (raccord)
       tata: dna.codingBaseTip(GENE_UPSTREAM + Math.round((GENE.tataBox.from + GENE.tataBox.to) / 2), GENE_DNA_STATE, new THREE.Vector3()),
       plusOne: dna.codingBaseTip(GENE_UPSTREAM, GENE_DNA_STATE, new THREE.Vector3()),
     };
+    // cible de la pause sur le collier : entre les deux nucléosomes amont les plus proches du gène (repère du gène → scène)
+    const a0 = arms.arms[0].centers;
+    P.hold = a0[1].clone().lerp(a0[2], HOLD_AIM).applyQuaternion(GENE_FRAME).toArray();
+    // axe du collier (du gène vers l'amont) : la caméra se place du côté du gène (écran étroit)
+    P.holdAxis = a0[0].clone().sub(a0[3]).applyQuaternion(GENE_FRAME).normalize().toArray();
     b = { ...b, group, world, holder, dna, arms, territory, marks, toMol, fusion: new THREE.Vector3(), leadP: new THREE.Vector3(),
       beads: arms.arms.flatMap((a) => a.centers),
       // milieux entre perles voisines : sur l'ADN de liaison du collier (ancres de « Chromatine »)
-      links: arms.arms.flatMap((a) => a.centers.slice(0, -1).map((c, i) => c.clone().lerp(a.centers[i + 1], 0.5))), linksW: [], beadsW: [], outsideW: [], plasmaW: [] };
+      // (bras amont d'abord, à partir du deuxième intervalle : « Nucléosome » est sur la première perle)
+      links: [...arms.arms[0].links.slice(1), ...arms.arms[1].links], linksW: [], beadsW: [], outsideW: [], plasmaW: [], budP: new THREE.Vector3() };
   },
 
   /** Mise en page changée : le cadrage de la caméra aussi, donc le point où elle traverse l'enveloppe. */
@@ -269,8 +310,9 @@ export default {
     _a.set(...pose.target).multiplyScalar(G);
     _b.set(...pose.dir).multiplyScalar(D0).add(_a);
     ctx.camera.setShot(_b, _a);
-    // mise au point : la cible, puis, dans la plongée, à mi-chemin du gène (glissement continu)
-    ctx.camera.setFocus(_c.copy(_a).multiplyScalar(1 - 0.5 * smoothstep(DIVE[0] + 1, DIVE[0] + 3, s)));
+    // mise au point : la cible, puis, dans la plongée, à mi-chemin du gène (glissement continu) ; sur la cible
+    // pendant la pause sur les nucléosomes
+    ctx.camera.setFocus(_c.copy(_a).multiplyScalar(1 - 0.5 * smoothstep(DIVE[0] + 1, DIVE[0] + 3, s) * (1 - (pose.hold ?? 0))));
 
     labels(s, G, ctx);
   },
@@ -307,7 +349,9 @@ function labels(s, G, ctx) {
   ov.label(at(m.nucleus), tr('molecules.items.nucleus.name'), { alpha: fade(s, 0.5, MOVE.exo[0] + 0.6), dx: -30, dy: -30 }); // (écran étroit : plongée dès 3,8 s, ≥ 2,8 s lisibles)
   // (plus de seconde étiquette « Noyau » à l'arrivée sur le noyau : 1,6 s lisible, pendant le zoom, l'ancre filant à
   // 20 px par image ; le noyau est nommé au plan d'ensemble ; revue D5 passe 2, étiquettes de moins de 2,8 s)
-  ov.label(at(m.golgi), tr('molecules.items.golgi.name'), { alpha: fade(s, 0.9, MOVE.exo[0] + 0.6) + fade(s, MOVE.restock[1] - 0.6, MOVE.nucleus[0] + 0.3), dx: 30, dy: -30, expect: 'golgiMembrane' });
+  ov.label(at(m.golgi), tr('molecules.items.golgi.name'), { alpha: fade(s, 0.9, MOVE.exo[0] + 0.6), dx: 30, dy: -30, expect: 'golgiMembrane' });
+  // plan rapproché des granules neufs : Golgi nommé sur la citerne trans (le centre est hors champ)
+  ov.label(at(m.trans[0]), tr('molecules.items.golgi.name'), { alpha: fade(s, S.restock + 0.6, MOVE.nucleus[0] + 0.3), dx: 40, dy: -30, expect: 'golgiMembrane' });
   // (RE rugueux : plus nommé au passage vers le Golgi, l'ancre ne restait que ≈ 1 s dans le champ pendant un
   // mouvement rapide ; il est nommé au chapitre 8 ; revue D5 passe 2, étiquettes de moins de 2,8 s)
   // granule de tête : nommé au plan d'ensemble et pendant son arrimage (≥ 2,5 s), puis le geste ; membrane plasmique
@@ -319,12 +363,12 @@ function labels(s, G, ctx) {
   // dehors : la première des places candidates qui est dans l'image (écran étroit : le panneau couvre le bas)
   ov.labelAmong(m.outsideAll.map((p, i) => (b.outsideW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.extracellular'), { kind: 'tag', prefer: [0.6, -0.5], alpha: fade(s, MOVE.exo[1] - 0.3, E + 0.2) });
   // granules neufs (reconstitution), nommés dès qu'ils se forment
-  ov.label(at(m.restock), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, RESTOCK(ctx)[0], MOVE.nucleus[0] + 0.4), dx: 40, dy: 34, expect: 'granuleMembrane|granuleCore' });
+  ov.label(at(b.toMol(b.cell.budGranule(b.budP))), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, RESTOCK(ctx)[0] + 0.4, MOVE.nucleus[0] + 0.4), dx: 40, dy: -40, expect: 'granuleMembrane|granuleCore' });
   // ellipse : la reconstitution des stocks prend des heures (SCIENCE.md §3 étape 0)
   if (s >= S.restock + 0.5 && s < S.nucleus) ov.note(tr('ui.chapter.timeSkip'));
   // chromatine (sur l'ADN de liaison du collier) et nucléosome (sur une perle), pendant la pause de la plongée
   const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
-  ov.labelAmong(geneWorld(b.links, b.linksW), tr('molecules.items.chromatin.name'), { prefer: narrow ? [-0.05, 0.3] : [0.5, 0.3], alpha: fade(s, S.chromatin, S.gene), dx: -40, dy: -36, expect: 'dnaCoding' });
+  ov.labelAmong(geneWorld(b.links, b.linksW), tr('molecules.items.chromatin.name'), { blend: true, order: true, alpha: fade(s, S.chromatin, S.gene), dx: -40, dy: -36, expect: 'dnaCoding' });
   ov.labelAmong(geneWorld(b.beads, b.beadsW), tr('data.glossary.nucleosome.term'), { blend: true, order: true, prefer: narrow ? [-0.4, 0.3] : [0.3, -0.3], alpha: fade(s, S.chromatin + 0.8, S.gene), dx: 40, dy: 34, expect: 'key:molecules.items.nucleosome' });
   // gène : nommé sur l'ADN (le chromosome et la bande sont dans le texte de l'étape) ; TATA et +1 relayés par le
   // chapitre 1 (mêmes ancres)
