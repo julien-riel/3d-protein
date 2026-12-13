@@ -21,8 +21,11 @@ import { createEndScreen } from './ui/end-screen.js';
 import { AA_CLASSES } from './data/amino-acids.js';
 import { hasWebGL2, renderFallback, hideFallback } from './ui/fallback.js';
 import { createTourTextPanel } from './ui/tour-text.js';
+import { readCaptureParams, captureGeometry, installCaptureApi } from './ui/capture.js';
 
 const NARROW = 760;
+// mode capture (vidéo, ?capture=1 ; src/ui/capture.js) : null sans le paramètre, la page ne change alors en rien
+const capture = readCaptureParams(location.search);
 
 function setupLangToggle() {
   const buttons = [...document.querySelectorAll('[data-lang]')];
@@ -81,12 +84,14 @@ function start() {
 
   const canvas = $('stage');
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let reduced = motionQuery.matches;
-  const mobile = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+  // capture : mouvement non réduit, qualité maximale fixe (pixel ratio de la page, aucune adaptation)
+  if (capture) document.documentElement.classList.add('capture', `capture-${capture.format}`);
+  let reduced = capture ? false : motionQuery.matches;
+  const mobile = !capture && window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 
   let engine;
   try {
-    engine = new Engine(canvas, { mobile });
+    engine = new Engine(canvas, capture ? { mobile: false, adaptive: false } : { mobile });
   } catch {
     showFallback();
     return;
@@ -586,6 +591,18 @@ function start() {
   function updateLayout() {
     const W = window.innerWidth, H = window.innerHeight;
     engine.setSize(W, H);
+    if (capture) {
+      // capture : zone libre = tout le cadre sûr (sujet centré), au-dessus de la bande des sous-titres
+      const g = captureGeometry(capture.format, W, H), root = document.documentElement.style;
+      root.setProperty('--cap-side', `${g.left}px`);
+      root.setProperty('--cap-top', `${g.top}px`);
+      root.setProperty('--cap-seq-bottom', `${H - g.seqBottom}px`);
+      rig.setFraming(g.framing);
+      rig.setUiZones(g.zones);
+      labelZones = g.zones;
+      engine.invalidate();
+      return;
+    }
     const narrow = W <= NARROW;
     const toNdc = (r) => [(r.left / W) * 2 - 1, 1 - (r.bottom / H) * 2, (r.right / W) * 2 - 1, 1 - (r.top / H) * 2];
     const tr = $('transport').getBoundingClientRect();
@@ -651,7 +668,7 @@ function start() {
     stops = makeStops(); // instants d'entrée des chapitres : voiles du mode choisi
     needsSync = true;
   }
-  motionQuery.addEventListener('change', (e) => applyMotion(e.matches));
+  if (!capture) motionQuery.addEventListener('change', (e) => applyMotion(e.matches));
 
   // Raccord sans voile : fondu des objets de chaque chapitre selon sa présence, et mouvement de caméra.
   function applyPresence(present) {
@@ -698,6 +715,7 @@ function start() {
   // Boucle : l'image est une fonction du temps de la ligne de temps (sauf caméra libre).
   let needsSync = true;
   let lastSynced = -1;
+  let labelExtra = null; // capture : zones des incrustations de la vidéo, évitées par les étiquettes
   let lastItemsAt = '', itemsDue = false, lastBeat = '';
   let liveMode = '';
   let firstFrame = true;
@@ -744,7 +762,7 @@ function start() {
     engine.focusRange = rig.focusRange;
     if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
     overlay.api.veil = engine.veil;
-    overlay.render(engine.camera, rig.focusPoint, labelZones);
+    overlay.render(engine.camera, rig.focusPoint, labelExtra ? labelZones.concat(labelExtra()) : labelZones);
     // codon lu à cet instant (bandeau du chapitre courant) : table du code génétique ; écran de fin au bout de la piste
     codePanel.setCurrent(overlay.codon, timeline.playing);
     if (endScreen.update({ toolOpen: codePanel.isDockedOpen })) refreshColumn();
@@ -761,13 +779,25 @@ function start() {
     fpsEl.textContent = t('ui.fps', { fps: engine.fps, tier: engine.tier, dpr: engine.dpr.toFixed(2) });
   }, 500);
 
-  document.addEventListener('visibilitychange', () => (document.hidden ? engine.stop() : engine.start()));
+  if (!capture) document.addEventListener('visibilitychange', () => (document.hidden ? engine.stop() : engine.start()));
 
   chapterPanel.render();
   updateLayout();
   // lien vers les directions artistiques : outil de travail, seulement avec ?debug (pas sur la page servie au public,
   // même en développement ; revue D5 passe 2)
   if (new URLSearchParams(location.search).has('debug')) $('art-link').hidden = false;
+  if (capture) {
+    // capture : pas de boucle d'animation ni de lecture ; chaque image est demandée par __capture.frame(t)
+    const beatTitle = (c, b) => t(`chapters.${c.id}.beats.${b.id}.title`, b.params && Object.fromEntries(Object.entries(b.params).map(([n, v]) => [n, typeof v === 'number' ? formatNumber(v) : v])));
+    window.__capture = installCaptureApi({
+      format: capture.format, timeline, chapters: CHAPTERS, engine, beatTitle,
+      renderAt(time) { timeline.pause(); timeline.seek(time); step(0); engine.render(); },
+      // étiquettes replacées (même instant) une fois les incrustations posées
+      relabel() { step(0); },
+    });
+    labelExtra = () => window.__capture.overlayZones();
+    return;
+  }
   engine.start();
   // mouvement réduit : la consigne s'affiche 6 s (puis elle masquerait la barre d'échelle), ou jusqu'à la lecture
   if (reduced) { motionNote.hidden = false; setTimeout(() => { motionNote.hidden = true; }, 6000); }

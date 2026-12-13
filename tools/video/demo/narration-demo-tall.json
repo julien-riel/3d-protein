@@ -1,0 +1,7 @@
+{
+  "lang": "fr",
+  "items": [
+    { "file": "../../../video/out/demo/bip-1.wav", "start": 0.6, "text": "Chaque codon est lu par un ARNt complémentaire." },
+    { "start": 5.4, "end": 8.2, "text": "Dans le réticulum, la proinsuline se replie." }
+  ]
+}

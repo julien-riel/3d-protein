@@ -1,0 +1,8 @@
+{
+  "lang": "fr",
+  "items": [
+    { "file": "../../../video/out/demo/bip-1.wav", "start": 2.5, "text": "Dans le noyau, l’ARN polymérase II copie le brin matrice du gène INS." },
+    { "file": "../../../video/out/demo/bip-2.wav", "start": 7.0, "text": "Sur le ribosome, chaque codon de l’ARNm est lu par un ARNt dont l’anticodon lui est complémentaire." },
+    { "start": 13.5, "end": 16.2, "text": "Dans le Golgi, la proinsuline est coupée : il reste l’insuline." }
+  ]
+}

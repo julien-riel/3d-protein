@@ -1,0 +1,12 @@
+// Textes des incrustations de la vidéo (mode capture, src/ui/capture.js). Mêmes clés que en/video.js.
+export default {
+  video: {
+    chapterNumber: 'Chapitre {n} sur {total}',
+    end: {
+      title: 'De l’ADN à l’insuline',
+      madeWith: 'Fait avec Claude',
+      source: 'Code source',
+      tour: 'Visite interactive',
+    },
+  },
+};

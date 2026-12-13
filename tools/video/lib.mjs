@@ -1,0 +1,243 @@
+// Outils communs de la chaîne vidéo : navigateur en mode capture, montage (temps vidéo → temps de piste),
+// ffmpeg, narration et sous-titres.
+import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+
+export const FFMPEG = process.env.FFMPEG ?? '/opt/homebrew/bin/ffmpeg';
+export const FFPROBE = process.env.FFPROBE ?? '/opt/homebrew/bin/ffprobe';
+
+// Formats : taille CSS de la page × facteur d'échelle = image de sortie. Page de 1280 × 720 (et 540 × 960) : les
+// textes de l'interface (13 à 16 px) restent lisibles une fois la vidéo vue en petit.
+export const FORMATS = {
+  wide: { viewport: { width: 1280, height: 720 }, scale: 1.5, out: [1920, 1080] },
+  tall: { viewport: { width: 540, height: 960 }, scale: 2, out: [1080, 1920] },
+};
+
+/** Arguments --clé valeur / --drapeau de la ligne de commande. */
+export function parseArgs(argv) {
+  const out = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) { out._.push(a); continue; }
+    const k = a.slice(2);
+    if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) out[k] = argv[++i];
+    else out[k] = true;
+  }
+  return out;
+}
+
+export function readJson(file) { return JSON.parse(readFileSync(file, 'utf8')); }
+
+/**
+ * Ouvre la page en mode capture dans Chrome sans interface, accéléré par le GPU (Metal sous macOS).
+ * Refuse un rendu logiciel (SwiftShader) sauf allowSoftware.
+ */
+export async function openCapture({ base = 'http://localhost:5173', format = 'wide', lang = 'fr', allowSoftware = false } = {}) {
+  const F = FORMATS[format];
+  if (!F) throw new Error(`format inconnu : ${format}`);
+  const browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL ?? 'chrome', headless: true,
+    args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--force-color-profile=srgb',
+      '--hide-scrollbars', '--mute-audio'],
+  });
+  const context = await browser.newContext({ viewport: F.viewport, deviceScaleFactor: F.scale, reducedMotion: 'no-preference', colorScheme: 'dark' });
+  const page = await context.newPage();
+  const problems = [];
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  const url = `${base.replace(/\/$/, '')}/?capture=1&format=${format}&lang=${lang}`;
+  await page.goto(url, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__capture, null, { timeout: 60000 });
+  await page.evaluate(() => window.__capture.ready);
+  const info = await page.evaluate(() => window.__capture.info());
+  if (/swiftshader|llvmpipe|software/i.test(info.renderer) && !allowSoftware) {
+    await browser.close();
+    throw new Error(`rendu logiciel (${info.renderer}) : GPU indisponible`);
+  }
+  // session CDP propre (captures rapides) : ses réglages d'émulation sont à elle, on lui redonne taille et échelle
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { ...F.viewport, deviceScaleFactor: F.scale, mobile: false });
+  return {
+    browser, page, cdp, info, url, problems,
+    /** Rend l'instant `track` de la piste (incrustations au temps `video`) et renvoie l'image PNG (Buffer). */
+    async shot(track, video = track, { alpha = false, png = false } = {}) {
+      await page.evaluate(([a, b]) => window.__capture.frame(a, { video: b }), [track, video]);
+      return grab(cdp, alpha || png, alpha);
+    },
+    grab: (png = false, alpha = false) => grab(cdp, png, alpha),
+    close: () => browser.close(),
+  };
+}
+
+// Image de la page : JPEG qualité 100 par défaut (≈ 75 ms en 1920 × 1080, écart à la capture PNG du même ordre que
+// celui du passage en yuv420p), PNG sans perte sur demande (≈ 215 ms) ; PNG à fond transparent (alpha).
+async function grab(cdp, png, alpha = false) {
+  if (alpha) await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+  const r = await cdp.send('Page.captureScreenshot', png
+    ? { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false }
+    : { format: 'jpeg', quality: 100, optimizeForSpeed: true, captureBeyondViewport: false });
+  if (alpha) await cdp.send('Emulation.setDefaultBackgroundColorOverride', {});
+  return Buffer.from(r.data, 'base64');
+}
+
+// Courbes de vitesse d'un segment (p de 0 à 1 → progression de 0 à 1 sur la piste)
+const smooth = (p) => p * p * (3 - 2 * p);
+export const EASES = {
+  linear: (p) => p,
+  'ease-in': (p) => p * p,
+  'ease-out': (p) => 1 - (1 - p) * (1 - p),
+  'ease-in-out': smooth,
+  // arrive en douceur sur `to` (vitesse nulle), prêt pour un gel (hold)
+  'hold-end': (p) => 1 - (1 - p) ** 3,
+};
+
+/**
+ * Montage → plan des images : pour chaque segment, temps vidéo de début, nombre d'images et temps de piste de
+ * chaque image. Les bornes d'images sont arrondies sur le temps vidéo cumulé (pas de dérive d'un segment à l'autre).
+ */
+export function planMontage(m) {
+  const fps = m.fps ?? 30;
+  let v = 0;
+  const segs = [];
+  (m.segments ?? []).forEach((s, i) => {
+    if (!(s.duration > 0) && !(s.hold > 0)) throw new Error(`segment ${s.id ?? i} : durée nulle`);
+    const ease = EASES[s.ease ?? 'linear'];
+    if (!ease) throw new Error(`segment ${s.id ?? i} : courbe inconnue « ${s.ease} » (${Object.keys(EASES).join(', ')})`);
+    const dur = s.duration ?? 0, hold = s.hold ?? 0;
+    const f0 = Math.round(v * fps), f1 = Math.round((v + dur + hold) * fps);
+    const frames = [];
+    for (let f = f0; f < f1; f++) {
+      const u = f / fps - v;
+      const p = dur > 0 ? Math.min(1, u / dur) : 1;
+      frames.push({ video: f / fps, track: s.from + (s.to - s.from) * ease(p) });
+    }
+    segs.push({ index: i, id: s.id ?? `s${i + 1}`, spec: s, start: v, end: v + dur + hold, frames });
+    v += dur + hold;
+  });
+  return { fps, duration: v, segments: segs };
+}
+
+/** ffmpeg qui reçoit des PNG en flux et encode en H.264 (CRF 16, yuv420p, BT.709). */
+// inMatrix : matrice des images reçues en YUV (JPEG : bt601, plage pleine) ; null pour des images RGB (PNG)
+export function spawnEncoder(out, { fps = 30, size, crf = 16, preset = 'medium', inMatrix = null, input = ['-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-'] } = {}) {
+  const [w, h] = size;
+  const inOpts = inMatrix ? `:in_color_matrix=${inMatrix}:in_range=full` : '';
+  const args = ['-hide_banner', '-loglevel', 'error', '-y', ...input,
+    '-vf', `scale=${w}:${h}:flags=lanczos+accurate_rnd+full_chroma_int${inOpts}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`,
+    '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-pix_fmt', 'yuv420p', '-r', String(fps),
+    '-g', String(fps * 2), '-bf', '2',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv',
+    '-movflags', '+faststart', out];
+  const p = spawn(FFMPEG, args, { stdio: ['pipe', 'inherit', 'inherit'] });
+  const done = new Promise((res, rej) => p.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg a échoué (${c}) : ${out}`)))));
+  return {
+    async write(buf) { if (!p.stdin.write(buf)) await new Promise((r) => p.stdin.once('drain', r)); },
+    async end() { p.stdin.end(); await done; },
+  };
+}
+
+export function run(cmd, args, opts = {}) {
+  return new Promise((res, rej) => {
+    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+    let out = '', err = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('close', (c) => (c === 0 ? res({ out, err }) : rej(new Error(`${cmd} ${args.join(' ')}\n${err.slice(-2000)}`))));
+  });
+}
+
+/** Durée d'un fichier média (s). */
+export function mediaDuration(file) {
+  return Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]).toString().trim());
+}
+
+/**
+ * Narration : [{ file, start, text?, end? }] ou { items: [...] } ; chemins relatifs au fichier JSON ; fin = début +
+ * durée du fichier audio si absente.
+ */
+export function loadNarration(file) {
+  const raw = readJson(file);
+  const list = Array.isArray(raw) ? raw : raw.items ?? [];
+  const dir = dirname(resolve(file));
+  return list.map((it, i) => {
+    const audio = it.file ? resolve(dir, it.file) : null;
+    if (audio && !existsSync(audio)) throw new Error(`narration ${i + 1} : fichier introuvable ${audio}`);
+    const end = it.end ?? (audio ? it.start + mediaDuration(audio) : null);
+    if (!(end > it.start)) throw new Error(`narration ${i + 1} : fin absente ou avant le début`);
+    return { ...it, file: audio, end };
+  });
+}
+
+/** Coupe une suite de mots en deux lignes équilibrées (une seule si elle tient), ou null si impossible. */
+function twoLines(words, max) {
+  const text = words.join(' ');
+  if (text.length <= max) return [text];
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+    if (a.length > max || b.length > max) continue;
+    const score = Math.max(a.length, b.length);
+    if (!best || score < best.score) best = { score, lines: [a, b] };
+  }
+  return best?.lines ?? null;
+}
+
+/** Phrase → blocs de deux lignes au plus, de longueurs voisines (le moins de blocs possible). */
+function blocksOf(sentence, max) {
+  const words = sentence.split(' ').filter(Boolean);
+  for (let k = 1; k <= words.length; k++) {
+    // k blocs : coupures aux mots les plus proches des k − 1 parts égales du texte
+    const total = words.join(' ').length, cuts = [0];
+    let acc = 0, j = 1;
+    words.forEach((w, i) => {
+      acc += w.length + 1;
+      if (j < k && acc >= (total * j) / k && i + 1 < words.length) { cuts.push(i + 1); j++; }
+    });
+    cuts.push(words.length);
+    const blocks = [];
+    for (let c = 0; c + 1 < cuts.length; c++) blocks.push(twoLines(words.slice(cuts[c], cuts[c + 1]), max));
+    if (blocks.every(Boolean)) return blocks.map((l) => l.join('\n'));
+  }
+  return [words.join(' ')];
+}
+
+/**
+ * Sous-titres : chaque réplique coupée en blocs de deux lignes de `max` caractères au plus (aux fins de phrase,
+ * puis en parts égales), temps répartis selon le nombre de caractères.
+ */
+export function cuesFrom(narration, { max = 42 } = {}) {
+  const cues = [];
+  for (const it of narration) {
+    const text = String(it.text ?? '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const blocks = [];
+    for (const sentence of text.match(/[^.!?…]+[.!?…]+[»"”)]*\s*|[^.!?…]+$/g) ?? [text]) blocks.push(...blocksOf(sentence.trim(), max));
+    // blocs courts consécutifs (une ligne chacun) : regroupés s'ils tiennent sur deux lignes
+    const merged = [];
+    for (const b of blocks) {
+      const prev = merged[merged.length - 1];
+      if (prev && !prev.includes('\n') && !b.includes('\n')) merged[merged.length - 1] = `${prev}\n${b}`;
+      else merged.push(b);
+    }
+    const total = merged.reduce((n, b) => n + b.length, 0);
+    let t0 = it.start;
+    for (const b of merged) {
+      const t1 = t0 + (it.end - it.start) * (b.length / total);
+      cues.push({ start: t0, end: t1, text: b });
+      t0 = t1;
+    }
+  }
+  return cues;
+}
+
+const srtTime = (s) => {
+  const ms = Math.max(0, Math.round(s * 1000));
+  const p = (n, k = 2) => String(n).padStart(k, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+export function toSrt(cues) {
+  return cues.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n');
+}

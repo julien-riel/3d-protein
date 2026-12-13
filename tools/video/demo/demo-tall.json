@@ -1,0 +1,16 @@
+{
+  "format": "tall",
+  "lang": "fr",
+  "fps": 30,
+  "repo": "github.com/julien-riel/3d-protein",
+  "segments": [
+    { "id": "elongation", "from": 238, "to": 244, "duration": 5, "ease": "linear" },
+    { "id": "folding", "from": 396, "to": 402, "duration": 3.5, "ease": "hold-end", "hold": 1.5 }
+  ],
+  "overlays": [
+    { "type": "chapter", "chapter": "elongation", "start": 0.2, "end": 3.4 },
+    { "type": "keyword", "key": "data.glossary.anticodon.term", "start": 3.2, "end": 5.2 },
+    { "type": "chapter", "chapter": "folding", "start": 5.3, "end": 8.4 },
+    { "type": "end", "start": 8.4, "end": 10, "fadeOut": 0 }
+  ]
+}

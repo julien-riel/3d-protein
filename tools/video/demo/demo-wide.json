@@ -1,0 +1,19 @@
+{
+  "format": "wide",
+  "lang": "fr",
+  "fps": 30,
+  "repo": "github.com/julien-riel/3d-protein",
+  "segments": [
+    { "id": "transcription", "from": 52, "to": 60, "duration": 6, "ease": "linear" },
+    { "id": "elongation", "from": 236, "to": 244, "duration": 7, "ease": "ease-in-out" },
+    { "id": "maturation", "from": 466, "to": 472, "duration": 5, "ease": "hold-end", "hold": 2 }
+  ],
+  "overlays": [
+    { "type": "hook", "start": 0, "end": 2.4 },
+    { "type": "chapter", "chapter": "transcription", "start": 2.2, "end": 5.6 },
+    { "type": "chapter", "chapter": "elongation", "start": 6.3, "end": 9.6 },
+    { "type": "keyword", "key": "data.glossary.codon.term", "start": 9.4, "end": 12.6 },
+    { "type": "chapter", "chapter": "finalMaturation", "start": 13.3, "end": 16.4 },
+    { "type": "end", "start": 16.6, "end": 20, "fadeOut": 0 }
+  ]
+}

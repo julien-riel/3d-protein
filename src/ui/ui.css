@@ -855,3 +855,86 @@ details.cheats li + li { margin-top: 4px; }
     width: max(100%, 44px); height: max(100%, 44px);
   }
 }
+
+/* ── Mode capture (vidéo : ?capture=1, src/ui/capture.js) ──────────────────────────────────────────────────────
+   Interface de visite masquée ; restent la scène, les étiquettes 3D, le bandeau de séquence, la barre d'échelle et
+   la mention de temps, dans les zones sûres (--cap-* : posées par main.js d'après captureGeometry). */
+.capture, .capture body { cursor: none; }
+.capture *, .capture *::before, .capture *::after { transition: none !important; animation: none !important; caret-color: transparent; }
+.capture .topbar, .capture #transport, .capture .art-link, .capture .tooltip, .capture .resume, .capture .notice,
+.capture .fps, .capture .keys-dialog, .capture .sequence-band, .capture .column > :not(.seq) { display: none !important; }
+/* bandeau de séquence : centré, posé au-dessus de la bande des sous-titres */
+.capture .column {
+  top: auto; left: var(--cap-side); right: var(--cap-side); width: auto; height: auto !important; max-height: none;
+  bottom: var(--cap-seq-bottom); align-items: center; pointer-events: none;
+}
+.capture .column .seq { margin: 0; max-width: 100%; }
+/* barre d'échelle et mention de temps : en haut à droite de la zone sûre ; note sur sa ligne au-dessus du trait */
+.capture .scalebar {
+  top: var(--cap-top); bottom: auto; right: var(--cap-side); max-width: 46%;
+  display: grid; grid-template-columns: auto auto; justify-content: end; align-items: center; row-gap: 3px;
+}
+.capture .scalebar .scalebar-note { grid-column: 1 / -1; text-align: right; white-space: normal; }
+.capture .scalebar i { justify-self: end; }
+/* incrustations seules sur fond transparent (sous-titres incrustés par tools/video/compose.mjs) */
+.capture-alpha, .capture-alpha body { background: transparent !important; }
+.capture-alpha #stage, .capture-alpha .overlay, .capture-alpha .scalebar, .capture-alpha .column { display: none !important; }
+
+/* Incrustations de la vidéo : mêmes polices et couleurs que l'interface (§7.1, §7.2) */
+.vo-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.vo-layer > [hidden] { display: none; }
+.vo-card { position: absolute; inset: 0; display: grid; place-items: center; }
+.vo-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(2, 13, 26, 0.5), rgba(2, 13, 26, 0.88)); }
+.vo-card-inner {
+  position: relative; text-align: center; max-width: 82%;
+  margin: var(--safe-top) 0 var(--safe-bottom); transform: translateY(var(--rise, 0));
+}
+.vo-hook-title, .vo-end-title { margin: 0; font: 400 58px/1.1 var(--serif); letter-spacing: -0.015em; color: var(--text); }
+.vo-hook-sub { margin: 16px 0 0; font: 400 24px/1.4 var(--sans); color: var(--text-2); }
+.vo-hook-sub:empty { display: none; }
+.vo-hook-title::after, .vo-end-title::after { content: ''; display: block; width: 72px; height: 2px; margin: 22px auto 0; background: var(--accent); }
+.vo-end-made { margin: 22px 0 0; font: 500 26px/1.3 var(--sans); color: var(--text); }
+.vo-end-link { margin: 12px 0 0; font: 17px/1.4 var(--sans); color: var(--text-2); }
+.vo-end-link span::after { content: ' · '; }
+.vo-end-link b { font: 500 18px/1.4 var(--mono); color: var(--accent); }
+/* titre de chapitre, tiers inférieur : trait d'accent qui se déroule (--wipe), numéro, titre, lieu */
+.vo-chapter {
+  position: absolute; max-width: 60%; padding: 12px 20px 14px 18px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+}
+.vo-chapter::before {
+  content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; border-radius: 4px 0 0 4px;
+  background: var(--accent); transform-origin: top; transform: scaleY(var(--wipe, 1));
+}
+.vo-chapter-num { margin: 0; font: 14px/1.2 var(--mono); color: var(--text-2); letter-spacing: 0.02em; }
+.vo-chapter-title { margin: 4px 0 0; font: 400 34px/1.15 var(--serif); letter-spacing: -0.01em; color: var(--text); }
+.vo-chapter-where { margin: 4px 0 0; font: 16px/1.3 var(--sans); color: var(--text-2); }
+/* mot-clé : pastille, soulignée d'un trait d'accent qui se déroule */
+.vo-keyword {
+  position: absolute; padding: 8px 16px 10px; font: 500 24px/1.2 var(--sans); color: var(--text); white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+}
+.vo-keyword i { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 2px; background: var(--focus-hi); transform-origin: left; transform: scaleX(var(--wipe, 1)); }
+/* sous-titre : centré dans sa bande, deux lignes au plus */
+.vo-sub { position: absolute; display: flex; align-items: flex-start; justify-content: center; text-align: center; }
+.vo-sub span {
+  display: inline-block; max-width: 100%; padding: 6px 14px 7px; border-radius: 4px;
+  background: rgba(6, 20, 30, 0.82); color: var(--text); font: 500 28px/1.32 var(--sans);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; text-wrap: balance; white-space: pre-line;
+}
+/* 9:16 : image étroite, textes un peu resserrés */
+.capture-tall .scalebar { max-width: 64%; }
+.capture-tall .vo-hook-title, .capture-tall .vo-end-title { font-size: 40px; }
+.capture-tall .vo-hook-sub { font-size: 19px; }
+.capture-tall .vo-end-made { font-size: 21px; }
+.capture-tall .vo-end-link { font-size: 14px; }
+.capture-tall .vo-end-link b { font-size: 14px; display: block; }
+.capture-tall .vo-end-link span::after { content: ''; }
+.capture-tall .vo-chapter { max-width: 90%; padding: 10px 16px 12px 14px; }
+.capture-tall .vo-chapter-title { font-size: 27px; }
+.capture-tall .vo-chapter-num { font-size: 12px; }
+.capture-tall .vo-chapter-where { font-size: 14px; }
+.capture-tall .vo-keyword { font-size: 20px; }
+.capture-tall .vo-sub span { font-size: 22px; }
