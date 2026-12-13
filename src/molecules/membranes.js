@@ -1010,8 +1010,10 @@ export function createBetaCell(style, { diameter = 40, granules = 170, seed = 13
         const [rho, h] = omegaAt(ph);
         // cœur : il se dissout dans la poche dès l'ouverture du pore (le pH y remonte) ; il ne passe pas le col
         setInstance(gCore, i, tmp, undefined, Math.max(1e-4, rg * coreRatio * (1 - ph.dissolve)));
-        const key = `${rho.toFixed(4)}:${h.toFixed(4)}`;
-        if (key !== lastOmega) { shapeOmega(rho, h); lastOmega = key; }
+        // (forme calculée sur les valeurs arrondies de la clé : sinon, la clé inchangée gardait la forme d'une image
+        // précédente, écart de 1e-5 entre lecture et saut ; seekCheck, revue D5 passe 3)
+        const rk = Math.round(rho * 1e4) / 1e4, hk = Math.round(h * 1e4) / 1e4, key = `${rk}:${hk}`;
+        if (key !== lastOmega) { shapeOmega(rk, hk); lastOmega = key; }
         pocketGroup.visible = ph.open > 0;
         return;
       }

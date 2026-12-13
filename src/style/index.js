@@ -208,11 +208,17 @@ const ROLE_PARAMS = Object.freeze({
   nxf1: { lit: 0.8, chroma: 1.3 },
   // PDI : enzyme translucide sombre sur le fond sombre de la lumière du RE, à 1,6–2,4:1 (revue C6 passe 4). Le gain
   // d'écran (× 1,6) la rendait trop claire (clarté 0,69–0,75 pour 0,58, ΔE 0,10–0,17 ; revue D5 passe 2) : corps à
-  // son hex, plus opaque, et liseré clair (comme PC1/3) qui la détache du fond
-  pdi: { opacity: 0.86, rim: 1.4, rimPow: 3.0, rimAlpha: 0.85, rimLight: 0.6 },
-  // pont disulfure : bâtonnet lumineux, noyau le long de l'axe (sinon seul le bout face à la caméra passait le
-  // seuil du bloom : aucun pixel éclairé, revue D5 passe 2)
-  disulfide: { glowAxis: true, opacity: 0.95, cap: 1.75, peak: 1.15 },
+  // son hex, plus opaque, et liseré clair (comme PC1/3) qui la détache du fond ; contraste retombé à 1,3–2,3:1 :
+  // ombrage plus plat (wrap), liseré plus clair et fond local sombre (coque arrière, backHull) : 3,0–4,7:1 avec le fond
+  // du lieu (revue D5 passe 3)
+  pdi: { opacity: 0.86, wrap: 1.6, rim: 1.8, rimPow: 2.8, rimAlpha: 0.9, rimLight: 1.0, hull: { grow: 0.25, opacity: 1 } },
+  // pont disulfure : bâtonnet clair, noyau le long de l'axe (sinon seul le bout face à la caméra ressortait, revue
+  // D5 passe 2) ; plafond bas, sans surcroît au noyau : à × 1,75 (pic × 1,15), le bloom en faisait une tache blanche de
+  // 40 à 80 px qui effaçait les cystéines et fondait les trois ponts (revue D5 passe 3). Prix : blanc cassé à l'écran
+  // (clarté ≈ 0,93–0,95, ΔE 0,06–0,08) ; à × 1,2 et au-delà, le halo du bloom revient sur les cystéines
+  disulfide: { glowAxis: true, opacity: 0.95, cap: 1.0, peak: 1.0 },
+  // liseré jaune du pont : sous le seuil du bloom (pas de halo propre)
+  disulfideHalo: { peak: 1.0 },
   // PC1/3 : le gain d'écran la rendait lavande claire (clarté 0,63 pour 0,37, ΔE 0,23) sur le peptide C lavande
   // (revue D5) : corps sombre à son hex, opaque et mat ; lisible sur le fond sombre du granule par un liseré clair
   pc13: { ...FINISH.matte, opacity: 0.9, rim: 1.5, rimPow: 3.2, rimAlpha: 0.9, rimLight: 0.75 },
@@ -302,6 +308,31 @@ function depthProxy(m) {
   m.add(proxy);
 }
 
+/**
+ * Fond local d'un acteur sombre (option de rôle hull : { grow, opacity }) : coque arrière gonflée le long des normales,
+ * noire et translucide, dessinée avant l'acteur, sans profondeur ni masque d'encre : un anneau sombre autour de la
+ * silhouette, qui la détache du fond de son lieu (contraste ≥ 3:1, DA §2 règle 5) sans éclaircir son corps.
+ */
+function backHull(m, { grow, opacity }) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uGrow: { value: grow }, uOpacity: { value: opacity }, uFade: { value: 1 } },
+    vertexShader: /* glsl */`uniform float uGrow;
+void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normalize(normal) * uGrow, 1.0); }`,
+    fragmentShader: /* glsl */`uniform float uOpacity, uFade;
+void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uOpacity * uFade); }`,
+    side: THREE.BackSide, transparent: true, depthWrite: false,
+  });
+  mat.name = `${m.material.name}:hull`;
+  mat.userData.mask = -1;
+  mat.userData.depthWrite = false;
+  const h = new THREE.Mesh(m.geometry, mat);
+  h.name = mat.name;
+  h.renderOrder = m.renderOrder - 0.1;
+  h.raycast = () => {};
+  h.userData.hull = true;
+  m.add(h);
+}
+
 function mesh(geometry, role, options) {
   const m = new THREE.Mesh(geometry, material(role, options));
   // calotte de membrane : bords fondus (attribut edgeFade de membraneGeometry)
@@ -309,6 +340,7 @@ function mesh(geometry, role, options) {
   m.renderOrder = m.material.userData.order;
   m.userData.role = role;
   if (m.material.userData.depthPass) depthProxy(m);
+  if (ROLE_PARAMS[role]?.hull) backHull(m, ROLE_PARAMS[role].hull);
   return m;
 }
 

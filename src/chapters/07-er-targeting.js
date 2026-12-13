@@ -73,7 +73,9 @@ function buildShots(ctx) {
     // (grand écran seulement : sur écran étroit, le plan suivant, celui de la SRP, sortait du cadre)
     fk(0.6, narrowOf(ctx) ? signalPts() : [...signalPts(), W(L.anticodon.P), W(L.anticodon.E), W(L.anticodon.A)], SIGNAL_VIEW, 5.5, 0.1),
     // la SRP entière dès son arrivée (elle s'étend de la sortie du tunnel au site des facteurs)
-    fk(S.srp - 0.3, srpPts(), VIEW, 7, 0.08),
+    // (écran étroit : mouvement amorcé 2,4 s avant l'étape ; parti à − 0,3 s, il laissait la SRP sortir du cadre de
+    // 14–20 % par la droite jusqu'à 279,3 s ; revue D5 passe 3)
+    fk(S.srp - (narrowOf(ctx) ? 2.4 : 0.3), srpPts(), VIEW, 7, 0.08),
     // (mouvement amorcé avant l'étape : membrane et récepteur dans le cadre quand le texte les annonce ; revue C5)
     // (écran étroit : la SRP entière, bas du domaine Alu compris, au-dessus du panneau)
     fk(S.target - (narrowOf(ctx) ? 0.8 : 2.4), narrowOf(ctx) ? dockNarrowPts() : dockPts(), VIEW, 9, narrowOf(ctx) ? 0.08 : 0.06),

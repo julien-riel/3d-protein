@@ -74,7 +74,9 @@ const _dc = new THREE.Color(), _dg = new THREE.Color();
 const _bd = new THREE.Vector3(), _bs = new THREE.Vector3();
 // pont disulfure : rayon du bâtonnet (part du rayon des cystéines : ≥ 0,35 × leur diamètre), largeur de référence
 // (bridgeWidth au-delà : plus épais), décalage de profondeur (part du rayon des cystéines), opacité du halo
-const BRIDGE_RADIUS = 0.38, BRIDGE_REF_WIDTH = 1.8, BRIDGE_BIAS = 1.2, BRIDGE_HALO_OPACITY = 0.25;
+const BRIDGE_RADIUS = 0.38, BRIDGE_REF_WIDTH = 1.8, BRIDGE_BIAS = 1.2, BRIDGE_HALO_OPACITY = 0.3;
+// liseré : 1,4 × le rayon du bâtonnet (1,7 avant : avec le bloom, une tache ; revue D5 passe 3)
+const BRIDGE_HALO_WIDTH = 1.4;
 const REGION_SPEC = 0.1; // part du reflet des perles lisses gardée en lentille des segments
 /** Gris de même luminance (espace linéaire) qu'une couleur. */
 const greyOf = (c, out) => { const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return out.setRGB(l, l, l); };
@@ -403,7 +405,7 @@ export function createPolypeptide(style, {
       for (const [h, from, dir] of [[0, pos[b.i], 1], [1, pos[b.j], -1]]) {
         q.setFromUnitVectors(Y, _bd.copy(d).multiplyScalar(dir));
         setInstance(rods, 2 * k + h, from, q, sc.set(r, half, r));
-        setInstance(halos, 2 * k + h, from, q, sc.set(r * 1.7, half, r * 1.7));
+        setInstance(halos, 2 * k + h, from, q, sc.set(r * BRIDGE_HALO_WIDTH, half, r * BRIDGE_HALO_WIDTH));
       }
     });
     rods.userData.bias = halos.userData.bias = bias;

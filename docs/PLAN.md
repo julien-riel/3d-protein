@@ -184,6 +184,14 @@ Passe 2 (seconde revue esthétique), traité :
 - **Mineurs** : coiffe et eIF4F hors du panneau dès ≈ 191 s ; queue poly(A) décollée du bord haut ; « Signal peptidase » jusqu'à 365,8 s ; lien « Directions artistiques » seulement avec `?debug` ; sites E/P/A et axes du tableau à 13 px ; étiquettes éclair supprimées ou allongées (NTP 3,4 s d'un seul tenant, « SRP » 3,8 s, « Enveloppe nucléaire » 3,2 s ; RE et seconde « Noyau » du chapitre 1 retirées) ; « chapitre suivant » arrive à la fin du fondu du raccord (275,8 s pour le chapitre 8, 279,5 avant).
 - Libellés : « appariement incomplet », « Insuline + peptide C-Lys-Arg » tant que Lys-Arg reste ; simplifications déclarées (perles pontées × 1,45, eRF3 translucide, lueur du zinc, chaîne du tunnel grisée).
 
+Passe 3 (retouches), traité :
+
+- **Ponts disulfure brûlés** : plafond du bâtonnet × 1,75 (pic × 1,15) → × 1,0 sans surcroît au noyau ; liseré jaune sous le seuil du bloom, 1,7 → 1,4 × le rayon du bâtonnet. Part des pixels de luminance ≥ 0,95 dans la boîte de la molécule (396 / 405 / 417 / 499 / 515 s), bureau 0,23 / 0,17 / 0,45 / 1,44 / 1,40 % → 0,01 / 0,05 / 0,11 / 0,14 / 0,49 % (mêmes ordres en 1440×800 et en mobile) ; pixels écrêtés hors du noyau du bâtonnet 4–88 px → 0 ; trois ponts distincts, cystéines jaunes visibles de part et d'autre (417 et 515 s, vu). Prix : bâtonnet blanc cassé, ΔE 0,06–0,10 au bureau, 0,08–0,13 en mobile (0,02–0,04 avant).
+- **PDI** : ombrage plus plat, liseré plus clair et fond local sombre (coque arrière noire translucide, option de rôle `hull`, `style/index.js`) : contraste avec le fond du lieu 3,0–4,7:1 au bureau, 3,8–4,7:1 en mobile (1,3–2,3:1 avant, mesuré avec les acteurs voisins dans l'anneau) ; ΔE ≤ 0,03 gardé là où il l'était (390–405 s), 0,04–0,05 ailleurs (0,04–0,05 avant).
+- **Mobile, début de l'étape 2 (7 s)** : plongée vers l'exocytose finie au début de l'étape sur écran étroit (3,8–7 s, comme avant la passe 2), fusion du granule à 8,6 s sur les deux formats (granule entier au début de l'étape) ; « Noyau » et « Appareil de Golgi » nommés plus tôt (≥ 2,8 s en mobile) ; plus d'échec de `stepStartCheck` à 7 s (63 % sous le panneau avant).
+- **Lecture ≠ saut à 11–12 s (introduit par la passe 2)** : la forme de la poche d'exocytose (Ω) était gardée en cache sur une clé arrondie mais calculée sur les valeurs exactes (écart de 1e-5 selon l'image précédente, 4 551 pixels différents) ; calculée désormais sur les valeurs arrondies (`membranes.js`) : `seekCheck` 0 écart, 8–13,5 s au pas de 0,5 s.
+- **Mobile, SRP (278,5 s)** : échec déjà présent avant D5 (0,197 hors cadre, 12 décembre) : plan de la SRP amorcé 2,4 s avant l'étape sur écran étroit ; plus d'échec.
+
 Reste ouvert après D5 :
 
 - **ARNt, ΔE** : non corrigé par rôle (moyenne juste, clarté 0,538 pour 0,541 ; dispersion) : médiane ≈ 0,013, mais 0,058 en mobile à 180 s et 0,076–0,09 à 214 s (dans le ribosome).
@@ -192,7 +200,7 @@ Reste ouvert après D5 :
 - **Mobile, 394,5 et 515 s** : rangée « Dans la scène » / « Simplifications » sous le bas du panneau, atteinte en faisant défiler (inchangé).
 - **Intron 2, approche (107,3–108,3 s)** : boucle de l'intron sous la barre de lecture pendant ≈ 1 s (`uiScan`).
 - **PC1/3** : corps à 1,2–1,65:1 du fond (sombre voulu), lisible par son liseré seulement.
-- **Après la passe 2** : PDI à 1,3–2,3:1 du fond (sous 3:1) ; ponts disulfure ΔE 0,056 (1440×800, 401,5 s) et 0,043 (mobile, 405 s) ; traînée floue devant le lasso (94–106 s) non traitée ; « Membrane du RE » absente 298,7–303 s (limite de 3 étiquettes) ; mobile : « Coiffe 5′ » 2,5 s (146,3 s), « boîte TATA » 2,0 s (34,4 s), SRP sortant à 16 % par la droite au début de l'étape 278,5 s ; cinquième bouton de fin en mobile non reproduit (390×844, les cinq visibles).
+- **Après la passe 3** : ponts disulfure blanc cassé (ΔE 0,06–0,13, choix contre le bloom) ; PDI à 1,4–3,4:1 si l'on compte les perles voisines dans l'anneau (≥ 3:1 avec le fond du lieu) ; traînée floue devant le lasso (94–106 s) non traitée ; « Membrane du RE » absente 298,7–303 s (limite de 3 étiquettes) ; mobile : « Coiffe 5′ » 2,5 s (146,3 s), « boîte TATA » 2,0 s (34,4 s) ; cinquième bouton de fin en mobile non reproduit (390×844, les cinq visibles).
 
 ## Risques
 
