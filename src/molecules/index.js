@@ -26,7 +26,7 @@ export { createDna, dnaLayout, backbonePoint, bubbleProfile, strandDirection } f
 export { createRna, preMrnaModel, nascentTranscript, matureMrnaModel, rnaBonds, spliceShortening, branchIndex, BRANCH_MIN } from './rna.js';
 export { createPolII, polIIGeometries, preparePolIIGeometries, polIILayout, transcriptPath, HYBRID_BP, CAP_AT_NT } from './polymerase.js';
 export {
-  createTranscriptionComplex, transcriptionDnaSequence, dnaStateFor, TRANSCRIPTION_PATH, TRANSCRIPTION_CENTER,
+  createTranscriptionComplex, transcriptionComplexSteps, transcriptionDnaSequence, dnaStateFor, TRANSCRIPTION_PATH, TRANSCRIPTION_CENTER,
 } from './transcription.js';
 export { createChromatin } from './chromatin.js';
 export {
@@ -46,5 +46,5 @@ export {
   createSignalPeptidase, createPdi, createPc13, createCpe,
   createEef2, createErf3, createSpliceosome, createNxf1, createSrpReceptor, prepareFactorGeometry, TRNA_ARM, SEC61_GATE_RODS, sec61Rod,
 } from './factors.js';
-export { createNuclearPore, createNuclearEnvelope, createErMembrane, prepareErMembraneGeometry, createGolgi, prepareGolgiGeometry, createGranule, createBetaCell } from './membranes.js';
+export { createNuclearPore, createNuclearEnvelope, nuclearEnvelopeSteps, createErMembrane, prepareErMembraneGeometry, createGolgi, prepareGolgiGeometry, createGranule, createBetaCell } from './membranes.js';
 export { createInsulin, insulinTrace, hexamerTrace } from './insulin-mature.js';

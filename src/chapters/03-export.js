@@ -5,10 +5,11 @@
 // puis NXF1–NXT1 se détache côté cytoplasme. L'ADN reste dans le noyau. docs/SCIENCE.md §3 étape 3, §7.1 n° 29–30.
 import * as THREE from 'three';
 import { manifestEntry } from './manifest.js';
+import { precompileAll, layoutKey } from './prepare-util.js';
 import { easeInOut, smoothstep } from '../core/math.js';
 import { fact } from '../data/facts.js';
 import {
-  createRna, createNxf1, createNuclearEnvelope, matureMrnaModel, prepareFactorGeometry, Path, SCENE_UNITS_PER_NM, EXPORT_SLOW, EXPORT_PASS_SLOW,
+  createRna, createNxf1, nuclearEnvelopeSteps, matureMrnaModel, prepareFactorGeometry, Path, SCENE_UNITS_PER_NM, EXPORT_SLOW, EXPORT_PASS_SLOW,
 } from '../molecules/index.js';
 import { frameAt, newFrame, releaseGeometry, setInstance, hideInstance } from '../molecules/util.js';
 import { blobGeometry } from '../style/shapes.js';
@@ -114,16 +115,21 @@ function buildScene(style, end = createGeneEnd(style, { pol: false })) {
   return { end, model, rna, loose, loosePath, s5 };
 }
 
-function buildActors(style, sc) {
+function buildActors(style, sc) { for (const _ of buildActorsSteps(style, sc)); }
+
+// même construction, une pièce par pas (prepare : une pièce par image)
+function* buildActorsSteps(style, sc) {
   const nxf = [createNxf1(style, { seed: 1311 }), createNxf1(style, { seed: 1312 })];
   for (const f of nxf) { f.group.scale.setScalar(NXF_SCALE); sc.end.body.add(f.group); }
+  yield;
   // protéines génériques de la mRNP : grains d'un rôle neutre, un par nucléotide porteur
   const grainGeo = blobGeometry({ detail: 4, seed: 1321, radii: [1, 0.85, 0.92], bumps: [{ freq: 2.2, amp: 0.12 }, { freq: 5, amp: 0.05 }] });
   const grains = style.instanced(grainGeo, 'mrnpProtein', GRAIN_NT.length);
   grains.name = 'mrnp:proteins';
   sc.end.body.add(grains);
+  yield;
   // pore en coupe : liseré réduit (le pore flou ne doit pas dépasser la mRNP nette en luminance)
-  const env = createNuclearEnvelope(style, { radius: 34, pores: 1, seed: 1301, rimAlpha: 0.18 });
+  const env = yield* nuclearEnvelopeSteps(style, { radius: 34, pores: 1, seed: 1301, rimAlpha: 0.18 });
   Object.assign(sc, { nxf, grains, grainGeo, env });
 }
 
@@ -390,7 +396,7 @@ export default {
     holder.userData.noPresence = true;
     root.add(holder);
     const sc = pre?.sc ?? buildScene(style);
-    if (!sc.env) buildActors(style, sc);
+    if (!sc.env) { if (pre?.actors) for (const _ of pre.actors); else buildActors(style, sc); } // (préparation inachevée : on la termine)
     holder.add(sc.end.group);
     group.add(sc.env.group);
     const lay = pre?.lay ?? layoutOf(sc);
@@ -406,7 +412,8 @@ export default {
     ctx.picking.register(sc.grains, 'molecules.items.mrnpProtein');
     for (const f of sc.nxf) for (const [o, k] of f.pickables) ctx.picking.register(o, k);
     for (const [o, k] of sc.env.pickables) ctx.picking.register(o, k);
-    const { shots, views, reducedShots, aims } = buildShots(ctx, sc, lay);
+    // plans calculés dans prepare si la mise en page n'a pas changé
+    const { shots, views, reducedShots, aims } = pre?.shots?.key === layoutKey(ctx) ? pre.shots.r : buildShots(ctx, sc, lay);
     const decor = pre?.decor ?? buildDecor(ctx, views, lay, shots, aims);
     pre = null;
     group.add(decor.group);
@@ -425,11 +432,13 @@ export default {
     pre ??= {};
     if (!pre.end) { pre.end = createGeneEnd(ctx.style, { pol: false }); return false; }
     if (!pre.sc) { pre.sc = buildScene(ctx.style, pre.end); return false; }
-    if (!pre.sc.env) { buildActors(ctx.style, pre.sc); return false; }
+    if (!pre.sc.env) { pre.actors ??= buildActorsSteps(ctx.style, pre.sc); pre.actors.next(); return false; }
     if (!pre.coilPts) { pre.coilPts = mrnpCoil(pre.sc.rna.length + POLYA_SHOWN, pre.sc.rna.spacing); return false; }
     if (!pre.lay) { pre.lay = layoutOf(pre.sc); return false; }
-    if (!pre.decor) { const r = buildShots(ctx, pre.sc, pre.lay); pre.decor = buildDecor(ctx, r.views, pre.lay, r.shots, r.aims); return false; }
-    return true;
+    if (!pre.decor) { const r = buildShots(ctx, pre.sc, pre.lay); pre.shots = { key: layoutKey(ctx), r }; pre.decor = buildDecor(ctx, r.views, pre.lay, r.shots, r.aims); return false; }
+    // shaders compilés en parallèle avant l'entrée (revue D4)
+    if (!pre.compiled && ctx.precompile) { pre.compiled = precompileAll(ctx, [pre.decor, ...Object.values(pre.sc)]); return false; }
+    return pre.compiled ? pre.compiled() : true;
   },
 
   relayout(ctx) {

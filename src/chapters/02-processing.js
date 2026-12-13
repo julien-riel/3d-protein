@@ -6,11 +6,12 @@
 // Séquences et positions : src/data (GENE, MRNA) ; docs/SCIENCE.md §1.2, §3 étape 2.
 import * as THREE from 'three';
 import { manifestEntry } from './manifest.js';
+import { precompileAll, layoutKey, runSteps } from './prepare-util.js';
 import { easeInOut, smoothstep, trackPose } from '../core/math.js';
 import { GENE, MRNA } from '../data/insulin.js';
 import { fact } from '../data/facts.js';
 import {
-  createTranscriptionComplex, createRna, createSpliceosome, preMrnaModel, matureMrnaModel, splicingPhase, spliceShortening,
+  createTranscriptionComplex, transcriptionComplexSteps, createRna, createSpliceosome, preMrnaModel, matureMrnaModel, splicingPhase, spliceShortening,
   prepareFactorGeometry, TRANSCRIPT_SHOWN_NT, SCENE_UNITS_PER_NM, BASE_ROLE,
 } from '../molecules/index.js';
 import { geneDrift, toGeneFrame, GENE_FRAME, GENE_UPSTREAM, GENE_DOWNSTREAM, GENE_RNA_TAIL, GENE_CUT } from './gene-scene.js';
@@ -91,7 +92,7 @@ export function processingState(s) {
 
 // sujet nommé par chaque étape (rôles) : c'est lui qui doit être net, entier et hors interface (debug.frameCheck)
 const SUBJECT = {
-  cap: ['cap', 'mrna'],
+  cap: ['mrna', 'cap'], // (la coiffe est posée pendant l'étape, de 1,4 à 4,2 s : au début, le sujet est l'extrémité 5′)
   transcribe: ['mrna', 'intron', 'cap'],
   intron1: ['intron', 'mrna', 'spliceosome'],
   intron2: ['intron', 'mrna', 'spliceosome'],
@@ -132,11 +133,10 @@ let b = null;   // objets du chapitre (enter → exit)
 let pre = null; // objets construits à l'avance par prepare() (repris par enter)
 
 // complexe du chapitre 1 (mêmes options : raccord exact), avec la coiffe (posée ici)
-function buildComplex(style) {
-  return createTranscriptionComplex(style, {
-    upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM, maxTranscript: TRANSCRIPT_SHOWN_NT, cap: true, cutaway: GENE_CUT, finish: 'broad', rnaTail: GENE_RNA_TAIL,
-  });
-}
+const COMPLEX_OPTS = {
+  upstream: GENE_UPSTREAM, downstream: GENE_DOWNSTREAM, maxTranscript: TRANSCRIPT_SHOWN_NT, cap: true, cutaway: GENE_CUT, finish: 'broad', rnaTail: GENE_RNA_TAIL,
+};
+function buildComplex(style) { return createTranscriptionComplex(style, COMPLEX_OPTS); }
 
 // bout du gène, pré-ARNm complet (introns raccourcis) et ARN transcrit en aval du site de clivage (séquence
 // absente de src/data : nucléotides N)
@@ -187,7 +187,9 @@ function buildShots(ctx, sc) {
   const narrow = (ctx.camera.camera?.aspect ?? 1.6) < 1;
   const { rna, model } = sc;
   const seg = Object.fromEntries(model.segments.map((g) => [g.id, g]));
-  const at = (s) => mainState(processingState(s), sc, 0, 0);
+  // un état par instant (même objet : l'ARN ne recalcule pas sa forme d'un point à l'autre du même instant)
+  const memo = new Map();
+  const at = (s) => { if (!memo.has(s)) memo.set(s, mainState(processingState(s), sc, 0, 0)); return memo.get(s); };
   const P = (i, s) => toW(rna.nucleotidePosition(i, at(s), new THREE.Vector3()));
   const junction = (id, s) => P(seg[id].from - 2, s).add(P(seg[id].to, s)).multiplyScalar(0.5);
   const lasso = (id, s) => { const g = seg[id]; return P(Math.round((g.from - 1 + rna.branchPoint(id)) / 2), s); };
@@ -302,7 +304,7 @@ export default {
     holder.name = 'gene';
     group.add(holder);
 
-    const cx = pre?.cx ?? buildComplex(style);
+    const cx = pre?.cx ?? (pre?.cxSteps ? runSteps(pre.cxSteps) : buildComplex(style));
     const sc = pre?.sc ?? buildScene(style);
     holder.add(cx.group, sc.end.group);
     // extrémité 5′ du transcrit naissant (plans du début)
@@ -323,7 +325,8 @@ export default {
     for (const [o] of sc.down.pickables) ctx.picking.register(o, () => (b?.cut ? 'molecules.items.downstreamRna' : 'molecules.items.preMrna'));
     for (const f of sc.sos) for (const [o, k] of f.pickables) ctx.picking.register(o, k);
 
-    const { shots, views, reduced, centers } = buildShots(ctx, sc);
+    // plans calculés dans prepare si la mise en page n'a pas changé (entrée du chapitre en une image courte)
+    const { shots, views, reduced, centers } = pre?.shots?.key === layoutKey(ctx) ? pre.shots.r : buildShots(ctx, sc);
     const decor = pre?.decor ?? buildDecor(ctx, views, centers);
     pre = null;
     group.add(decor.group);
@@ -335,11 +338,19 @@ export default {
     if (b) return true;
     if (!prepareFactorGeometry('spliceosome', budget)) return false;
     pre ??= {};
-    if (!pre.cx) { pre.cx = buildComplex(ctx.style); return false; }
+    if (!pre.cx) {
+      pre.cxSteps ??= transcriptionComplexSteps(ctx.style, COMPLEX_OPTS);
+      const r = pre.cxSteps.next();
+      if (r.done) pre.cx = r.value;
+      return false;
+    }
     if (!pre.end) { pre.end = createGeneEnd(ctx.style); return false; }
     if (!pre.sc) { pre.sc = buildScene(ctx.style, pre.end); const q = pre.cx.parts({ transcribed: TRANSCRIPT_SHOWN_NT }); pre.sc.capPoint = pre.cx.rnaBase(0, new THREE.Vector3(), q); return false; }
-    if (!pre.decor) { const r = buildShots(ctx, pre.sc); pre.decor = buildDecor(ctx, r.views, r.centers); return false; }
-    return true;
+    if (!pre.shots) { pre.shots = { key: layoutKey(ctx), r: buildShots(ctx, pre.sc) }; return false; }
+    if (!pre.decor) { pre.decor = buildDecor(ctx, pre.shots.r.views, pre.shots.r.centers); return false; }
+    // shaders compilés en parallèle avant l'entrée (première image du chapitre à 51 ms sinon ; revue D4)
+    if (!pre.compiled && ctx.precompile) { pre.compiled = precompileAll(ctx, [pre.cx, pre.decor, ...Object.values(pre.sc)]); return false; }
+    return pre.compiled ? pre.compiled() : true;
   },
 
   relayout(ctx) {

@@ -78,13 +78,23 @@ export function dnaStateFor({ upstream = 34, transcribed = 0, translocation = 1,
   return { time, motion: 0, shift: TRANSCRIPTION_CENTER - at, bubble: { center: at - 2, width: bubbleWidth, open: bubbleOpen } };
 }
 
-export function createTranscriptionComplex(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed = 71, rnaTail = null, seeThrough = false, cutaway = null, finish } = {}) {
+export function createTranscriptionComplex(style, opts = {}) {
+  const it = transcriptionComplexSteps(style, opts);
+  let r;
+  while (!(r = it.next()).done);
+  return r.value;
+}
+
+/** Même construction, en pas (Pol II, ADN, ARN) : prepare() d'un chapitre en fait un par image. → complexe à la fin. */
+export function* transcriptionComplexSteps(style, { upstream = 34, downstream = 80, maxTranscript = 60, cap = true, seed = 71, rnaTail = null, seeThrough = false, cutaway = null, finish } = {}) {
   const group = new THREE.Group();
   group.name = 'transcription';
   const body = new THREE.Group();
   group.add(body);
   const pol = createPolII(style, { seeThrough, cutaway, finish }); // finish : fini de la coque (option du style)
+  yield;
   const dna = createDna(style, { sequence: transcriptionDnaSequence({ upstream, downstream }), path: TRANSCRIPTION_PATH });
+  yield;
   const model = nascentTranscript(maxTranscript);
   const rna = createRna(style, { ...model, cap, pickKey: 'molecules.items.preMrna' });
   body.add(pol.group, dna.group, rna.group);

@@ -232,7 +232,15 @@ export function createNuclearPore(style, { seed = 91, rimAlpha = 0.22 } = {}) {
   };
 }
 
-export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95, curvature, rimAlpha } = {}) {
+export function createNuclearEnvelope(style, opts = {}) {
+  const it = nuclearEnvelopeSteps(style, opts);
+  let r;
+  while (!(r = it.next()).done);
+  return r.value;
+}
+
+/** Même construction, en pas (membranes, puis pores) : prepare() d'un chapitre en fait un par image. → api à la fin. */
+export function* nuclearEnvelopeSteps(style, { radius = 40, pores = 4, seed = 95, curvature, rimAlpha } = {}) {
   const R = createRng(seed);
   const { R: poreR, gap, ringR } = poreDims();
   // calotte d'un noyau (rayon de courbure ≈ 2,6 × le rayon du voile) : le bord retombe côté noyau (−y)
@@ -253,7 +261,9 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
   const group = new THREE.Group();
   group.name = 'nuclearEnvelope';
   const outerGeo = perforatedSheet({ radius, holes: centers, holeRadius: holeR + gap / 2, seed: seed + 1, bend });
+  yield;
   const innerGeo = perforatedSheet({ radius, holes: centers, holeRadius: holeR + gap / 2, seed: seed + 2, bend });
+  yield;
   const outerY = sheetHeight({ holes: centers, holeRadius: holeR + gap / 2, seed: seed + 1, bend });
   const innerY = sheetHeight({ holes: centers, holeRadius: holeR + gap / 2, seed: seed + 2, bend });
   const outer = style.mesh(outerGeo, 'nuclearEnvelope');
@@ -282,6 +292,7 @@ export function createNuclearEnvelope(style, { radius = 40, pores = 4, seed = 95
   const poreMembranes = style.instanced(poreMem, 'nuclearEnvelope', centers.length);
   poses.forEach((ps, i) => setInstance(poreMembranes, i, ps.p, ps.q, 1));
   poreMembranes.instanceMatrix.needsUpdate = true;
+  yield;
   const npcs = buildPores(style, poses, { seed, rimAlpha });
   group.add(outer, inner, poreMembranes, npcs.group);
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };

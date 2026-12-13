@@ -5,6 +5,7 @@
 // voile). docs/SCIENCE.md §3 étape 4, §7.1 n° 31.
 import * as THREE from 'three';
 import { manifestEntry } from './manifest.js';
+import { runSteps } from './prepare-util.js';
 import { easeInOut, smoothstep } from '../core/math.js';
 import { START_CODON, complementRna, translate, HUMAN_TRNA } from '../data/genetic-code.js';
 import { CODONS } from '../data/insulin.js';
@@ -140,13 +141,17 @@ const toWorld = (p, out = new THREE.Vector3()) => out.copy(p).applyQuaternion(FR
 // inclinaison d'un ARNt pendant son approche (autour de l'axe z local), redressé à l'arrivée
 const _zAxis = new THREE.Vector3(0, 0, 1);
 
-function buildScene(style) {
+function buildScene(style) { return runSteps(buildSceneSteps(style)); }
+
+// même construction, une pièce par pas (prepare : une pièce par image)
+function* buildSceneSteps(style) {
   const frame = new THREE.Group();
   frame.name = 'metrs-frame';
   frame.position.copy(TRNAI_BOUND);
   frame.quaternion.copy(FRAME_Q);
   const syn = createSynthetase(style, { seed: 1402 });
   frame.add(syn.group);
+  yield;
   const cls = aminoAcidClass(MET);
   const met = roleMesh(style, aminoAcidGeometry(AA_SHAPE[cls]), AA_CLASS_ROLE[cls], { ...aminoAcidOptions(AA_SHAPE[cls]), finish: 'lit' });
   met.name = 'charging:met';
@@ -163,7 +168,9 @@ function buildScene(style) {
   phos.name = 'charging:phosphates';
   adenG.add(aden);
   frame.add(adenG, phos);
+  yield;
   const wrong = createTrna(style, { codon: WRONG_CODON, anticodon: ALA_TRNA.mature, seed: 1404, ...TRNA_LOOK });
+  yield;
   const right = createTrna(style, { codon: START_CODON, seed: TRNAI_SEED, ...TRNA_LOOK });
   // même ordre de dessin qu'au chapitre 5 (ARNt lu au travers de la 60S) : même rendu au raccord
   for (const t of [wrong, right]) { t.group.traverse((o) => { if (o.isMesh) o.renderOrder = 1.5; }); frame.add(t.group); }
@@ -244,7 +251,7 @@ export default {
     const group = new THREE.Group();
     group.name = 'chapter:trnaCharging';
     root.add(group);
-    const sc = pre?.sc ?? buildScene(style);
+    const sc = pre?.sc ?? (pre?.scSteps ? runSteps(pre.scSteps) : buildScene(style));
     group.add(sc.frame);
     ctx.picking.register(sc.syn.mesh, 'molecules.items.metRs');
     // (la méthionine garde son nom une fois sur l'ARNt : même perle, même nom aux chapitres 4 et 5)
@@ -267,7 +274,12 @@ export default {
     if (b) return true;
     if (!prepareFactorGeometry('synthetase', budget)) return false;
     pre ??= {};
-    if (!pre.sc) { pre.sc = buildScene(ctx.style); return false; }
+    if (!pre.sc) {
+      pre.scSteps ??= buildSceneSteps(ctx.style);
+      const r = pre.scSteps.next();
+      if (r.done) pre.sc = r.value;
+      return false;
+    }
     if (!pre.decor) { const r = buildShots(ctx, pre.sc); pre.decor = buildDecor(ctx, r.shots, r.views); return false; }
     // shaders compilés en parallèle avant l'entrée (pas d'arrêt à la première image)
     if (!pre.compiled && ctx.precompile) {
