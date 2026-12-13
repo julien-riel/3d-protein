@@ -2,23 +2,28 @@
   {
     "id": "hook-1",
     "chapter": "finalMaturation",
-    "from": 496.5,
+    "from": 498.5,
     "to": 502.5,
-    "text": "This is insulin in storage: six molecules packed tightly around two zinc ions.",
-    "onScreen": "Insulin + zinc",
-    "note": "Cold open on the insulin hexamer (beat “The insulin hexamer”), slightly slowed; “Insulin + zinc” on screen from the first second.",
-    "estSeconds": 5
+    "chapterTitle": "Introduction",
+    "text": "After a meal, your pancreas releases insulin. Most of it was made earlier, and stored like this.",
+    "onScreen": "Made BEFORE the meal",
+    "shot": {
+      "zoom": 1.8,
+      "focus": "zinc"
+    },
+    "note": "Cold open on the insulin hexamer from 498.5 s (at 496.5 s it is still small, surrounded by unexplained loops). ×1.8 zoom on the zinc ions (shot field, read by tools/video/plan.mjs). The 4 s range for ≈ 6.6 s of voice is slowed, or frozen at the end of the segment by plan.mjs. “Made BEFORE the meal” as a very large overlay (big hook keyword), centered above the subtitle band, from the first frame: not a small label. Fact: ≈ 80% of the C-peptide released during an oral glucose challenge comes from old stores (SCIENCE.md §0.1, PMID 30230185).",
+    "estSeconds": 6.6
   },
   {
     "id": "hook-2",
     "chapter": "elongation",
     "from": 259.8,
     "to": 265.8,
-    "text": "So how does your body make it? On machines about 30 nanometers wide, one amino acid at a time.",
-    "say": "So how does your body make it? On machines about thirty nanometers wide, one amino acid at a time.",
+    "text": "Made how? On machines about 30 nanometers wide, one amino acid at a time.",
+    "say": "Made how? On machines about thirty nanometers wide, one amino acid at a time.",
     "onScreen": "≈ 30 nm",
-    "note": "Teaser of the ribosome speeding up, chain in the tunnel. The question lands on the cut.",
-    "estSeconds": 7.4
+    "note": "Teaser: the ribosome speeds up, chain in the tunnel (“Exit tunnel (60S)” label from 262 s).",
+    "estSeconds": 5.4
   },
   {
     "id": "hook-3",
@@ -26,8 +31,8 @@
     "from": 389,
     "to": 395,
     "text": "Then the chain folds, locks itself with three bridges… and gets cut apart.",
-    "onScreen": "3 disulfide bonds",
-    "note": "Teaser of the first disulfide bond; a beat of silence after “cut apart”, then hard cut to 0 s.",
+    "onScreen": "3 sulfur bridges",
+    "note": "Teaser of the first disulfide bond (“S–S bond B19–A20” around 394 s). Half a second of silence after “cut apart”, then hard cut to 0 s.",
     "estSeconds": 5
   },
   {
@@ -35,22 +40,22 @@
     "chapter": "betaCell",
     "from": 0,
     "to": 7.5,
-    "chapterTitle": "The β cell",
-    "text": "Let's follow the whole production line, from a gene to a stored hormone. Our starting point: a β cell in the pancreas.",
-    "say": "Let's follow the whole production line, from a gene to a stored hormone. Our starting point: a beta cell in the pancreas.",
-    "onScreen": "β cell",
-    "note": "Promise of the journey over the whole-cell view; hold the shot.",
-    "estSeconds": 8.5
+    "chapterTitle": "Inside a beta cell",
+    "text": "We'll follow the whole production line, from a gene to that stockpile. Our starting point: a β cell in the pancreas.",
+    "say": "We'll follow the whole production line, from a gene to that stockpile. Our starting point: a beta cell in the pancreas.",
+    "onScreen": "Pancreatic β cell",
+    "note": "Promise over the whole-cell view (nucleus, Golgi, granules); “that stockpile” points back to the hook's hexamer.",
+    "estSeconds": 8.1
   },
   {
     "id": "b02",
     "chapter": "betaCell",
     "from": 7.5,
     "to": 20,
-    "text": "When blood glucose — the sugar in your blood — rises, the cell first empties its reserves: granules fuse with the membrane and release their insulin. That's exocytosis. Only afterwards does it restock.",
+    "text": "When blood glucose — the sugar in your blood — rises, the cell first draws on its reserves: a few granules fuse with the membrane and release their insulin. Then it restocks.",
     "onScreen": "Exocytosis",
-    "note": "“fuse” on the granule fusion (≈ 8.6 s). “Only afterwards” on the “a few hours later” cut (14 s): slow 7.5–14 if needed.",
-    "estSeconds": 12
+    "note": "“fuse” on the granule fusion (≈ 8.6 s; “Exocytosis” label at 10 s). “Then it restocks” on the “a few hours later” cut (14 s; “New granules” at 16 s).",
+    "estSeconds": 11.6
   },
   {
     "id": "b03",
@@ -59,7 +64,7 @@
     "to": 31,
     "text": "It all starts with a gene, in the nucleus. We pass through the nuclear envelope, but the DNA itself never leaves. Inside, it's wrapped around proteins like beads on a string: nucleosomes.",
     "onScreen": "DNA stays in the nucleus",
-    "note": "“nucleosomes” as the beads appear (≈ 26.5 s).",
+    "note": "“nucleosomes” as the beads appear (“Nucleosome” label around 28 s).",
     "estSeconds": 12.4
   },
   {
@@ -67,32 +72,32 @@
     "chapter": "betaCell",
     "from": 31,
     "to": 38,
-    "text": "Here is the insulin gene, INS, on chromosome 11. Just before it sits the promoter, where copying will begin.",
-    "say": "Here is the insulin gene, I N S, on chromosome eleven. Just before it sits the promoter, where copying will begin.",
+    "text": "And here's the insulin gene, INS. Just before it sits the promoter, where the copying machinery assembles; the promoter itself isn't copied.",
+    "say": "And here's the insulin gene, I N S. Just before it sits the promoter, where the copying machinery assembles; the promoter itself isn't copied.",
     "onScreen": "INS gene · chromosome 11",
-    "estSeconds": 8.1
+    "note": "“INS gene” appears around 33 s, “TATA box” and “+1” around 37 s: “promoter” lands on them. Chromosome 11 stays on screen only.",
+    "estSeconds": 8.7
   },
   {
     "id": "b05",
     "chapter": "transcription",
     "from": 38,
     "to": 49,
-    "chapterTitle": "Transcription",
-    "text": "Step one: transcription, copying the gene into RNA. RNA polymerase II settles onto the promoter. The double helix opens up: this is the transcription bubble.",
-    "say": "Step one: transcription, copying the gene into RNA. RNA polymerase two settles onto the promoter. The double helix opens up: this is the transcription bubble.",
+    "chapterTitle": "Copying the gene",
+    "text": "Step one, transcription: copying the gene into RNA. RNA polymerase, an enzyme, settles onto the promoter, and the double helix opens up.",
     "onScreen": "RNA polymerase II",
-    "note": "“opens up” on the DNA opening (44.5 s). Do not say the polymerase opens the DNA by itself (simplification §7.1 no. 21).",
-    "estSeconds": 9.7
+    "note": "“opens up” on the DNA opening (44.5 s; “Coding strand | Template strand” at 46 s). Do not say the polymerase opens the DNA by itself (simplification §7.1 no. 21).",
+    "estSeconds": 8.5
   },
   {
     "id": "b06",
     "chapter": "transcription",
     "from": 49,
     "to": 62.5,
-    "text": "Only one strand serves as the model: the template strand. Opposite each base, the polymerase places its partner: G opposite C, A opposite T… and U opposite A. Because RNA has no T at all.",
+    "text": "The polymerase reads just one of the two strands: the template strand. Opposite each base, it places a partner. Opposite a T, it adds an A. Opposite a C, a G. And opposite an A… a U, because RNA has no T.",
     "onScreen": "Template strand",
-    "note": "Slow-motion additions (factor shown on screen); let the picture breathe between the named pairs.",
-    "estSeconds": 13.5
+    "note": "Pair order = order of additions on screen: A (opposite T) around 50 s, then G and C (52–56 s), then U (opposite A) around 57 s. Slow motion shown (×11 to ×54).",
+    "estSeconds": 14.9
   },
   {
     "id": "b07",
@@ -102,6 +107,7 @@
     "text": "RNA always grows from the same end: it's built 5′ to 3′. Behind the polymerase, the DNA zips shut again.",
     "say": "RNA always grows from the same end: it's built five prime to three prime. Behind the polymerase, the DNA zips shut again.",
     "onScreen": "5′ → 3′",
+    "note": "“RNA–DNA hybrid” label on screen (64–70 s).",
     "estSeconds": 8.5
   },
   {
@@ -109,119 +115,118 @@
     "chapter": "transcription",
     "from": 71,
     "to": 80,
-    "text": "This RNA matches the other strand, the coding strand, with U in place of T. But it's only a rough draft: a pre-mRNA.",
-    "say": "This RNA matches the other strand, the coding strand, with U in place of T. But it's only a rough draft: a pre-messenger RNA.",
+    "text": "So this RNA matches the other strand, the coding strand. But it's only a rough draft: a pre-mRNA.",
+    "say": "So this RNA matches the other strand, the coding strand. But it's only a rough draft: a pre-messenger RNA.",
     "onScreen": "Coding strand, with U",
-    "note": "The “rough draft” hook lands just before the seamless cut to processing.",
-    "estSeconds": 9.3
+    "note": "The “rough draft” hook lands just before the seamless cut to processing (exon 1 and intron 1 labeled).",
+    "estSeconds": 7.4
   },
   {
     "id": "b09",
     "chapter": "processing",
     "from": 80,
     "to": 94,
-    "chapterTitle": "Pre-mRNA processing",
-    "text": "Before it leaves, the draft gets edited. First, a cap protects its 5′ end. Then copying runs all the way to the end of the gene: 1,431 nucleotides, the links in the RNA chain.",
-    "say": "Before it leaves, the draft gets edited. First, a cap protects its five prime end. Then copying runs all the way to the end of the gene: one thousand four hundred thirty-one nucleotides, the links in the RNA chain.",
-    "onScreen": "1,431 nucleotides",
-    "note": "“Then copying” on the “Full pre-mRNA” beat (87.5 s). In reality the cap is added during transcription (§7.1 no. 22).",
-    "estSeconds": 15.1
+    "chapterTitle": "Editing the draft",
+    "text": "Before it leaves, the draft gets edited. First, a cap protects its 5′ end. Then copying carries on, even past the end of the gene.",
+    "say": "Before it leaves, the draft gets edited. First, a cap protects its five prime end. Then copying carries on, even past the end of the gene.",
+    "onScreen": "Pre-mRNA: 1,431 nucleotides",
+    "note": "“cap” on the “5′ cap” label (85 s); “copying carries on” over the full pre-mRNA (87.5–91 s). The 1,431 nucleotides (cap to cleavage site) stay on screen. In reality the cap is added during transcription (§7.1 no. 22).",
+    "estSeconds": 10.1
   },
   {
     "id": "b10",
     "chapter": "processing",
     "from": 94,
     "to": 106.5,
-    "text": "But not everything is worth keeping. Two stretches, the introns, will be removed. The spliceosome, a machine made of RNA and proteins, finds them. The intron loops off as a lariat, and the exons are stitched together: that's splicing.",
+    "text": "But not everything is worth keeping. Two stretches, the introns, will be removed. A machine, the spliceosome, finds them. The intron loops off as a lariat, and the exons are stitched together. That's splicing.",
     "onScreen": "Splicing",
-    "note": "“lariat” between 98.5 and 101 s (branching, ligation); “stitched together” around 101 s. Slow 94–101 if the voice runs ahead.",
-    "estSeconds": 15.1
+    "note": "“spliceosome” at its label (100 s); “lariat” on the “Lariat” label (≈ 102–103 s), “stitched together” just after. Slow 94–101 if the voice lags.",
+    "estSeconds": 13
   },
   {
     "id": "b11",
     "chapter": "processing",
     "from": 106.5,
     "to": 115.4,
-    "text": "Same again for the second, much longer intron. The tally: three exons kept, two introns gone.",
+    "text": "Same again for the second, much longer intron. All that's left are the exons, joined end to end.",
     "onScreen": "3 exons · 2 introns",
-    "note": "Short line: speed the picture up to ×1.5.",
-    "estSeconds": 6.2
+    "note": "“joined end to end” on “Exon 2 | Exon 3” (≈ 112 s).",
+    "estSeconds": 7
   },
   {
     "id": "b12",
     "chapter": "processing",
     "from": 115.4,
-    "to": 126,
-    "text": "Near the end, a signal, AAUAAA, triggers a cut. Then a long string of A's is added: the poly(A) tail, about 250 to start with.",
-    "say": "Near the end, a signal, A, A, U, A, A, A, triggers a cut. Then a long string of A's is added: the poly-A tail, about two hundred fifty to start with.",
-    "onScreen": "Poly(A) tail",
-    "note": "“cut” on the cleavage (≈ 119.4 s); “tail” from 122 s.",
-    "estSeconds": 12.4
+    "to": 125,
+    "text": "Near the end, a signal triggers a cut. Then a long string of about 250 A's is added: the poly(A) tail.",
+    "say": "Near the end, a signal triggers a cut. Then a long string of about two hundred fifty A's is added: the poly-A tail.",
+    "onScreen": "AAUAAA → poly(A) tail",
+    "note": "“signal” on the “AAUAAA | Cleavage site” label (118 s); “cut” around 119.4 s; “tail” from 122 s: slow 115.4–119 and speed 119–125 if needed. 250 A's: length when added (Wahle 1995, to be added to SCIENCE.md).",
+    "estSeconds": 8.9
   },
   {
     "id": "b13",
     "chapter": "processing",
-    "from": 126,
+    "from": 125,
     "to": 131,
-    "text": "There it is: the mature messenger RNA, 465 nucleotides long. Ready to go.",
-    "say": "There it is: the mature messenger RNA, four hundred sixty-five nucleotides long. Ready to go.",
-    "onScreen": "Mature mRNA",
-    "estSeconds": 5.8
+    "text": "There it is: the mature messenger RNA. 465 links, or nucleotides, plus its tail. Ready to go.",
+    "say": "There it is: the mature messenger RNA. Four hundred sixty-five links, or nucleotides, plus its tail. Ready to go.",
+    "onScreen": "465 nt + poly(A) tail",
+    "note": "465 nt without the poly(A) tail (§1.2): “plus its tail” removes the ambiguity. “mRNA” label at 127 s.",
+    "estSeconds": 7.4
   },
   {
     "id": "b14",
     "chapter": "export",
     "from": 131,
     "to": 143.4,
-    "chapterTitle": "Export through the nuclear pore",
-    "text": "But how do you get out of the nucleus? The messenger RNA folds up with proteins into a compact particle, the mRNP. Then it wanders at random until it reaches a nuclear pore.",
-    "say": "But how do you get out of the nucleus? The messenger RNA folds up with proteins into a compact particle, the M R N P. Then it wanders at random until it reaches a nuclear pore.",
+    "chapterTitle": "Leaving the nucleus",
+    "text": "But how does it get out of the nucleus? The messenger RNA packs up with proteins into a compact particle. Then it wanders at random until it reaches a nuclear pore.",
     "onScreen": "mRNP",
-    "note": "“wanders at random” on the diffusion (137 s). The real trip takes 5 to 40 min (shortened on screen).",
-    "estSeconds": 13.9
+    "note": "“compact particle” on the “mRNP (mRNA and proteins)” label (136 s); “wanders at random” on the diffusion (137 s). The real trip takes 5 to 40 min (shown on screen).",
+    "estSeconds": 12
   },
   {
     "id": "b15",
     "chapter": "export",
     "from": 143.4,
     "to": 151.3,
-    "text": "It docks on the pore and slips through, cap first. Measured for another mRNA, that crossing takes less than a fifth of a second.",
-    "say": "It docks on the pore and slips through, cap first. Measured for another messenger RNA, that crossing takes less than a fifth of a second.",
-    "onScreen": "≈ 180 ms in reality",
-    "note": "“cap first” as the channel crossing starts (147.8 s). Slow-motion factors shown on screen (×50 and ×100).",
-    "estSeconds": 9.7
+    "text": "It docks on the pore and slips through, cap first. Measured for another RNA, that crossing takes less than a fifth of a second.",
+    "onScreen": "≈ 180 ms (β-actin mRNA)",
+    "note": "“cap first” as the channel crossing starts (147.8 s; “5′ cap | Central channel” at 148 s). Slow-motion factors shown (×50 and ×100).",
+    "estSeconds": 9.3
   },
   {
     "id": "b16",
     "chapter": "export",
     "from": 151.3,
     "to": 161,
-    "text": "Now it's in the cytoplasm. The DNA stayed behind in the nucleus: what travels is a copy of the gene.",
-    "note": "Leave a second of silence before the veil into tRNA charging.",
-    "estSeconds": 7.7
+    "text": "Now it's out in the cytoplasm. The DNA stayed behind in the nucleus: what travels is a copy of the gene.",
+    "note": "“Nucleus | Cytoplasm” labels at 151 s. Leave a second of silence before the veil into tRNA charging.",
+    "estSeconds": 8.1
   },
   {
     "id": "b17",
     "chapter": "trnaCharging",
     "from": 161,
     "to": 171,
-    "chapterTitle": "tRNA charging",
-    "text": "To read this message, the cell needs adapters: transfer RNAs, or tRNAs, each loaded with an amino acid, a building block of proteins. Here, an enzyme activates methionine.",
-    "say": "To read this message, the cell needs adapters: transfer RNAs, or T R N As, each loaded with an amino acid, a building block of proteins. Here, an enzyme activates methionine.",
+    "chapterTitle": "The translators (tRNAs)",
+    "text": "But RNA speaks in nucleotides, and proteins in amino acids. So who translates? Transfer RNAs, or tRNAs, each carrying one amino acid. Here, an enzyme activates methionine.",
+    "say": "But RNA speaks in nucleotides, and proteins in amino acids. So who translates? Transfer RNAs, or T R N As, each carrying one amino acid. Here, an enzyme activates methionine.",
     "onScreen": "Transfer RNA",
-    "note": "“activates methionine” as methionine and ATP enter the active site (≈ 166–168 s).",
-    "estSeconds": 12
+    "note": "“So who translates?” over the synthetase alone (163 s). “activates methionine” as methionine and ATP enter (≈ 166–169 s, “Met-AMP” at 169 s).",
+    "estSeconds": 11
   },
   {
     "id": "b18",
     "chapter": "trnaCharging",
     "from": 171,
     "to": 180.5,
-    "text": "A tRNA drifts in. The enzyme reads its anticodon, three bases at the tip of its L shape. Wrong one: it leaves. The next one matches the start signal, AUG.",
-    "say": "A T R N A drifts in. The enzyme reads its anticodon, three bases at the tip of its L shape. Wrong one: it leaves. The next one matches the start signal, A, U, G.",
-    "onScreen": "Anticodon",
-    "note": "“Wrong one” as the alanine tRNA leaves (≈ 172.6–173.8 s).",
-    "estSeconds": 13.5
+    "text": "A tRNA drifts in. The enzyme reads its anticodon, three bases. Wrong one: it leaves. The next one is right: its anticodon will pair with the start signal, AUG.",
+    "say": "A T R N A drifts in. The enzyme reads its anticodon, three bases. Wrong one: it leaves. The next one is right: its anticodon will pair with the start signal, A, U, G.",
+    "onScreen": "Anticodon 3′-UAC-5′ ↔ AUG",
+    "note": "“Wrong one” as the alanine tRNA leaves (“not recognized”, 172–173.8 s). “The next one” on the initiator tRNA (“Anticodon 3′-UAC-5′”, 178 s). The anticodon is no longer spelled out: the overlay matches the scene's 3′-UAC-5′, equivalent to 5′-CAU-3′.",
+    "estSeconds": 11.6
   },
   {
     "id": "b19",
@@ -230,52 +235,52 @@
     "to": 189,
     "text": "The methionine moves onto the tRNA: it's charged. It's the enzyme, not the ribosome, that matches the right amino acid to the right tRNA.",
     "say": "The methionine moves onto the T R N A: it's charged. It's the enzyme, not the ribosome, that matches the right amino acid to the right T R N A.",
-    "note": "“moves onto the tRNA” on the transfer (≈ 181.2–182.4 s).",
-    "estSeconds": 11.6
+    "note": "“moves onto the tRNA” on the transfer (≈ 181.2–182.4 s); “Met-tRNAᵢ (charged)” at 184 s.",
+    "estSeconds": 10.1
   },
   {
     "id": "b20",
     "chapter": "initiation",
     "from": 189,
     "to": 202,
-    "chapterTitle": "Translation initiation",
-    "text": "Enter the ribosome. Its small subunit, carrying that tRNA, latches onto the cap, then slides along the message, 5′ to 3′, all the way to the first AUG.",
-    "say": "Enter the ribosome. Its small subunit, carrying that T R N A, latches onto the cap, then slides along the message, five prime to three prime, all the way to the first A, U, G.",
+    "chapterTitle": "The ribosome assembles",
+    "text": "Enter the ribosome. Its small subunit, carrying that tRNA, latches onto the cap with the help of some factors, then slides along the message to the start signal.",
+    "say": "Enter the ribosome. Its small subunit, carrying that T R N A, latches onto the cap with the help of some factors, then slides along the message to the start signal.",
     "onScreen": "Scanning 5′ → 3′",
-    "note": "“slides” as scanning starts (195.8 s; ×10 slow motion shown).",
-    "estSeconds": 13.5
+    "note": "“with the help of some factors” on the “5′ cap and eIF4F” label (196 s); “slides” as scanning starts (195.8 s; ×10 slow motion shown).",
+    "estSeconds": 11.2
   },
   {
     "id": "b21",
     "chapter": "initiation",
     "from": 202,
     "to": 210.5,
-    "text": "There it is: a codon, a three-letter word. The anticodon pairs with it, and the escorting factors let go.",
+    "text": "Found it: a codon, a three-letter word. The anticodon pairs with it, and the escorting factors let go.",
     "onScreen": "AUG codon",
-    "note": "“There it is” on the P-site pairing (202.4–203.4 s); “let go” around 207.6 s.",
-    "estSeconds": 7.4
+    "note": "“Found it” on the P-site pairing (202.4–203.4 s); “let go” around 207.6 s (“Initiation factors” at 208 s).",
+    "estSeconds": 7
   },
   {
     "id": "b22",
     "chapter": "initiation",
     "from": 210.5,
     "to": 220,
-    "text": "The large subunit joins in, and the ribosome is complete. It will read the message one codon at a time.",
+    "text": "The large subunit joins in, and the ribosome is complete. Now it can read the message, one codon at a time.",
     "onScreen": "80S ribosome",
     "note": "“joins in” as the 60S arrives (210.6–213.6 s).",
-    "estSeconds": 7.7
+    "estSeconds": 8.1
   },
   {
     "id": "b23",
     "chapter": "elongation",
     "from": 220,
     "to": 232.2,
-    "chapterTitle": "Elongation",
-    "text": "The ribosome has three sites: A, P and E. Facing the A site is the codon GCC. Charged tRNAs show up at random. This one doesn't fit. Neither does that one.",
-    "say": "The ribosome has three sites: A, P and E. Facing the A site is the codon G, C, C. Charged T R N As show up at random. This one doesn't fit. Neither does that one.",
-    "onScreen": "A, P and E sites",
-    "note": "“This one” on the first rejected tRNA (after 224.6 s), “that one” on the second; slow 224–232 to sync.",
-    "estSeconds": 13.9
+    "chapterTitle": "Reading the code",
+    "text": "The ribosome has three sites: A, P and E. Facing the A site is a new codon. Charged tRNAs show up at random. This one doesn't fit. Neither does that one.",
+    "say": "The ribosome has three sites: A, P and E. Facing the A site is a new codon. Charged T R N As show up at random. This one doesn't fit. Neither does that one.",
+    "onScreen": "GCC codon",
+    "note": "“This one” on the Lys tRNA (226 s), “that one” on the Gly tRNA (229 s), both “incomplete pairing”; slow 224–232 to sync.",
+    "estSeconds": 11.8
   },
   {
     "id": "b24",
@@ -284,8 +289,8 @@
     "to": 239.2,
     "text": "Finally, the right one: the alanine tRNA. It pairs up, then swings into the heart of the ribosome.",
     "say": "Finally, the right one: the alanine T R N A. It pairs up, then swings into the heart of the ribosome.",
-    "note": "“swings” on accommodation (235 s).",
-    "estSeconds": 8.1
+    "note": "“pairs up” on “5′-GCC-3′ paired with 3′-CGI-5′” (235 s); “swings” on accommodation.",
+    "estSeconds": 7.4
   },
   {
     "id": "b25",
@@ -294,7 +299,7 @@
     "to": 246.8,
     "text": "That's where the peptide bond forms, made not by a protein but by the ribosome's own RNA. Then everything shifts forward one codon.",
     "onScreen": "The ribosome is a ribozyme",
-    "note": "Freeze ≈ 1 s on the Met–Ala bond (≈ 241 s). “shifts forward” on translocation (243 s).",
+    "note": "Freeze ≈ 1 s on the Met–Ala bond (241 s, “Peptidyl transferase center (rRNA)”). “shifts forward” on “The mRNA moves 3 nt” (244 s).",
     "estSeconds": 8.9
   },
   {
@@ -302,10 +307,11 @@
     "chapter": "elongation",
     "from": 246.8,
     "to": 259.8,
-    "text": "The empty tRNA exits through the E site, and the cycle repeats: try, reject, accept. Codon after codon, the chain grows from its N end toward its C end.",
-    "say": "The empty T R N A exits through the E site, and the cycle repeats: try, reject, accept. Codon after codon, the chain grows from its N end toward its C end.",
+    "text": "The empty tRNA exits through the E site, and the cycle repeats. Codon after codon, the chain grows from its N end toward its C end.",
+    "say": "The empty T R N A exits through the E site, and the cycle repeats. Codon after codon, the chain grows from its N end toward its C end.",
     "onScreen": "N → C",
-    "estSeconds": 12.4
+    "note": "“exits through the E site” on “E site · uncharged tRNAᵢ” (247 s).",
+    "estSeconds": 9.9
   },
   {
     "id": "b27",
@@ -314,7 +320,8 @@
     "to": 266.6,
     "text": "Now the pace gets closer to real life: about 5.6 amino acids per second.",
     "say": "Now the pace gets closer to real life: about five point six amino acids per second.",
-    "onScreen": "≈ 5.6 amino acids/s",
+    "onScreen": "≈ 5.6 aa/s (mouse cells)",
+    "note": "Same picture as hook-2 (exit tunnel at 262 s). The “measured in mouse cells” caveat (PMID 22056041) moves on screen.",
     "estSeconds": 6.2
   },
   {
@@ -322,95 +329,98 @@
     "chapter": "elongation",
     "from": 266.6,
     "to": 274,
-    "text": "Fifty codons later, the front of the chain pokes out of the tunnel. And it isn't insulin at all: it's a shipping label.",
+    "text": "About fifty codons later, the whole front of the chain has emerged from the tunnel. And it isn't insulin at all: it's a shipping label.",
     "onScreen": "Skipping 50 codons",
-    "note": "The ellipsis cut (266.6 s) lands on “Fifty codons later”. Story hook.",
-    "estSeconds": 8.9
+    "note": "The ellipsis cut (266.6 s) lands on “About fifty codons later”. “label” on “Signal peptide (aa 1–24)” (271 s).",
+    "estSeconds": 9.7
   },
   {
     "id": "b29",
     "chapter": "erTargeting",
     "from": 274,
     "to": 284.5,
-    "chapterTitle": "Targeting to the ER",
-    "text": "That label, the signal peptide, says: ship me to the endoplasmic reticulum, the entry point for proteins the cell will secrete. A signal recognition particle, the SRP, grabs it.",
-    "say": "That label, the signal peptide, says: ship me to the endoplasmic reticulum, the entry point for proteins the cell will secrete. A signal recognition particle, the S R P, grabs it.",
-    "onScreen": "Signal peptide",
-    "note": "“the SRP” as it arrives (278.5 s onward).",
-    "estSeconds": 12
+    "chapterTitle": "The shipping label",
+    "text": "That label, the signal peptide, says: ship me to the endoplasmic reticulum, the way in for proteins the cell will secrete. A particle grabs it: the SRP.",
+    "say": "That label, the signal peptide, says: ship me to the endoplasmic reticulum, the way in for proteins the cell will secrete. A particle grabs it: the S R P.",
+    "onScreen": "SRP: signal recognition particle",
+    "note": "“the SRP” on its label (283 s, “SRP54 holds the signal peptide”).",
+    "estSeconds": 10.5
   },
   {
     "id": "b30",
     "chapter": "erTargeting",
     "from": 284.5,
     "to": 296.5,
-    "text": "Translation pauses. The ribosome is escorted to the membrane of the rough endoplasmic reticulum, the ER: a network of membranes studded with ribosomes.",
-    "say": "Translation pauses. The ribosome is escorted to the membrane of the rough endoplasmic reticulum, the E R: a network of membranes studded with ribosomes.",
+    "text": "Translation pauses. The ribosome is escorted to the membrane of the rough endoplasmic reticulum, or ER: a network of membranes studded with ribosomes.",
+    "say": "Translation pauses. The ribosome is escorted to the membrane of the rough endoplasmic reticulum, or E R: a network of membranes studded with ribosomes.",
     "onScreen": "Translation paused",
-    "note": "“escorted to the membrane” from 289.5 s.",
-    "estSeconds": 9.3
+    "note": "“escorted” from 289.5 s (“ER membrane | SRP receptor” at 292 s).",
+    "estSeconds": 8.9
   },
   {
     "id": "b31",
     "chapter": "erTargeting",
     "from": 296.5,
     "to": 302.5,
-    "text": "It docks on a channel, the Sec61 translocon, and the SRP heads off.",
-    "say": "It docks on a channel, the sec sixty-one translocon, and the S R P heads off.",
+    "text": "It docks on a channel, the Sec61 translocon, and the signal peptide slips in. Then the SRP heads off.",
+    "say": "It docks on a channel, the sec sixty-one translocon, and the signal peptide slips in. Then the S R P heads off.",
     "onScreen": "Sec61 translocon",
-    "estSeconds": 6.2
+    "note": "Picture order: “Sec61 translocon” (298 s), signal peptide engaged, then “GTPs hydrolyzed: release | SRP leaves” (301 s). “Then the SRP heads off” on 301 s.",
+    "estSeconds": 7.9
   },
   {
     "id": "b32",
     "chapter": "erTargeting",
     "from": 302.5,
     "to": 312,
-    "text": "Translation resumes. The signal peptide slips into the channel as a loop and pries it open: the plug swings aside.",
-    "note": "Slow picture, short line: speed up to ×1.4.",
-    "estSeconds": 7.7
+    "text": "Translation resumes. The signal peptide pries the channel open: the plug swings aside, and the signal peptide settles in as a loop.",
+    "onScreen": "Signal peptide loop",
+    "note": "Label order respected: “the plug swings aside” on “Plug moved aside” (304.5 s), “as a loop” on “Signal peptide as a loop” (308 s). Slow picture: speed up to ×1.2.",
+    "estSeconds": 8.5
   },
   {
     "id": "b33",
     "chapter": "erTargeting",
     "from": 312,
     "to": 318,
-    "text": "Each new amino acid pushes the chain into the inside of the ER, a space called the lumen.",
-    "say": "Each new amino acid pushes the chain into the inside of the E R, a space called the lumen.",
+    "text": "Each new amino acid pushes the chain further into the ER, into a space called the lumen.",
+    "say": "Each new amino acid pushes the chain further into the E R, into a space called the lumen.",
     "onScreen": "ER lumen",
-    "estSeconds": 7.4
+    "note": "“lumen” on the “ER lumen” label (313 s).",
+    "estSeconds": 6.6
   },
   {
     "id": "b34",
     "chapter": "termination",
     "from": 318,
     "to": 332.6,
-    "chapterTitle": "Termination",
-    "text": "This chain is preproinsulin. Here it enters while it's being made; but some preproinsulin only gets into the ER afterwards, by another route. The ribosome now reads the last codons.",
-    "say": "This chain is pre-pro-insulin. Here it enters while it's being made; but some pre-pro-insulin only gets into the E R afterwards, by another route. The ribosome now reads the last codons.",
+    "chapterTitle": "The stop word",
+    "text": "This growing chain is preproinsulin. Here it enters the ER while it's being made; some gets in afterwards too, by another route. The ribosome reads its last codons.",
+    "say": "This growing chain is pre-pro-insulin. Here it enters the E R while it's being made; some gets in afterwards too, by another route. The ribosome reads its last codons.",
     "onScreen": "Preproinsulin",
-    "note": "Codons 77 to 108 are skipped near the start of the chapter: the line runs across the cut.",
-    "estSeconds": 12
+    "note": "Codons 77 to 108 are skipped near the start of the chapter: the line runs across the cut. The sentence on the other route (post-translational, Sec62) is kept, shortened: see NOTES.md.",
+    "estSeconds": 10.8
   },
   {
     "id": "b35",
     "chapter": "termination",
     "from": 332.6,
     "to": 343.6,
-    "text": "Then comes the stop codon: UAG. No tRNA matches it. Instead, a protein, the release factor, settles into the A site.",
-    "say": "Then comes the stop codon: U, A, G. No T R N A matches it. Instead, a protein, the release factor, settles into the A site.",
+    "text": "Then comes the stop codon. No tRNA matches it. Instead, a protein, the release factor, settles into the A site.",
+    "say": "Then comes the stop codon. No T R N A matches it. Instead, a protein, the release factor, settles into the A site.",
     "onScreen": "Stop: UAG",
-    "note": "Freeze ≈ 1 s on the empty A site after “No tRNA matches it”. “release factor” as it arrives (337.1 s).",
-    "estSeconds": 10.1
+    "note": "Freeze ≈ 1 s on “Stop codon UAG: no tRNA” (334 s) after “No tRNA matches it”. “release factor” on “eRF1” (340 s).",
+    "estSeconds": 7.9
   },
   {
     "id": "b36",
     "chapter": "termination",
     "from": 343.6,
     "to": 353,
-    "text": "It has the link to the last tRNA cut: the chain is free, 110 amino acids long. The ribosome splits in two.",
-    "say": "It has the link to the last T R N A cut: the chain is free, a hundred and ten amino acids long. The ribosome splits in two.",
+    "text": "It triggers the cut between the chain and the last tRNA: the chain, 110 amino acids long, comes away. The ribosome splits in two.",
+    "say": "It triggers the cut between the chain and the last T R N A: the chain, a hundred and ten amino acids long, comes away. The ribosome splits in two.",
     "onScreen": "110 amino acids",
-    "note": "“splits in two” on recycling (349 s).",
+    "note": "“comes away” on “Chain released” (346 s); “splits in two” on “40S · leaves with the mRNA” (352 s). “comes away” rather than “is free”: in b37 the chain is still anchored by its label.",
     "estSeconds": 10.8
   },
   {
@@ -418,20 +428,20 @@
     "chapter": "termination",
     "from": 353,
     "to": 366.4,
-    "text": "On the other side of the membrane, the chain is all the way in, but still anchored by its label. An enzyme, signal peptidase, cuts it right after the 24th amino acid.",
-    "say": "On the other side of the membrane, the chain is all the way in, but still anchored by its label. An enzyme, signal peptidase, cuts it right after the twenty-fourth amino acid.",
+    "text": "Here the chain is all the way in, still anchored by its label. A membrane enzyme, signal peptidase, cuts the label off, sometimes even before translation ends.",
     "onScreen": "Cut after Ala24",
-    "note": "“cuts” at the moment of cleavage (beat at 360 s).",
-    "estSeconds": 12.4
+    "note": "“cuts” on “Signal peptidase | Cut Ala24” (361 s). “Here” marks the case shown; the end of the sentence says the cut can also happen during translation (§7.1 no. 38).",
+    "estSeconds": 10.3
   },
   {
     "id": "b38",
     "chapter": "termination",
     "from": 366.4,
     "to": 376,
-    "text": "The label stays in the membrane. What's set free is proinsulin: 86 amino acids, ready to take shape.",
-    "say": "The label stays in the membrane. What's set free is pro-insulin: eighty-six amino acids, ready to take shape.",
+    "text": "The label stays in the membrane. What's set free inside the ER is proinsulin, ready to take shape.",
+    "say": "The label stays in the membrane. What's set free inside the E R is pro-insulin, ready to take shape.",
     "onScreen": "Proinsulin · 86 amino acids",
+    "note": "“proinsulin” on the “Proinsulin (86 aa)” label (367 s).",
     "estSeconds": 7
   },
   {
@@ -439,32 +449,32 @@
     "chapter": "folding",
     "from": 376,
     "to": 389,
-    "chapterTitle": "Folding",
+    "chapterTitle": "Three sulfur bridges",
     "text": "For now it's just a strand. But the ER is oxidizing: cysteines, amino acids that carry sulfur, can link up in pairs there. An enzyme called PDI helps the chain fold.",
     "say": "For now it's just a strand. But the E R is oxidizing: cysteines, amino acids that carry sulfur, can link up in pairs there. An enzyme called P D I helps the chain fold.",
-    "onScreen": "Oxidizing ER lumen",
-    "note": "“fold” as the chain collapses (382.5 s onward); PDI as it arrives.",
-    "estSeconds": 13.2
+    "onScreen": "Oxidizing lumen",
+    "note": "“fold” as the chain collapses (382.5 s onward); “PDI” at its label (385 s).",
+    "estSeconds": 12.2
   },
   {
     "id": "b40",
     "chapter": "folding",
     "from": 389,
     "to": 405,
-    "text": "Here's the future B chain, in orange, and the future A chain, in green. First disulfide bond: B19 with A20, usually the first to form. Then a second one: B7 with A7.",
-    "say": "Here's the future B chain, in orange, and the future A chain, in green. First disulfide bond: B nineteen with A twenty, usually the first to form. Then a second one: B seven with A seven.",
-    "onScreen": "Bonds B19–A20, B7–A7",
-    "note": "“Then a second one” on the B7–A7 beat (397 s). Check colors on the final render.",
-    "estSeconds": 13.9
+    "text": "Here's the future B chain, in orange, and the future A chain, in green. A disulfide bond, a sulfur bridge, links them: usually the first to form. Then a second one.",
+    "onScreen": "Bridges B19–A20, B7–A7",
+    "note": "Colors checked on the render (B chain orange, A chain green). “first disulfide bond” on “S–S bond B19–A20” (394 s); “Then a second one” on B7–A7 (397–403 s). Numbers stay on screen.",
+    "estSeconds": 11.4
   },
   {
     "id": "b41",
     "chapter": "folding",
     "from": 405,
     "to": 413,
-    "text": "The third, slower one links two spots within the A chain. This order, seen in the lab, is the most common, but not a fixed rule.",
-    "onScreen": "Bond A6–A11",
-    "estSeconds": 10.1
+    "text": "The third, slower one links two spots within the A chain. That order, seen in the lab, is the usual one, not a fixed rule.",
+    "onScreen": "Bridge A6–A11",
+    "note": "“The third” on “Cys A6 | Cys A11” (409 s), bond formed at 412 s.",
+    "estSeconds": 9.5
   },
   {
     "id": "b42",
@@ -474,71 +484,74 @@
     "text": "Proinsulin is folded. Between its B and A chains hangs a long, floppy loop: the C-peptide.",
     "say": "Pro-insulin is folded. Between its B and A chains hangs a long, floppy loop: the C peptide.",
     "onScreen": "3 disulfide bonds",
-    "estSeconds": 6.6
+    "note": "“C-peptide” on “C-peptide · flexible loop” (415–418 s).",
+    "estSeconds": 6
   },
   {
     "id": "b43",
     "chapter": "finalMaturation",
     "from": 421,
-    "to": 437,
-    "chapterTitle": "Final maturation",
-    "text": "In small vesicles, it leaves the ER for the Golgi apparatus, a stack of flattened sacs that sorts proteins. It travels all the way through.",
-    "say": "In small vesicles, it leaves the E R for the Golgi apparatus, a stack of flattened sacs that sorts proteins. It travels all the way through.",
+    "to": 433,
+    "chapterTitle": "Two cuts make insulin",
+    "text": "In small vesicles, it leaves the ER for the Golgi apparatus, a stack of flattened sacs that sorts proteins.",
+    "say": "In small vesicles, it leaves the E R for the Golgi apparatus, a stack of flattened sacs that sorts proteins.",
     "onScreen": "Golgi apparatus",
-    "note": "Slow picture: speed up ×1.4.",
-    "estSeconds": 10.1
+    "note": "“vesicles” on “Transport vesicle” (424 s); “Golgi” at 427 s.",
+    "estSeconds": 7.4
   },
   {
     "id": "b44",
     "chapter": "finalMaturation",
-    "from": 437,
-    "to": 448,
-    "text": "On the way, six proinsulins, already paired up, gather around two zinc ions: a hexamer, which stays dissolved.",
-    "say": "On the way, six pro-insulins, already paired up, gather around two zinc ions: a hexamer, which stays dissolved.",
+    "from": 433,
+    "to": 446,
+    "text": "On the way, proinsulins that already paired up in the ER gather in sixes around two zinc ions, forming a hexamer that stays dissolved.",
+    "say": "On the way, pro-insulins that already paired up in the E R gather in sixes around two zinc ions, forming a hexamer that stays dissolved.",
     "onScreen": "Hexamer · 2 Zn²⁺",
-    "estSeconds": 7
+    "note": "“already paired up”: the picture shows ready-made dimers (“Proinsulin dimer”, 439 s), as in the cell (dimerization in the ER, Sun 2020); “two zinc ions” on “2 Zn²⁺ | Proinsulin hexamer” (445 s), Dunn 2005.",
+    "estSeconds": 9.3
   },
   {
     "id": "b45",
     "chapter": "finalMaturation",
-    "from": 448,
-    "to": 464,
-    "text": "At the exit, a granule buds off, carrying the hexamers. A pump drives protons inside, and the granule turns acidic, just what the cutting enzymes need.",
+    "from": 446,
+    "to": 463,
+    "text": "At the Golgi's exit, a new granule buds off, carrying the hexamers. This still-immature granule turns acidic as a pump drives protons inside. And that acidity is just what the cutting enzymes need.",
     "onScreen": "pH ≈ 5.7 → 5.2",
-    "note": "“turns acidic” from 456 s. The pump (V-ATPase) is not drawn.",
-    "estSeconds": 10.1
+    "note": "“granule” on “Immature granule | Clathrin coat” (451 s); “turns acidic” from 456 s (pH shown at 460 s). The pump (V-ATPase) is not drawn.",
+    "estSeconds": 12.8
   },
   {
     "id": "b46",
     "chapter": "finalMaturation",
-    "from": 464,
+    "from": 463,
     "to": 477,
-    "text": "First cut: the enzyme PC1/3 slices between the B chain and the C-peptide. Then carboxypeptidase E trims off the two amino acids left at the end.",
-    "say": "First cut: the enzyme P C one three slices between the B chain and the C peptide. Then carboxy-peptidase E trims off the two amino acids left at the end.",
-    "onScreen": "PC1/3 · B/C junction",
-    "note": "“Then carboxypeptidase E” on its beat (471 s).",
-    "estSeconds": 11.6
+    "text": "First cut: the enzyme PC1/3 slices between the B chain and the C-peptide. Then another enzyme, carboxypeptidase E, trims off the two amino acids left at the end.",
+    "say": "First cut: the enzyme PC one-three slices between the B chain and the C peptide. Then another enzyme, carboxy-peptidase E, trims off the two amino acids left at the end.",
+    "onScreen": "Cut no. 1: PC1/3",
+    "note": "“slices” on “Cut after Arg32” (469 s); “carboxypeptidase E” at its label (472 s).",
+    "estSeconds": 11
   },
   {
     "id": "b47",
     "chapter": "finalMaturation",
     "from": 477,
     "to": 490,
-    "text": "Second cut, same enzyme, between the C-peptide and the A chain, and two more amino acids are trimmed. In humans, it happens in exactly that order.",
-    "say": "Second cut, same enzyme, between the C peptide and the A chain, and two more amino acids are trimmed. In humans, it happens in exactly that order.",
-    "onScreen": "C/A junction",
-    "estSeconds": 10.5
+    "text": "Second cut, same enzyme, between the C-peptide and the A chain, and two more amino acids are trimmed. In humans, this is the usual order.",
+    "say": "Second cut, same enzyme, between the C peptide and the A chain, and two more amino acids are trimmed. In humans, this is the usual order.",
+    "onScreen": "Cut no. 2",
+    "note": "“Second cut” on “PC1/3” (478 s), then “Cut after Arg65” (481 s). “the usual order”: the des-64,65 route exists (≈ 5%, Sizonenko 1993).",
+    "estSeconds": 9.7
   },
   {
     "id": "b48",
     "chapter": "finalMaturation",
     "from": 490,
     "to": 503,
-    "text": "The C-peptide breaks away; it will leave with the insulin, and doctors measure it to gauge insulin secretion. What's left is insulin: two chains, A and B, held by their bonds.",
-    "say": "The C peptide breaks away; it will leave with the insulin, and doctors measure it to gauge insulin secretion. What's left is insulin: two chains, A and B, held by their bonds.",
+    "text": "The C-peptide breaks away; it will leave with the insulin, and doctors measure it to gauge insulin secretion. What's left is insulin: two chains, A and B, held by their bridges.",
+    "say": "The C peptide breaks away; it will leave with the insulin, and doctors measure it to gauge insulin secretion. What's left is insulin: two chains, A and B, held by their bridges.",
     "onScreen": "Insulin + C-peptide",
-    "note": "The insulin hexamer (496 s) is the hook image again: the loop closes.",
-    "estSeconds": 12.4
+    "note": "“breaks away” on “C-peptide (soluble) | Insulin” (493 s). The insulin hexamer (498.5 s) is the hook image again: the loop closes.",
+    "estSeconds": 11.8
   },
   {
     "id": "b49",
@@ -547,6 +560,7 @@
     "to": 510,
     "text": "The hexamers stack into a dense, almost crystalline core: this is how insulin is stored.",
     "onScreen": "Dense core",
+    "note": "“Dense core” label at 505 s.",
     "estSeconds": 5.8
   },
   {
@@ -554,9 +568,9 @@
     "chapter": "finalMaturation",
     "from": 510,
     "to": 518,
-    "text": "Here's mature insulin: an A chain, a B chain, three disulfide bonds. It can wait here for several days.",
+    "text": "Insulin is now mature: an A chain, a B chain, three disulfide bonds. It can wait here for several days.",
     "onScreen": "Mature insulin",
-    "note": "Hold the final image.",
+    "note": "“A chain · 21 aa | B chain · 30 aa | 3 disulfide bonds” labels at 514 s. Hold the final image.",
     "estSeconds": 7.4
   },
   {
@@ -564,31 +578,41 @@
     "chapter": "betaCell",
     "from": 6.5,
     "to": 14,
-    "text": "When blood glucose rises again, the granule fuses with the membrane. Outside, the crystal dissolves, and insulin travels on its own.",
+    "chapterTitle": "The cycle starts again",
+    "text": "When blood glucose rises again, a granule fuses with the membrane. Outside, the crystal dissolves, and insulin travels on its own.",
     "onScreen": "Insulin as a monomer",
-    "note": "Epilogue: reprise of the chapter 1 exocytosis (the story loops back), fading in from 518 s.",
+    "note": "Epilogue: reprise of the chapter 1 exocytosis, fading in from 518 s. Start the voice at 7 s, “fuses” on 8.6 s.",
     "estSeconds": 8.1
   },
   {
     "id": "outro-2",
     "chapter": "betaCell",
     "from": 14,
-    "to": 26,
-    "text": "Let's recap. In the nucleus, the INS gene is copied into messenger RNA, edited and exported. A ribosome turns it into a chain of 110 amino acids that enters the ER. Folded, then trimmed, it becomes insulin, stored for your next meal.",
-    "say": "Let's recap. In the nucleus, the I N S gene is copied into messenger RNA, edited and exported. A ribosome turns it into a chain of a hundred and ten amino acids that enters the E R. Folded, then trimmed, it becomes insulin, stored for your next meal.",
+    "to": 22,
+    "text": "To recap: a gene copied, a message read, a chain folded, then cut. And the insulin waits for your next meal.",
     "onScreen": "Gene → mRNA → insulin",
-    "note": "Three-sentence recap, over the restocking and the dive back to the nucleus.",
-    "estSeconds": 18.6
+    "note": "One sentence, over the restocking (“New granules” at the Golgi, 16–19 s): the picture only dives into the nucleus at the end of the segment.",
+    "estSeconds": 8.1
   },
   {
     "id": "outro-3",
     "chapter": "betaCell",
-    "from": 26,
+    "from": 22,
+    "to": 33.5,
+    "text": "And when this assembly line breaks down? Some mutations in the INS gene keep proinsulin from folding properly. Stuck in the ER, it causes a rare form of diabetes, often in the first months of life.",
+    "say": "And when this assembly line breaks down? Some mutations in the I N S gene keep pro-insulin from folding properly. Stuck in the E R, it causes a rare form of diabetes, often in the first months of life.",
+    "onScreen": "A rare form of diabetes",
+    "note": "Over the dive to chromatin, then the INS gene (“INS gene” around 33 s). Source: Støy et al. 2007 (PMID 17855560), to be added to SCIENCE.md before release (see NOTES.md).",
+    "estSeconds": 14.1
+  },
+  {
+    "id": "outro-4",
+    "chapter": "betaCell",
+    "from": 33.5,
     "to": 38,
-    "text": "And when this assembly line breaks down? Some mutations in the INS gene stop proinsulin from folding: they cause one form of diabetes. The interactive tour is linked below. This video was made with Claude.",
-    "say": "And when this assembly line breaks down? Some mutations in the I N S gene stop pro-insulin from folding: they cause one form of diabetes. The interactive tour is linked below. This video was made with Claude.",
+    "text": "The interactive tour is linked below. This video was made with Claude.",
     "onScreen": "Made with Claude",
-    "note": "Opening and call to action over chromatin, then the INS gene; end on the gene, fade to black, end card.",
-    "estSeconds": 14.3
+    "note": "Hold the INS gene shot, then fade to black and end card (“end” overlay).",
+    "estSeconds": 4.6
   }
 ]

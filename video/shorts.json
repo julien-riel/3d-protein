@@ -5,39 +5,41 @@
       35,
       55
     ],
-    "render": "Rendre la visite directement en 1080 × 1920 : sous un rapport largeur/hauteur < 1, les chapitres choisissent leurs cadrages « écran étroit » (narrowOf). Panneaux d'interface masqués ; sous-titres dans le tiers central bas, au-dessus de la zone réservée de YouTube Shorts.",
-    "segmentFields": "Mêmes champs que narration.*.json : id, chapter, from, to (secondes de la piste), text (sous-titre), say (à prononcer, si différent), onScreen (≤ 5 mots), note, estSeconds (150 mots/min en français, 155 en anglais)."
+    "render": "Rendre en mode capture, format tall (http://localhost:5173/?capture=1&format=tall&lang=fr|en ; page 540 × 960 × 2 → 1080 × 1920) : les chapitres prennent leurs cadrages « écran étroit ». Cadrages vérifiés sur les plages de chaque segment (captures format=tall, FR) : sujet centré dans la moitié haute, rien dans les 15 % du haut ni dans les 25 % du bas. Sous-titres dans la bande au-dessus de la réserve du bas.",
+    "segmentFields": "Mêmes champs que narration.*.json : id, chapter, from, to (secondes de la piste), text (sous-titre), say (à prononcer, si différent), onScreen (≤ 5 mots), note, estSeconds (150 mots/min en français, 155 en anglais ; une lettre épelée compte pour une demi-unité).",
+    "ending": "Chaque Short finit sur sa chute (punchline), sans appel à l'action parlé, pour que la boucle reparte proprement. Le renvoi vers la vidéo longue passe par le lien « vidéo associée » du Short et par un commentaire épinglé : c'est le champ cta, jamais dit par la voix.",
+    "hookOverlay": "Accroche des shorts : la placer juste au-dessus de la bande des sous-titres incrustés (ou la descendre avec dy), pas dans le tiers supérieur (revue éditoriale 2, R10)."
   },
   "shorts": [
     {
       "id": "short-ribosome",
-      "angle": "Le ribosome lit l'ARN messager en mots de trois lettres, essaie et rejette des ARNt, et s'arrête sur un codon que personne ne lit.",
-      "why": "Le geste le plus visuel de la visite (ARNt rejetés, liaison faite par de l'ARN, codon stop sans ARNt) et trois faits contre-intuitifs en moins d'une minute.",
+      "angle": "Le ribosome lit l'ARN messager en mots de trois lettres, essaie et rejette des ARNt, et s'arrête sur un mot qu'aucun ARNt ne lit.",
+      "why": "Le geste le plus visuel de la visite (ARNt rejetés, liaison faite par de l'ARN, codon stop sans ARNt) et trois faits contre-intuitifs en moins d'une minute ; la chute « pas encore de l'insuline » relance vers la vidéo longue sans le dire.",
       "fr": {
-        "title": "Votre ribosome lit en mots de 3 lettres",
+        "title": "Cette machine en vous lit des mots de 3 lettres",
         "hook": "Cette machine lit des mots de trois lettres.",
         "hookOnScreen": "Des mots de 3 lettres",
-        "punchline": "Cent dix acides aminés : la préproinsuline. Elle n'est pas encore de l'insuline…",
-        "cta": "La suite de sa transformation est dans la vidéo complète.",
+        "punchline": "Et ce n'est pas encore de l'insuline…",
+        "cta": "Commentaire épinglé : « Comment cette chaîne devient de l'insuline ? Tout le parcours, du gène à l'hormone, dans la vidéo complète : {{VIDEO_LONGUE}} »",
         "segments": [
           {
             "id": "s1-1",
             "chapter": "elongation",
             "from": 220,
             "to": 226,
-            "text": "Cette machine lit des mots de trois lettres : c'est un ribosome.",
+            "text": "Cette machine lit des mots de trois lettres. C'est un ribosome, dans une de vos cellules.",
             "onScreen": "Des mots de 3 lettres",
-            "note": "Accroche : le texte à l'écran dès la première image, plan du ribosome prêt (sites A, P, E).",
-            "estSeconds": 4.4
+            "note": "Accroche : texte à l'écran dès la première image, sur le ribosome prêt (étiquettes « Ribosome 80S », « Site P », « Site A vide · GCC »). Cadrage vertical vérifié : ribosome entier, bandeau de séquence lisible.",
+            "estSeconds": 6.4
           },
           {
             "id": "s1-2",
             "chapter": "elongation",
             "from": 226,
             "to": 235,
-            "text": "Chaque mot, un codon, appelle un ARN de transfert précis. Celui-ci ne colle pas : refusé. Celui-là, si.",
+            "text": "Chaque mot, un codon, correspond à un ARN de transfert. Celui-ci ne colle pas : refusé. Celui-là, si.",
             "onScreen": "Codon GCC",
-            "note": "« refusé » sur le départ d'un ARNt rejeté ; « Celui-là, si » sur l'arrivée de l'ARNt de l'alanine (232,2 s).",
+            "note": "« refusé » sur l'ARNt-Lys puis l'ARNt-Gly (« appariement incomplet », 226 et 229 s) ; « Celui-là, si » sur l'arrivée de l'ARNt de l'alanine (232,2–235 s). « correspond à un ARN de transfert » et non « appelle le bon » : c'est l'appariement qui trie, et plusieurs ARNt peuvent lire un même codon (wobble).",
             "estSeconds": 6.8
           },
           {
@@ -47,7 +49,7 @@
             "to": 246.8,
             "text": "Il apporte son acide aminé, et l'ARN du ribosome le soude à la chaîne. Puis tout avance de trois lettres.",
             "onScreen": "Soudé par de l'ARN",
-            "note": "Liaison peptidique vers 241 s ; « avance » sur la translocation (243 s).",
+            "note": "Liaison peptidique vers 241 s (« Centre peptidyl-transférase (ARNr) ») ; « avance » sur « L'ARNm avance de 3 nt » (244 s).",
             "estSeconds": 8
           },
           {
@@ -55,52 +57,42 @@
             "chapter": "elongation",
             "from": 259.8,
             "to": 266.6,
-            "text": "Et ça recommence : environ 5,6 acides aminés par seconde dans une cellule de mammifère.",
-            "say": "Et ça recommence : environ cinq virgule six acides aminés par seconde dans une cellule de mammifère.",
-            "onScreen": "≈ 5,6 par seconde",
-            "estSeconds": 6.4
+            "text": "Et ça recommence : environ 5,6 acides aminés par seconde.",
+            "say": "Et ça recommence : environ cinq virgule six acides aminés par seconde.",
+            "onScreen": "≈ 5,6/s (cellules de souris)",
+            "note": "Tunnel de sortie étiqueté à 263 s. La réserve passe à l'écran : mesure faite sur des cellules souches embryonnaires de souris (PMID 22056041).",
+            "estSeconds": 4.4
           },
           {
             "id": "s1-5",
             "chapter": "termination",
             "from": 332.6,
             "to": 343.6,
-            "text": "Jusqu'au mot final : UAG, le codon stop. Aucun ARN de transfert ne le lit : c'est une protéine qui vient libérer la chaîne.",
-            "say": "Jusqu'au mot final : U, A, G, le codon stop. Aucun ARN de transfert ne le lit : c'est une protéine qui vient libérer la chaîne.",
+            "text": "Jusqu'au mot final, le codon stop. Aucun ARN de transfert ne le lit : c'est une protéine qui vient libérer la chaîne.",
             "onScreen": "Stop : UAG",
-            "note": "Geler ≈ 1 s sur le site A vide.",
-            "estSeconds": 9.6
+            "note": "Geler ≈ 1 s sur « Codon stop UAG : aucun ARNt » (333 s) ; « une protéine » sur « eRF1 (facteur de terminaison) » (339 s).",
+            "estSeconds": 8.4
           },
           {
             "id": "s1-6",
             "chapter": "termination",
             "from": 343.6,
-            "to": 351,
-            "text": "110 acides aminés : la préproinsuline. Elle n'est pas encore de l'insuline…",
-            "say": "Cent dix acides aminés : la pré-pro-insuline. Elle n'est pas encore de l'insuline…",
+            "to": 350,
+            "text": "110 acides aminés : la préproinsuline. Et ce n'est pas encore de l'insuline…",
+            "say": "Cent dix acides aminés : la pré-pro-insuline. Et ce n'est pas encore de l'insuline…",
             "onScreen": "Pas encore de l'insuline",
-            "note": "Chute.",
-            "estSeconds": 4.8
-          },
-          {
-            "id": "s1-7",
-            "chapter": "termination",
-            "from": 351,
-            "to": 357,
-            "text": "La suite de sa transformation est dans la vidéo complète.",
-            "onScreen": "Vidéo complète ↗",
-            "note": "Renvoi vers la vidéo longue (lien de vidéo associée du Short).",
-            "estSeconds": 4
+            "note": "Chute, sur « Chaîne libérée » (345–348 s). Pas d'appel à l'action : couper net après « insuline… » pour que la boucle reparte sur le ribosome de 220 s.",
+            "estSeconds": 5.2
           }
         ],
-        "estSeconds": 44
+        "estSeconds": 39.2
       },
       "en": {
-        "title": "Your ribosomes read in 3-letter words",
+        "title": "This Machine in Your Cells Reads 3-Letter Words",
         "hook": "This machine reads in three-letter words.",
         "hookOnScreen": "Three-letter words",
-        "punchline": "A hundred and ten amino acids: preproinsulin. And it isn't insulin yet…",
-        "cta": "How it becomes insulin? Find out in the full video.",
+        "punchline": "And it isn't insulin yet…",
+        "cta": "Pinned comment: “How does this chain become insulin? The whole journey, from gene to hormone, is in the full video: {{VIDEO_LONGUE}}”",
         "segments": [
           {
             "id": "s1-1",
@@ -109,7 +101,7 @@
             "to": 226,
             "text": "This machine reads in three-letter words. It's a ribosome, inside one of your cells.",
             "onScreen": "Three-letter words",
-            "note": "Hook: text on screen from the very first frame, over the ready ribosome (A, P, E sites).",
+            "note": "Hook: text on screen from the very first frame, over the ready ribosome (“80S ribosome”, “P site”, “Empty A site · GCC”). Vertical framing checked: whole ribosome, sequence strip readable.",
             "estSeconds": 5.4
           },
           {
@@ -117,10 +109,10 @@
             "chapter": "elongation",
             "from": 226,
             "to": 235,
-            "text": "Each word, a codon, calls for one specific transfer RNA. This one doesn't fit: rejected. That one does.",
-            "onScreen": "Codon GCC",
-            "note": "“rejected” as a wrong tRNA leaves; “That one does” as the alanine tRNA arrives (232.2 s).",
-            "estSeconds": 7
+            "text": "Each word, a codon, matches a transfer RNA. This one doesn't fit: rejected. That one does.",
+            "onScreen": "GCC codon",
+            "note": "“rejected” on the Lys tRNA, then the Gly tRNA (“incomplete pairing”, 226 and 229 s); “That one does” as the alanine tRNA arrives (232.2–235 s). “matches a transfer RNA” rather than “calls for the right one”: pairing does the sorting, and several tRNAs can read the same codon (wobble).",
+            "estSeconds": 6.2
           },
           {
             "id": "s1-3",
@@ -129,7 +121,7 @@
             "to": 246.8,
             "text": "It delivers its amino acid, and the ribosome's own RNA welds it onto the chain. Then everything moves forward three letters.",
             "onScreen": "Welded by RNA",
-            "note": "Peptide bond around 241 s; “moves forward” on translocation (243 s).",
+            "note": "Peptide bond around 241 s (“Peptidyl transferase center (rRNA)”); “moves forward” on “mRNA moves 3 nt” (244 s).",
             "estSeconds": 8.1
           },
           {
@@ -137,109 +129,99 @@
             "chapter": "elongation",
             "from": 259.8,
             "to": 266.6,
-            "text": "And again, and again: about 5.6 amino acids per second in a mammalian cell.",
-            "say": "And again, and again: about five point six amino acids per second in a mammalian cell.",
-            "onScreen": "≈ 5.6 per second",
-            "estSeconds": 6.2
+            "text": "And again, and again: about 5.6 amino acids per second.",
+            "say": "And again, and again: about five point six amino acids per second.",
+            "onScreen": "≈ 5.6/s (mouse cells)",
+            "note": "Exit tunnel labeled at 263 s. The caveat moves on screen: measured in mouse embryonic stem cells (PMID 22056041).",
+            "estSeconds": 4.6
           },
           {
             "id": "s1-5",
             "chapter": "termination",
             "from": 332.6,
             "to": 343.6,
-            "text": "Until the final word: UAG, the stop codon. No transfer RNA reads it: a protein steps in to release the chain.",
-            "say": "Until the final word: U, A, G, the stop codon. No transfer RNA reads it: a protein steps in to release the chain.",
+            "text": "Until the final word: the stop codon. No transfer RNA reads it: a protein steps in to release the chain.",
             "onScreen": "Stop: UAG",
-            "note": "Freeze ≈ 1 s on the empty A site.",
-            "estSeconds": 8.9
+            "note": "Freeze ≈ 1 s on “Stop codon UAG: no tRNA” (333 s); “a protein” on “eRF1 (release factor)” (339 s).",
+            "estSeconds": 7.7
           },
           {
             "id": "s1-6",
             "chapter": "termination",
             "from": 343.6,
-            "to": 351,
+            "to": 350,
             "text": "110 amino acids: preproinsulin. And it isn't insulin yet…",
             "say": "A hundred and ten amino acids: pre-pro-insulin. And it isn't insulin yet…",
             "onScreen": "Not insulin yet",
-            "note": "Punchline.",
-            "estSeconds": 4.6
-          },
-          {
-            "id": "s1-7",
-            "chapter": "termination",
-            "from": 351,
-            "to": 357,
-            "text": "How does it become insulin? Find out in the full video.",
-            "onScreen": "Full video ↗",
-            "note": "Points to the long video (Short's related-video link).",
-            "estSeconds": 4.3
+            "note": "Punchline, over “Chain released” (345–348 s). No call to action: cut right after “yet…” so the loop restarts on the 220 s ribosome.",
+            "estSeconds": 4.5
           }
         ],
-        "estSeconds": 44.5
+        "estSeconds": 36.5
       }
     },
     {
       "id": "short-origami",
-      "angle": "L'insuline naît en une seule chaîne : trois ponts disulfure la verrouillent, deux coupes en retirent le peptide C.",
-      "why": "Renverse une idée fausse fréquente (l'insuline fabriquée directement en deux chaînes) avec les images les plus « objet » de la visite : ponts qui s'allument, coupes, hexamère.",
+      "angle": "L'insuline a deux chaînes, mais naît en une seule : trois ponts de soufre la verrouillent, deux coupes en retirent le peptide C.",
+      "why": "Pose d'abord ce que le public ne sait pas (l'insuline a deux chaînes), puis le renverse (elle naît en une seule), avec les images les plus « objet » de la visite : ponts qui s'allument, boucle du peptide C, coupes, insuline finale.",
       "fr": {
-        "title": "L'insuline naît en une seule chaîne",
-        "hook": "L'insuline naît en une seule chaîne.",
-        "hookOnScreen": "Une seule chaîne",
+        "title": "L'insuline a 2 chaînes… mais naît en une seule",
+        "hook": "L'insuline est faite de deux chaînes. Pourtant, elle naît en une seule.",
+        "hookOnScreen": "2 chaînes, nées d'une seule",
         "punchline": "Une chaîne, trois ponts, deux coupes : voilà l'insuline.",
-        "cta": "Le parcours complet est dans la vidéo longue.",
+        "cta": "Commentaire épinglé : « D'où vient cette chaîne ? Du gène au ribosome, tout le parcours dans la vidéo complète : {{VIDEO_LONGUE}} »",
         "segments": [
           {
             "id": "s2-1",
             "chapter": "folding",
             "from": 379,
             "to": 389,
-            "text": "L'insuline naît en une seule chaîne. Ce fil, c'est la proinsuline, dans le réticulum endoplasmique d'une cellule du pancréas.",
-            "say": "L'insuline naît en une seule chaîne. Ce fil, c'est la pro-insuline, dans le réticulum endoplasmique d'une cellule du pancréas.",
-            "onScreen": "Une seule chaîne",
-            "note": "Accroche dès la première image ; la chaîne commence à se replier (382,5 s).",
-            "estSeconds": 7.6
+            "text": "L'insuline est faite de deux chaînes. Pourtant, elle naît en une seule. La voici : la proinsuline, dans une cellule du pancréas.",
+            "say": "L'insuline est faite de deux chaînes. Pourtant, elle naît en une seule. La voici : la pro-insuline, dans une cellule du pancréas.",
+            "onScreen": "2 chaînes, nées d'une seule",
+            "note": "Accroche dès la première image. Cadrage vertical vérifié : à 379 s, un seul fil porte les étiquettes « Chaîne B » (orange) et « Chaîne A » (vert), reliées par la boucle lilas : l'image montre le paradoxe. Repliement à partir de 382,5 s.",
+            "estSeconds": 8.4
           },
           {
             "id": "s2-2",
             "chapter": "folding",
             "from": 389,
             "to": 401,
-            "text": "Une enzyme, la PDI, aide ses cystéines à se lier par leur soufre. Premier pont : B19 avec A20. Deuxième : B7 avec A7.",
-            "say": "Une enzyme, la P D I, aide ses cystéines à se lier par leur soufre. Premier pont : B dix-neuf avec A vingt. Deuxième : B sept avec A sept.",
-            "onScreen": "Ponts disulfure",
-            "note": "« Deuxième » sur l'étape B7–A7 (397 s).",
-            "estSeconds": 11.2
+            "text": "Une enzyme, la PDI, aide ses cystéines à se lier deux à deux par leur soufre : un premier pont… puis un deuxième.",
+            "say": "Une enzyme, la P D I, aide ses cystéines à se lier deux à deux par leur soufre : un premier pont… puis un deuxième.",
+            "onScreen": "Ponts de soufre",
+            "note": "« un premier pont » sur « Pont S–S B19–A20 » (395 s) ; « puis un deuxième » sur « Cys B7 | Cys A7 » (401 s). Les numéros restent sur les étiquettes de l'image.",
+            "estSeconds": 9
           },
           {
             "id": "s2-3",
             "chapter": "folding",
             "from": 405,
             "to": 418,
-            "text": "Le troisième pont relie deux points de la même chaîne. Mais une partie ne restera pas : cette longue boucle, le peptide C.",
+            "text": "Un troisième pont se forme à l'intérieur de la future chaîne A. Mais une partie de ce fil ne restera pas : cette longue boucle, au milieu, le peptide C.",
             "onScreen": "Le peptide C partira",
-            "note": "« ne restera pas » sur la boucle du peptide C, forme repliée (413 s).",
-            "estSeconds": 8.8
+            "note": "« troisième pont » sur « Pont S–S A6–A11 » (412 s) ; « ne restera pas » sur « Peptide C · boucle souple » (418 s), la plus belle image du Short.",
+            "estSeconds": 11.2
           },
           {
             "id": "s2-4",
             "chapter": "finalMaturation",
-            "from": 464,
-            "to": 474,
-            "text": "Quelques étapes plus tard, dans un granule acide, une enzyme, PC1/3, coupe une première fois…",
-            "say": "Quelques étapes plus tard, dans un granule acide, une enzyme, P C un trois, coupe une première fois…",
-            "onScreen": "Coupe n° 1",
-            "note": "Coupe franche depuis 418 s ; l'éclat de la coupure B/C doit être visible.",
-            "estSeconds": 7.2
+            "from": 466,
+            "to": 472,
+            "text": "Plus tard, dans un granule acide, une enzyme coupe une première fois…",
+            "onScreen": "Coupe n° 1 : PC1/3",
+            "note": "Coupe franche depuis 418 s ; « coupe » sur « Coupure après Arg32 » (470 s).",
+            "estSeconds": 4.8
           },
           {
             "id": "s2-5",
             "chapter": "finalMaturation",
-            "from": 477,
+            "from": 477.5,
             "to": 483,
             "text": "…puis une seconde fois, de l'autre côté du peptide C.",
             "onScreen": "Coupe n° 2",
-            "estSeconds": 4
+            "note": "« Coupure après Arg65 » à 483 s.",
+            "estSeconds": 3.8
           },
           {
             "id": "s2-6",
@@ -248,81 +230,82 @@
             "to": 496,
             "text": "Le peptide C s'en va. Reste l'insuline : deux chaînes, tenues par les ponts formés plus tôt.",
             "onScreen": "Insuline : chaînes A + B",
-            "estSeconds": 6.4
+            "note": "« Peptide C (soluble) | Insuline » à 493 s. Le sujet est petit en vertical : zoom numérique ×1,4 possible.",
+            "estSeconds": 6.2
           },
           {
             "id": "s2-7",
             "chapter": "finalMaturation",
-            "from": 510,
+            "from": 513.5,
             "to": 518,
-            "text": "Une chaîne, trois ponts, deux coupes : voilà l'insuline. Le parcours complet est dans la vidéo longue.",
-            "onScreen": "Vidéo complète ↗",
-            "note": "Chute puis renvoi, sur l'insuline mature.",
-            "estSeconds": 6.4
+            "text": "Une chaîne, trois ponts, deux coupes : voilà l'insuline.",
+            "onScreen": "3 ponts, 2 coupes",
+            "note": "Chute sur l'insuline mature (« Chaîne B · 30 aa | Chaîne A · 21 aa »). Pas d'appel à l'action ; la boucle reprend sur le fil de 379 s.",
+            "estSeconds": 3.2
           }
         ],
-        "estSeconds": 51.6
+        "estSeconds": 46.6
       },
       "en": {
-        "title": "Insulin starts out as ONE chain",
-        "hook": "Insulin starts out as a single chain.",
-        "hookOnScreen": "One single chain",
+        "title": "Insulin Has Two Chains… But Starts as One",
+        "hook": "Insulin is made of two chains. Yet it starts out as one.",
+        "hookOnScreen": "Two chains, born as one",
         "punchline": "One chain, three bridges, two cuts: that's insulin.",
-        "cta": "The whole journey is in the full video.",
+        "cta": "Pinned comment: “Where does that chain come from? From gene to ribosome, the whole journey is in the full video: {{VIDEO_LONGUE}}”",
         "segments": [
           {
             "id": "s2-1",
             "chapter": "folding",
             "from": 379,
             "to": 389,
-            "text": "Insulin starts out as a single chain. This strand is proinsulin, inside the endoplasmic reticulum of a pancreas cell.",
-            "say": "Insulin starts out as a single chain. This strand is pro-insulin, inside the endoplasmic reticulum of a pancreas cell.",
-            "onScreen": "One single chain",
-            "note": "Hook from the first frame; the chain starts folding (382.5 s).",
-            "estSeconds": 7.4
+            "text": "Insulin is made of two chains. Yet it starts out as one. Here it is: proinsulin, inside a pancreas cell.",
+            "say": "Insulin is made of two chains. Yet it starts out as one. Here it is: pro-insulin, inside a pancreas cell.",
+            "onScreen": "Two chains, born as one",
+            "note": "Hook from the first frame. Vertical framing checked: at 379 s a single strand carries both “B chain” (orange) and “A chain” (green) labels, joined by the lilac loop: the picture shows the paradox. Folding from 382.5 s.",
+            "estSeconds": 7.7
           },
           {
             "id": "s2-2",
             "chapter": "folding",
             "from": 389,
             "to": 401,
-            "text": "An enzyme, PDI, helps its cysteines bond through their sulfur. First bridge: B19 to A20. Second: B7 to A7.",
-            "say": "An enzyme, P D I, helps its cysteines bond through their sulfur. First bridge: B nineteen to A twenty. Second: B seven to A seven.",
-            "onScreen": "Disulfide bonds",
-            "note": "“Second” on the B7–A7 beat (397 s).",
-            "estSeconds": 9.7
+            "text": "An enzyme, PDI, helps its cysteines pair up through their sulfur atoms: a first bridge forms right here… then a second one.",
+            "say": "An enzyme, P D I, helps its cysteines pair up through their sulfur atoms: a first bridge forms right here… then a second one.",
+            "onScreen": "Sulfur bridges",
+            "note": "“a first bridge” on “S–S bond B19–A20” (395 s); “then a second” on “Cys B7 | Cys A7” (401 s). “bridge” throughout, on screen too.",
+            "estSeconds": 8.7
           },
           {
             "id": "s2-3",
             "chapter": "folding",
             "from": 405,
             "to": 418,
-            "text": "The third bridge links two spots on the same chain. But one part won't stay: this long, floppy loop in the middle, the C-peptide.",
-            "say": "The third bridge links two spots on the same chain. But one part won't stay: this long, floppy loop in the middle, the C peptide.",
+            "text": "A third bridge forms inside the future A chain. But one part of this strand won't stay: that long, floppy loop in the middle, the C-peptide.",
+            "say": "A third bridge forms inside the future A chain. But one part of this strand won't stay: that long, floppy loop in the middle, the C peptide.",
             "onScreen": "C-peptide: leaving later",
-            "note": "“won't stay” on the C-peptide loop of the folded form (413 s).",
-            "estSeconds": 9.7
+            "note": "“third bridge” on “S–S bond A6–A11” (412 s); “won't stay” on “C-peptide · flexible loop” (418 s).",
+            "estSeconds": 9.9
           },
           {
             "id": "s2-4",
             "chapter": "finalMaturation",
-            "from": 464,
-            "to": 474,
-            "text": "A few steps later, inside an acidic granule, an enzyme, PC1/3, makes a first cut…",
-            "say": "A few steps later, inside an acidic granule, an enzyme, P C one three, makes a first cut…",
-            "onScreen": "Cut no. 1",
-            "note": "Hard cut from 418 s; the flash of the B/C cleavage must be visible.",
-            "estSeconds": 7
+            "from": 466,
+            "to": 472,
+            "text": "Later, inside an acidic granule, an enzyme makes a first cut…",
+            "onScreen": "Cut no. 1: PC1/3",
+            "note": "Hard cut from 418 s; “cut” on “Cut after Arg32” (470 s).",
+            "estSeconds": 4.3
           },
           {
             "id": "s2-5",
             "chapter": "finalMaturation",
-            "from": 477,
+            "from": 477.5,
             "to": 483,
             "text": "…then a second one, on the other side of the C-peptide.",
             "say": "…then a second one, on the other side of the C peptide.",
             "onScreen": "Cut no. 2",
-            "estSeconds": 4.6
+            "note": "“Cut after Arg65” at 483 s.",
+            "estSeconds": 4.5
           },
           {
             "id": "s2-6",
@@ -332,161 +315,186 @@
             "text": "The C-peptide drifts away. What's left is insulin: two chains, held by the bridges made earlier.",
             "say": "The C peptide drifts away. What's left is insulin: two chains, held by the bridges made earlier.",
             "onScreen": "Insulin: A + B chains",
-            "estSeconds": 6.6
+            "note": "“C-peptide (soluble) | Insulin” at 493 s. The subject is small in vertical: a ×1.4 digital zoom is possible.",
+            "estSeconds": 6.4
           },
           {
             "id": "s2-7",
             "chapter": "finalMaturation",
-            "from": 510,
+            "from": 513.5,
             "to": 518,
-            "text": "One chain, three bridges, two cuts: that's insulin. The whole journey is in the full video.",
-            "onScreen": "Full video ↗",
-            "note": "Punchline, then pointer, over mature insulin.",
-            "estSeconds": 6.2
+            "text": "One chain, three bridges, two cuts: that's insulin.",
+            "onScreen": "3 bridges, 2 cuts",
+            "note": "Punchline over mature insulin (“B chain · 30 aa | A chain · 21 aa”). No call to action; the loop restarts on the 379 s strand.",
+            "estSeconds": 3.1
           }
         ],
-        "estSeconds": 51.2
+        "estSeconds": 44.6
       }
     },
     {
       "id": "short-nucleus",
-      "angle": "L'ADN ne quitte jamais le noyau : c'est une copie retouchée, l'ARN messager, qui sort par un pore.",
-      "why": "S'attaque à l'erreur la plus fréquente (l'ADN qui sortirait du noyau) et enchaîne trois images fortes : bases qui s'apparient, lasso de l'épissage, traversée du pore.",
+      "angle": "Le gène de l'insuline ne quitte jamais le noyau : c'est une copie retouchée, l'ARN messager, qui sort par un pore.",
+      "why": "S'attaque à l'erreur la plus fréquente (l'ADN qui sortirait du noyau), avec une accroche exacte (le gène, et non « votre ADN », qui inclurait l'ADN mitochondrial) et une ouverture sur l'image la plus lisible en vertical : la traversée du pore.",
       "fr": {
-        "title": "Votre ADN ne sort jamais du noyau",
-        "hook": "Votre ADN ne sort jamais du noyau.",
-        "hookOnScreen": "L'ADN ne sort jamais",
-        "punchline": "L'ADN reste à l'abri : c'est la copie qui part.",
-        "cta": "Comment elle devient insuline ? Réponse dans la vidéo complète.",
+        "title": "Ce gène ne sort jamais du noyau. Ses ordres, si.",
+        "hook": "Ceci sort du noyau. Le gène de l'insuline, lui, n'en sort jamais.",
+        "hookOnScreen": "Le gène, lui, reste",
+        "punchline": "Le gène reste à l'abri dans le noyau : c'est sa copie qui part.",
+        "cta": "Commentaire épinglé : « Et une fois dehors, comment cette copie devient-elle de l'insuline ? Réponse dans la vidéo complète : {{VIDEO_LONGUE}} »",
         "segments": [
           {
             "id": "s3-1",
-            "chapter": "betaCell",
-            "from": 31,
-            "to": 38,
-            "text": "Votre ADN ne sort jamais du noyau. Alors comment ses instructions en sortent-elles ?",
-            "onScreen": "L'ADN ne sort jamais",
-            "note": "Accroche dès la première image, sur le gène INS.",
-            "estSeconds": 5.2
+            "chapter": "export",
+            "from": 146,
+            "to": 149.5,
+            "text": "Ceci sort du noyau. Le gène de l'insuline, lui, n'en sort jamais.",
+            "onScreen": "Le gène, lui, reste",
+            "note": "Ouverture sur le pore : « Ceci » désigne l'ARN messager qui s'engage, coiffe en tête (147–149 s ; cadrage vertical vérifié : anneau du pore en haut, mRNP en dessous). L'image montre ce qui sort, la voix dit ce qui reste. Plan d'annonce : la même traversée revient en s3-6.",
+            "estSeconds": 4.8
           },
           {
             "id": "s3-2",
-            "chapter": "transcription",
-            "from": 49,
-            "to": 62.5,
-            "text": "Par une copie. Une enzyme lit un brin du gène de l'insuline et assemble un ARN, base par base : G face à C, A face à T, U face à A.",
-            "onScreen": "La copie : un ARN",
-            "note": "Ajouts au ralenti ; facteur de ralenti affiché à l'écran.",
-            "estSeconds": 12.4
+            "chapter": "betaCell",
+            "from": 34.5,
+            "to": 38,
+            "text": "Alors comment ses instructions en sortent-elles ?",
+            "onScreen": "Gène INS",
+            "note": "Coupe vers le gène (« Gène INS », puis « boîte TATA » et « +1 » à 36–37,5 s). En vertical, l'hélice est fine : zoom numérique ×1,3 conseillé.",
+            "estSeconds": 2.4
           },
           {
             "id": "s3-3",
+            "chapter": "transcription",
+            "from": 49,
+            "to": 62.5,
+            "text": "Par une copie. Une enzyme lit un brin du gène et assemble un ARN, base par base. Petite différence : l'ARN met un U là où l'ADN aurait un T.",
+            "onScreen": "La copie : un ARN",
+            "note": "Ajouts au ralenti (facteur affiché) ; « un U » sur l'ajout du U, face à un A (≈ 57 s).",
+            "estSeconds": 11.2
+          },
+          {
+            "id": "s3-4",
             "chapter": "processing",
             "from": 98,
             "to": 106.5,
             "text": "La copie est ensuite retouchée : des passages, les introns, partent en lasso, et les exons se soudent.",
             "onScreen": "Épissage en lasso",
-            "note": "« lasso » sur le branchement (98,5–101 s).",
+            "note": "« lasso » sur l'étiquette « Lasso » (102 s).",
             "estSeconds": 6.8
-          },
-          {
-            "id": "s3-4",
-            "chapter": "export",
-            "from": 137,
-            "to": 143.4,
-            "text": "Emballée avec des protéines, la copie, l'ARN messager, erre jusqu'à un pore du noyau.",
-            "onScreen": "ARN messager",
-            "estSeconds": 5.6
           },
           {
             "id": "s3-5",
             "chapter": "export",
-            "from": 143.4,
-            "to": 151.3,
-            "text": "Elle s'y accroche et le traverse, coiffe en tête. Mesurée sur un autre ARN, la traversée prend moins d'un cinquième de seconde.",
-            "onScreen": "≈ 180 ms en réalité",
-            "estSeconds": 8.8
+            "from": 137,
+            "to": 144.5,
+            "text": "Emballée avec des protéines, la copie, l'ARN messager, erre jusqu'à un pore du noyau.",
+            "onScreen": "ARN messager",
+            "note": "Trajet réel : 5 à 40 min (mention affichée).",
+            "estSeconds": 5.6
           },
           {
             "id": "s3-6",
             "chapter": "export",
+            "from": 144.5,
+            "to": 151.3,
+            "text": "Elle s'y accroche et le traverse, coiffe en tête, en une fraction de seconde.",
+            "onScreen": "≈ 180 ms (ARNm de β-actine)",
+            "note": "« coiffe en tête » sur « Coiffe 5′ | Canal central » (148 s). La durée, mesurée sur un autre ARNm, est donnée à l'écran avec sa source (PMID 20844488).",
+            "estSeconds": 5.6
+          },
+          {
+            "id": "s3-7",
+            "chapter": "export",
             "from": 151.3,
             "to": 158,
-            "text": "L'ADN reste à l'abri : c'est la copie qui part. Comment elle devient insuline ? Réponse dans la vidéo complète.",
-            "onScreen": "Vidéo complète ↗",
-            "note": "Chute puis renvoi.",
-            "estSeconds": 7.2
+            "text": "Le gène reste à l'abri dans le noyau : c'est sa copie qui part.",
+            "onScreen": "La copie part, pas l'ADN",
+            "note": "Chute, sur l'ARNm qui débouche dans le cytoplasme. Pas d'appel à l'action ; la boucle reprend sur le pore.",
+            "estSeconds": 5.2
           }
         ],
-        "estSeconds": 46
+        "estSeconds": 41.6
       },
       "en": {
-        "title": "Your DNA never leaves the nucleus",
-        "hook": "Your DNA never leaves the nucleus.",
-        "hookOnScreen": "DNA never leaves",
-        "punchline": "The DNA stays safe at home: it's the copy that leaves.",
-        "cta": "How does that copy become insulin? Watch the full video.",
+        "title": "This Gene Never Leaves the Nucleus. Its Message Does.",
+        "hook": "This is leaving the nucleus. The insulin gene never does.",
+        "hookOnScreen": "The gene stays inside",
+        "punchline": "The gene stays safe in the nucleus: it's the copy that leaves.",
+        "cta": "Pinned comment: “And once it's out, how does that copy become insulin? Find out in the full video: {{VIDEO_LONGUE}}”",
         "segments": [
           {
             "id": "s3-1",
-            "chapter": "betaCell",
-            "from": 31,
-            "to": 38,
-            "text": "Your DNA never leaves the nucleus. So how do its instructions get out?",
-            "onScreen": "DNA never leaves",
-            "note": "Hook from the first frame, over the INS gene.",
-            "estSeconds": 5
+            "chapter": "export",
+            "from": 146,
+            "to": 149.5,
+            "text": "This is leaving the nucleus. The insulin gene never does.",
+            "onScreen": "The gene stays inside",
+            "note": "Open on the pore: “This” is the messenger RNA entering cap first (147–149 s; vertical framing checked: pore ring at the top, mRNP below). The picture shows what leaves, the voice says what stays. Flash-forward: the same crossing returns in s3-6.",
+            "estSeconds": 3.9
           },
           {
             "id": "s3-2",
-            "chapter": "transcription",
-            "from": 49,
-            "to": 62.5,
-            "text": "With a copy. An enzyme reads one strand of the insulin gene and builds an RNA, base by base: G opposite C, A opposite T, U opposite A.",
-            "onScreen": "The copy: an RNA",
-            "note": "Slow-motion additions; slow-down factor shown on screen.",
-            "estSeconds": 10.8
+            "chapter": "betaCell",
+            "from": 34.5,
+            "to": 38,
+            "text": "So how do its instructions get out?",
+            "onScreen": "INS gene",
+            "note": "Cut to the gene (“INS gene”, then “TATA box” and “+1” at 36–37.5 s). The helix is thin in vertical: a ×1.3 digital zoom is advised.",
+            "estSeconds": 2.7
           },
           {
             "id": "s3-3",
+            "chapter": "transcription",
+            "from": 49,
+            "to": 62.5,
+            "text": "With a copy. An enzyme reads one strand of the gene and builds an RNA, base by base. One twist: RNA uses U where DNA would have T.",
+            "onScreen": "The copy: an RNA",
+            "note": "Slow-motion additions (factor shown); “U” on the U added opposite an A (≈ 57 s).",
+            "estSeconds": 10.5
+          },
+          {
+            "id": "s3-4",
             "chapter": "processing",
             "from": 98,
             "to": 106.5,
             "text": "Then the copy gets edited: stretches called introns loop off as lariats, and the exons are stitched together.",
             "onScreen": "Splicing: the lariat",
-            "note": "“lariats” on branching (98.5–101 s).",
+            "note": "“lariats” on the “Lariat” label (102 s).",
             "estSeconds": 7
-          },
-          {
-            "id": "s3-4",
-            "chapter": "export",
-            "from": 137,
-            "to": 143.4,
-            "text": "Packed with proteins, the copy, the messenger RNA, wanders until it finds a nuclear pore.",
-            "onScreen": "Messenger RNA",
-            "estSeconds": 5.8
           },
           {
             "id": "s3-5",
             "chapter": "export",
-            "from": 143.4,
-            "to": 151.3,
-            "text": "It docks and slips through, cap first. Measured for another RNA, the crossing takes less than a fifth of a second.",
-            "onScreen": "≈ 180 ms in reality",
-            "estSeconds": 8.1
+            "from": 137,
+            "to": 144.5,
+            "text": "Packed with proteins, the copy, the messenger RNA, wanders until it finds a nuclear pore.",
+            "onScreen": "Messenger RNA",
+            "note": "Real trip: 5 to 40 min (shown on screen).",
+            "estSeconds": 5.8
           },
           {
             "id": "s3-6",
             "chapter": "export",
+            "from": 144.5,
+            "to": 151.3,
+            "text": "It docks and slips through, cap first, in a fraction of a second.",
+            "onScreen": "≈ 180 ms (β-actin mRNA)",
+            "note": "“cap first” on “5′ cap | Central channel” (148 s). The timing, measured on another mRNA, is given on screen with its source (PMID 20844488).",
+            "estSeconds": 5
+          },
+          {
+            "id": "s3-7",
+            "chapter": "export",
             "from": 151.3,
             "to": 158,
-            "text": "The DNA stays safe at home: it's the copy that leaves. How does that copy become insulin? Watch the full video.",
-            "onScreen": "Full video ↗",
-            "note": "Punchline, then pointer.",
-            "estSeconds": 8.1
+            "text": "The gene stays safe in the nucleus: it's the copy that leaves.",
+            "onScreen": "The copy leaves, not DNA",
+            "note": "Punchline, as the mRNA emerges into the cytoplasm. No call to action; the loop restarts on the pore.",
+            "estSeconds": 4.6
           }
         ],
-        "estSeconds": 44.8
+        "estSeconds": 39.5
       }
     }
   ]

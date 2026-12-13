@@ -938,3 +938,24 @@ details.cheats li + li { margin-top: 4px; }
 .capture-tall .vo-chapter-where { font-size: 14px; }
 .capture-tall .vo-keyword { font-size: 20px; }
 .capture-tall .vo-sub span { font-size: 22px; }
+/* sous-titres incrustés (shorts) : bandeau de séquence compact, posé à 24 px au-dessus du sous-titre (capture.js) */
+.capture-burn .column .seq { --colw: 14px; font-size: 13px; padding: 4px 8px 5px; grid-auto-rows: 1.15em; }
+.capture-burn .column .seq .seq-label, .capture-burn .column .seq .seq-site, .capture-burn .column .seq .seq-end { font-size: 11px; }
+.capture-burn .vo-sub span { font-size: 34px; font-weight: 600; }
+.capture-tall.capture-burn .vo-sub span { font-size: 30px; line-height: 1.25; font-weight: 600; }
+/* accroche d'un short : grand mot-clé dès la première image */
+.vo-keyword.vo-keyword-big { font: 700 34px/1.15 var(--sans); padding: 10px 20px 14px; white-space: normal; max-width: 86%; text-align: center; }
+.capture-tall .vo-keyword.vo-keyword-big { font-size: 32px; }
+/* miniature : ni étiquettes, ni bandeau, ni échelle ; texte très gras à gauche, contour sombre */
+.capture-thumb .overlay, .capture-thumb .scalebar, .capture-thumb .column { display: none !important; }
+.vo-thumb {
+  position: absolute; transform: translateY(-50%); display: flex; flex-direction: column; gap: 0.02em; max-width: 62%;
+  font: 900 108px/0.96 var(--sans); letter-spacing: -0.02em; text-transform: uppercase; color: var(--text);
+  -webkit-text-stroke: 0.13em rgba(2, 13, 26, 0.92); paint-order: stroke fill;
+  text-shadow: 0 0.04em 0.18em rgba(2, 13, 26, 0.85);
+}
+.vo-thumb span { display: block; }
+.vo-thumb-a span:last-child { color: var(--accent); }
+.vo-thumb-b span { color: var(--focus-hi); }
+.vo-thumb-b span:first-child { color: var(--text); }
+.capture-tall .vo-thumb { max-width: 90%; font-size: 78px; transform: none; }

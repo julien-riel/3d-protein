@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+// Plan de montage : narration (segments du scénariste) + voix (index de tts.mjs) → montage pour render.mjs,
+// narration horodatée pour compose.mjs, horodatages des chapitres YouTube, rapport.
+//
+//   node tools/video/plan.mjs --lang fr [--script video/narration.fr.json | --short short-ribosome]
+//        [--format wide|tall] [--name long-fr] [--only ids | --limit n] [--voice video/out/voice/fr/index.json]
+//        [--pause-sentence 0.25] [--pause-segment 0.6] [--pause-chapter 1.2] [--lead 0.4]
+//        [--slow 1.7] [--fast 0.6] [--max-speed 1.8] [--ramp 0.3]
+//        [--burn | --no-burn] [--sub-chars 26] [--title-card 3] [--end 5] [--tail 0.8] [--hook-zoom 1]
+//        [--shot "hook-1:zoom=2,focus=zinc;b05:hold=44.5"] [--repo github.com/…]
+//
+// Sorties : video/out/plan/<nom>.json (montage), <nom>.narration.json, <nom>.report.md ; video/out/<nom>.chapters.txt.
+//
+// Règles de temps (toutes réglables) :
+//   créneau d'un segment = voix (phrases séparées de 0,25 s) + pause (0,6 s ; 1,2 s au changement de chapitre)
+//   vitesse de la piste = plage / créneau, bornée : créneau > 1,7 × plage → parcours à 1/1,7 puis gel en fin de
+//   segment ; vitesse > 1,8 → plafonnée, le créneau s'allonge d'une respiration musicale (sans voix) ;
+//   d'un segment au suivant (piste continue), la vitesse passe par une rampe de 0,3 s : pas de saut visible.
+//   shot.hold : t → plan fixe sur l'instant t de la piste ; shot.zoom (facteur, ou [début, fin]), shot.focus (rôle
+//   amené au centre de la zone libre), shot.dx, shot.dy : cadrage de capture.
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs, cuesFrom } from './lib.mjs';
+import { loadScript, spokenChunks } from './voice.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const args = parseArgs(process.argv.slice(2));
+const lang = args.lang === 'en' ? 'en' : 'fr';
+const short = args.short ?? null;
+const script = resolve(args.script ?? (short ? join(ROOT, 'video/shorts.json') : join(ROOT, `video/narration.${lang}.json`)));
+const format = args.format ?? (short ? 'tall' : 'wide');
+const name = args.name ?? `${short ?? 'long'}-${lang}`;
+const num = (k, d) => (args[k] != null && args[k] !== true ? Number(args[k]) : d);
+const P = {
+  sentence: num('pause-sentence', 0.25), segment: num('pause-segment', 0.6), chapter: num('pause-chapter', 1.2),
+  lead: num('lead', 0.4), slow: num('slow', 1.7), fast: num('fast', 0.6), maxSpeed: num('max-speed', 1.8), ramp: num('ramp', 0.3),
+};
+const burn = args['no-burn'] ? false : args.burn ? true : !!short;
+const subChars = num('sub-chars', burn ? 26 : 42);
+const titleCard = num('title-card', short ? 0 : 3);
+const endCard = num('end', short ? 0 : 5);
+const hookZoom = num('hook-zoom', 1);
+const fps = num('fps', 30);
+const repo = args.repo ?? 'github.com/julien-riel/3d-protein';
+
+// cadrages donnés en ligne de commande (sans toucher au scénario) : "id:k=v,k=v;id2:…"
+const shotArg = {};
+for (const part of String(args.shot ?? '').split(';').filter(Boolean)) {
+  const [id, kv] = part.split(':');
+  shotArg[id] = Object.fromEntries((kv ?? '').split(',').filter(Boolean).map((x) => {
+    const [k, v] = x.split('=');
+    // zoom=2/1.2 : resserrement qui se relâche sur la durée du segment (compense la poussée de la caméra du chapitre)
+    if (k === 'zoom' && String(v).includes('/')) return [k, String(v).split('/').map(Number)];
+    return [k, Number.isFinite(Number(v)) ? Number(v) : v];
+  }));
+}
+
+const { segments: all, meta } = loadScript(script, { lang, short });
+let segs = all;
+if (args.only) { const ids = String(args.only).split(','); segs = ids.map((id) => all.find((s) => s.id === id)).filter(Boolean); }
+if (args.limit) segs = segs.slice(0, Number(args.limit));
+if (!segs.length) { console.error('aucun segment retenu'); process.exit(1); }
+
+const voiceFile = resolve(args.voice ?? join(ROOT, 'video/out/voice', lang, 'index.json'));
+if (!existsSync(voiceFile)) { console.error(`index de voix introuvable : ${voiceFile} (lancer tts.mjs)`); process.exit(1); }
+const voiceDir = dirname(voiceFile);
+const voice = JSON.parse(readFileSync(voiceFile, 'utf8')).segments ?? {};
+const problems = [];
+for (const s of segs) {
+  const v = voice[s.id];
+  if (!v) { problems.push(`${s.id} : pas de voix (tts.mjs --only ${s.id})`); continue; }
+  const want = spokenChunks(s), have = v.chunks.map((c) => c.say);
+  if (JSON.stringify(want) !== JSON.stringify(have)) problems.push(`${s.id} : voix périmée (le texte prononcé a changé ; relancer tts.mjs)`);
+}
+if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+
+// ——— 1. créneaux et vitesses ———
+const near = (a, b) => Math.abs(a - b) < 0.05;
+const rows = segs.map((s, i) => {
+  const v = voice[s.id];
+  const shot = { ...(s.shot ?? {}), ...(shotArg[s.id] ?? {}) };
+  if (hookZoom !== 1 && /^hook/.test(s.id) && shot.zoom == null) shot.zoom = hookZoom;
+  const next = segs[i + 1];
+  const voiceDur = v.chunks.reduce((n, c) => n + c.duration, 0) + P.sentence * (v.chunks.length - 1);
+  const pause = !next ? 0 : next.chapter !== s.chapter ? P.chapter : P.segment;
+  const lead = i === 0 ? P.lead : 0;
+  const D = lead + voiceDur + pause;
+  const fixed = Number.isFinite(shot.hold);
+  const from = fixed ? shot.hold : s.from, to = fixed ? shot.hold : s.to;
+  const R = to - from;
+  let move = D, freeze = 0, breath = 0, status = 'normal';
+  if (R <= 0) status = 'fixe';
+  else if (D > P.slow * R) { move = P.slow * R; freeze = D - move; status = 'gel'; }
+  else if (R / D > P.maxSpeed) { move = R / P.maxSpeed; breath = move - D; status = 'respiration'; }
+  else if (D < P.fast * R) status = 'accéléré';
+  return { s, v, shot, lead, voiceDur, pause, D, from, to, R, move, freeze, breath, status, cruise: R > 0 ? R / move : 0 };
+});
+// vitesses aux raccords : moyenne des deux vitesses de croisière si la piste continue, 0 après un gel ou vers un
+// plan fixe, sinon (coupe) la vitesse propre du segment
+rows.forEach((r, i) => {
+  const p = rows[i - 1], n = rows[i + 1];
+  r.vIn = !p || !near(p.to, r.from) ? r.cruise : p.freeze > 0 || p.R <= 0 ? 0 : (p.cruise + r.cruise) / 2;
+  r.vOut = r.freeze > 0 ? 0 : !n || !near(r.to, n.from) ? r.cruise : n.R <= 0 ? 0 : (r.cruise + n.cruise) / 2;
+  // rampe impossible sur une plage trop courte : vitesse constante
+  const ramp = Math.min(P.ramp, r.move / 2);
+  const vm = r.move > ramp ? (r.R - (ramp * (r.vIn + r.vOut)) / 2) / (r.move - ramp) : 0;
+  if (r.R > 0 && !(vm > 0)) { r.vIn = r.vOut = r.cruise; }
+});
+
+// ——— 2. temps de la vidéo ———
+const montageSegs = [], narration = [], overlays = [], chapters = [];
+let t = 0;
+const coldOpen = rows.filter((r) => /^hook/.test(r.s.id)).length;
+rows.forEach((r, i) => {
+  // carton de titre après l'ouverture (segments hook-*) : plan fixe sur le début du segment suivant
+  if (titleCard > 0 && coldOpen && i === coldOpen) {
+    montageSegs.push({ id: 'title', from: r.from, to: r.from, duration: titleCard, ease: 'linear' });
+    overlays.push({ type: 'hook', start: t, end: t + titleCard, fadeIn: 0.5, fadeOut: 0.5 });
+    t += titleCard;
+  }
+  r.start = t;
+  const seg = { id: r.s.id, from: r.from, to: r.to, duration: r.R > 0 ? r.move : r.D + r.breath, ease: r.R > 0 ? 'profile' : 'linear' };
+  if (r.R > 0) Object.assign(seg, { vIn: +r.vIn.toFixed(4), vOut: +r.vOut.toFixed(4), ramp: P.ramp });
+  if (r.freeze > 0) seg.hold = +r.freeze.toFixed(3);
+  for (const k of ['zoom', 'focus', 'dx', 'dy']) if (r.shot[k] != null) seg[k] = r.shot[k];
+  montageSegs.push(seg);
+  // phrases de la voix
+  let v = t + r.lead;
+  r.sentences = r.v.chunks.map((c) => {
+    const it = { id: r.s.id, file: resolve(voiceDir, c.file), start: +v.toFixed(3), end: +(v + c.duration).toFixed(3), text: c.text };
+    v += c.duration + P.sentence;
+    narration.push(it);
+    return it;
+  });
+  r.voiceStart = t + r.lead;
+  if (r.s.chapterTitle) {
+    chapters.push({ t: i === 0 ? 0 : t, title: r.s.chapterTitle });
+    // ouverture (hook-*) : chapitre YouTube seulement, pas de titre à l'écran (ce n'est pas le chapitre de la visite)
+    if (!/^hook/.test(r.s.id)) overlays.push({ type: 'chapter', chapter: r.s.chapter, text: r.s.chapterTitle, start: +r.voiceStart.toFixed(3), end: +(r.voiceStart + 3).toFixed(3) });
+  }
+  t += r.D + r.breath;
+  r.end = t;
+});
+const voiceEnd = t;
+// sans carton de fin : l'image continue un instant après le dernier mot (plan fixe sur la fin de la plage)
+const tail = num('tail', endCard > 0 ? 0 : 0.8);
+if (tail > 0) {
+  const last = rows[rows.length - 1];
+  montageSegs.push({ id: 'tail', from: last.to, to: last.to, duration: tail, ease: 'linear' });
+  t += tail;
+}
+if (endCard > 0) {
+  const last = rows[rows.length - 1];
+  montageSegs.push({ id: 'end', from: last.to, to: last.to, duration: endCard, ease: 'linear' });
+  overlays.push({ type: 'end', start: t + 0.2, end: t + endCard, fadeOut: 0, repo });
+  t += endCard;
+}
+const total = t;
+
+// mots-clés : pendant la phrase qui les contient (sinon la première) ; accroche du short dès la première image
+const norm = (x) => String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function sentenceOf(r, kw) {
+  const k = norm(kw).split(' ').filter(Boolean);
+  let best = r.sentences[0], score = -1;
+  for (const it of r.sentences) {
+    const w = new Set(norm(it.text).split(' '));
+    const sc = k.filter((x) => w.has(x)).length;
+    if (sc > score) { score = sc; best = it; }
+  }
+  return best;
+}
+const hookText = meta.hookOnScreen ?? meta.hook ?? null;
+rows.forEach((r, i) => {
+  const kw = r.s.onScreen;
+  if (i === 0 && hookText) {
+    // accroche : visible dès la première image, au moins jusqu'à la fin de la première phrase
+    const end = Math.max(2.5, r.sentences[0].end + 0.4);
+    overlays.push({ type: 'keyword', big: true, text: hookText, start: 0, end: +end.toFixed(3), fadeIn: 0, fadeOut: 0.3 });
+    if (kw && norm(kw) === norm(hookText)) return;
+  }
+  if (!kw) return;
+  const it = sentenceOf(r, kw);
+  const start = i === 0 ? 0 : Math.max(r.start, it.start - 0.1);
+  const end = Math.min(r.end, Math.max(it.end + 0.6, start + 2.2));
+  overlays.push({ type: 'keyword', text: kw, start: +start.toFixed(3), end: +end.toFixed(3), fadeIn: i === 0 ? 0.15 : 0.35 });
+});
+
+// sous-titres incrustés (shorts) : blocs de deux lignes courtes, depuis `text`, à l'instant de chaque phrase
+if (burn) {
+  for (const c of cuesFrom(narration, { max: subChars })) {
+    overlays.push({ type: 'subtitle', text: c.text, start: +c.start.toFixed(3), end: +Math.min(c.end, voiceEnd).toFixed(3), fadeIn: 0.06, fadeOut: 0.06 });
+  }
+}
+overlays.sort((a, b) => a.start - b.start);
+
+// ——— 3. sorties ———
+const planDir = join(ROOT, 'video/out/plan');
+mkdirSync(planDir, { recursive: true });
+const montage = { format, lang, fps, repo, mode: { burn }, source: { script, short, voice: voiceFile }, segments: montageSegs, overlays };
+writeFileSync(join(planDir, `${name}.json`), `${JSON.stringify(montage, null, 1)}\n`);
+writeFileSync(join(planDir, `${name}.narration.json`), `${JSON.stringify(narration, null, 1)}\n`);
+
+// chapitres YouTube : le premier à 0:00 ; au moins 10 s chacun (les plus courts sont fusionnés au précédent)
+const mmss = (s) => { const k = Math.floor(s); const h = Math.floor(k / 3600), m = Math.floor(k / 60) % 60, x = k % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+if (!chapters.length || chapters[0].t > 0) chapters.unshift({ t: 0, title: 'Introduction' });
+const yt = [];
+for (const c of chapters) {
+  const prev = yt[yt.length - 1];
+  if (prev && c.t - prev.t < 10) { problems.push(`chapitre « ${prev.title} » : moins de 10 s, fusionné avec « ${c.title} »`); prev.title = `${prev.title} · ${c.title}`; continue; }
+  yt.push({ ...c });
+}
+const chaptersFile = join(ROOT, 'video/out', `${name}.chapters.txt`);
+writeFileSync(chaptersFile, `${yt.map((c) => `${mmss(c.t)} ${c.title}`).join('\n')}\n`);
+if (yt.length < 3) problems.push(`${yt.length} chapitre(s) : YouTube en demande au moins 3 pour les afficher`);
+
+// rapport
+const f2 = (x) => x.toFixed(2);
+const L = [`# Plan ${name}`, '',
+  `Scénario : ${script.replace(`${ROOT}/`, '')}${short ? ` (${short})` : ''} ; voix : ${voiceFile.replace(`${ROOT}/`, '')} ; format ${format}, ${lang} ; sous-titres ${burn ? `incrustés (${subChars} caractères par ligne)` : 'en .srt seul'}.`, '',
+  `Durée totale : **${mmss(total)}** (${f2(total)} s), dont voix ${f2(rows.reduce((n, r) => n + r.voiceDur, 0))} s, pauses ${f2(rows.reduce((n, r) => n + r.pause + r.lead, 0))} s, respirations ${f2(rows.reduce((n, r) => n + r.breath, 0))} s${titleCard && coldOpen ? `, carton de titre ${f2(titleCard)} s` : ''}${endCard ? `, carton de fin ${f2(endCard)} s` : ''}.`, '',
+  `Pauses ${P.sentence} / ${P.segment} / ${P.chapter} s ; vitesse bornée à [1/${P.slow} ; ${P.maxSpeed}] ; rampes ${P.ramp} s.`, '',
+  '| segment | début | voix (s) | plage piste (s) | vitesse | entrée → sortie | état |', '|---|---:|---:|---:|---:|---|---|'];
+for (const r of rows) {
+  const st = r.status === 'gel' ? `gel ${f2(r.freeze)} s` : r.status === 'respiration' ? `respiration ${f2(r.breath)} s` : r.status;
+  L.push(`| ${r.s.id} | ${mmss(r.start)} (${f2(r.start)}) | ${f2(r.voiceDur)} | ${f2(r.from)} → ${f2(r.to)} (${f2(r.R)}) | ×${f2(r.cruise)} | ${f2(r.vIn)} → ${f2(r.vOut)} | ${st}${r.shot.zoom ? ` ; zoom ${r.shot.zoom}${r.shot.focus ? ` sur ${r.shot.focus}` : ''}` : ''} |`);
+}
+const count = (k) => rows.filter((r) => r.status === k).map((r) => r.s.id);
+L.push('', `Gelés : ${count('gel').join(', ') || '—'}. Accélérés : ${[...count('accéléré'), ...count('respiration')].join(', ') || '—'} (dont plafonnés, avec respiration : ${count('respiration').join(', ') || '—'}). Plans fixes : ${count('fixe').join(', ') || '—'}.`);
+L.push('', '## Chapitres YouTube', '', '```', ...yt.map((c) => `${mmss(c.t)} ${c.title}`), '```');
+if (problems.length) L.push('', '## À noter', '', ...problems.map((p) => `- ${p}`));
+writeFileSync(join(planDir, `${name}.report.md`), `${L.join('\n')}\n`);
+
+console.log(`plan ${name} : ${rows.length} segments, ${mmss(total)} (${f2(total)} s) ; gelés ${count('gel').length}, accélérés ${count('accéléré').length + count('respiration').length}`);
+console.log(`montage   video/out/plan/${name}.json\nnarration video/out/plan/${name}.narration.json\nrapport   video/out/plan/${name}.report.md\nchapitres video/out/${name}.chapters.txt`);
+for (const p of problems) console.warn(`! ${p}`);

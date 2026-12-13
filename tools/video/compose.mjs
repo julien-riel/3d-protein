@@ -3,13 +3,32 @@
 // voix) + sous-titres (.srt séparé pour YouTube ; incrustation facultative, rendue par la page) ; son normalisé à
 // −14 LUFS, AAC 48 kHz, +faststart.
 //   node tools/video/compose.mjs --video video/out/x.mp4 --narration narration.json [--out video/out/x-final.mp4]
-//        [--srt x.srt] [--burn] [--music musique.mp3] [--music-db -16] [--format wide|tall] [--lang fr|en]
-//        [--base http://localhost:5173]
+//        [--srt x.srt] [--burn] [--music musique.mp3] [--music-db -16] [--bed] [--bed-db -26] [--format wide|tall]
+//        [--lang fr|en] [--base http://localhost:5173]
+// --bed : nappe synthétisée par ffmpeg (désactivée par défaut) ; --burn : sous-titres incrustés après coup (préférer
+// plan.mjs --burn, qui les fait rendre par la page avec le reste des incrustations)
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { FFMPEG, FORMATS, cuesFrom, loadNarration, mediaDuration, openCapture, parseArgs, run, toSrt } from './lib.mjs';
 
 const args = parseArgs(process.argv.slice(2));
+
+// Nappe de fond synthétisée (--bed) : accord tenu très doux (la, mi, la, do, mi graves), chaque note doublée d'un
+// léger désaccord (battements lents), amplitudes qui respirent sur 14 à 25 s, gauche et droite décalées ; passe-bas,
+// écho diffus, fondus d'entrée et de sortie. Entièrement calculée par ffmpeg : aucun fichier, aucun droit.
+function bedSource(D) {
+  const notes = [[110, 0.22, 0.041], [164.81, 0.16, 0.057], [220, 0.12, 0.049], [261.63, 0.07, 0.067], [329.63, 0.05, 0.073]];
+  const ch = (side) => notes.map(([f, a, lfo], i) => {
+    const d = side ? 0.18 + i * 0.05 : -(0.15 + i * 0.04);
+    const ph = (side ? 1.3 : 0.4) + i;
+    return `${a}*(0.55+0.45*sin(2*PI*${lfo}*t+${ph}))*(sin(2*PI*${f}*t)+0.6*sin(2*PI*${(f + d).toFixed(2)}*t))`;
+  }).join('+');
+  return `aevalsrc=exprs='${ch(0)}'|'${ch(1)}':s=48000:d=${(D + 1).toFixed(2)}`;
+}
+function bedFilter(D, db) {
+  const fo = Math.max(0, D - 4).toFixed(2);
+  return `lowpass=f=700,lowpass=f=1400,aecho=0.8:0.6:90|170:0.25|0.18,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,afade=t=in:d=3,afade=t=out:st=${fo}:d=4,volume=${db}dB`;
+}
 if (!args.video || !args.narration) {
   console.error('usage : node tools/video/compose.mjs --video muette.mp4 --narration narration.json [--out x.mp4] [--burn] [--music m.mp3]');
   process.exit(2);
@@ -42,10 +61,16 @@ if (voices.length) {
   voice = '[voice]';
 }
 let mix;
-if (args.music) {
+if (args.music && args.bed) { console.error('--music ou --bed, pas les deux'); process.exit(2); }
+if (args.music || args.bed) {
   const m = voices.length;
-  inputs.push('-stream_loop', '-1', '-i', resolve(args.music));
-  parts.push(`[${m}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${Number(args['music-db'] ?? -16)}dB[mus]`);
+  if (args.music) {
+    inputs.push('-stream_loop', '-1', '-i', resolve(args.music));
+    parts.push(`[${m}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${Number(args['music-db'] ?? -16)}dB[mus]`);
+  } else {
+    inputs.push('-f', 'lavfi', '-i', bedSource(D));
+    parts.push(`[${m}:a]${bedFilter(D, Number(args['bed-db'] ?? -26))}[mus]`);
+  }
   if (voice) {
     parts.push('[voice]asplit=2[vo][sc]', '[mus][sc]sidechaincompress=threshold=0.015:ratio=10:attack=30:release=600:makeup=1[duck]',
       '[vo][duck]amix=inputs=2:normalize=0:dropout_transition=0[mix]');

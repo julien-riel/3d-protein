@@ -48,10 +48,43 @@ function sourceHash() {
 const src = sourceHash();
 // incrustations : celles du montage (temps vidéo) ; adresse du dépôt du montage par défaut pour le carton de fin
 const overlays = (montage.overlays ?? []).map((o) => (o.type === 'end' && !o.repo && montage.repo ? { ...o, repo: montage.repo } : o));
+const mode = { burn: !!montage.mode?.burn };
+
+// Titres de chapitre : posés là où aucune étiquette 3D n'est dessous (bas à gauche, en haut, bas à droite), sinon
+// retirés. Instants de la piste échantillonnés toutes les 0,5 s sur la durée du titre ; résultat mis en cache.
+async function placeTitles() {
+  const want = overlays.map((o, i) => ({ o, i })).filter(({ o }) => o.type === 'chapter' && !o.pos);
+  if (!want.length) return;
+  const cacheFile = join(work, 'titles.json');
+  const cache = existsSync(cacheFile) ? readJson(cacheFile) : {};
+  const frames = plan.segments.flatMap((s) => s.frames);
+  const jobsTodo = want.map(({ o, i }) => {
+    const times = frames.filter((f) => f.video >= o.start && f.video < o.end).filter((_, k) => k % Math.round(plan.fps / 2) === 0).map((f) => f.track);
+    const key = createHash('sha1').update(JSON.stringify({ src, format, lang, mode, o, times, list: overlays })).digest('hex');
+    return { o, i, times, key };
+  });
+  const missing = jobsTodo.filter((j) => !(j.key in cache));
+  if (missing.length) {
+    const cap = await openCapture({ base: args.base, format, lang, allowSoftware: !!args['allow-software'] });
+    try {
+      await cap.page.evaluate(([m, list]) => { window.__capture.setMode(m); window.__capture.setOverlays(list); }, [mode, overlays]);
+      for (const j of missing) cache[j.key] = await cap.page.evaluate(([i, times]) => window.__capture.placeTitle(i, times), [j.i, j.times]);
+    } finally { await cap.close(); }
+    writeFileSync(cacheFile, JSON.stringify(cache, null, 1));
+  }
+  for (const j of jobsTodo) {
+    const pos = cache[j.key];
+    if (pos) overlays[j.i] = { ...j.o, pos };
+    else { overlays[j.i] = { ...j.o, omit: true }; console.warn(`titre « ${j.o.text ?? j.o.chapter} » (${j.o.start.toFixed(1)} s) retiré : une étiquette 3D est dessous partout`); }
+  }
+  for (const j of jobsTodo) if (j.o.pos == null && overlays[j.i].pos && overlays[j.i].pos !== 'bottom-left') console.log(`titre « ${j.o.text ?? j.o.chapter} » : ${overlays[j.i].pos}`);
+  overlays.splice(0, overlays.length, ...overlays.filter((o) => !o.omit));
+}
+await placeTitles();
 
 const tasks = plan.segments.map((s) => {
   const ov = overlays.filter((o) => o.start < s.end && o.end > s.start);
-  const sig = createHash('sha1').update(JSON.stringify({ v: 1, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, ov, png, crf, preset })).digest('hex');
+  const sig = createHash('sha1').update(JSON.stringify({ v: 2, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, mode, ov, png, crf, preset })).digest('hex');
   const stem = join(work, `${String(s.index + 1).padStart(3, '0')}-${s.id.replace(/[^\w.-]+/g, '_')}`);
   const done = existsSync(`${stem}.mp4`) && existsSync(`${stem}.json`) && readJson(`${stem}.json`).sig === sig;
   // à faire : segment absent ou périmé ; --only id… : ces segments refaits ; --force : tous refaits
@@ -76,7 +109,7 @@ if (todo.length) {
     workers.push((async () => {
       const cap = await openCapture({ base: args.base, format, lang, allowSoftware: !!args['allow-software'] });
       if (!info) { info = cap.info; console.log(`WebGL : ${info.renderer} ; page ${info.size.width}×${info.size.height} × ${info.size.dpr}`); }
-      await cap.page.evaluate((list) => window.__capture.setOverlays(list), overlays);
+      await cap.page.evaluate(([m, list]) => { window.__capture.setMode(m); window.__capture.setOverlays(list); }, [mode, overlays]);
       try {
         for (let task = queue.shift(); task; task = queue.shift()) {
           const enc = spawnEncoder(`${task.stem}.tmp.mp4`, {
@@ -85,7 +118,8 @@ if (todo.length) {
             inMatrix: png ? null : 'bt601',
           });
           for (const fr of task.s.frames) {
-            await enc.write(await cap.shot(fr.track, fr.video, { png }));
+            const pose = fr.zoom != null ? { zoom: fr.zoom, focus: fr.focus, dx: fr.dx, dy: fr.dy } : null;
+            await enc.write(await cap.shot(fr.track, fr.video, { png, pose }));
             rendered++;
           }
           await enc.end();

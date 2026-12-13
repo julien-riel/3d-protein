@@ -2,23 +2,28 @@
   {
     "id": "hook-1",
     "chapter": "finalMaturation",
-    "from": 496.5,
+    "from": 498.5,
     "to": 502.5,
-    "text": "Voici de l'insuline en réserve : six molécules serrées autour de deux ions zinc.",
-    "onScreen": "Insuline + zinc",
-    "note": "Accroche. Ouvrir à froid sur l'hexamère d'insuline (étape « L'hexamère d'insuline »), légèrement ralenti ; « Insuline + zinc » visible dès la première seconde.",
-    "estSeconds": 5.2
+    "chapterTitle": "Introduction",
+    "text": "Après un repas, votre pancréas sécrète de l'insuline. Mais l'essentiel était fabriqué avant, stocké comme ceci.",
+    "onScreen": "Fabriquée AVANT le repas",
+    "shot": {
+      "zoom": 1.8,
+      "focus": "zinc"
+    },
+    "note": "Ouverture à froid sur l'hexamère d'insuline, à partir de 498,5 s (à 496,5 s, l'hexamère est encore petit et entouré de boucles inexpliquées). Zoom ×1,8 sur les ions zinc (champ shot, lu par tools/video/plan.mjs). La plage de 4 s pour ≈ 6,4 s de voix est lue au ralenti, ou gelée en fin de segment par plan.mjs. Incrustation « Fabriquée AVANT le repas » en très gros (incrustation d'accroche, keyword big), centrée au-dessus de la bande des sous-titres, dès la première image : pas en petite étiquette. « sécrète » plutôt que « libère » : à la génération, « votre pancréas libère » a été entendu « se libère ». Fait : ≈ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks anciens (SCIENCE.md §0.1, PMID 30230185).",
+    "estSeconds": 6.4
   },
   {
     "id": "hook-2",
     "chapter": "elongation",
     "from": 259.8,
     "to": 265.8,
-    "text": "Comment votre corps la fabrique-t-il ? Sur des machines d'environ 30 nanomètres, un acide aminé après l'autre.",
-    "say": "Comment votre corps la fabrique-t-il ? Sur des machines d'environ trente nanomètres, un acide aminé après l'autre.",
+    "text": "Fabriquée comment ? Sur des machines d'environ 30 nanomètres, un acide aminé après l'autre.",
+    "say": "Fabriquée comment ? Sur des machines d'environ trente nanomètres, un acide aminé après l'autre.",
     "onScreen": "≈ 30 nm",
-    "note": "Avant-goût du ribosome qui accélère, chaîne dans le tunnel. La question tombe sur la coupe.",
-    "estSeconds": 6.4
+    "note": "Avant-goût : le ribosome accélère, la chaîne dans le tunnel (étiquette « Tunnel de sortie (60S) » à partir de 262 s).",
+    "estSeconds": 5.2
   },
   {
     "id": "hook-3",
@@ -26,8 +31,8 @@
     "from": 389,
     "to": 395,
     "text": "Puis la chaîne se replie, se verrouille par trois ponts… et se fait découper.",
-    "onScreen": "3 ponts disulfure",
-    "note": "Avant-goût du premier pont disulfure ; un temps de silence après « découper », puis coupe franche vers 0 s.",
+    "onScreen": "3 ponts de soufre",
+    "note": "Avant-goût du premier pont disulfure (étiquette « Pont S–S B19–A20 » vers 394 s). Une demi-seconde de silence après « découper », puis coupe franche vers 0 s.",
     "estSeconds": 5.6
   },
   {
@@ -35,22 +40,22 @@
     "chapter": "betaCell",
     "from": 0,
     "to": 7.5,
-    "chapterTitle": "La cellule β",
-    "text": "On va suivre toute cette fabrication, du gène à l'hormone. Point de départ : une cellule β du pancréas.",
-    "say": "On va suivre toute cette fabrication, du gène à l'hormone. Point de départ : une cellule bêta du pancréas.",
-    "onScreen": "Cellule β",
-    "note": "Promesse du parcours sur la vue d'ensemble de la cellule ; plan tenu.",
-    "estSeconds": 7.2
+    "chapterTitle": "Dans la cellule bêta",
+    "text": "On va suivre toute cette fabrication, du gène jusqu'à ce stock. Point de départ : une cellule β du pancréas.",
+    "say": "On va suivre toute cette fabrication, du gène jusqu'à ce stock. Point de départ : une cellule bêta du pancréas.",
+    "onScreen": "Cellule β du pancréas",
+    "note": "Promesse sur la vue d'ensemble de la cellule (noyau, Golgi, granules) ; « ce stock » renvoie à l'hexamère de l'accroche.",
+    "estSeconds": 7.6
   },
   {
     "id": "b02",
     "chapter": "betaCell",
     "from": 7.5,
     "to": 20,
-    "text": "Quand la glycémie, le sucre du sang, s'élève, la cellule vide d'abord ses réserves : des granules fusionnent avec la membrane. C'est l'exocytose. Ensuite seulement, elle reconstitue son stock.",
+    "text": "Quand la glycémie, le sucre du sang, monte, la cellule puise d'abord dans ses réserves : quelques granules fusionnent avec la membrane et libèrent leur insuline. Puis elle reconstitue son stock.",
     "onScreen": "Exocytose",
-    "note": "« fusionnent » sur la fusion du granule (≈ 8,6 s). « Ensuite seulement » sur la coupe « quelques heures plus tard » (14 s) : ralentir 7,5–14 au besoin.",
-    "estSeconds": 11.2
+    "note": "« fusionnent » sur la fusion du granule (≈ 8,6 s ; étiquette « Exocytose » à 10 s). « Puis elle reconstitue son stock » sur la coupe « quelques heures plus tard » (14 s ; « Granules neufs » à 16 s).",
+    "estSeconds": 12
   },
   {
     "id": "b03",
@@ -59,7 +64,7 @@
     "to": 31,
     "text": "Tout commence par un gène, dans le noyau. On traverse l'enveloppe nucléaire : l'ADN, lui, n'en sort jamais. Il s'enroule autour de protéines, en perles : les nucléosomes.",
     "onScreen": "L'ADN reste dans le noyau",
-    "note": "« nucléosomes » sur l'apparition des perles (≈ 26,5 s).",
+    "note": "« nucléosomes » sur l'apparition des perles (étiquette « Nucléosome » vers 28 s).",
     "estSeconds": 10.4
   },
   {
@@ -67,32 +72,32 @@
     "chapter": "betaCell",
     "from": 31,
     "to": 38,
-    "text": "Voici le gène de l'insuline, INS, sur le chromosome 11. Juste avant lui, le promoteur, où la copie va commencer.",
-    "say": "Voici le gène de l'insuline, I N S, sur le chromosome onze. Juste avant lui, le promoteur, où la copie va commencer.",
+    "text": "Et voici le gène de l'insuline, INS. Juste avant lui, le promoteur : la machinerie de copie s'y installe, mais lui-même n'est pas copié.",
+    "say": "Et voici le gène de l'insuline, I N S. Juste avant lui, le promoteur : la machinerie de copie s'y installe, mais lui-même n'est pas copié.",
     "onScreen": "Gène INS · chromosome 11",
-    "estSeconds": 8.8
+    "note": "« Gène INS » s'affiche vers 33 s, « boîte TATA » et « +1 » vers 37 s : « promoteur » tombe dessus. Le chromosome 11 reste à l'écran seulement.",
+    "estSeconds": 9.4
   },
   {
     "id": "b05",
     "chapter": "transcription",
     "from": 38,
     "to": 49,
-    "chapterTitle": "Transcription",
-    "text": "Première étape : la transcription, la copie du gène en ARN. L'ARN polymérase II se pose sur le promoteur. La double hélice s'ouvre : c'est la bulle de transcription.",
-    "say": "Première étape : la transcription, la copie du gène en ARN. L'ARN polymérase deux se pose sur le promoteur. La double hélice s'ouvre : c'est la bulle de transcription.",
+    "chapterTitle": "Copier le gène",
+    "text": "Première étape, la transcription : on copie le gène en ARN. L'ARN polymérase, une enzyme, se pose sur le promoteur, et la double hélice s'ouvre.",
     "onScreen": "ARN polymérase II",
-    "note": "« s'ouvre » sur l'ouverture de l'ADN (44,5 s). Ne pas dire que la polymérase ouvre seule l'ADN (simplification §7.1 n° 21).",
-    "estSeconds": 10.8
+    "note": "« s'ouvre » sur l'ouverture de l'ADN (44,5 s ; « Brin codant | Brin matrice » à 46 s). Ne pas dire que la polymérase ouvre seule l'ADN (simplification §7.1 n° 21).",
+    "estSeconds": 9.6
   },
   {
     "id": "b06",
     "chapter": "transcription",
     "from": 49,
     "to": 62.5,
-    "text": "Un seul brin sert de modèle : le brin matrice. En face de chaque base, la polymérase place sa partenaire : G face à C, A face à T… et U face à A. Car l'ARN n'a pas de T.",
+    "text": "On ne lit qu'un des deux brins : le brin matrice. En face de chaque base, la polymérase place sa partenaire. Face à un T, un A. Face à un C, un G. Et face à un A… un U, car l'ARN n'a pas de T.",
     "onScreen": "Brin matrice",
-    "note": "Ajouts au ralenti (facteur affiché à l'écran) ; laisser l'image vivre entre les paires nommées.",
-    "estSeconds": 15.2
+    "note": "Ordre des paires = ordre des ajouts à l'écran : A (face à T) vers 50 s, puis G et C (52–56 s), puis U (face à A) vers 57 s. Ralenti affiché (×11 à ×54).",
+    "estSeconds": 16.6
   },
   {
     "id": "b07",
@@ -102,6 +107,7 @@
     "text": "L'ARN grandit toujours par le même bout, de 5′ vers 3′. Derrière, l'ADN se referme.",
     "say": "L'ARN grandit toujours par le même bout, de cinq prime vers trois prime. Derrière, l'ADN se referme.",
     "onScreen": "5′ → 3′",
+    "note": "Étiquette « Hybride ARN-ADN » à l'écran (64–70 s).",
     "estSeconds": 6.8
   },
   {
@@ -109,76 +115,76 @@
     "chapter": "transcription",
     "from": 71,
     "to": 80,
-    "text": "Cet ARN a la séquence de l'autre brin, le brin codant, avec des U à la place des T. Mais ce n'est qu'un brouillon : un pré-ARNm.",
-    "say": "Cet ARN a la séquence de l'autre brin, le brin codant, avec des U à la place des T. Mais ce n'est qu'un brouillon : un pré-ARN messager.",
+    "text": "Cet ARN reprend donc la séquence de l'autre brin, le brin codant. Mais ce n'est qu'un brouillon : un pré-ARNm.",
+    "say": "Cet ARN reprend donc la séquence de l'autre brin, le brin codant. Mais ce n'est qu'un brouillon : un pré-ARN messager.",
     "onScreen": "Brin codant, avec U",
-    "note": "Relance « Mais ce n'est qu'un brouillon » juste avant le raccord sans voile vers la maturation.",
-    "estSeconds": 10.8
+    "note": "Relance « Mais ce n'est qu'un brouillon » juste avant le raccord sans voile vers la maturation (exon 1 et intron 1 étiquetés).",
+    "estSeconds": 8
   },
   {
     "id": "b09",
     "chapter": "processing",
     "from": 80,
     "to": 94,
-    "chapterTitle": "Maturation du pré-ARNm",
-    "text": "Avant de sortir, ce brouillon est retouché. D'abord, une coiffe protège son extrémité 5′. Puis la copie va jusqu'au bout du gène : 1 431 nucléotides, les maillons de l'ARN.",
-    "say": "Avant de sortir, ce brouillon est retouché. D'abord, une coiffe protège son extrémité cinq prime. Puis la copie va jusqu'au bout du gène : mille quatre cent trente et un nucléotides, les maillons de l'ARN.",
-    "onScreen": "1 431 nucléotides",
-    "note": "« Puis la copie » sur l'étape « Le pré-ARNm complet » (87,5 s). En réalité la coiffe est posée pendant la transcription (§7.1 n° 22).",
-    "estSeconds": 13.6
+    "chapterTitle": "Le brouillon retouché",
+    "text": "Avant de sortir, ce brouillon est retouché. D'abord, une coiffe protège son extrémité 5′. Puis la copie se poursuit, au-delà même de la fin du gène.",
+    "say": "Avant de sortir, ce brouillon est retouché. D'abord, une coiffe protège son extrémité cinq prime. Puis la copie se poursuit, au-delà même de la fin du gène.",
+    "onScreen": "Pré-ARNm : 1 431 nucléotides",
+    "note": "« coiffe » sur l'étiquette « Coiffe 5′ » (85 s) ; « la copie se poursuit » sur le pré-ARNm complet (87,5–91 s). Les 1 431 nucléotides (de la coiffe au site de coupure) restent à l'écran. La coiffe est en réalité posée pendant la transcription (§7.1 n° 22).",
+    "estSeconds": 10.8
   },
   {
     "id": "b10",
     "chapter": "processing",
     "from": 94,
     "to": 106.5,
-    "text": "Mais tout n'est pas à garder. Deux passages, les introns, seront retirés. Le splicéosome, une machine d'ARN et de protéines, les repère. L'intron part en lasso, et les exons se soudent : c'est l'épissage.",
+    "text": "Mais tout n'est pas à garder. Deux passages, les introns, seront retirés. Une machine, le splicéosome, les repère. L'intron part en forme de lasso, et les exons se soudent : c'est l'épissage.",
     "onScreen": "Épissage",
-    "note": "« lasso » entre 98,5 et 101 s (branchement, ligature) ; « se soudent » vers 101 s. Ralentir 94–101 si la voix est en avance.",
-    "estSeconds": 13.2
+    "note": "« splicéosome » à son étiquette (100 s) ; « lasso » sur l'étiquette « Lasso » (≈ 102–103 s), « se soudent » juste après. Ralentir 94–101 si la voix est en retard.",
+    "estSeconds": 12.4
   },
   {
     "id": "b11",
     "chapter": "processing",
     "from": 106.5,
     "to": 115.4,
-    "text": "Même chose pour le second intron, bien plus long. Bilan : trois exons, deux introns retirés.",
+    "text": "Même chose pour le second intron, bien plus long. Il ne reste alors que les exons, mis bout à bout.",
     "onScreen": "3 exons · 2 introns",
-    "note": "Voix courte : accélérer l'image jusqu'à ×1,5.",
-    "estSeconds": 6
+    "note": "« mis bout à bout » sur « Exon 2 | Exon 3 » (≈ 112 s).",
+    "estSeconds": 8
   },
   {
     "id": "b12",
     "chapter": "processing",
     "from": 115.4,
-    "to": 126,
-    "text": "Au bout, un signal, AAUAAA, déclenche une coupure. Puis s'ajoute une longue queue de A : la queue poly(A), environ 250 au départ.",
-    "say": "Au bout, un signal, A, A, U, A, A, A, déclenche une coupure. Puis s'ajoute une longue queue de A : la queue poly A, environ deux cent cinquante au départ.",
-    "onScreen": "Queue poly(A)",
-    "note": "« coupure » sur la coupe (≈ 119,4 s) ; « queue » à partir de 122 s.",
-    "estSeconds": 12
+    "to": 125,
+    "text": "Près du bout, un signal déclenche une coupure. Puis s'ajoute une longue queue d'environ 250 A : la queue poly(A).",
+    "say": "Près du bout, un signal déclenche une coupure. Puis s'ajoute une longue queue d'environ deux cent cinquante A : la queue poly A.",
+    "onScreen": "AAUAAA → queue poly(A)",
+    "note": "« signal » sur l'étiquette « AAUAAA | Site de clivage » (118 s) ; « coupure » vers 119,4 s ; « queue » à partir de 122 s : ralentir 115,4–119 et accélérer 119–125 si besoin. 250 A : longueur à l'ajout (Wahle 1995, à ajouter à SCIENCE.md).",
+    "estSeconds": 8.4
   },
   {
     "id": "b13",
     "chapter": "processing",
-    "from": 126,
+    "from": 125,
     "to": 131,
-    "text": "Voilà l'ARN messager mature : 465 nucléotides. Prêt à partir.",
-    "say": "Voilà l'ARN messager mature : quatre cent soixante-cinq nucléotides. Prêt à partir.",
-    "onScreen": "ARNm mature",
-    "estSeconds": 4.4
+    "text": "Voilà l'ARN messager mature : 465 maillons, ou nucléotides, plus sa queue. Prêt à partir.",
+    "say": "Voilà l'ARN messager mature : quatre cent soixante-cinq maillons, ou nucléotides, plus sa queue. Prêt à partir.",
+    "onScreen": "465 nt + queue poly(A)",
+    "note": "465 nt sans la queue poly(A) (§1.2) : « plus sa queue » lève l'ambiguïté. Étiquette « ARNm » à 127 s.",
+    "estSeconds": 6.4
   },
   {
     "id": "b14",
     "chapter": "export",
     "from": 131,
     "to": 143.4,
-    "chapterTitle": "Export par le pore nucléaire",
-    "text": "Mais comment sortir du noyau ? L'ARN messager se replie avec des protéines en une particule compacte, la mRNP. Puis il erre au hasard, jusqu'à un pore nucléaire.",
-    "say": "Mais comment sortir du noyau ? L'ARN messager se replie avec des protéines en une particule compacte, la M R N P. Puis il erre au hasard, jusqu'à un pore nucléaire.",
+    "chapterTitle": "Sortir du noyau",
+    "text": "Mais comment sortir du noyau ? L'ARN messager s'emballe avec des protéines en une particule compacte. Puis il erre au hasard, jusqu'à un pore nucléaire.",
     "onScreen": "mRNP",
-    "note": "« erre au hasard » sur la diffusion (137 s). Le trajet réel prend 5 à 40 min (raccourci à l'écran).",
-    "estSeconds": 12
+    "note": "« particule compacte » sur l'étiquette « mRNP (ARNm et protéines) » (136 s) ; « erre au hasard » sur la diffusion (137 s). Le trajet réel prend 5 à 40 min (mention à l'écran).",
+    "estSeconds": 9.6
   },
   {
     "id": "b15",
@@ -186,8 +192,8 @@
     "from": 143.4,
     "to": 151.3,
     "text": "Il s'accroche au pore et le traverse, coiffe en tête. Mesuré sur un autre ARN, ce passage dure moins d'un cinquième de seconde.",
-    "onScreen": "≈ 180 ms en réalité",
-    "note": "« coiffe en tête » au passage du canal (147,8 s). Ralenti affiché à l'écran (×50 et ×100).",
+    "onScreen": "≈ 180 ms (ARNm de β-actine)",
+    "note": "« coiffe en tête » au passage du canal (147,8 s ; étiquettes « Coiffe 5′ | Canal central » à 148 s). Ralenti affiché (×50 et ×100).",
     "estSeconds": 9.2
   },
   {
@@ -195,32 +201,32 @@
     "chapter": "export",
     "from": 151.3,
     "to": 161,
-    "text": "Le voilà dans le cytoplasme. L'ADN, lui, est resté dans le noyau : c'est sa copie qui voyage.",
-    "note": "Laisser une seconde de silence avant le voile vers la charge des ARNt.",
-    "estSeconds": 6.8
+    "text": "Il débouche dans le cytoplasme. L'ADN, lui, est resté dans le noyau : c'est une copie du gène qui voyage.",
+    "note": "Étiquettes « Noyau | Cytoplasme » à 151 s. Laisser une seconde de silence avant le voile vers la charge des ARNt.",
+    "estSeconds": 7.6
   },
   {
     "id": "b17",
     "chapter": "trnaCharging",
     "from": 161,
     "to": 171,
-    "chapterTitle": "Charge des ARNt",
-    "text": "Pour lire ce message, il faut des adaptateurs : les ARN de transfert, ou ARNt, chacun chargé d'un acide aminé, une brique des protéines. Ici, une enzyme active la méthionine.",
-    "say": "Pour lire ce message, il faut des adaptateurs : les ARN de transfert, ou ARN T, chacun chargé d'un acide aminé, une brique des protéines. Ici, une enzyme active la méthionine.",
+    "chapterTitle": "Les traducteurs (ARNt)",
+    "text": "Mais l'ARN parle en nucléotides, et les protéines en acides aminés. Qui traduit ? Les ARN de transfert, ou ARNt, chacun chargé d'un acide aminé. Ici, une enzyme active la méthionine.",
+    "say": "Mais l'ARN parle en nucléotides, et les protéines en acides aminés. Qui traduit ? Les ARN de transfert, ou ARN T, chacun chargé d'un acide aminé. Ici, une enzyme active la méthionine.",
     "onScreen": "ARN de transfert",
-    "note": "« active la méthionine » sur l'entrée de la méthionine et de l'ATP (≈ 166–168 s).",
-    "estSeconds": 12
+    "note": "Question « Qui traduit ? » sur la synthétase seule (163 s). « active la méthionine » sur l'entrée de la méthionine et de l'ATP (≈ 166–169 s, « Met-AMP » à 169 s).",
+    "estSeconds": 12.2
   },
   {
     "id": "b18",
     "chapter": "trnaCharging",
     "from": 171,
     "to": 180.5,
-    "text": "Un ARNt arrive. L'enzyme lit son anticodon, trois bases au bout de sa forme en L. Pas le bon : il repart. Le suivant répond au signal de départ, AUG.",
-    "say": "Un ARN T arrive. L'enzyme lit son anticodon, trois bases au bout de sa forme en L. Pas le bon : il repart. Le suivant répond au signal de départ, A, U, G.",
-    "onScreen": "Anticodon",
-    "note": "« Pas le bon » au départ de l'ARNt de l'alanine (≈ 172,6–173,8 s).",
-    "estSeconds": 12.8
+    "text": "Un ARNt arrive. L'enzyme lit son anticodon, trois bases. Pas le bon : il repart. Le suivant est le bon : son anticodon s'appariera au signal de départ, AUG.",
+    "say": "Un ARN T arrive. L'enzyme lit son anticodon, trois bases. Pas le bon : il repart. Le suivant est le bon : son anticodon s'appariera au signal de départ, A, U, G.",
+    "onScreen": "Anticodon 3′-UAC-5′ ↔ AUG",
+    "note": "« Pas le bon » au départ de l'ARNt de l'alanine (« non reconnu », 172–173,8 s). « Le suivant » sur l'ARNt initiateur (« Anticodon 3′-UAC-5′ », 178 s). L'anticodon n'est plus épelé : l'incrustation reprend l'écriture de la scène, 3′-UAC-5′, équivalente à 5′-CAU-3′.",
+    "estSeconds": 11.2
   },
   {
     "id": "b19",
@@ -229,52 +235,52 @@
     "to": 189,
     "text": "La méthionine passe sur l'ARNt : il est chargé. C'est l'enzyme, pas le ribosome, qui associe le bon acide aminé au bon ARNt.",
     "say": "La méthionine passe sur l'ARN T : il est chargé. C'est l'enzyme, pas le ribosome, qui associe le bon acide aminé au bon ARN T.",
-    "note": "« passe sur l'ARNt » sur le transfert (≈ 181,2–182,4 s).",
-    "estSeconds": 9.6
+    "note": "« passe sur l'ARNt » sur le transfert (≈ 181,2–182,4 s) ; « Met-ARNtᵢ (chargé) » à 184 s.",
+    "estSeconds": 9.2
   },
   {
     "id": "b20",
     "chapter": "initiation",
     "from": 189,
     "to": 202,
-    "chapterTitle": "Initiation de la traduction",
-    "text": "Entre en scène le ribosome. Sa petite sous-unité, avec cet ARNt, s'accroche à la coiffe, puis glisse le long du message, de 5′ vers 3′, jusqu'au premier AUG.",
-    "say": "Entre en scène le ribosome. Sa petite sous-unité, avec cet ARN T, s'accroche à la coiffe, puis glisse le long du message, de cinq prime vers trois prime, jusqu'au premier A, U, G.",
+    "chapterTitle": "Le ribosome se met en place",
+    "text": "Entre en scène le ribosome. Sa petite sous-unité, avec cet ARNt, s'accroche à la coiffe grâce à des facteurs, puis glisse le long du message jusqu'au signal de départ.",
+    "say": "Entre en scène le ribosome. Sa petite sous-unité, avec cet ARN T, s'accroche à la coiffe grâce à des facteurs, puis glisse le long du message jusqu'au signal de départ.",
     "onScreen": "Balayage 5′ → 3′",
-    "note": "« glisse » au début du balayage (195,8 s ; ralenti ×10 affiché).",
-    "estSeconds": 13.2
+    "note": "« grâce à des facteurs » sur l'étiquette « Coiffe 5′ et eIF4F » (196 s) ; « glisse » au début du balayage (195,8 s ; ralenti ×10 affiché).",
+    "estSeconds": 11.8
   },
   {
     "id": "b21",
     "chapter": "initiation",
     "from": 202,
     "to": 210.5,
-    "text": "Le voilà : un codon, un mot de trois lettres. L'anticodon s'y apparie, et les facteurs d'escorte se détachent.",
+    "text": "Trouvé : un codon, un mot de trois lettres. L'anticodon s'y apparie, et les facteurs d'escorte se détachent.",
     "onScreen": "Codon AUG",
-    "note": "« Le voilà » sur l'appariement au site P (202,4–203,4 s) ; « se détachent » vers 207,6 s.",
-    "estSeconds": 7.2
+    "note": "« Trouvé » sur l'appariement au site P (202,4–203,4 s) ; « se détachent » vers 207,6 s (« Facteurs d'initiation » à 208 s).",
+    "estSeconds": 6.8
   },
   {
     "id": "b22",
     "chapter": "initiation",
     "from": 210.5,
     "to": 220,
-    "text": "La grande sous-unité s'y associe : le ribosome est complet. Il lira le message codon par codon.",
+    "text": "La grande sous-unité s'y associe : le ribosome est complet. Il va maintenant lire le message, codon par codon.",
     "onScreen": "Ribosome 80S",
     "note": "« s'y associe » sur l'arrivée de la 60S (210,6–213,6 s).",
-    "estSeconds": 6.4
+    "estSeconds": 7.2
   },
   {
     "id": "b23",
     "chapter": "elongation",
     "from": 220,
     "to": 232.2,
-    "chapterTitle": "Élongation",
-    "text": "Le ribosome a trois sites : A, P et E. Face au site A, le codon GCC. Des ARNt chargés se présentent au hasard. Celui-ci ne colle pas. Celui-là non plus.",
-    "say": "Le ribosome a trois sites : A, P et E. Face au site A, le codon G, C, C. Des ARN T chargés se présentent au hasard. Celui-ci ne colle pas. Celui-là non plus.",
-    "onScreen": "Sites A, P, E",
-    "note": "« Celui-ci » sur le premier ARNt rejeté (après 224,6 s), « Celui-là » sur le second ; ralentir 224–232 pour caler.",
-    "estSeconds": 13.2
+    "chapterTitle": "Lire le code",
+    "text": "Le ribosome a trois sites : A, P et E. Face au site A, un nouveau codon. Des ARNt chargés se présentent au hasard. Celui-ci ne colle pas. Celui-là non plus.",
+    "say": "Le ribosome a trois sites : A, P et E. Face au site A, un nouveau codon. Des ARN T chargés se présentent au hasard. Celui-ci ne colle pas. Celui-là non plus.",
+    "onScreen": "Codon GCC",
+    "note": "« Celui-ci » sur l'ARNt-Lys (226 s), « Celui-là » sur l'ARNt-Gly (229 s), tous deux « appariement incomplet » ; ralentir 224–232 pour caler.",
+    "estSeconds": 11.4
   },
   {
     "id": "b24",
@@ -283,8 +289,8 @@
     "to": 239.2,
     "text": "Enfin, le bon : l'ARNt de l'alanine. Il s'apparie, puis bascule vers le cœur du ribosome.",
     "say": "Enfin, le bon : l'ARN T de l'alanine. Il s'apparie, puis bascule vers le cœur du ribosome.",
-    "note": "« bascule » sur l'accommodation (235 s).",
-    "estSeconds": 6.4
+    "note": "« s'apparie » sur « 5′-GCC-3′ apparié à 3′-CGI-5′ » (235 s) ; « bascule » sur l'accommodation.",
+    "estSeconds": 6.2
   },
   {
     "id": "b25",
@@ -293,7 +299,7 @@
     "to": 246.8,
     "text": "Là se forme la liaison peptidique, catalysée non par une protéine, mais par l'ARN du ribosome. Puis tout avance d'un codon.",
     "onScreen": "Le ribosome, un ribozyme",
-    "note": "Geler ≈ 1 s sur la liaison Met–Ala (≈ 241 s). « avance d'un codon » sur la translocation (243 s).",
+    "note": "Geler ≈ 1 s sur la liaison Met–Ala (241 s, « Centre peptidyl-transférase (ARNr) »). « avance d'un codon » sur « L'ARNm avance de 3 nt » (244 s).",
     "estSeconds": 8.4
   },
   {
@@ -301,10 +307,11 @@
     "chapter": "elongation",
     "from": 246.8,
     "to": 259.8,
-    "text": "L'ARNt vide sort par le site E, et le cycle recommence : essai, rejet, puis le bon. Codon après codon, la chaîne s'allonge, de son extrémité N vers son extrémité C.",
-    "say": "L'ARN T vide sort par le site E, et le cycle recommence : essai, rejet, puis le bon. Codon après codon, la chaîne s'allonge, de son extrémité N vers son extrémité C.",
+    "text": "L'ARNt vide sort par le site E, et le cycle recommence. Codon après codon, la chaîne s'allonge, de son extrémité N vers son extrémité C.",
+    "say": "L'ARN T vide sort par le site E, et le cycle recommence. Codon après codon, la chaîne s'allonge, de son extrémité N vers son extrémité C.",
     "onScreen": "N → C",
-    "estSeconds": 12.4
+    "note": "« sort par le site E » sur « Site E · ARNtᵢ déchargé » (247 s).",
+    "estSeconds": 9.6
   },
   {
     "id": "b27",
@@ -313,7 +320,8 @@
     "to": 266.6,
     "text": "Le rythme se rapproche du réel : environ 5,6 acides aminés par seconde.",
     "say": "Le rythme se rapproche du réel : environ cinq virgule six acides aminés par seconde.",
-    "onScreen": "≈ 5,6 acides aminés/s",
+    "onScreen": "≈ 5,6 aa/s (cellules de souris)",
+    "note": "Même image que hook-2 (tunnel de sortie à 262 s). La réserve « mesuré dans des cellules de souris » (PMID 22056041) passe à l'écran.",
     "estSeconds": 5.6
   },
   {
@@ -321,32 +329,31 @@
     "chapter": "elongation",
     "from": 266.6,
     "to": 274,
-    "text": "Cinquante codons plus loin, le début de la chaîne sort du tunnel. Et ce n'est pas de l'insuline : c'est une étiquette d'adresse.",
+    "text": "Une cinquantaine de codons plus loin, tout le début de la chaîne a émergé du tunnel. Et ce n'est pas de l'insuline : c'est une étiquette d'adresse.",
     "onScreen": "Ellipse : 50 codons",
-    "note": "La coupe de l'ellipse (266,6 s) tombe sur « Cinquante codons plus loin ». Relance du récit.",
-    "estSeconds": 8.8
+    "note": "La coupe de l'ellipse (266,6 s) tombe sur « Une cinquantaine de codons plus loin ». « étiquette » sur « Peptide signal (aa 1–24) » (271 s).",
+    "estSeconds": 10.4
   },
   {
     "id": "b29",
     "chapter": "erTargeting",
     "from": 274,
     "to": 284.5,
-    "chapterTitle": "Adressage au RE",
-    "text": "Cette étiquette, le peptide signal, indique : direction le réticulum endoplasmique, l'entrée des protéines à sécréter. Une particule de reconnaissance du signal, la SRP, la saisit.",
-    "say": "Cette étiquette, le peptide signal, indique : direction le réticulum endoplasmique, l'entrée des protéines à sécréter. Une particule de reconnaissance du signal, la S R P, la saisit.",
-    "onScreen": "Peptide signal",
-    "note": "« la SRP » à son arrivée (278,5 s et après).",
-    "estSeconds": 10.8
+    "chapterTitle": "L'étiquette d'adresse",
+    "text": "Cette étiquette, le peptide signal, veut dire : direction le réticulum endoplasmique, la porte d'entrée des protéines à sécréter. Une particule vient la saisir : la SRP.",
+    "say": "Cette étiquette, le peptide signal, veut dire : direction le réticulum endoplasmique, la porte d'entrée des protéines à sécréter. Une particule vient la saisir : la S R P.",
+    "onScreen": "SRP : reconnaissance du signal",
+    "note": "« la SRP » sur son étiquette (283 s, « SRP54 tient le peptide signal »).",
+    "estSeconds": 10.2
   },
   {
     "id": "b30",
     "chapter": "erTargeting",
     "from": 284.5,
     "to": 296.5,
-    "text": "La traduction fait une pause. Le ribosome est conduit jusqu'à la membrane du réticulum endoplasmique rugueux, le RE, un réseau de membranes couvert de ribosomes.",
-    "say": "La traduction fait une pause. Le ribosome est conduit jusqu'à la membrane du réticulum endoplasmique rugueux, un réseau de membranes couvert de ribosomes.",
+    "text": "La traduction fait une pause. Le ribosome est conduit jusqu'à la membrane du réticulum endoplasmique rugueux, un réseau de membranes couvert de ribosomes.",
     "onScreen": "Pause de la traduction",
-    "note": "« conduit jusqu'à la membrane » à partir de 289,5 s.",
+    "note": "« conduit jusqu'à la membrane » à partir de 289,5 s (« Membrane du RE | Récepteur de la SRP » à 292 s).",
     "estSeconds": 9.2
   },
   {
@@ -354,83 +361,85 @@
     "chapter": "erTargeting",
     "from": 296.5,
     "to": 302.5,
-    "text": "Il se pose sur un canal, le translocon Sec61. La SRP repart.",
-    "say": "Il se pose sur un canal, le translocon sec soixante et un. La S R P repart.",
+    "text": "Il se pose sur un canal, le translocon Sec61, où le peptide signal s'engage. Puis la SRP repart.",
+    "say": "Il se pose sur un canal, le translocon sec soixante et un, où le peptide signal s'engage. Puis la S R P repart.",
     "onScreen": "Translocon Sec61",
-    "estSeconds": 6.8
+    "note": "Ordre de l'image : « Translocon Sec61 » (298 s), peptide signal engagé, puis « GTP hydrolysés : séparation | La SRP repart » (301 s). « Puis la SRP repart » sur 301 s.",
+    "estSeconds": 8.6
   },
   {
     "id": "b32",
     "chapter": "erTargeting",
     "from": 302.5,
     "to": 312,
-    "text": "La traduction reprend. Le peptide signal s'engage dans le canal, en boucle, et l'ouvre : le bouchon s'écarte.",
-    "note": "Image lente, voix courte : accélérer jusqu'à ×1,4.",
-    "estSeconds": 6.8
+    "text": "La traduction reprend. Le peptide signal ouvre le canal : le bouchon s'écarte, et le peptide s'y loge, en boucle.",
+    "onScreen": "Peptide signal en boucle",
+    "note": "Ordre des étiquettes respecté : « le bouchon s'écarte » sur « Bouchon écarté » (304,5 s), « en boucle » sur « Peptide signal en boucle » (308 s). Image lente : accélérer jusqu'à ×1,2.",
+    "estSeconds": 7.6
   },
   {
     "id": "b33",
     "chapter": "erTargeting",
     "from": 312,
     "to": 318,
-    "text": "Chaque acide aminé ajouté pousse la chaîne à l'intérieur du RE, dans ce qu'on appelle sa lumière.",
-    "say": "Chaque acide aminé ajouté pousse la chaîne à l'intérieur du réticulum, dans ce qu'on appelle sa lumière.",
-    "onScreen": "Lumière du RE",
-    "estSeconds": 6.8
+    "text": "Chaque acide aminé ajouté pousse la chaîne à l'intérieur du réticulum, dans un espace qu'on appelle la lumière.",
+    "onScreen": "Lumière du réticulum",
+    "note": "« lumière » sur l'étiquette « Lumière du RE » (313 s).",
+    "estSeconds": 7.2
   },
   {
     "id": "b34",
     "chapter": "termination",
     "from": 318,
     "to": 332.6,
-    "chapterTitle": "Terminaison",
-    "text": "Cette chaîne, c'est la préproinsuline. Ici, elle entre pendant sa fabrication ; mais une partie des préproinsulines n'entre dans le RE qu'après, par une autre voie. Le ribosome lit les derniers codons.",
-    "say": "Cette chaîne, c'est la pré-pro-insuline. Ici, elle entre pendant sa fabrication ; mais une partie des pré-pro-insulines n'entre dans le réticulum qu'après, par une autre voie. Le ribosome lit les derniers codons.",
+    "chapterTitle": "Le mot stop",
+    "text": "Cette chaîne en construction, c'est la préproinsuline. Ici, elle entre pendant sa fabrication ; une partie y entre aussi après, par une autre voie. Le ribosome lit ses derniers codons.",
+    "say": "Cette chaîne en construction, c'est la pré-pro-insuline. Ici, elle entre pendant sa fabrication ; une partie y entre aussi après, par une autre voie. Le ribosome lit ses derniers codons.",
     "onScreen": "Préproinsuline",
-    "note": "Ellipse des codons 77 à 108 au début du chapitre : la voix enjambe la coupe.",
-    "estSeconds": 12.4
+    "note": "Ellipse des codons 77 à 108 au début du chapitre : la voix enjambe la coupe. La phrase sur l'autre voie (post-traductionnelle, Sec62) est gardée, raccourcie : voir NOTES.md.",
+    "estSeconds": 11.6
   },
   {
     "id": "b35",
     "chapter": "termination",
     "from": 332.6,
     "to": 343.6,
-    "text": "Puis arrive le codon stop : UAG. Aucun ARNt ne lui correspond. C'est une protéine, le facteur de terminaison, qui se loge au site A.",
-    "say": "Puis arrive le codon stop : U, A, G. Aucun ARN T ne lui correspond. C'est une protéine, le facteur de terminaison, qui se loge au site A.",
+    "text": "Puis arrive le codon stop. Aucun ARNt ne lui correspond. À sa place, une protéine, le facteur de terminaison, se loge au site A.",
+    "say": "Puis arrive le codon stop. Aucun ARN T ne lui correspond. À sa place, une protéine, le facteur de terminaison, se loge au site A.",
     "onScreen": "Stop : UAG",
-    "note": "Geler ≈ 1 s sur le site A vide après « Aucun ARNt ne lui correspond ». « facteur de terminaison » à son arrivée (337,1 s).",
-    "estSeconds": 10.8
+    "note": "Geler ≈ 1 s sur « Codon stop UAG : aucun ARNt » (334 s) après « ne lui correspond ». « facteur de terminaison » sur « eRF1 » (340 s).",
+    "estSeconds": 9.4
   },
   {
     "id": "b36",
     "chapter": "termination",
     "from": 343.6,
     "to": 353,
-    "text": "Il fait couper le lien avec le dernier ARNt : la chaîne est libérée, 110 acides aminés. Le ribosome se sépare en deux.",
-    "say": "Il fait couper le lien avec le dernier ARN T : la chaîne est libérée, cent dix acides aminés. Le ribosome se sépare en deux.",
+    "text": "Il déclenche la coupure du lien avec le dernier ARNt : la chaîne, 110 acides aminés, se détache. Le ribosome se sépare en deux.",
+    "say": "Il déclenche la coupure du lien avec le dernier ARN T : la chaîne, cent dix acides aminés, se détache. Le ribosome se sépare en deux.",
     "onScreen": "110 acides aminés",
-    "note": "« se sépare en deux » sur le recyclage (349 s).",
-    "estSeconds": 9.6
+    "note": "« se détache » sur « Chaîne libérée » (346 s) ; « se sépare en deux » sur « 40S · part avec l'ARNm » (352 s). « se détache » plutôt que « est libre » : en b37, la chaîne reste accrochée par son étiquette.",
+    "estSeconds": 9.8
   },
   {
     "id": "b37",
     "chapter": "termination",
     "from": 353,
     "to": 366.4,
-    "text": "De l'autre côté de la membrane, la chaîne est entrée en entier, mais reste accrochée par son étiquette. Une enzyme, la signal peptidase, la coupe juste après le 24e acide aminé.",
-    "say": "De l'autre côté de la membrane, la chaîne est entrée en entier, mais reste accrochée par son étiquette. Une enzyme, la signal peptidase, la coupe juste après le vingt-quatrième acide aminé.",
+    "text": "Ici, la chaîne est entrée en entier, encore accrochée par son étiquette. Une enzyme de la membrane, la signal peptidase, coupe l'étiquette, parfois même avant la fin de la traduction.",
     "onScreen": "Coupure après Ala24",
-    "note": "« la coupe » au moment de la coupure (étape à 360 s).",
-    "estSeconds": 12.4
+    "note": "« coupe » sur « Signal peptidase | Coupure Ala24 » (361 s). « Ici » marque le cas montré ; la fin de phrase dit que la coupure peut aussi survenir pendant la traduction (§7.1 n° 38).",
+    "estSeconds": 12
   },
   {
     "id": "b38",
     "chapter": "termination",
     "from": 366.4,
     "to": 376,
-    "text": "L'étiquette, elle, reste dans la membrane. Ce qui est libéré, c'est la proinsuline : 86 acides aminés, prêts à prendre forme.",
-    "say": "L'étiquette, elle, reste dans la membrane. Ce qui est libéré, c'est la pro-insuline : quatre-vingt-six acides aminés, prêts à prendre forme.",
+    "text": "L'étiquette, elle, reste dans la membrane. Ce qui est libéré dans le réticulum, c'est la proinsuline, prête à prendre forme.",
+    "say": "L'étiquette, elle, reste dans la membrane. Ce qui est libéré dans le réticulum, c'est la pro-insuline, prête à prendre forme.",
     "onScreen": "Proinsuline · 86 acides aminés",
+    "note": "« proinsuline » sur l'étiquette « Proinsuline (86 aa) » (367 s).",
     "estSeconds": 8
   },
   {
@@ -438,23 +447,22 @@
     "chapter": "folding",
     "from": 376,
     "to": 389,
-    "chapterTitle": "Repliement",
-    "text": "Pour l'instant, c'est un fil. Mais le RE est oxydant : les cystéines, des acides aminés porteurs de soufre, peuvent s'y lier deux à deux. Une enzyme, la PDI, aide la chaîne à se replier.",
-    "say": "Pour l'instant, c'est un fil. Mais le réticulum est oxydant : les cystéines, des acides aminés porteurs de soufre, peuvent s'y lier deux à deux. Une enzyme, la P D I, aide la chaîne à se replier.",
-    "onScreen": "Lumière oxydante du RE",
-    "note": "« se replier » sur l'effondrement de la chaîne (382,5 s et après), la PDI à son arrivée.",
-    "estSeconds": 14.4
+    "chapterTitle": "Trois ponts de soufre",
+    "text": "Pour l'instant, c'est un fil. Mais le réticulum est oxydant : les cystéines, des acides aminés porteurs de soufre, peuvent s'y lier deux à deux. Une enzyme appelée PDI aide la chaîne à se replier.",
+    "say": "Pour l'instant, c'est un fil. Mais le réticulum est oxydant : les cystéines, des acides aminés porteurs de soufre, peuvent s'y lier deux à deux. Une enzyme appelée P D I aide la chaîne à se replier.",
+    "onScreen": "Lumière oxydante",
+    "note": "« se replier » sur l'effondrement de la chaîne (382,5 s et après) ; « PDI » sur son étiquette (385 s).",
+    "estSeconds": 13.8
   },
   {
     "id": "b40",
     "chapter": "folding",
     "from": 389,
     "to": 405,
-    "text": "Voici la future chaîne B, en orange, et la future chaîne A, en vert. Premier pont disulfure : B19 avec A20, le plus souvent le premier formé. Puis un deuxième : B7 avec A7.",
-    "say": "Voici la future chaîne B, en orange, et la future chaîne A, en vert. Premier pont disulfure : B dix-neuf avec A vingt, le plus souvent le premier formé. Puis un deuxième : B sept avec A sept.",
+    "text": "Voici la future chaîne B, en orange, et la future chaîne A, en vert. Un pont disulfure, un pont de soufre, les relie : en général, c'est le premier à se former. Puis un deuxième.",
     "onScreen": "Ponts B19–A20, B7–A7",
-    "note": "« Puis un deuxième » sur l'étape B7–A7 (397 s). Couleurs à confirmer sur le rendu final.",
-    "estSeconds": 14.4
+    "note": "Couleurs vérifiées sur le rendu (chaîne B orange, chaîne A verte). « premier pont » sur « Pont S–S B19–A20 » (394 s) ; « Puis un deuxième » sur B7–A7 (397–403 s). Les numéros restent à l'écran.",
+    "estSeconds": 13.2
   },
   {
     "id": "b41",
@@ -463,7 +471,8 @@
     "to": 413,
     "text": "Le troisième, plus lent, relie deux points de la chaîne A. Cet ordre, observé en laboratoire, est le plus fréquent, pas obligatoire.",
     "onScreen": "Pont A6–A11",
-    "estSeconds": 8.8
+    "note": "« Le troisième » sur « Cys A6 | Cys A11 » (409 s), pont formé à 412 s.",
+    "estSeconds": 8.6
   },
   {
     "id": "b42",
@@ -473,69 +482,71 @@
     "text": "La proinsuline est repliée. Entre ses chaînes B et A, une longue boucle souple : le peptide C.",
     "say": "La pro-insuline est repliée. Entre ses chaînes B et A, une longue boucle souple : le peptide C.",
     "onScreen": "3 ponts disulfure",
-    "estSeconds": 6.8
+    "note": "« peptide C » sur « Peptide C · boucle souple » (415–418 s).",
+    "estSeconds": 6.2
   },
   {
     "id": "b43",
     "chapter": "finalMaturation",
     "from": 421,
-    "to": 437,
-    "chapterTitle": "Maturation finale",
-    "text": "Dans de petites vésicules, elle quitte le RE pour l'appareil de Golgi, un empilement de sacs aplatis qui trie les protéines. Elle le traverse de part en part.",
-    "say": "Dans de petites vésicules, elle quitte le réticulum pour l'appareil de Golgi, un empilement de sacs aplatis qui trie les protéines. Elle le traverse de part en part.",
+    "to": 433,
+    "chapterTitle": "Deux coupes : l'insuline",
+    "text": "Dans de petites vésicules, elle quitte le réticulum pour l'appareil de Golgi, un empilement de sacs aplatis qui trie les protéines.",
     "onScreen": "Appareil de Golgi",
-    "note": "Image lente : accélérer ×1,4.",
-    "estSeconds": 11.2
+    "note": "« vésicules » sur « Vésicule de transport » (424 s) ; « Golgi » à 427 s.",
+    "estSeconds": 8.4
   },
   {
     "id": "b44",
     "chapter": "finalMaturation",
-    "from": 437,
-    "to": 448,
-    "text": "En chemin, six proinsulines, déjà réunies par deux, s'assemblent autour de deux ions zinc : un hexamère, qui reste soluble.",
-    "say": "En chemin, six pro-insulines, déjà réunies par deux, s'assemblent autour de deux ions zinc : un hexamère, qui reste soluble.",
+    "from": 433,
+    "to": 446,
+    "text": "En chemin, les proinsulines, déjà associées par deux depuis le réticulum, s'assemblent par six autour de deux ions zinc : un hexamère, qui reste soluble.",
+    "say": "En chemin, les pro-insulines, déjà associées par deux depuis le réticulum, s'assemblent par six autour de deux ions zinc : un hexamère, qui reste soluble.",
     "onScreen": "Hexamère · 2 Zn²⁺",
-    "estSeconds": 7.6
+    "note": "« déjà associées par deux » : l'image montre des dimères déjà formés (« Dimère de proinsuline », 439 s), comme dans la cellule (dimérisation dans le RE, Sun 2020) ; « deux ions zinc » sur « 2 Zn²⁺ | Hexamère de proinsuline » (445 s), Dunn 2005.",
+    "estSeconds": 9.6
   },
   {
     "id": "b45",
     "chapter": "finalMaturation",
-    "from": 448,
-    "to": 464,
-    "text": "À la sortie, un granule bourgeonne et emporte les hexamères. Une pompe y fait entrer des protons : le granule s'acidifie, ce qui convient aux enzymes de découpe.",
+    "from": 446,
+    "to": 463,
+    "text": "À la sortie du Golgi, un granule bourgeonne et emporte les hexamères. Ce granule encore immature s'acidifie : une pompe y fait entrer des protons. Ce milieu acide convient aux enzymes de découpe.",
     "onScreen": "pH ≈ 5,7 → 5,2",
-    "note": "« s'acidifie » à partir de 456 s. La pompe (V-ATPase) n'est pas dessinée.",
-    "estSeconds": 10.8
+    "note": "« granule » sur « Granule immature | Manteau de clathrine » (451 s) ; « s'acidifie » à partir de 456 s (pH affiché à 460 s). La pompe (V-ATPase) n'est pas dessinée.",
+    "estSeconds": 12.6
   },
   {
     "id": "b46",
     "chapter": "finalMaturation",
-    "from": 464,
+    "from": 463,
     "to": 477,
-    "text": "Première coupe : l'enzyme PC1/3 tranche entre la chaîne B et le peptide C. Puis la carboxypeptidase E retire les deux acides aminés restés au bout.",
-    "say": "Première coupe : l'enzyme P C un trois tranche entre la chaîne B et le peptide C. Puis la carboxypeptidase E retire les deux acides aminés restés au bout.",
-    "onScreen": "PC1/3 · jonction B/C",
-    "note": "« Puis la carboxypeptidase E » sur son étape (471 s).",
-    "estSeconds": 11.2
+    "text": "Première coupe : l'enzyme PC1/3 tranche entre la chaîne B et le peptide C. Puis une autre enzyme, la carboxypeptidase E, retire les deux acides aminés restés au bout.",
+    "say": "Première coupe : l'enzyme PC un-trois tranche entre la chaîne B et le peptide C. Puis une autre enzyme, la carboxypeptidase E, retire les deux acides aminés restés au bout.",
+    "onScreen": "Coupe n° 1 : PC1/3",
+    "note": "« tranche » sur « Coupure après Arg32 » (469 s) ; « carboxypeptidase E » sur son étiquette (472 s).",
+    "estSeconds": 11
   },
   {
     "id": "b47",
     "chapter": "finalMaturation",
     "from": 477,
     "to": 490,
-    "text": "Deuxième coupe, même enzyme, entre le peptide C et la chaîne A, et deux acides aminés de plus sont retirés. Chez l'humain, c'est dans cet ordre.",
-    "onScreen": "Jonction C/A",
-    "estSeconds": 10.4
+    "text": "Deuxième coupe, même enzyme, entre le peptide C et la chaîne A, et deux acides aminés de plus sont retirés. Chez l'humain, c'est le plus souvent dans cet ordre.",
+    "onScreen": "Coupe n° 2",
+    "note": "« Deuxième coupe » sur « PC1/3 » (478 s) puis « Coupure après Arg65 » (481 s). « le plus souvent » : la voie des-64,65 existe (≈ 5 %, Sizonenko 1993).",
+    "estSeconds": 11.2
   },
   {
     "id": "b48",
     "chapter": "finalMaturation",
     "from": 490,
     "to": 503,
-    "text": "Le peptide C se détache ; il sortira avec l'insuline, et les médecins le dosent pour mesurer sa sécrétion. Reste l'insuline : deux chaînes, A et B, reliées par leurs ponts.",
+    "text": "Le peptide C se détache ; il sortira avec l'insuline, et les médecins le dosent pour estimer la sécrétion d'insuline. Reste l'insuline : deux chaînes, A et B, reliées par leurs ponts.",
     "onScreen": "Insuline + peptide C",
-    "note": "L'hexamère d'insuline (496 s) reprend l'image de l'accroche : effet de boucle.",
-    "estSeconds": 11.6
+    "note": "« Le peptide C se détache » sur « Peptide C (soluble) | Insuline » (493 s). L'hexamère d'insuline (498,5 s) reprend l'image de l'accroche : la boucle se referme.",
+    "estSeconds": 11.4
   },
   {
     "id": "b49",
@@ -544,6 +555,7 @@
     "to": 510,
     "text": "Les hexamères s'empilent en un cœur dense, presque cristallin : c'est la forme de stockage.",
     "onScreen": "Cœur dense",
+    "note": "Étiquette « Cœur dense » à 505 s.",
     "estSeconds": 5.6
   },
   {
@@ -551,41 +563,51 @@
     "chapter": "finalMaturation",
     "from": 510,
     "to": 518,
-    "text": "Voici l'insuline mature : chaîne A, chaîne B, trois ponts disulfure. Elle peut attendre là plusieurs jours.",
+    "text": "L'insuline est mature : une chaîne A, une chaîne B, trois ponts disulfure. Elle peut attendre là plusieurs jours.",
     "onScreen": "Insuline mature",
-    "note": "Tenir l'image finale.",
-    "estSeconds": 6.4
+    "note": "Étiquettes « Chaîne A · 21 aa | Chaîne B · 30 aa | 3 ponts disulfure » à 514 s. Tenir l'image finale.",
+    "estSeconds": 6.8
   },
   {
     "id": "outro-1",
     "chapter": "betaCell",
     "from": 6.5,
     "to": 14,
-    "text": "Quand la glycémie remonte, le granule fusionne avec la membrane. Dehors, le cristal se dissout, et l'insuline circule seule.",
+    "chapterTitle": "Le cycle recommence",
+    "text": "Quand la glycémie remonte, un granule fusionne avec la membrane. Dehors, le cristal se dissout, et l'insuline circule seule.",
     "onScreen": "Insuline en monomère",
-    "note": "Épilogue : reprise de l'exocytose du chapitre 1 (boucle du récit), fondu depuis 518 s.",
+    "note": "Épilogue : reprise de l'exocytose du chapitre 1, en fondu depuis 518 s. Démarrer la voix à 7 s, « fusionne » sur 8,6 s.",
     "estSeconds": 7.6
   },
   {
     "id": "outro-2",
     "chapter": "betaCell",
     "from": 14,
-    "to": 26,
-    "text": "Résumons. Dans le noyau, le gène INS est copié en ARN messager, retouché, exporté. Le ribosome en tire une chaîne de 110 acides aminés, qui entre dans le RE. Repliée puis découpée, elle devient l'insuline, en réserve pour le prochain repas.",
-    "say": "Résumons. Dans le noyau, le gène I N S est copié en ARN messager, retouché, exporté. Le ribosome en tire une chaîne de cent dix acides aminés, qui entre dans le réticulum. Repliée puis découpée, elle devient l'insuline, en réserve pour le prochain repas.",
+    "to": 22,
+    "text": "Résumons : un gène copié, un message lu, une chaîne repliée puis découpée. Et l'insuline attend le prochain repas.",
     "onScreen": "Gène → ARNm → insuline",
-    "note": "Synthèse en trois phrases, sur la reconstitution des stocks puis la plongée vers le noyau.",
-    "estSeconds": 17.6
+    "note": "Une phrase, sur la reconstitution du stock (« Granules neufs » au Golgi, 16–19 s) : l'image ne plonge dans le noyau qu'à la fin du segment.",
+    "estSeconds": 7.2
   },
   {
     "id": "outro-3",
     "chapter": "betaCell",
-    "from": 26,
+    "from": 22,
+    "to": 33.5,
+    "text": "Et quand ce parcours déraille ? Certaines mutations du gène INS empêchent la proinsuline de bien se replier. Bloquée dans le réticulum, elle est à l'origine d'une forme rare de diabète, souvent dès les premiers mois de vie.",
+    "say": "Et quand ce parcours déraille ? Certaines mutations du gène I N S empêchent la pro-insuline de bien se replier. Bloquée dans le réticulum, elle est à l'origine d'une forme rare de diabète, souvent dès les premiers mois de vie.",
+    "onScreen": "Une forme rare de diabète",
+    "note": "Sur la plongée vers la chromatine puis le gène INS (« Gène INS » vers 33 s). Source : Støy et al. 2007 (PMID 17855560), à ajouter à SCIENCE.md avant publication (voir NOTES.md).",
+    "estSeconds": 15
+  },
+  {
+    "id": "outro-4",
+    "chapter": "betaCell",
+    "from": 33.5,
     "to": 38,
-    "text": "Et quand ce parcours déraille ? Certaines mutations du gène INS empêchent la proinsuline de se replier : c'est l'origine d'une forme de diabète. La visite interactive est en lien sous la vidéo. Cette vidéo a été réalisée avec Claude.",
-    "say": "Et quand ce parcours déraille ? Certaines mutations du gène I N S empêchent la pro-insuline de se replier : c'est l'origine d'une forme de diabète. La visite interactive est en lien sous la vidéo. Cette vidéo a été réalisée avec Claude.",
+    "text": "La visite interactive est en lien sous la vidéo, réalisée avec Claude.",
     "onScreen": "Réalisé avec Claude",
-    "note": "Ouverture et appel sur la chromatine puis le gène INS ; finir sur le gène, fondu au noir, carton de fin.",
-    "estSeconds": 16
+    "note": "Tenir le plan du gène INS, puis fondu au noir et carton de fin (incrustation « end »).",
+    "estSeconds": 4.8
   }
 ]

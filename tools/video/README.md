@@ -1,65 +1,168 @@
 # Chaîne de rendu vidéo
 
-Rendu déterministe de la visite en vidéo (YouTube 16:9 et shorts 9:16) : la page tourne en **mode capture**, un Chrome sans interface (GPU Metal) la pilote image par image, ffmpeg encode.
+Rendu déterministe de la visite en vidéo (YouTube 16:9 et shorts 9:16). La page tourne en **mode capture**, un Chrome sans interface (GPU Metal) la pilote image par image, et ffmpeg encode. Voix de synthèse locale par ecurie.
 
-Prérequis : serveur de développement lancé (`npm run dev`, http://localhost:5173 ; vérifier avec `curl -sI http://localhost:5173`), Google Chrome installé, `/opt/homebrew/bin/ffmpeg`. Dépendance : `playwright-core` (devDependency, utilise le Chrome du système).
+Prérequis :
+
+- serveur de développement lancé (`npm run dev`, http://localhost:5173 ; vérifier avec `curl -sI http://localhost:5173`) ;
+- Google Chrome installé ;
+- `/opt/homebrew/bin/ffmpeg` ;
+- pour la voix, ecurie dans `~/src/ecurie` (`ECURIE_DIR` sinon), utilisé en lecture seule.
+
+Dépendance : `playwright-core` (devDependency, qui utilise le Chrome du système).
+
+## Chaîne complète
+
+```sh
+# 1. voix, phrase par phrase, en série (cache : une phrase inchangée n'est jamais refaite)
+node tools/video/tts.mjs --lang fr                      # vidéo longue (video/narration.fr.json)
+node tools/video/tts.mjs --lang en --short short-ribosome
+# 2. plan : montage, narration horodatée, chapitres YouTube, rapport
+node tools/video/plan.mjs --lang fr                     # → video/out/plan/long-fr.*
+node tools/video/plan.mjs --lang en --short short-ribosome   # 9:16, sous-titres incrustés
+# 3. vidéo muette, puis vidéo finale (son à −14 LUFS, .srt à côté)
+node tools/video/render.mjs video/out/plan/long-fr.json --out video/out/long-fr-muette.mp4
+node tools/video/compose.mjs --video video/out/long-fr-muette.mp4 --narration video/out/plan/long-fr.narration.json \
+     --out video/out/long-fr.mp4 [--bed]
+# miniatures et couvertures
+node tools/video/thumb.mjs --t 262 --text "L'USINE À INSULINE" --lang fr [--format tall] [--variant b]
+# contrôle du déterminisme (même instant => même image, DOM compris)
+node tools/video/check.mjs --format tall --lang en
+```
+
+## Voix (`tts.mjs`)
+
+- **Unité de synthèse : la phrase.** Ce sont les `parts` du segment s'il en donne, sinon les phrases de `say`, à défaut de `text`, avec 400 caractères au plus par appel. Les jobs ecurie passent un par un ; un verrou (`video/out/voice/.tts.lock`) empêche deux `tts.mjs` simultanés.
+  - FR : `voxtral-4b-tts@6bit-mlx`, voix `fr_female`, ≈ 5 à 7 s par phrase.
+  - EN : `kokoro-82m@bf16`, voix `af_heart`, ≈ 3 s.
+  - Options : `--voice`, `--variant`, `--speed`.
+- **Cache par empreinte** (texte prononcé, modèle, voix, vitesse) : `video/out/voice/<lang>/phrases/<empreinte>.wav`, avec un `.json` qui garde la graine, la transcription et les écarts.
+- **Silence retiré** en tête et en queue (fenêtres de 10 ms, −50 dBFS, 60 ms gardées). Aucune normalisation par phrase : un seul gain, au mixage.
+- **Contrôle de justesse.** Chaque nouvelle phrase est retranscrite par `moss-transcribe@bf16` (speech-to-text d'ecurie) et comparée mot à mot, après normalisation : casse, ponctuation, nombres en lettres, sigles épelés recollés.
+  - Une prise est refaite avec la graine suivante (`--tries 3`), et la meilleure est gardée, quand elle trahit une amorce parasite : mots ajoutés en tête ou en queue, ou plus de 0,8 s de son non transcrit. C'est le défaut connu de voxtral.
+  - Elle est aussi refaite si le taux d'erreur dépasse 12 %.
+  - Kokoro étant déterministe, une prise identique arrête les essais.
+  - Une amorce qui subsiste est coupée à 0,15 s de la parole transcrite.
+- **Échec d'ecurie :** un nouvel essai, puis arrêt avec le message d'ecurie.
+- **Sorties :**
+  - `video/out/voice/<lang>/<id>.wav` : le segment, pour l'écoute ;
+  - `index.json` : durées mesurées par ffprobe, texte, empreintes, phrases ;
+  - `check.md` : WER, écarts, nombres et sigles à vérifier.
+
+  Un écart peut venir de la transcription autant que de la voix : écoutez avant de corriger `say`.
+- **Options :** `--only b05,b06`, `--limit 3`, `--force`, `--no-check`.
+
+## Plan (`plan.mjs`)
+
+Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, onScreen?, chapterTitle?, parts?, shot?, …}`. Pour un short, il prend `shorts.json` avec `--short id`, puis les segments et le `hook` de la langue. Les champs facultatifs peuvent manquer. Il lit aussi l'index de voix, et refuse une voix périmée.
+
+- **Créneau d'un segment.** Il vaut la voix (phrases séparées de `--pause-sentence 0.25` s) plus une pause : `--pause-segment 0.6` s, ou `--pause-chapter 1.2` s au changement de chapitre. Le premier segment commence après `--lead 0.4` s.
+- **Vitesse de la piste** = plage / créneau, avec des bornes :
+  - au-delà de `--slow 1.7` × la plage, la piste est parcourue à 1/1,7, puis l'image gèle en fin de segment ;
+  - au-delà de `--max-speed 1.8`, la vitesse est plafonnée, et le créneau s'allonge d'une respiration sans voix ;
+  - en dessous de `--fast 0.6` × la plage, le segment est signalé « accéléré ».
+- **Raccords.** Quand la piste continue, la vitesse de raccord est la moyenne des deux vitesses de croisière, atteinte par des rampes de `--ramp 0.3` s : pas de saut. Elle vaut 0 après un gel ou vers un plan fixe. Une coupe garde la vitesse propre de chaque segment.
+- **`shot`**, dans le segment ou par `--shot "hook-1:zoom=2/1.2,focus=zinc;b05:hold=44.5"` :
+  - `hold: t` donne un plan fixe sur l'instant t de la piste ;
+  - `zoom` est un facteur de focale, ou `[début, fin]` pour un resserrement qui se relâche. C'est utile quand la caméra du chapitre pousse déjà : l'hexamère d'ouverture n'occupe que ≈ 15 % du cadre à 496,5 s ;
+  - `focus` est un rôle (ex. `zinc`) amené au centre de la zone libre ;
+  - `dx` et `dy` décalent le cadre (parts de l'image) ;
+  - le mode capture applique ce cadrage : la barre d'échelle suit le zoom.
+- **Incrustations.**
+  - Accroche du short (`hookOnScreen`, sinon `hook`) en grand dès la première image ; sur la vidéo longue, le mot-clé du premier segment apparaît dès 0 s.
+  - `chapterTitle` en tiers inférieur pendant 3 s. Il n'apparaît pas sur l'ouverture `hook-*` : c'est alors seulement un chapitre YouTube.
+  - `onScreen` pendant la phrase qui le contient.
+  - Carton de titre (`--title-card 3`) après l'ouverture et carton de fin (`--end 5`) sur la vidéo longue ; image tenue `--tail 0.8` s sur un short.
+- **Sous-titres** : blocs de deux lignes tirés de `text`, jamais de `say`, qui commencent à l'instant de leur phrase.
+  - Vidéo longue : pas d'incrustation, le `.srt` (fait par `compose.mjs`) s'envoie à YouTube.
+  - Short (`--burn`, par défaut avec `--short`) : sous-titres rendus par la page, en grand, deux lignes de 26 caractères au plus (`--sub-chars`). Le bandeau de séquence devient plus compact et reste à 24 px au moins du sous-titre.
+  - Mots-clés et titres sont toujours incrustés.
+- **Sorties :**
+  - `video/out/plan/<nom>.json` : le montage ;
+  - `<nom>.narration.json` : une entrée par phrase ;
+  - `<nom>.report.md` : durée totale, vitesse par segment, segments gelés et accélérés ;
+  - `video/out/<nom>.chapters.txt` : `0:00 Introduction`, … Le premier chapitre est à 0:00, et un chapitre de moins de 10 s est fusionné au précédent.
 
 ## Mode capture
 
 `http://localhost:5173/?capture=1&format=wide|tall&lang=fr|en`
 
-- Interface de visite masquée ; restent la scène, les étiquettes 3D, le bandeau de séquence, la barre d'échelle et la mention de temps, dans les zones sûres (marges de 5 % ; en 9:16, rien dans les 15 % du haut ni les 25 % du bas). Sujet centré dans le cadre, au-dessus de la bande des sous-titres.
-- Qualité maximale fixe, mouvement non réduit, pas de boucle d'animation. `localStorage` n'est pas modifié.
-- `window.__capture` : `ready`, `frame(tPiste, { video })`, `setOverlays(liste)`, `info()`, `hash(t)`, `overlayOnly(bool)` (voir `src/ui/capture.js`).
-- Taille de la page : 1280 × 720 × 1,5 (→ 1920 × 1080) ; 540 × 960 × 2 (→ 1080 × 1920).
-
-## Commandes
-
-```sh
-# 1. vidéo muette depuis un montage
-node tools/video/render.mjs montage.json --out video/out/fr.mp4 [--jobs 3] [--only id1,id2] [--force] [--png]
-# 2. vidéo finale : narration, musique, sous-titres, son à −14 LUFS
-node tools/video/compose.mjs --video video/out/fr.mp4 --narration narration.json --out video/out/fr-final.mp4 \
-     [--burn --format wide --lang fr] [--music musique.mp3 --music-db -16]
-# contrôle du déterminisme (même instant => même image, DOM compris)
-node tools/video/check.mjs --format tall --lang en
-```
+- **Ce qui reste à l'écran.** L'interface de visite est masquée. Restent la scène, les étiquettes 3D, le bandeau de séquence, la barre d'échelle et la mention de temps, dans les zones sûres : marges de 5 %, et en 9:16 rien dans les 15 % du haut ni dans les 25 % du bas.
+- **Placement des mots-clés.** En 9:16, le mot-clé est centré sous l'encadré d'échelle. En 16:9, il est en haut à gauche, sur la ligne de l'échelle.
+- **Rendu.** Qualité maximale fixe, mouvement non réduit, pas de boucle d'animation. `localStorage` n'est pas modifié.
+- **`window.__capture`** (voir `src/ui/capture.js`) :
+  - `ready` ;
+  - `frame(tPiste, { video, zoom, focus, dx, dy })` ;
+  - `setOverlays(liste)` ;
+  - `setMode({ burn, thumb })` ;
+  - `placeTitle(i, instants)` ;
+  - `info()`, `hash(t)`, `overlayOnly(bool)`.
+- **Titres de chapitre.** `render.mjs` les pose là où aucune étiquette 3D n'est dessous pendant leur durée : en bas à gauche, en haut à gauche (en premier si le bandeau est affiché), puis en bas à droite. S'il n'y a de place nulle part, le titre est retiré avec un avertissement.
+- **Taille de la page** : 1280 × 720 × 1,5 (→ 1920 × 1080) ; 540 × 960 × 2 (→ 1080 × 1920).
 
 ## Montage (`render.mjs`)
 
 ```json
-{ "format": "wide", "lang": "fr", "fps": 30, "repo": "github.com/…",
-  "segments": [ { "id": "transcription", "from": 52, "to": 60, "duration": 6, "ease": "linear", "hold": 0 } ],
-  "overlays":  [ { "type": "chapter", "chapter": "transcription", "start": 2.2, "end": 5.6 } ] }
+{ "format": "wide", "lang": "fr", "fps": 30, "repo": "github.com/…", "mode": { "burn": false },
+  "segments": [ { "id": "b05", "from": 38, "to": 49, "duration": 10.7, "ease": "profile", "vIn": 0.9, "vOut": 0.92,
+                  "ramp": 0.3, "hold": 0, "zoom": [2, 1.2], "focus": "zinc" } ],
+  "overlays":  [ { "type": "chapter", "chapter": "transcription", "text": "Copier le gène", "start": 2.2, "end": 5.2 } ] }
 ```
 
-- Segment : parcourt la piste de `from` à `to` (secondes de la piste, 0 à 518) en `duration` secondes de vidéo, puis reste figé `hold` secondes. `ease` : `linear`, `ease-in`, `ease-out`, `ease-in-out`, `hold-end` (arrivée en douceur, à combiner avec `hold`). `from > to` lit la piste à l'envers. Début et fin des chapitres et des étapes : `__capture.info()` ou `check.mjs`.
-- Incrustations (temps de la **vidéo**, `fadeIn`/`fadeOut` 0,4 s par défaut) : `hook` (accroche ; `key`/`text`, `subKey`/`sub`, titre du site par défaut), `chapter` (tiers inférieur ; `chapter` = identifiant), `keyword` (`key` de préférence, ex. `data.glossary.codon.term`, ou `text` ; `x`, `y` en parts de l'image), `subtitle` (`text`), `end` (« Fait avec Claude », `repo`, `url` facultatif). Textes fixes : `src/i18n/*/video.js`.
-- Reprise : un fichier par segment dans `video/out/segments/<montage>-<format>-<langue>/`, refait seulement si le segment, ses incrustations, sa position dans la vidéo ou le code de la page (`src/`, `index.html`) ont changé ; puis assemblage sans réencodage. `--only id` refait ces segments, `--force` tout.
-- Images : JPEG qualité 100 par défaut, `--png` sans perte (≈ 2 fois plus lent). Encodage libx264 CRF 16 (`--crf`), yuv420p, BT.709.
+- **Segment.** Il parcourt la piste de `from` à `to` (secondes de la piste, 0 à 518) en `duration` secondes de vidéo, puis reste figé `hold` secondes. `from > to` lit la piste à l'envers.
+- **`ease`** :
+  - `profile` : vitesse `vIn` → croisière → `vOut`, rampes de `ramp` s ; c'est ce qu'écrit `plan.mjs` ;
+  - `linear`, `ease-in`, `ease-out`, `ease-in-out` ;
+  - `hold-end` : arrivée en douceur, à combiner avec `hold`.
+- **Incrustations** (temps de la **vidéo**, `fadeIn`/`fadeOut` 0,4 s par défaut) :
+  - `hook` : carton de titre ;
+  - `chapter` : `chapter` est l'identifiant (numéro, lieu), `text` le titre, `pos` facultatif ;
+  - `keyword` : `key` ou `text`, `big`, `x`, `y` ;
+  - `subtitle` : `text` ;
+  - `end` : « Fait avec Claude », `repo`, `url` ;
+  - `thumb` : texte de miniature.
 
-## Narration (`compose.mjs`)
+  Les textes fixes sont dans `src/i18n/*/video.js`.
+- **Reprise.** Chaque segment a son fichier dans `video/out/segments/<montage>-<format>-<langue>/`. Il n'est refait que si changent : le segment, ses incrustations, sa position, le mode, ou le code de la page (`src/`, `index.html`). L'assemblage se fait ensuite sans réencodage.
+- **Images.** JPEG qualité 100 par défaut, `--png` sans perte. Encodage libx264, CRF 16, yuv420p, BT.709.
 
-```json
-{ "items": [ { "file": "voix/01.wav", "start": 2.5, "text": "Dans le noyau, …" },
-             { "start": 13.5, "end": 16.2, "text": "Sans fichier audio : sous-titre seul." } ] }
-```
+## Mixage (`compose.mjs`)
 
-Chemins relatifs au fichier JSON ; `end` = début + durée du fichier si absent ; `start` en secondes de vidéo. Sorties : vidéo finale (AAC 48 kHz 192 kb/s, `+faststart`) et `.srt` à côté (blocs de 2 lignes de 42 caractères, 32 en 9:16). `--burn` incruste les sous-titres : un PNG transparent par bloc rendu par la page (mêmes polices et couleurs), posé par ffmpeg (la vidéo est alors réencodée). Musique : en boucle, à `--music-db` dB, comprimée sous la voix.
+- **Placement des voix.** Chaque phrase est posée à son instant (`narration.json`), dont les chemins sont relatifs au fichier.
+- **Son.** Normalisation en deux passes à −14 LUFS (pic −1,5 dBTP), puis AAC 48 kHz 192 kb/s, `+faststart`.
+- **`.srt`** écrit à côté de la vidéo : 42 caractères par ligne (32 en 9:16). Une pause de moins de 0,7 s entre deux blocs ne fait pas clignoter le sous-titre.
+- **Musique.**
+  - `--music fichier --music-db -16` : en boucle, comprimée sous la voix.
+  - `--bed` (désactivé par défaut) : nappe calculée par ffmpeg, sans fichier ni droits. C'est un accord tenu grave et très doux (la, mi, la, do, mi), aux battements lents, passé au passe-bas avec un écho diffus. Elle est réglée à `--bed-db -26` et baisse encore sous la voix.
+- **`--burn`** (incrustation après coup, par PNG) reste disponible. Mieux vaut `plan.mjs --burn`.
+
+## Miniatures (`thumb.mjs`)
+
+- **Image.** Instant `--t` de la piste, scène seule : ni étiquettes, ni bandeau, ni échelle.
+- **Cadrage.** `--zoom` (1,25 par défaut), `--dx` (−0,14 en 16:9 : le sujet passe à droite du texte), `--dy`, `--focus`.
+- **Texte.** 2 à 4 mots en capitales très grasses à gauche (police système du projet), avec un contour sombre. Les lignes sont équilibrées, ou coupées aux `|`.
+- **Variantes.** `a` : dernière ligne en accent ; `b` : jaune, première ligne en blanc.
+- **Sorties** dans `video/out/thumbs/` :
+  - `<nom>.png` de moins de 2 Mo (palette de 256 couleurs si le grain l'exige) ;
+  - `<nom>.jpg` ;
+  - `<nom>-160.png`, un aperçu à 160 px de large pour juger la lisibilité.
+- **Formats.** 1280 × 720, ou `--format tall` pour une couverture de short en 1080 × 1920.
 
 ## Démonstration
 
 ```sh
-mkdir -p video/out/demo && cd video/out/demo
-ffmpeg -f lavfi -i "sine=frequency=660:duration=0.25" -af apad=pad_dur=3.6 -ar 48000 bip-1.wav
-ffmpeg -f lavfi -i "sine=frequency=880:duration=0.25" -af apad=pad_dur=4.8 -ar 48000 bip-2.wav
-cd ../../..
-node tools/video/render.mjs tools/video/demo/demo-wide.json --out video/out/demo-wide-muette.mp4
-node tools/video/compose.mjs --video video/out/demo-wide-muette.mp4 --narration tools/video/demo/narration-demo-wide.json \
-     --burn --format wide --lang fr --out video/out/demo-wide.mp4
-# idem avec demo-tall.json, narration-demo-tall.json, --format tall
+node tools/video/tts.mjs --lang fr --only hook-1,b05,b06
+node tools/video/tts.mjs --lang en --short short-ribosome --limit 3
+node tools/video/plan.mjs --lang fr --only hook-1,b05,b06 --name demo-wide --shot "hook-1:zoom=2/1.2,focus=zinc"
+node tools/video/plan.mjs --lang en --short short-ribosome --limit 3 --name demo-tall
+node tools/video/render.mjs video/out/plan/demo-wide.json --out video/out/demo-wide-muette.mp4
+node tools/video/compose.mjs --video video/out/demo-wide-muette.mp4 --narration video/out/plan/demo-wide.narration.json \
+     --out video/out/demo-wide.mp4 --bed
+# idem avec demo-tall (--format tall pour le .srt)
 ```
 
 ## Débit mesuré (Apple M5)
 
-≈ 6 images/s avec une page, 10 à 14 images/s avec 3 ou 4 pages (`--jobs`) : 20 à 45 min pour 9 min de vidéo à 30 i/s. Le grain du film change à chaque image : à CRF 16, compter ≈ 60 à 90 Mb/s (≈ 4 à 6 Go pour 9 min) ; `--crf 20` pour un fichier plus léger.
+- **Rendu.** ≈ 6 images/s avec une page, 11 à 17 images/s avec 3 pages (`--jobs`) : ≈ 16 à 30 min pour 9 min de vidéo à 30 i/s.
+- **Poids.** Le grain du film change à chaque image : à CRF 16, compter ≈ 60 à 90 Mb/s ; `--crf 20` donne un fichier plus léger.
+- **Voix.** Voix FR complète (≈ 170 phrases) : ≈ 20 à 35 min, contrôle et reprises compris. Voix EN : ≈ 10 min.

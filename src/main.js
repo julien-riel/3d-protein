@@ -716,6 +716,7 @@ function start() {
   let needsSync = true;
   let lastSynced = -1;
   let labelExtra = null; // capture : zones des incrustations de la vidéo, évitées par les étiquettes
+  let capturePose = null;
   let lastItemsAt = '', itemsDue = false, lastBeat = '';
   let liveMode = '';
   let firstFrame = true;
@@ -757,7 +758,9 @@ function start() {
     const nx = timeline.index + 1;
     if (nx < CHAPTERS.length && timeline.time > timeline.starts[nx] - 8) CHAPTERS[nx].prepare?.(ctx, 3);
     engine.scene.updateMatrixWorld(); // sujets à jour avant le cadrage : une seule passe après un saut
+    capturePose?.poseBefore(engine.camera); // capture : cadrage de la vidéo (zoom, recentrage), src/ui/capture.js
     if (rig.update(timeline.time, dt)) engine.invalidate();
+    capturePose?.poseAfter(engine.camera);
     engine.focusPoint.copy(rig.focusPoint);
     engine.focusRange = rig.focusRange;
     if (itemsDue) { itemsDue = false; refreshItems(); } // après le cadrage : ce que montre la caméra à cet instant
@@ -796,6 +799,7 @@ function start() {
       relabel() { step(0); },
     });
     labelExtra = () => window.__capture.overlayZones();
+    capturePose = window.__capture;
     return;
   }
   engine.start();

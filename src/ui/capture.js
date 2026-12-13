@@ -3,6 +3,7 @@
 // dans les zones sûres du format. Pilotage image par image par window.__capture (tools/video/render.mjs) et
 // incrustations de la vidéo (accroche, titres de chapitre, mots-clés, sous-titres, carton de fin) rendues ici,
 // en HTML/CSS (ui.css, section « Mode capture »), comme fonction pure du temps de la vidéo.
+import * as THREE from 'three';
 import { t, getLang } from '../i18n/index.js';
 import { frenchTypography } from '../i18n/core.js';
 import { el } from './dom.js';
@@ -22,6 +23,7 @@ const SAFE = {
   tall: { side: 0.05, top: 0.15, bottom: 0.25, subtitles: 0.12, scale: 0.64 },
 };
 const GAP = 12; // px entre deux éléments empilés
+const BURN_GAP = 24;
 // encadré d'échelle : hauteur réservée (px, note sur deux lignes au plus)
 const SCALE_H = 58;
 
@@ -30,13 +32,16 @@ const SCALE_H = 58;
  * du bandeau de séquence, haut de l'encadré d'échelle, zone libre du sujet ; zones d'interface (NDC) pour le
  * cadrage et les étiquettes. Fonction pure du format et de la taille.
  */
-export function captureGeometry(format, W, H) {
+export function captureGeometry(format, W, H, { burn = false } = {}) {
   const s = SAFE[format] ?? SAFE.wide;
   const left = Math.round(W * s.side), right = W - left;
   const top = Math.round(H * s.top), bottom = Math.round(H * (1 - s.bottom));
   const subTop = Math.round(bottom - H * s.subtitles);
-  const seqBottom = subTop - GAP;
+  // sous-titres incrustés : bandeau de séquence (compact, ui.css) jamais à moins de 24 px du sous-titre
+  const seqBottom = subTop - (burn ? BURN_GAP : GAP);
   const scale = { left: Math.round(right - W * s.scale), right, top, bottom: top + SCALE_H };
+  // haut de la pile des incrustations du haut (mot-clé, titre posé en haut) : sous l'encadré d'échelle en 9:16
+  const stackTop = format === 'tall' ? scale.bottom + GAP : top;
   // zone libre du sujet : tout le cadre sûr au-dessus de la bande des sous-titres (le bandeau de séquence, quand il
   // est affiché, passe devant la scène ; les étiquettes l'évitent : zone du panneau, overlay.js)
   const free = { left, right, top, bottom: subTop - GAP };
@@ -49,7 +54,7 @@ export function captureGeometry(format, W, H) {
     scale,                                               // encadré d'échelle
   ].map(toNdc);
   return {
-    W, H, left, right, top, bottom, subTop, subBottom: bottom, seqBottom, scale, free, zones,
+    format, W, H, left, right, top, bottom, subTop, subBottom: bottom, seqBottom, scale, stackTop, free, zones,
     framing: {
       x: ((free.left + free.right) / 2 / W) * 2 - 1,
       y: 1 - ((free.top + free.bottom) / 2 / H) * 2,
@@ -60,13 +65,33 @@ export function captureGeometry(format, W, H) {
 
 const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
+// bas libre des incrustations du bas : au-dessus des sous-titres, et du bandeau de séquence s'il est affiché
+function lowBottom(g) {
+  const seq = document.getElementById('chapter-sequence');
+  const sr = seq && !seq.hidden ? seq.getBoundingClientRect() : null;
+  return Math.min(g.subTop, sr && sr.height > 0 ? sr.top : Infinity) - GAP;
+}
+
+function placeTitle(node, pos, g, low) {
+  const st = node.style;
+  st.left = st.right = st.top = st.bottom = '';
+  if (pos === 'top-left') { st.left = `${g.left}px`; st.top = `${g.stackTop}px`; }
+  else if (pos === 'bottom-right') { st.right = `${g.W - g.right}px`; st.bottom = `${g.H - low}px`; }
+  else { st.left = `${g.left}px`; st.bottom = `${g.H - low}px`; }
+}
+
 /**
  * Incrustations de la vidéo, posées sur la scène. Liste : [{ type, start, end, … }] (temps de la vidéo, s) :
  *   hook     carton d'accroche : text | key (titre), sub | subKey (ligne sous le titre)
- *   chapter  titre de chapitre, tiers inférieur : chapter (identifiant) ou text | key
- *   keyword  mot-clé animé : text | key ; x, y (parts de l'image, centre) ; sinon en haut à gauche
+ *   chapter  titre de chapitre : chapter (identifiant : numéro et lieu), text (titre ; sinon celui du chapitre) ;
+ *            pos : 'bottom-left' (tiers inférieur, par défaut), 'top-left', 'bottom-right' (choisi par
+ *            placeTitle : là où aucune étiquette 3D n'est dessous)
+ *   keyword  mot-clé animé : text | key ; big (accroche d'un short) ; x, y (parts de l'image, centre) ; sinon en haut
+ *            à gauche (16:9) ou centré
+ *            sous l'encadré d'échelle (9:16), sous un titre posé en haut
  *   subtitle sous-titre : text
  *   end      carton de fin : repo (adresse du dépôt), url (visite interactive, facultatif)
+ *   thumb    texte d'une miniature : lines (2 ou 3 lignes), variant 'a' | 'b'
  * fadeIn, fadeOut (s, 0,4 par défaut). Les textes passent par t() (clés) ; un texte libre (narration, montage)
  * reçoit la typographie de la langue.
  */
@@ -86,14 +111,18 @@ export function createVideoOverlays({ chapters, geometry }) {
     }
     if (o.type === 'chapter') {
       const i = chapters.findIndex((c) => c.id === o.chapter);
-      const title = i >= 0 ? t(`chapters.${o.chapter}.title`) : txt(o);
+      const title = txt(o) || (i >= 0 ? t(`chapters.${o.chapter}.title`) : '');
       return el('div', { class: 'vo-chapter' },
         i >= 0 ? el('p', { class: 'vo-chapter-num', text: t('video.chapterNumber', { n: i + 1, total: chapters.length }) }) : null,
         el('h2', { class: 'vo-chapter-title', text: title }),
         i >= 0 ? el('p', { class: 'vo-chapter-where', text: t(`chapters.${o.chapter}.where`) }) : null);
     }
-    if (o.type === 'keyword') return el('div', { class: 'vo-keyword' }, el('span', { text: txt(o) }), el('i'));
+    if (o.type === 'keyword') return el('div', { class: `vo-keyword${o.big ? ' vo-keyword-big' : ''}` }, el('span', { text: txt(o) }), el('i'));
     if (o.type === 'subtitle') return el('div', { class: 'vo-sub' }, el('span', { text: txt(o) }));
+    if (o.type === 'thumb') {
+      const fix = (x) => (getLang() === 'fr' ? frenchTypography(String(x)) : String(x));
+      return el('div', { class: `vo-thumb vo-thumb-${o.variant === 'b' ? 'b' : 'a'}` }, (o.lines ?? []).map((l) => el('span', { text: fix(l) })));
+    }
     if (o.type === 'end') {
       return el('div', { class: 'vo-card vo-end' },
         el('div', { class: 'vo-veil' }),
@@ -123,14 +152,26 @@ export function createVideoOverlays({ chapters, geometry }) {
       items = (list ?? []).map((o) => ({ o, node: build(o) })).filter((x) => x.node);
       for (const x of items) { x.node.hidden = true; layer.append(x.node); }
     },
+    /** Rectangle (px) qu'occuperait le titre de chapitre n° i posé en `pos` (mise en page de l'instant courant). */
+    titleRect(i, pos) {
+      const x = items[i];
+      if (!x || x.o.type !== 'chapter') return null;
+      const was = x.node.hidden;
+      x.node.hidden = false;
+      placeTitle(x.node, pos, geometry(), lowBottom(geometry()));
+      const r = x.node.getBoundingClientRect();
+      x.node.hidden = was;
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    },
+    get list() { return items.map((x) => x.o); },
     /** État des incrustations au temps `tv` de la vidéo (fonction pure de tv et de la mise en page). */
     render(tv) {
       const g = geometry();
-      // bas libre du tiers inférieur : au-dessus des sous-titres, et du bandeau de séquence s'il est affiché
-      const seq = document.getElementById('chapter-sequence');
-      const sr = seq && !seq.hidden ? seq.getBoundingClientRect() : null;
-      const lowBottom = Math.min(g.subTop, sr && sr.height > 0 ? sr.top : Infinity) - GAP;
-      for (const { o, node } of items) {
+      const low = lowBottom(g);
+      // pile du haut : un titre posé en haut, puis le mot-clé dessous
+      let stack = g.stackTop;
+      const ordered = [...items].sort((p, q) => (p.o.type === 'chapter' ? 0 : 1) - (q.o.type === 'chapter' ? 0 : 1));
+      for (const { o, node } of ordered) {
         const fi = o.fadeIn ?? 0.4, fo = o.fadeOut ?? 0.4;
         const on = tv >= o.start && tv < o.end;
         const a = on ? Math.min(fi > 0 ? smooth((tv - o.start) / fi) : 1, fo > 0 ? smooth((o.end - tv) / fo) : 1) : 0;
@@ -139,19 +180,26 @@ export function createVideoOverlays({ chapters, geometry }) {
         node.style.opacity = a.toFixed(3);
         const k = on ? smooth((tv - o.start) / Math.max(0.01, fi * 1.6)) : 1; // entrée, un peu plus longue que le fondu
         if (o.type === 'chapter') {
-          node.style.left = `${g.left}px`;
-          node.style.bottom = `${g.H - lowBottom}px`;
-          node.style.transform = `translateX(${((1 - k) * -18).toFixed(2)}px)`;
+          placeTitle(node, o.pos, g, low);
+          node.style.transform = `translateX(${((1 - k) * (o.pos === 'bottom-right' ? 18 : -18)).toFixed(2)}px)`;
           node.style.setProperty('--wipe', k.toFixed(3));
+          if (o.pos === 'top-left') stack = Math.max(stack, node.getBoundingClientRect().bottom + GAP);
         } else if (o.type === 'keyword') {
+          node.style.left = node.style.top = '';
+          const rise = `translateY(${((1 - k) * 10).toFixed(2)}px)`;
           if (o.x != null && o.y != null) {
             node.style.left = `${(o.x * g.W).toFixed(1)}px`; node.style.top = `${(o.y * g.H).toFixed(1)}px`;
-            node.style.transform = `translate(-50%, -50%) translateY(${((1 - k) * 10).toFixed(2)}px)`;
+            node.style.transform = `translate(-50%, -50%) ${rise}`;
+          } else if (g.format === 'tall') {
+            node.style.left = `${g.W / 2}px`; node.style.top = `${stack}px`;
+            node.style.transform = `translateX(-50%) ${rise}`;
           } else {
-            node.style.left = `${g.left}px`; node.style.top = `${g.top}px`;
-            node.style.transform = `translateY(${((1 - k) * 10).toFixed(2)}px)`;
+            node.style.left = `${g.left}px`; node.style.top = `${stack}px`;
+            node.style.transform = rise;
           }
           node.style.setProperty('--wipe', k.toFixed(3));
+        } else if (o.type === 'thumb') {
+          node.style.left = `${g.left}px`; node.style.top = `${g.format === 'tall' ? g.top : g.H / 2}px`;
         } else if (o.type === 'subtitle') {
           node.style.left = `${g.left}px`; node.style.right = `${g.W - g.right}px`;
           node.style.top = `${g.subTop}px`; node.style.height = `${g.subBottom - g.subTop}px`;
@@ -168,20 +216,58 @@ export function createVideoOverlays({ chapters, geometry }) {
 
 const nextPaint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
+const _c = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Sphere();
+/** Centre (monde) des objets visibles d'un rôle (ou de plusieurs), pondéré par leur rayon ; null si aucun. */
+function roleCenter(root, roles) {
+  const want = new Set([roles].flat());
+  let w = 0;
+  _c.set(0, 0, 0);
+  const visit = (o) => {
+    if (!o.visible) return;
+    const role = o.userData?.role ?? o.material?.userData?.role;
+    if (o.isMesh && want.has(role)) {
+      if (o.isInstancedMesh) { o.computeBoundingSphere(); _s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }
+      else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); }
+      if (_s.radius > 0 && _s.radius < 1e3) { _c.addScaledVector(_s.center, _s.radius); w += _s.radius; }
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(root);
+  return w > 0 ? _c.multiplyScalar(1 / w) : null;
+}
+
 /**
  * window.__capture : pilotage image par image (tools/video/render.mjs).
  *   ready              promesse : page prête (polices chargées, première image rendue)
- *   frame(t, { video }) rend l'état exact de la piste à t secondes (scène, étiquettes, bandeau, échelle) et les
- *                      incrustations au temps `video` de la vidéo (t par défaut) ; se résout quand l'image est à l'écran
+ *   frame(t, { video, zoom, focus, dx, dy }) rend l'état exact de la piste à t secondes (scène, étiquettes,
+ *                      bandeau, échelle) et les incrustations au temps `video` de la vidéo (t par défaut) ; se résout
+ *                      quand l'image est à l'écran. Cadrage de capture : zoom (facteur de focale), focus (rôle ou point
+ *                      [x, y, z] amené au centre de la zone libre), dx, dy (décalage, parts de l'image)
  *   setOverlays(list)  incrustations de la vidéo (voir createVideoOverlays)
+ *   setMode({ burn, thumb }) burn : sous-titres incrustés (bandeau compact, à 24 px) ; thumb : miniature (ni
+ *                      étiquettes, ni bandeau, ni échelle)
+ *   placeTitle(i, times) position du titre n° i sans étiquette 3D dessous aux instants `times` de la piste
  *   overlayOnly(on)    fond transparent, scène et calques de la visite masqués : seules les incrustations (sous-titres
  *                      incrustés par tools/video/compose.mjs)
  *   info()             chapitres et étapes (début, fin, identifiant, titre dans la langue), taille, renderer WebGL
  */
 export function installCaptureApi({ format, timeline, chapters, engine, renderAt, relabel, beatTitle }) {
-  const geometry = () => captureGeometry(format, innerWidth, innerHeight);
+  let mode = { burn: false, thumb: false };
+  const geometry = () => captureGeometry(format, innerWidth, innerHeight, mode);
   const overlays = createVideoOverlays({ chapters, geometry });
-  let lastVideo = 0;
+  let lastVideo = 0, probing = false;
+  let pose = { zoom: 1, focus: null, dx: 0, dy: 0 };
+  const labelRects = () => {
+    const out = [];
+    for (const e of document.querySelectorAll('.ov-label')) {
+      if (e.hidden || !(+e.style.opacity > 0.05)) continue;
+      const r = e.getBoundingClientRect();
+      out.push(r, { left: +e.dataset.ax - 4, right: +e.dataset.ax + 4, top: +e.dataset.ay - 4, bottom: +e.dataset.ay + 4 });
+    }
+    for (const l of document.querySelectorAll('.overlay-lines line')) if (l.style.display !== 'none' && +l.style.opacity > 0.05) out.push(l.getBoundingClientRect());
+    return out;
+  };
+  const hit = (a, b, p = 8) => a.left - p < b.right && b.left < a.right + p && a.top - p < b.bottom && b.top < a.bottom + p;
   const api = {
     format,
     ready: (async () => {
@@ -191,7 +277,8 @@ export function installCaptureApi({ format, timeline, chapters, engine, renderAt
       await nextPaint();
       return true;
     })(),
-    async frame(time, { video = time } = {}) {
+    async frame(time, { video = time, zoom = 1, focus = null, dx = 0, dy = 0 } = {}) {
+      pose = { zoom: zoom > 0 ? zoom : 1, focus, dx, dy };
       renderAt(time);
       lastVideo = video;
       overlays.render(video);
@@ -199,9 +286,63 @@ export function installCaptureApi({ format, timeline, chapters, engine, renderAt
       await nextPaint();
       return { time: timeline.time, chapter: timeline.index };
     },
+    // cadrage de capture, appliqué par main.js autour de rig.update (fonction pure de l'instant et de `pose`)
+    poseBefore(cam) { if (cam.view?.enabled) cam.clearViewOffset(); },
+    poseAfter(cam) {
+      const { zoom, focus, dx, dy } = pose;
+      if (zoom === 1 && !focus && !dx && !dy) return;
+      if (zoom !== 1) {
+        cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / zoom));
+        cam.updateProjectionMatrix();
+      }
+      const W = innerWidth, H = innerHeight;
+      let ox = dx * W, oy = dy * H;
+      const c = !focus ? null : Array.isArray(focus) && typeof focus[0] === 'number' ? _v.fromArray(focus) : roleCenter(engine.root, focus);
+      if (c) {
+        cam.updateMatrixWorld();
+        const n = c.clone().project(cam), f = geometry().framing;
+        if (n.z < 1) { ox += ((n.x - f.x) / 2) * W; oy -= ((n.y - f.y) / 2) * H; }
+      }
+      if (ox || oy) cam.setViewOffset(W, H, ox, oy, W, H);
+      cam.updateMatrixWorld();
+    },
     setOverlays(list) { overlays.set(list); overlays.render(lastVideo); },
+    get overlays() { return overlays.list; },
+    setMode(m = {}) {
+      mode = { ...mode, ...m };
+      const root = document.documentElement;
+      root.classList.toggle('capture-burn', !!mode.burn);
+      root.classList.toggle('capture-thumb', !!mode.thumb);
+      root.style.setProperty('--cap-seq-bottom', `${innerHeight - geometry().seqBottom}px`);
+    },
     /** Zones (NDC) des incrustations affichées (titre de chapitre, mot-clé, sous-titre) : les étiquettes 3D les évitent. */
-    overlayZones: () => overlays.zones(),
+    overlayZones: () => (probing ? [] : overlays.zones()),
+    /**
+     * Position du titre de chapitre n° i (liste de setOverlays) sous laquelle aucune étiquette 3D ne passe aux instants
+     * `times` de la piste (étiquettes posées sans les incrustations) : bas à gauche, en haut si le bandeau de séquence
+     * est affiché, ou bas à droite ; null si une étiquette passe dessous partout (le titre est alors retiré).
+     */
+    placeTitle(i, times) {
+      probing = true;
+      const samples = [];
+      for (const tt of times) {
+        renderAt(tt);
+        const seq = document.getElementById('chapter-sequence');
+        samples.push({ labels: labelRects(), seq: !!seq && !seq.hidden });
+      }
+      probing = false;
+      const order = samples.some((x) => x.seq) ? ['top-left', 'bottom-left', 'bottom-right'] : ['bottom-left', 'top-left', 'bottom-right'];
+      for (const pos of order) {
+        let free = true;
+        for (const [k, tt] of times.entries()) {
+          renderAt(tt);
+          const r = overlays.titleRect(i, pos);
+          if (r && samples[k].labels.some((l) => hit(r, l))) { free = false; break; }
+        }
+        if (free) return pos;
+      }
+      return null;
+    },
     /** Empreinte FNV-1a de l'image 3D seule (sans le DOM) à l'instant `time` : contrôle du déterminisme. */
     hash(time) {
       renderAt(time);

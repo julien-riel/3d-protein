@@ -1,116 +1,154 @@
-# Notes de scénario : « De l'ADN à l'insuline »
+# Notes de scénario : « De l'ADN à l'insuline » (version 3, finale avant enregistrement)
 
-Ces notes accompagnent `narration.fr.json`, `narration.en.json`, `shorts.json` et `youtube.md`.
+Ces notes accompagnent `narration.fr.json`, `narration.en.json`, `shorts.json` et `youtube.md`. La version 3 applique les contre-revues de `reviews/` (`editorial-2.md`, `science-2.md`), après la version 2 qui appliquait `science-1.md` et `editorial-1.md`. En cas de conflit, la science l'emporte.
 
 ## 1. Mode d'emploi des fichiers
 
-- **Lecture des segments.** Chaque segment couvre la plage `from` → `to` de la piste (secondes, 0 à 518). Au rendu, la plage est étirée ou comprimée pour durer autant que la voix. Le rapport `estSeconds / (to − from)` reste entre 0,6 et 1,7 pour tous les segments, soit une vitesse d'image comprise entre ×0,6 et ×1,7.
-- **Voix et sous-titres.** La voix lit `say` s'il existe, sinon `text`. Les sous-titres affichent toujours `text`.
-- **Prononciation.** Dans `say`, les sigles sont épelés (« I N S », « S R P », « P D I », « ARN T », « M R N P »), les nombres sont écrits en lettres, et les notations sont transcrites (« cinq prime vers trois prime », « A, U, G », « P C un trois », « sec soixante et un »). « ARN » et « ADN » sont laissés tels quels : à vérifier sur la voix retenue, et à épeler (« A R N ») si elle les prononce comme un mot. La voix ne dit jamais « RE » : elle dit « réticulum », pendant que le sous-titre garde « RE ».
-- **Calcul des durées.** `estSeconds` = mots prononcés ÷ débit × 60, avec 150 mots/min en français et 155 en anglais. Les sigles épelés comptent un mot par lettre : l'estimation est donc un peu haute pour l'anglais (« T R N A »).
-- **Incrustations.** `onScreen` donne le texte à incruster (≤ 5 mots), à afficher pendant la seconde moitié du segment, sauf pour les accroches, où il apparaît dès la première image.
-- **Interface.** Le rendu doit masquer les panneaux de la visite (texte d'étape, légende, barre de temps). Les captures de travail montrent le panneau gauche, qui couvre environ 40 % de l'image en 16:9. Les mentions de ralenti ou d'accélération en bas à droite (« Ralenti ×100 », « Accéléré : en réalité 20 à 30 s par intron ») sont à **garder** : la grille T1 de SCIENCE.md exige un facteur de temps affiché.
+- **Lecture des segments.** Chaque segment couvre la plage `from` → `to` de la piste (secondes, 0 à 518). Au rendu, `tools/video/plan.mjs` étire ou comprime la plage pour qu'elle dure autant que la voix. Le rapport `estSeconds / (to − from)` reste entre 0,6 et 1,7 pour tous les segments : 0,70 à 1,60 en français, 0,62 à 1,65 en anglais.
+- **Champ `shot`.** Nouveau en v3, sur hook-1 seulement : `{ "zoom": 1.8, "focus": "zinc" }`, lu par `plan.mjs` (cadrage de capture). Pour un plan fixe à la place du ralenti : `--shot "hook-1:hold=499"`.
+- **Voix et sous-titres.** La voix lit `parts` s'il existe, sinon `say`, sinon `text`. Les sous-titres affichent toujours `text`. Aucun segment ne dépasse 400 caractères : `parts` n'est pas utilisé.
+- **Prononciation (Voxtral `fr_female`, Kokoro `af_heart`).** Texte brut, sans balise. Dans `say` :
+  - aucun chiffre ni symbole (vérifié par script) : nombres en lettres, « cinq prime », « poly A », « PC un-trois » / « PC one-three », « sec soixante et un » / « sec sixty-one » ;
+  - sigles épelés : « I N S », « S R P », « P D I », « ARN T » ; en anglais « T R N A », « E R » ; le codon de départ est épelé « A, U, G » ;
+  - « ARN » et « ADN » restent tels quels. À la première génération, « l'ARN » a été transcrit « l'Aéren » dans b06 (voir § 6) : écouter avant d'épeler « A R N » partout ;
+  - la voix française dit « réticulum », jamais « RE » ;
+  - coupures qui aident la synthèse : « pré-pro-insuline », « pro-insuline(s) », « pré-ARN messager », « carboxy-peptidase » (anglais).
+- **Calcul des durées.** `estSeconds` = unités prononcées ÷ débit × 60 (150 mots/min en français, 155 en anglais) ; une lettre épelée compte une demi-unité.
+- **Incrustations.** `onScreen` (≤ 5 mots) garde les chiffres, séquences et réserves retirés de la voix. Pour les accroches, il apparaît dès la première image.
+- **Notes.** Chaque `note` cite l'étiquette de la visite (texte exact, dans la langue du fichier) et l'instant où elle apparaît, relevés en mode capture.
 
 ## 2. Durées estimées
 
 | Vidéo | Français | Anglais |
 |---|---|---|
-| Longue (56 segments) | 1 364 mots, ≈ 9 min 06 s | 1 457 mots, ≈ 9 min 24 s |
-| Short « ribosome » | ≈ 44 s | ≈ 45 s |
-| Short « origami » | ≈ 52 s | ≈ 51 s |
-| Short « noyau » | ≈ 46 s | ≈ 45 s |
+| Longue, voix seule (57 segments) | 1 316,5 unités, ≈ 8 min 47 s | 1 354 unités, ≈ 8 min 44 s |
+| Longue, montage `plan.mjs` (carton 3 s, attaque 0,4 s, pauses 0,25 / 0,6 / 1,2 s, fin 5 s) | ≈ 9 min 55 s | ≈ 9 min 54 s |
+| Short « ribosome » | ≈ 39 s | ≈ 37 s |
+| Short « origami » | ≈ 47 s | ≈ 45 s |
+| Short « noyau » | ≈ 42 s | ≈ 40 s |
 
-Ces durées sont estimées, pas mesurées. Il faut les recaler sur la voix réelle : si la voix française parle à 165 mots/min, la vidéo descend vers 8 min 15 s. On peut alors ralentir l'image sur les segments signalés « image lente » (b43 à b45), qui ont de la marge.
+La v3 gagne ≈ 15 s de voix en français et ≈ 13 s en anglais sur la v2. Les premières voix réelles sont plus courtes que l'estimation (≈ −3 % en français, ≈ −10 % en anglais) : la vidéo longue devrait tenir autour de 9 min 40 s en français et de 9 min 05 s en anglais. Aucune durée n'est plus promise à l'oral (b01).
 
-## 3. Structure et choix éditoriaux
+## 3. Ce qui a changé en version 3
 
-**Accroche (hook-1 à hook-3, ≈ 18 s).** On ouvre à froid sur trois images prises ailleurs dans la piste :
-1. l'hexamère d'insuline (496,5 s), sur un fait : six molécules autour de deux ions zinc ;
-2. le ribosome qui accélère (259,8 s), sur une question : « comment votre corps la fabrique-t-il ? » ;
-3. le premier pont disulfure (389 s), sur un teaser : « se replie, se verrouille… et se fait découper ».
+### Revue éditoriale 2 (R1 à R12)
 
-La promesse du parcours ouvre le corps (b01), sur la vue d'ensemble de la cellule : elle tombe vers 18 s. L'accroche commence bien dans les 15 premières secondes ; la promesse arrive juste après.
+| Point | Segments | Correction |
+|---|---|---|
+| R1 | b01 | Plus de chiffre dans la promesse : « On va suivre toute cette fabrication, du gène jusqu'à ce stock. » / « We'll follow the whole production line… ». Coupes du § 4 : voir le tableau suivant. |
+| R2 | b32 | « …et le peptide s'y loge, en boucle » / « …and the signal peptide settles in as a loop » : plus de « il » ambigu. |
+| R3 | b18 | L'anticodon n'est plus épelé : « son anticodon s'appariera au signal de départ, AUG ». Incrustation « Anticodon 3′-UAC-5′ ↔ AUG », la même écriture que la scène (178 s), équivalente à 5′-CAU-3′. |
+| R4 | b06 (FR) | « On ne lit qu'un des deux brins : le brin matrice. » (« Un seul brin est lu » avait été entendu « Seul brun élu »). |
+| R5 | Short noyau, s3-1 | « Ceci sort du noyau. Le gène de l'insuline, lui, n'en sort jamais. » / « This is leaving the nucleus. The insulin gene never does. » Accroche à l'écran « Le gène, lui, reste » / « The gene stays inside » ; `hook` et couverture mis à jour. |
+| R6 | hook-1 | Plage 498,5–502,5 s, zoom ×1,8 sur le zinc (`shot`). Anglais sans redondance : « Most of it was made earlier, and stored like this. » Note : « Fabriquée AVANT le repas » en très gros, centrée au-dessus de la bande des sous-titres. Voir § 4 pour le texte français. |
+| R7 | b08 | « Cet ARN reprend donc la séquence de l'autre brin, le brin codant. » (« avec des U à la place des T » retiré, déjà dit en b06). |
+| R8 | Short origami | « 2 chaînes, nées d'une seule » (accroche, s2-1, couverture dans `youtube.md`). |
+| R9 | b40 | « Un pont disulfure, un pont de soufre, les relie : en général, c'est le premier à se former. » |
+| R10 | `shorts.json` (`format.hookOverlay`) | Note : accroche des Shorts juste au-dessus des sous-titres incrustés, ou descendue avec `dy`. |
+| R11 | `youtube.md` | Horodatages réestimés avec les règles de `plan.mjs`, et consigne de les recalculer avec `plan.mjs` après la génération des voix. |
+| R12 | s1-4, b27 | « environ 5,6 acides aminés par seconde » ; « (cellules de souris) » / « (mouse cells) » passe à l'écran. |
 
-**Corps (b01 à b50).** Il suit la piste de 0 à 518 s, sans trou ni retour : le script vérifie que les segments se suivent exactement. Les règles appliquées :
-- un segment par étape ou groupe d'étapes ;
-- un seul chiffre marquant par segment ;
-- chaque terme technique expliqué à sa première apparition (glycémie, promoteur, brin matrice, intron, exon, nucléotide, ARNt, anticodon, codon, ribosome, peptide signal, SRP, RE, lumière, cystéine, PDI, hexamère) ;
-- des relances placées aux points de bascule : « Mais ce n'est qu'un brouillon » (b08), « Mais tout n'est pas à garder » (b10), « Mais comment sortir du noyau ? » (b14), « Et ce n'est pas de l'insuline : c'est une étiquette d'adresse » (b28), « Aucun ARNt ne lui correspond » (b35).
+**Coupes du § 4 de la revue éditoriale**
 
-L'accroche annonce l'hexamère et la vidéo y revient en b48 (même image à 496 s) : la boucle se referme.
+| Coupe | Faite ? |
+|---|---|
+| b26 « essai, rejet, puis le bon » | Oui. |
+| b27 « mesurés dans des cellules de souris » | Oui, la réserve passe à l'écran. |
+| b29 « pour particule de reconnaissance du signal » | Oui. Le développement passe à l'écran (« SRP : reconnaissance du signal » / « SRP: signal recognition particle ») : le sigle reste expliqué à sa première apparition. |
+| b43 « Elle le traverse de part en part » | Oui, en français et en anglais. b43 et b44 partagent maintenant leur frontière à 433 s (au lieu de 436 s). |
+| b10 « une machine d'ARN et de protéines » | Oui, avec une définition minimale gardée : « Une machine, le splicéosome, les repère. » |
+| b17 « leurs briques » | Oui. |
+| b21 « et les facteurs d'escorte se détachent » | Non : voir § 4. |
+| `--pause-segment` | Hors de mon périmètre (`tools/video/plan.mjs`). |
 
-**Fin (outro-1 à outro-3, ≈ 41 s).** C'est un **épilogue qui reprend des images du chapitre 1** (6,5 → 38 s), comme l'accroche reprend des images d'autres chapitres. C'est la seule entorse au principe « sans retour », et elle est volontaire.
-- **Pourquoi une reprise.** Il était impossible de dire la synthèse, l'ouverture et l'appel sur les 15 dernières secondes de piste sans dépasser le rapport de 1,7. L'image du gel final ne peut pas porter 40 s de voix.
-- **Ce que la reprise apporte.** L'exocytose (outro-1) montre la sécrétion que le corps n'a fait qu'annoncer. La reconstitution des stocks puis la plongée vers le gène (outro-2, outro-3) disent « et le cycle recommence ».
-- **Ce qu'on y dit.** On y place la synthèse en trois phrases, l'ouverture sur le diabète, l'invitation à la visite interactive et la mention « réalisée avec Claude ».
-- **Repli.** Si on refuse cette reprise, on peut placer outro-1 à outro-3 sur un gel de 518 s, en assumant un rapport hors bornes, ou sur un carton de fin.
+### Revue scientifique 2 (r1 à r7)
 
-**Ouverture médicale.** Elle s'en tient à ce que SCIENCE.md permet : les mutations du gène INS qui empêchent le repliement de la proinsuline (diabète MIDY, §3 étape 7), et le peptide C dosé comme marqueur de la sécrétion (étape 8), ce dernier placé en b48. **Rien sur l'insuline thérapeutique** : SCIENCE.md ne mentionne que l'hexamère R6 cristallisé avec du m-crésol « contexte pharmaceutique » (1EV6), ce qui est trop mince pour une phrase grand public. Aucune promesse de traitement.
+| Point | Segments ou fichier | Correction |
+|---|---|---|
+| r1 | b44 | « les proinsulines, déjà associées par deux depuis le réticulum, s'assemblent par six autour de deux ions zinc ». Anglais : « proinsulins that already paired up in the ER gather in sixes around two zinc ions, forming a hexamer that stays dissolved » (même sens que la proposition, tournure un peu plus longue pour le rapport voix/plage). |
+| r2 | b48 (FR) | « les médecins le dosent pour estimer la sécrétion d'insuline ». |
+| r3 | `youtube.md` | Short ribosome : « Dans les cellules bêta de votre pancréas… » / « Inside the beta cells of your pancreas… ». |
+| r4 | b36 | « la chaîne, 110 acides aminés, se détache » / « the chain, 110 amino acids long, comes away » : en b37, elle reste accrochée par son étiquette. |
+| r5 | s1-2 | « Chaque mot, un codon, correspond à un ARN de transfert » / « matches a transfer RNA ». |
+| r6, r7 | `docs/SCIENCE.md` | Inséré : voir § 8. |
 
-**Choix d'exactitude dans le texte.**
-- **b05, ouverture de l'ADN.** On ne dit pas que la polymérase ouvre l'ADN : c'est TFIIH qui le fait (§7.1 n° 21). La narration dit « la double hélice s'ouvre ».
-- **b02, glycémie.** Le récit respecte la grille T2 : réserves d'abord (« vide d'abord ses réserves »), reconstitution ensuite (« Ensuite seulement »). La vidéo ne dit nulle part que l'insuline libérée après un repas a été transcrite après ce repas.
-- **b15, export.** La durée de la traversée du pore est donnée avec sa réserve : « mesuré sur un autre ARN ».
-- **b34, translocation.** La voie post-traductionnelle (Sec62) est mentionnée en une phrase, faute de quoi le seul schéma de la SRP passerait pour la règle.
-- **b16, ce qui sort du noyau.** On évite « seul l'ARNm sort du noyau » (corrigé dans SCIENCE.md le 9 déc.) et on dit « c'est sa copie qui voyage ».
-- **Shorts, peptide C.** Le mot « intrus » a été écarté pour le peptide C : il suggérait un déchet (idée fausse n° 13).
-- **b40, b41, ordre des ponts.** L'ordre est présenté comme « le plus souvent » et « observé en laboratoire » (in vitro), « pas obligatoire ».
+### Relecture pour la voix de synthèse
 
-**Anglais.** Il est écrit nativement, avec la même structure, les mêmes `id`, `from` et `to`. Il est un peu plus long (1 457 mots) parce que la même idée y tient en phrases plus courtes et plus nombreuses. Les termes suivent le glossaire de SCIENCE.md : *template strand*, *coding strand*, *signal peptide*, *signal recognition particle*, *Sec61 translocon*, *release factor*, *signal peptidase*, *C-peptide*, *carboxypeptidase E*. Le seul écart est « shipping label » pour l'« étiquette d'adresse » du texte français, qui est une image et non un terme.
+- **b06 (EN)** : « Only one strand is read » a été entendu « red », et « Opposite T, an A » entendu « Opposite T and A ». Nouveau texte : « The polymerase reads just one of the two strands… Opposite a T, it adds an A. »
+- **hook-1 (FR)** : « votre pancréas libère » a été entendu « se libère » : remplacé par « sécrète ».
+- **b18** : « A, U, G » épelé avec des virgules dans `say` (FR et EN).
+- Relu tous les `say` : pas d'autre suite de monosyllabes ambiguë repérée. Restent à écouter : « Face à un T, un A. Face à un C, un G. » (b06, la transcription a bien rendu ces paires) et « Ceci sort du noyau » (s3-1).
 
-## 4. Où la voix devance ou suit l'image
+## 4. Corrections non appliquées ou adaptées
+
+- **b21, « et les facteurs d'escorte se détachent » (coupe du § 4).** Gardé. Sans cette phrase, la voix tombe à ≈ 4,4 s pour 8,5 s d'image (rapport ≈ 0,52, hors bornes), et elle commente l'étiquette « Facteurs d'initiation » qui apparaît à 208 s. Raccourcir la plage déplacerait l'arrivée de la grande sous-unité (210,6 s), qui ouvre b22.
+- **hook-1, texte français.** La revue gardait le texte v2. Il est raccourci : « Mais l'essentiel était fabriqué avant, stocké comme ceci. » Sur la nouvelle plage de 4 s, le texte v2 (≈ 7,2 s estimées) donnait un rapport de 1,8, au-delà de 1,7. « libère » devient « sécrète » (voir § 3).
+- **hook-1, texte anglais.** La proposition « But most of it was made long before, and stored like this » est estimée à 7,4 s, soit un rapport de 1,84. Retenu : « Most of it was made earlier, and stored like this » (rapport 1,65). Si l'on préfère la proposition exacte, la voix réelle de Kokoro (≈ 10 % plus rapide que l'estimation) la ferait tenir vers 1,64 ; ou bien geler à 499 s (`--shot "hook-1:hold=499"`).
+- **b43 (EN), rapport 0,62.** La coupe laisse 7,4 s de voix pour 12 s d'image : c'est dans les bornes. `plan.mjs` accélère la piste à ≈ ×1,4, sous le plafond de ×1,8.
+- **Rappels de la v2, toujours valables** : l'aparté sur la voie post-traductionnelle (b34) est gardé, car SCIENCE.md §0 n° 5 le demande ; « observé en laboratoire » (b41) est gardé, car l'ordre des ponts est établi *in vitro* ; l'ordre des paires en b06 suit l'image ; « environ 6 000 préproinsulines par seconde » n'est pas utilisé (source de seconde main).
+
+## 5. Structure et choix éditoriaux
+
+**Accroche (hook-1 à hook-3, ≈ 17 s de voix).** Trois images prises plus loin dans la piste. (1) L'hexamère d'insuline (498,5 s, zoom ×1,8 sur le zinc) : l'insuline libérée après un repas a surtout été fabriquée avant. (2) Le ribosome qui accélère (259,8 s) : « Fabriquée comment ? ». (3) Le premier pont disulfure (389 s).
+
+**Corps (b01 à b50).** Il suit la piste de 0 à 518 s, sans trou ni retour (vérifié par script). Au plus un chiffre marquant par segment ; les autres sont à l'écran. Chaque terme est expliqué à sa première apparition ; pour la SRP, le développement du sigle est à l'écran.
+
+**Fin (outro-1 à outro-4, ≈ 35 s).** Épilogue sur des images du chapitre 1 (6,5 → 38 s) : l'exocytose, le récapitulatif, l'ouverture médicale (mutations du gène INS, diabète rare, souvent néonatal), puis l'appel et la mention de Claude.
+
+**Ouverture médicale.** Mutations du gène INS et peptide C comme marqueur de la sécrétion (b48). Rien sur l'insuline thérapeutique, aucune promesse de traitement.
+
+**Shorts.** Chacun finit sur sa chute, sans appel à l'action ; le renvoi est un commentaire épinglé (`cta`). La dernière image se raccorde à la première, pour la boucle.
+
+## 6. Où la voix devance ou suit l'image
 
 | Segment | Écart | Réglage proposé |
 |---|---|---|
-| b02 (7,5–20 s) | « Ensuite seulement » doit tomber sur la coupe « quelques heures plus tard » (14 s). | Ralentir 7,5–14, accélérer 14–20. |
-| b04 → b05 | Rapport 1,26 en français, 1,16 en anglais : la voix finit pendant le voile (37,2–39 s). | Ralentir l'image à ×0,8. |
-| b09 | La voix parle de la coiffe sur l'image de la coiffe, mais en réalité la coiffe est posée pendant la transcription (§7.1 n° 22). | Aucun : la simplification est déclarée. |
-| b10 | « lasso » doit tomber entre 98,5 et 101 s ; la voix risque d'arriver en retard. | Ralentir 94–101 (×0,8), accélérer 101–106,5. |
-| b11 | Voix courte (rapport 0,67) : l'image du second épissage défile à ×1,5. | Acceptable, l'épissage 2 est déjà montré « plus vite ». |
-| b18 | « Pas le bon » doit coïncider avec le départ de l'ARNt-Ala (≈ 172,6–173,8 s). La voix suit l'image d'environ 1 s. | Geler 0,5 s à 171 s. |
-| b21 | « Le voilà » au moment de l'appariement (202,4 s), donc la voix démarre presque avec le segment. | — |
-| b23 | Les deux ARNt rejetés passent entre 224,6 et 232 s ; « Celui-ci / Celui-là » doivent les désigner. | Caler au montage, quitte à ralentir 224–232. |
-| b25 | La liaison peptidique (≈ 241 s) est le geste clé. | Geler ≈ 1 s sur la liaison avant « catalysée non par une protéine ». |
-| b28 | L'ellipse (coupe sous voile à 266,6 s) doit tomber sur « Cinquante codons plus loin ». | Démarrer la voix 0,3 s après la coupe. |
-| b32, b43 à b45 | Image lente, voix courte (rapports 0,63 à 0,72). | Accélérer l'image (×1,4 à ×1,6). |
-| b34 | Les codons 72 à 76 sont lus à l'écran avant l'ellipse des codons 77 à 108 ; la voix enjambe la coupe. | — |
-| b35 | « Aucun ARNt ne lui correspond » sur le site A vide. | Geler ≈ 1 s. |
-| b37 | La voix annonce la coupe un peu avant l'image (étape à 360 s). | Ralentir 353–360. |
-| outro-1 | L'exocytose de reprise commence avec la fusion à 8,6 s. | Démarrer la voix à 7 s. |
+| hook-1 | ≈ 6,4 s de voix pour 4 s d'image (rapport 1,6). | Ralenti par `plan.mjs` ; ou plan fixe à 499 s (« 2 Zn²⁺ » et « His B10 » affichés). Incrustation d'accroche en très gros. |
+| b02 | « Puis elle reconstitue son stock » doit tomber sur la coupe « quelques heures plus tard » (14 s). | Ralentir 7,5–14, accélérer 14–20. |
+| b04 | La voix déborde sur le voile (37,2–39 s). | Ralentir l'image à ×0,75. |
+| b06 | Première génération : « l'ARN » entendu « l'Aéren ». | Écouter ; si le défaut se confirme, épeler « A R N » dans `say`. |
+| b10 | « lasso » sur l'étiquette « Lasso » (102–103 s). | Ralentir 94–101 si la voix est en retard. |
+| b18 | « Pas le bon » au départ de l'ARNt-Ala (172–173,8 s) ; « Le suivant » sur 3′-UAC-5′ (178 s). | Geler 0,5 s à 171 s. |
+| b21 | « se détachent » sur « Facteurs d'initiation » (208 s). | — |
+| b23 | « Celui-ci / Celui-là » sur les ARNt-Lys (226 s) et ARNt-Gly (229 s). | Ralentir 224–232. |
+| b31, b32 | « Puis la SRP repart » sur 301 s ; « bouchon » sur 304,5 s ; « boucle » sur 308 s. | Caler au montage. |
+| b37 | « coupe » sur l'étiquette de 361 s. | Ralentir 353–360. |
+| b43, b44 | Frontière déplacée à 433 s ; « déjà associées par deux » sur « Dimère de proinsuline » (439 s) ; « deux ions zinc » sur 445 s. | — |
+| outro-1 | Fusion à 8,6 s. | Démarrer la voix à 7 s. |
 
-## 5. Points à faire vérifier par le réviseur scientifique
+## 7. Vérification
 
-Chaque point indique le segment, l'affirmation et la source dans SCIENCE.md. Les points marqués ⚠ s'appuient sur une donnée signalée comme fragile dans le dossier.
+- **Scripts** (relancés sur la v3) : JSON valides ; 57 segments en français et en anglais, mêmes `id`, `chapter`, `from`, `to` ; b01–b50 pavent 0 → 518 s sans trou ; rapports voix/plage dans [0,6 ; 1,7] ; textes prononcés ≤ 400 caractères ; aucun chiffre ni symbole dans le texte prononcé (`say`, sinon `text`) ; `onScreen` ≤ 5 mots ; Shorts entre 35 et 55 s, accroche = début du premier segment, chute = fin du dernier, aucun appel à l'action prononcé.
+- **Mode capture** : relevés de la v2, inchangés (images fixes toutes les 3 s en 16:9, français et anglais ; 78 instants en 9:16). La v3 ne change pas d'image, sauf hook-1 (498,5 s au lieu de 496,5 s, déjà regardé à 499 s) et la frontière b43/b44.
+- **`docs/SCIENCE.md`** : après insertion, `node tools/gen-insulin-data.mjs` a régénéré `src/data/insulin.js` (seule l'empreinte sha256 du document change) et `npm test` passe (180 tests, 0 échec).
 
-1. **hook-2** : des « machines d'environ 30 nanomètres ». Le ribosome 80S mesure 26 à 30 nm (§0.8, §5.1, mesuré sur 6QZP) ; 30 est la borne haute.
-2. **hook-1, b44** : l'hexamère compte six molécules autour de deux ions zinc (§3 étape 8, n° 6). En b44, l'hexamère de **proinsuline** porte aussi 2 Zn²⁺ : c'est ce que montre la visite, mais SCIENCE.md dit seulement « forme des hexamères avec le Zn²⁺ » (PMID 34436456).
-3. **b02, outro-2** : réserves libérées d'abord, puis stock reconstitué ; « en réserve pour le prochain repas » (§0.1, grille T2). Même vérification pour l'accroche de la description : « surtout fabriquée avant ce repas » (≈ 80 % du peptide C issu de stocks anciens, PMID 30230185).
-4. **b09** : le pré-ARNm compte 1 431 nucléotides de la coiffe au site de poly(A) (§1.1).
-5. **b12** ⚠ : une queue poly(A) d'« environ 250 au départ ». La source est secondaire (Wikipédia, citant Wahle 1995) ; la valeur est reprise du glossaire.
-6. **b13** : l'ARNm mature fait 465 nt sans la queue poly(A) (§1.2).
-7. **b15** ⚠ : la traversée du pore dure moins d'un cinquième de seconde (≈ 180 ms), mesurée pour l'ARNm de la β-actine dans des fibroblastes de souris (PMID 20844488). La réserve est dite à l'oral (« mesuré sur un autre ARN »).
-8. **b18** : « l'enzyme lit son anticodon ». La MetRS de mammifère reconnaît surtout l'anticodon (PMID 1408786).
-9. **b20** : « la petite sous-unité, avec cet ARNt, s'accroche à la coiffe ». C'est un raccourci du recrutement du complexe 43S par eIF4F (§3 étape 5a).
-10. **b27** : environ 5,6 acides aminés par seconde, mesuré dans des cellules souches embryonnaires de souris (PMID 22056041). La voix dit « se rapproche du réel », sans préciser le modèle cellulaire.
-11. **b28** ⚠ : « Cinquante codons plus loin, le début de la chaîne sort du tunnel ». L'ellipse couvre les codons 9 à 58, et le peptide signal est entièrement sorti au codon 59. Cette valeur est déduite d'une capacité du tunnel retenue à 35 acides aminés, dont la borne basse (30) n'est pas vérifiée (§3 étape 6).
-12. **b29** : le peptide signal adresse la protéine au RE, « l'entrée des protéines à sécréter » (glossaire, RER).
-13. **b30** : la pause de l'élongation par le domaine Alu de la SRP (PMID 14985753).
-14. **b34** : « une partie des préproinsulines n'entre dans le RE qu'après la traduction, par une autre voie » (Sec62 ; PMID 30230185, 22648169).
-15. **b36** : « il fait couper le lien avec le dernier ARNt » (eRF1, motif GGQ, PMID 26245381) ; la préproinsuline compte 110 acides aminés.
-16. **b37** : « la chaîne est entrée en entier » avant la coupure par la signal peptidase après Ala24. C'est l'ordre choisi par l'animation (§3 étape 6, §7.1 n° 38) ; en réalité, la coupure peut avoir lieu pendant ou après la traduction.
-17. **b38** : la proinsuline compte 86 acides aminés, et le peptide signal reste dans la membrane (PMID 29343547).
-18. **b40, b41** : les ponts B19–A20 d'abord, puis B7–A7, puis A6–A11, ordre le plus fréquent in vitro (PMID 30230185). Les **couleurs** citées à l'oral (chaîne B orange, chaîne A verte) sont à confirmer sur le rendu final.
-19. **b45** : le granule s'acidifie grâce à une pompe à protons (V-ATPase) ; ce milieu « convient aux enzymes de découpe » (pH optimal ≈ 5,5, PMID 34436456).
-20. **b46, b47** : PC1/3 aux deux jonctions, B/C puis C/A, chacune suivie de la CPE, et l'ordre « chez l'humain » (PMID 32291281, 8495816). PC2 n'est jamais nommée dans la vidéo.
-21. **b48** : le peptide C est co-sécrété et sert de marqueur clinique de la sécrétion (§3 étape 8, n° 7).
-22. **b50** ⚠ : l'insuline peut « attendre là plusieurs jours » (demi-vie ≈ 3 jours, PMID 33146746, valeur citée par une revue, source primaire non consultée).
-23. **outro-1** : au pH neutre, le cristal se dissout et l'insuline circule en monomère (§3 étape 8, n° 7).
-24. **outro-3** : « certaines mutations du gène INS empêchent la proinsuline de se replier : c'est l'origine d'une forme de diabète » (MIDY, §3 étape 7 « aller plus loin »). SCIENCE.md n'a pas de source dédiée à MIDY : seule la mention de Liu et al. 2018 couvre le contexte. Vérifier la formulation et, au besoin, ajouter une source à SCIENCE.md avant publication.
-25. **Short « ribosome »** : « dans une cellule de mammifère » (5,6 aa/s) et « une protéine vient libérer la chaîne » (eRF1).
-26. **Short « noyau »** : l'appariement « G face à C, A face à T, U face à A » ; aucune mention de T dans l'ARN.
+## 8. Sources ajoutées à docs/SCIENCE.md (fait en v3)
 
-## 6. Ce que je n'ai pas pu vérifier
+Insérées par moi, à la demande du coordinateur, selon `science-2.md` (r6, r7) :
 
-- J'ai vérifié les plages sur 40 captures de la visite (onglet de travail, temps de 2 à 516 s), mais **pas en mouvement**. Les instants fins (rejets d'ARNt, lasso, coupure) viennent des constantes des chapitres (`S`, `SPLICE1`, `WRONG_IN`, etc.) et non d'un visionnage image par image.
-- Les cadrages verticaux (« écran étroit ») des Shorts n'ont pas été capturés.
-- Les durées sont estimées au débit cible et n'ont pas été mesurées sur la voix de synthèse.
+- **Étape 2, polyadénylation** : la citation Wikipédia est remplacée par Wahle 1995, *J Biol Chem* 270:2800–2808, PMID 7852352 (citation textuelle du résumé) et la revue Eckmann, Rammelt & Wahle 2011, PMID 21957022.
+- **Étape 7, « Ce qui se passe »** : dimérisation dans le RE, avec Sun et al. 2020, *Diabetes* 69:954–964, PMID 32139596 (« Normally, PI-WT dimerizes in the ER ») à côté de Germanos 2021.
+- **Étape 7, « Pour aller plus loin »** : MIDY, réécrit. Forme **rare**, le plus souvent **néonatale**, d'après Edghill et al. 2008, *Diabetes* 57:1034–1042, PMID 18162506. Støy et al. 2007 (*PNAS* 104:15040–15044, PMID 17855560) : 16 probands atteints de diabète néonatal, âge médian au diagnostic 9 semaines, mauvais repliement **prédit** ; démontré pour plusieurs mutants par la suite (Wright 2013, PMID 24022479). Le terme MIDY est employé par Wright 2013 et Sun 2020.
+- **Étape 8, point 1** : hexamère de proinsuline autour de 2 Zn²⁺ et d'un Ca²⁺ dans le Golgi, conversion qui abaisse la solubilité et fait cristalliser l'insuline (Dunn 2005, *Biometals* 18:295–303, PMID 16158220, revue ; citations textuelles du résumé).
+- **§ 10, Littérature** : Dunn, Sun, Støy, Edghill, Wright, Wahle et Eckmann, avec les pages de fin.
+
+`youtube.md` cite maintenant Sun 2020 et Edghill 2008, et donne les pages de fin de Wahle, Dunn et Støy (FR et EN).
+
+## 9. Points pour le réviseur scientifique
+
+1. **hook-1** : « l'essentiel était fabriqué avant » / « Most of it was made earlier » ; ≈ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks anciens (PMID 30230185, §0.1).
+2. **b18** : l'anticodon n'est plus dit ; l'incrustation reprend la scène, 3′-UAC-5′ ↔ AUG.
+3. **b36** : « la chaîne, 110 acides aminés, se détache » (r4).
+4. **b44** : « déjà associées par deux depuis le réticulum » (r1 ; Sun 2020, Dunn 2005).
+5. **b48** : « estimer la sécrétion d'insuline » (r2).
+6. **s1-2** : « correspond à un ARN de transfert » (r5).
+7. **b29** : le développement « signal recognition particle » est passé à l'écran.
+8. **outro-3** : inchangé ; ses sources sont maintenant dans SCIENCE.md (Edghill 2008, Støy 2007).
+
+## 10. Ce que je n'ai pas pu vérifier
+
+- **Le mouvement.** Toutes les vérifications portent sur des images fixes, pas sur une lecture continue.
+- **Le 9:16 en anglais.** Les cadrages étroits sont les mêmes ; je n'ai relevé les étiquettes anglaises qu'en 16:9.
+- **La voix réelle de la v3.** Les durées sont estimées. Seuls hook-1, b05, b06 (deux langues) et s1-1 à s1-3 (anglais) ont été générés, et c'était sur le texte v2. À écouter en priorité : « ARN » (Voxtral), « sécrète » (hook-1), « Ceci sort du noyau » (s3-1), « pré-ARN messager » (b08), « A, U, G » (b18) ; « T R N A », « E R », « pre-messenger RNA » (Kokoro).
+- **L'image sans étiquettes** pour les miniatures : le mode capture les affiche toujours (voir `youtube.md`).
+- **Déclaration de contenu synthétique sur YouTube** et **licence de Voxtral** (CC BY-NC 4.0, d'où « vidéo non monétisée ») : à vérifier au moment de la mise en ligne.

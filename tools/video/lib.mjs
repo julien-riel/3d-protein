@@ -63,8 +63,8 @@ export async function openCapture({ base = 'http://localhost:5173', format = 'wi
   return {
     browser, page, cdp, info, url, problems,
     /** Rend l'instant `track` de la piste (incrustations au temps `video`) et renvoie l'image PNG (Buffer). */
-    async shot(track, video = track, { alpha = false, png = false } = {}) {
-      await page.evaluate(([a, b]) => window.__capture.frame(a, { video: b }), [track, video]);
+    async shot(track, video = track, { alpha = false, png = false, pose = null } = {}) {
+      await page.evaluate(([a, b, p]) => window.__capture.frame(a, { video: b, ...(p ?? {}) }), [track, video, pose]);
       return grab(cdp, alpha || png, alpha);
     },
     grab: (png = false, alpha = false) => grab(cdp, png, alpha),
@@ -85,6 +85,24 @@ async function grab(cdp, png, alpha = false) {
 
 // Courbes de vitesse d'un segment (p de 0 à 1 → progression de 0 à 1 sur la piste)
 const smooth = (p) => p * p * (3 - 2 * p);
+
+/**
+ * Profil de vitesse (ease « profile ») : parcourt `R` secondes de piste en `T` secondes de vidéo, vitesse vIn au
+ * début et vOut à la fin (secondes de piste par seconde de vidéo), rampes linéaires de `ramp` s vers la vitesse de
+ * croisière : vitesse continue d'un segment à l'autre. Renvoie u (s de vidéo) → avance sur la piste.
+ */
+export function profile(R, T, vIn, vOut, ramp) {
+  if (!(T > 0)) return () => R;
+  const r = Math.min(ramp, T / 2);
+  const vm = (R - (r * (vIn + vOut)) / 2) / (T - r);
+  const a = (r * (vIn + vm)) / 2;
+  return (u) => {
+    if (r > 0 && u < r) return vIn * u + ((vm - vIn) * u * u) / (2 * r);
+    if (u <= T - r) return a + vm * (u - r);
+    const w = u - (T - r);
+    return a + vm * (T - 2 * r) + vm * w + ((vOut - vm) * w * w) / (2 * r);
+  };
+}
 export const EASES = {
   linear: (p) => p,
   'ease-in': (p) => p * p,
@@ -104,15 +122,23 @@ export function planMontage(m) {
   const segs = [];
   (m.segments ?? []).forEach((s, i) => {
     if (!(s.duration > 0) && !(s.hold > 0)) throw new Error(`segment ${s.id ?? i} : durée nulle`);
-    const ease = EASES[s.ease ?? 'linear'];
+    const ease = s.ease === 'profile' ? EASES.linear : EASES[s.ease ?? 'linear'];
     if (!ease) throw new Error(`segment ${s.id ?? i} : courbe inconnue « ${s.ease} » (${Object.keys(EASES).join(', ')})`);
     const dur = s.duration ?? 0, hold = s.hold ?? 0;
     const f0 = Math.round(v * fps), f1 = Math.round((v + dur + hold) * fps);
     const frames = [];
+    const along = s.ease === 'profile' ? profile(s.to - s.from, dur, s.vIn ?? 0, s.vOut ?? 0, s.ramp ?? 0.3) : null;
+    // cadrage de capture : zoom constant ou [début, fin] (resserrement progressif sur le segment, gel compris)
+    const zoomAt = (q) => (Array.isArray(s.zoom) ? s.zoom[0] + (s.zoom[1] - s.zoom[0]) * smooth(q) : s.zoom ?? 1);
     for (let f = f0; f < f1; f++) {
       const u = f / fps - v;
       const p = dur > 0 ? Math.min(1, u / dur) : 1;
-      frames.push({ video: f / fps, track: s.from + (s.to - s.from) * ease(p) });
+      const track = along ? s.from + along(Math.min(u, dur)) : s.from + (s.to - s.from) * ease(p);
+      const fr = { video: f / fps, track };
+      if (s.zoom != null || s.focus != null || s.dx || s.dy) {
+        Object.assign(fr, { zoom: zoomAt(Math.min(1, u / Math.max(1e-6, dur + hold))), focus: s.focus ?? null, dx: s.dx ?? 0, dy: s.dy ?? 0 });
+      }
+      frames.push(fr);
     }
     segs.push({ index: i, id: s.id ?? `s${i + 1}`, spec: s, start: v, end: v + dur + hold, frames });
     v += dur + hold;
@@ -188,7 +214,19 @@ function twoLines(words, max) {
 /** Phrase → blocs de deux lignes au plus, de longueurs voisines (le moins de blocs possible). */
 function blocksOf(sentence, max) {
   const words = sentence.split(' ').filter(Boolean);
-  for (let k = 1; k <= words.length; k++) {
+  if (twoLines(words, max)) return [twoLines(words, max).join('\n')];
+  // deux blocs : coupure de préférence après une virgule (ou : ; —), sinon au plus près du milieu
+  let best = null;
+  const total = words.join(' ').length;
+  for (let i = 1; i < words.length; i++) {
+    const a = twoLines(words.slice(0, i), max), b = twoLines(words.slice(i), max);
+    if (!a || !b) continue;
+    const left = words.slice(0, i).join(' ').length;
+    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0);
+    if (!best || score < best.score) best = { score, blocks: [a.join('\n'), b.join('\n')] };
+  }
+  if (best) return best.blocks;
+  for (let k = 3; k <= words.length; k++) {
     // k blocs : coupures aux mots les plus proches des k − 1 parts égales du texte
     const total = words.join(' ').length, cuts = [0];
     let acc = 0, j = 1;
@@ -208,13 +246,14 @@ function blocksOf(sentence, max) {
  * Sous-titres : chaque réplique coupée en blocs de deux lignes de `max` caractères au plus (aux fins de phrase,
  * puis en parts égales), temps répartis selon le nombre de caractères.
  */
-export function cuesFrom(narration, { max = 42 } = {}) {
+export function cuesFrom(narration, { max = 42, bridge = 0.7 } = {}) {
   const cues = [];
   for (const it of narration) {
     const text = String(it.text ?? '').replace(/\s+/g, ' ').trim();
     if (!text) continue;
     const blocks = [];
-    for (const sentence of text.match(/[^.!?…]+[.!?…]+[»"”)]*\s*|[^.!?…]+$/g) ?? [text]) blocks.push(...blocksOf(sentence.trim(), max));
+    // phrases : coupure après . ! ? … suivis d'une espace (« 5.6 » reste entier)
+    for (const sentence of text.split(/(?<=[.!?…][»"”’)]*)\s+(?=\S)/u)) blocks.push(...blocksOf(sentence.trim(), max));
     // blocs courts consécutifs (une ligne chacun) : regroupés s'ils tiennent sur deux lignes
     const merged = [];
     for (const b of blocks) {
@@ -230,6 +269,9 @@ export function cuesFrom(narration, { max = 42 } = {}) {
       t0 = t1;
     }
   }
+  // courte respiration entre deux répliques : le bloc reste affiché jusqu'au suivant (pas de clignotement)
+  cues.sort((a, b) => a.start - b.start);
+  for (let i = 0; i + 1 < cues.length; i++) if (cues[i + 1].start - cues[i].end < bridge) cues[i].end = Math.max(cues[i].end, cues[i + 1].start);
   return cues;
 }
 
