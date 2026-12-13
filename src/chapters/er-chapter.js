@@ -53,6 +53,7 @@ const SRP_BODY = v3(1.44, 0.13, 0.6); // repère de la SRP : milieu de l'ARN 7SL
 /** Milieu d'une région de la préproinsuline (src/data). */
 const mid = (id) => { const r = REGIONS.find((x) => x.id === id).prepro; return Math.round((r.start + r.end) / 2); };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const ER_SLICE_X = -1.6; // ancre « Membrane du RE » sur le voile de la tranche, à gauche du translocon
 
 /**
  * Spécifications des étiquettes : texte, ancre (monde) et options ; une étiquette n'est dessinée que si son ancre
@@ -81,6 +82,8 @@ function specs(ctx, b, k) {
     alu: () => srpOn && { p: at(sc.srp, sc.srp.anchors.alu), text: L_(narrow ? 'aluShort' : 'alu'), o: { dx: narrow ? 30 : 60, dy: narrow ? -40 : -70, expect: 'srp' } },
     aEmpty: () => sc.rna.group.visible && { p: nt(pCenter(el.k + 2), _b), text: L_('aSiteEmpty', { codon: codon(el.k + 2).rnaCodon }), o: { kind: 'tag', dx: -60, dy: 46, expect: ON_RNA } },
     er: () => sc.er && { p: chP(-2.8, 0.4, -0.45, off), text: L_('erMembrane'), o: { dx: -40, dy: -50, expect: 'erMembrane' } },
+    // (même membrane, de l'autre côté du translocon : à gauche, l'ancre sort du gros plan du canal ; revue D5 passe 2)
+    er2: () => sc.er?.sliceAt && { p: sc.er.group.localToWorld(sc.er.sliceAt(ER_SLICE_X, _b)), text: L_('erMembrane'), o: { dx: 30, dy: 60, expect: 'erMembrane' } },
     sr: () => sc.sr?.group.visible && { p: at(sc.sr, v3(0.5, 0.6, 0.1)), text: L_('srpReceptor'), o: { dx: narrow ? 40 : 100, dy: -40, expect: 'srpReceptor' } },
     srp54: () => srpOn && { p: at(sc.srp, sc.srp.anchors.ng), text: L_('srp54Gtp'), o: { dx: narrow ? -40 : -110, dy: 40, expect: 'srp' } },
     // (ancre sur le corps de la SRP (ARN 7SL), visible hors de Sec61 : le domaine NG passe derrière Sec61 ; revue C5)

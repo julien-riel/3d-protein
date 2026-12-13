@@ -168,6 +168,22 @@ Esthétique, traité :
 
 Non-régression (plages touchées, trois formats et mouvement réduit) : aucun nouvel échec de `stepStartCheck` ni de `reducedCheck` (trois échecs de moins en mouvement réduit à 70,9–79,9 s, un de moins à 80 s en mobile), `seekCheck` 0 écart, 0 saut d'étiquette, aucune nouvelle étiquette sous 2,8 s. Balayage final au bureau (1440×900, 0–518 s) : `seekCheck` tous les 4 s 0 écart, `cameraScan` 0 saut, mouvement ≤ 2,8 %/image (14,6 s), rotation ≤ 28,8°/s, 3 étiquettes au plus ; console sans erreur ni avertissement ; anglais complet sur les étapes touchées.
 
+Passe 2 (seconde revue esthétique), traité :
+
+- **Ponts disulfure (389–420 s, 499 s, 514–518 s)** : bâtonnet clair en deux demi-bâtonnets qui partent de chaque soufre (rayon 0,38 × la cystéine), classe lueur à noyau le long de l'axe et halo jaune, dessinés après les perles et rapprochés de la caméra d'un rayon de cystéine (`uDepthBias`) ; vues des ponts cherchées presque perpendiculaires (73°, 86°, 83° à la formation, 55–59° avant) ; étiquette au milieu du pont le moins caché. Longueur visible : 0–23 px → 38–71 px à la formation (bureau), 16–60 px à 417 et 515 s dans les trois formats. ΔE (`swatchLit('disulfide')`) : aucune mesure possible avant (rayons dans les perles) → 0,018–0,030 au bureau ; jusqu'à 0,056 en 1440×800 et 0,043 en mobile à 401,5–405 s. Ponts des voisines atténués avec elles (`bridgeGlow`).
+- **Membrane du RE (293–316 s)** : voile entre les deux traits de la coupe (opacité 0,18), traits plus fins ; « Membrane du RE » nommée 292–298,7 s puis 303–306 s (3 étiquettes au plus entre les deux).
+- **Gros plans des coupures (464–490 s)** : voisines hors de la bande nette (plage nette 1,4 → 0,95), sans liseré d'encre (`userData.noInk`) ; milieu de la boucle de peptide C de la molécule suivie estompé.
+- **Fin (503–518 s)** : liseré d'encre coupé dès ≈ 1 px de flou ; ambre du cœur relevée (× 0,55 → × 0,78) ; monomère final à 47 % de la hauteur au bureau (40 % avant), 43 % en 1440×800, 27 % en mobile (limité par la largeur).
+- **PDI (385–415 s)** : gain d'écran retiré, corps à son hex, liseré clair : ΔE 0,10–0,17 → 0,006–0,075 (clarté 0,58–0,65 pour 0,58).
+- **Panneau** : à chaque changement d'étape, le texte de l'étape revient dans le panneau ; « Simplifications assumées » se referme au changement de chapitre ; « Aller plus loin » reste ouvert.
+- **Accrochage au pore (143–148 s, grand écran)** : cadrage du mouvement réduit repris (mRNP entière sur l'étape) avec la tranche de l'enveloppe ; « Enveloppe nucléaire » 0,1 + 1 s → 3,2 s.
+- **Hexamère de proinsuline (442–448 s)** : lueur des deux Zn²⁺ vue à travers les chaînes, nommée « 2 Zn²⁺ » (3,1 s).
+- **Chapitre 7 (279–300 s)** : chaîne du tunnel désaturée tant que la SRP et le peptide signal sont le sujet.
+- **Ouverture** : vue d'ensemble tenue toute l'étape 1, plongée vers l'exocytose à 7 s. **Granules neufs** : approche plus courte, granules formés de 16,4 à 18,2 s (≥ 20 px dès ≈ 17 s).
+- **ARNt** : bras plus fins (≈ 1,3 nm), coude marqué, boucle de l'anticodon en bulbe.
+- **Mineurs** : coiffe et eIF4F hors du panneau dès ≈ 191 s ; queue poly(A) décollée du bord haut ; « Signal peptidase » jusqu'à 365,8 s ; lien « Directions artistiques » seulement avec `?debug` ; sites E/P/A et axes du tableau à 13 px ; étiquettes éclair supprimées ou allongées (NTP 3,4 s d'un seul tenant, « SRP » 3,8 s, « Enveloppe nucléaire » 3,2 s ; RE et seconde « Noyau » du chapitre 1 retirées) ; « chapitre suivant » arrive à la fin du fondu du raccord (275,8 s pour le chapitre 8, 279,5 avant).
+- Libellés : « appariement incomplet », « Insuline + peptide C-Lys-Arg » tant que Lys-Arg reste ; simplifications déclarées (perles pontées × 1,45, eRF3 translucide, lueur du zinc, chaîne du tunnel grisée).
+
 Reste ouvert après D5 :
 
 - **ARNt, ΔE** : non corrigé par rôle (moyenne juste, clarté 0,538 pour 0,541 ; dispersion) : médiane ≈ 0,013, mais 0,058 en mobile à 180 s et 0,076–0,09 à 214 s (dans le ribosome).
@@ -176,6 +192,7 @@ Reste ouvert après D5 :
 - **Mobile, 394,5 et 515 s** : rangée « Dans la scène » / « Simplifications » sous le bas du panneau, atteinte en faisant défiler (inchangé).
 - **Intron 2, approche (107,3–108,3 s)** : boucle de l'intron sous la barre de lecture pendant ≈ 1 s (`uiScan`).
 - **PC1/3** : corps à 1,2–1,65:1 du fond (sombre voulu), lisible par son liseré seulement.
+- **Après la passe 2** : PDI à 1,3–2,3:1 du fond (sous 3:1) ; ponts disulfure ΔE 0,056 (1440×800, 401,5 s) et 0,043 (mobile, 405 s) ; traînée floue devant le lasso (94–106 s) non traitée ; « Membrane du RE » absente 298,7–303 s (limite de 3 étiquettes) ; mobile : « Coiffe 5′ » 2,5 s (146,3 s), « boîte TATA » 2,0 s (34,4 s), SRP sortant à 16 % par la droite au début de l'étape 278,5 s ; cinquième bouton de fin en mobile non reproduit (390×844, les cinq visibles).
 
 ## Risques
 

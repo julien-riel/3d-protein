@@ -200,8 +200,8 @@ function buildShots(ctx, sc) {
   // de l'image (ctx.camera.fitShot) : rien sous le panneau ni sous la barre de lecture, quel que soit le format
   const dirW = v3(...toGeneFrame(DIR)).normalize();
   const fogMax = fogSafeDist(ctx, 'nucleus', 200);
-  const fit = (at, pts, dist, distNarrow, dir = dirW) => {
-    const k = ctx.camera.fitShot(pts, dir, { minDist: narrow ? distNarrow : dist, maxDist: fogMax });
+  const fit = (at, pts, dist, distNarrow, dir = dirW, margin = 0.05) => {
+    const k = ctx.camera.fitShot(pts, dir, { minDist: narrow ? distNarrow : dist, maxDist: fogMax, margin });
     return { at, target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
   };
   // écran étroit : l'intron 1 étendu (≈ 2 largeurs d'image sous la brume) vu un peu en biais, la direction inclinée
@@ -268,7 +268,9 @@ function buildShots(ctx, sc) {
     // queue poly(A) entière (jusqu'à son extrémité 3′) et signal, avec la Pol II partie (entière dans le cadre
     // jusqu'à la fin de sa course) ; l'extrémité 3′ reste en place : le site de clivage recule à mesure que la
     // queue s'allonge ; écran étroit : la queue seule, du site au début de l'étape à sa position finale)
-    fit(POLYA_SHOT, [site(S.polyA), site(S.mature), ...(narrow ? [P(rna.length + POLYA_SHOWN - 1, S.mature), ...ball(site(S.mature), 1.5)] : [...ball(polAt(LEAVE[1]), 1.6), P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature)])], 11, 14),
+    // (grand écran : marge plus large et le début de la queue en boule : elle restait collée au bord haut ; revue D5
+    // passe 2)
+    fit(POLYA_SHOT, [site(S.polyA), site(S.mature), ...(narrow ? [P(rna.length + POLYA_SHOWN - 1, S.mature), ...ball(site(S.mature), 1.5)] : [...ball(polAt(LEAVE[1]), 1.6), P(rna.length + POLYA_SHOWN - 1, S.mature), signal(S.mature), ...ball(site(S.mature), 1.5)])], 11, 14, dirW, narrow ? 0.05 : 0.1),
     // l'ARNm mature entier (coiffe et queue dans le champ) = premier plan du chapitre 3 ; arrivé au début de l'étape
     // (écran étroit : départ 1,4 s avant l'étape ; plus tôt, la queue passe sous le panneau pendant sa propre étape)
     key(S.mature - matureLead(narrow), narrow ? looseView.clone().add(v3(...LOOSE.aimNarrow)) : looseView, narrow ? LOOSE.dirNarrow : LOOSE.dir, narrow ? LOOSE.distNarrow : LOOSE.dist),

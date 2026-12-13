@@ -45,6 +45,7 @@
  *     wiggle = 0.02,
  *     beadScale = 1,               // facteur de taille des perles et des liaisons (chaîne repliée : hélices lisibles)
  *     bridgeWidth = 1,             // épaisseur des ponts disulfure (et de leur halo) : × (geste du pont, plan rapproché)
+ *     bridgeGlow = 1,              // éclat des ponts (0..1) : molécule de contexte atténuée
  *     accent: [p, …],              // résidus (préproinsuline) teintés « cystéine » (soufre) : les deux cystéines d'un pont
  *   }
  *   foldedProinsulin({ firstPrepro, scale = 'real' }) → Vector3[] (avec .beadScale) : chaînes B et A tirées de 1MSO,
@@ -70,6 +71,10 @@ export { A_CHAIN_BEAD };
 
 const SHAPES = ['knobbly', 'smooth', 'long', 'flat', 'sulfur'];
 const _dc = new THREE.Color(), _dg = new THREE.Color();
+const _bd = new THREE.Vector3(), _bs = new THREE.Vector3();
+// pont disulfure : rayon du bâtonnet (part du rayon des cystéines : ≥ 0,35 × leur diamètre), largeur de référence
+// (bridgeWidth au-delà : plus épais), décalage de profondeur (part du rayon des cystéines), opacité du halo
+const BRIDGE_RADIUS = 0.38, BRIDGE_REF_WIDTH = 1.8, BRIDGE_BIAS = 1.2, BRIDGE_HALO_OPACITY = 0.25;
 const REGION_SPEC = 0.1; // part du reflet des perles lisses gardée en lentille des segments
 /** Gris de même luminance (espace linéaire) qu'une couleur. */
 const greyOf = (c, out) => { const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return out.setRGB(l, l, l); };
@@ -253,9 +258,19 @@ export function createPolypeptide(style, {
     }
   }
   const rodGeo = sharedGeometry('rod:unit', () => new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0));
-  const rods = style.instanced(rodGeo, 'disulfide', Math.max(1, bridgePairs.length));
-  const halos = style.instanced(rodGeo, 'disulfideHalo', Math.max(1, bridgePairs.length), { opacity: 0.15 });
+  // un pont = deux demi-bâtonnets, de chaque soufre vers le milieu (le pont se forme des deux côtés à la fois)
+  const nRod = Math.max(1, 2 * bridgePairs.length);
+  const rods = style.instanced(rodGeo, 'disulfide', nRod, { tight: true });
+  const halos = style.instanced(rodGeo, 'disulfideHalo', nRod, { opacity: BRIDGE_HALO_OPACITY, tight: true });
   rods.name = 'polypeptide:disulfides';
+  // dessinés après les perles, profondeur rapprochée d'un rayon de cystéine : le bâtonnet se voit sur toute sa
+  // longueur entre les deux soufres au lieu de rester caché dans les perles (revue D5 passe 2)
+  rods.renderOrder = halos.renderOrder = 0.4;
+  // (décalage en unités de la vue : échelle du monde lue au rendu, matrices à jour)
+  for (const m of [rods, halos]) {
+    m.userData.bias = 0;
+    m.onBeforeRender = () => { const u = m.material.uniforms?.uDepthBias; if (u) u.value = m.userData.bias * _bs.setFromMatrixScale(m.matrixWorld).x; };
+  }
   body.add(rods, halos);
 
   // Liaisons entre perles : fin bâtonnet de la couleur du squelette (perles « enfilées »)
@@ -369,6 +384,7 @@ export function createPolypeptide(style, {
     // ponts disulfure
     const br = state.bridges ?? 0;
     const fold = folded ? smooth01(state.fold ?? 0) : 0;
+    let bias = 0;
     bridgePairs.forEach((b, k) => {
       d.subVectors(pos[b.j], pos[b.i]);
       const len = d.length();
@@ -376,12 +392,23 @@ export function createPolypeptide(style, {
       const bead = AA_RADIUS * Math.min(size[b.i], size[b.j]);
       const near = 1 - smooth01((len - 4 * bead) / (4 * bead));
       const a = Math.min(clamp01((Array.isArray(br) ? br[b.index] : br) ?? 0), fold) * near * Math.min(scale[b.i], scale[b.j]);
-      if (a <= 0.01 || len > 2 * AA_SPACING) { hideInstance(rods, k); hideInstance(halos, k); return; }
-      q.setFromUnitVectors(Y, d.multiplyScalar(1 / Math.max(len, 1e-6)));
-      const bw = state.bridgeWidth ?? 1;
-      setInstance(rods, k, pos[b.i], q, sc.set(bead * 0.3 * bw * a, len, bead * 0.3 * bw * a));
-      setInstance(halos, k, pos[b.i], q, sc.set(bead * 0.42 * bw * a, len, bead * 0.42 * bw * a)); // ≤ 1,5 × le bâtonnet : halo discret
+      if (a <= 0.01 || len > 2 * AA_SPACING) { for (const m of [rods, halos]) { hideInstance(m, 2 * k); hideInstance(m, 2 * k + 1); } return; }
+      d.multiplyScalar(1 / Math.max(len, 1e-6));
+      // rayon : part fixe du rayon des cystéines (accent compris), ≥ 0,35 × leur diamètre ; formation : les deux
+      // moitiés poussent de chaque soufre vers le milieu (fonction de a, donc du temps)
+      const cys = AA_RADIUS * Math.min(size[b.i] * accK(b.i), size[b.j] * accK(b.j));
+      const r = cys * BRIDGE_RADIUS * Math.max(1, (state.bridgeWidth ?? 1) / BRIDGE_REF_WIDTH) * (0.6 + 0.4 * a);
+      const half = 0.5 * len * smooth01(a);
+      bias = Math.max(bias, cys * BRIDGE_BIAS);
+      for (const [h, from, dir] of [[0, pos[b.i], 1], [1, pos[b.j], -1]]) {
+        q.setFromUnitVectors(Y, _bd.copy(d).multiplyScalar(dir));
+        setInstance(rods, 2 * k + h, from, q, sc.set(r, half, r));
+        setInstance(halos, 2 * k + h, from, q, sc.set(r * 1.7, half, r * 1.7));
+      }
     });
+    rods.userData.bias = halos.userData.bias = bias;
+    // bridgeGlow (0..1) : éclat des ponts (molécule de contexte atténuée : ses ponts ne brillent pas plus qu'elle)
+    for (const m of [rods, halos]) { const u = m.material.uniforms?.uGain; if (u) u.value = state.bridgeGlow ?? 1; }
     if (!bridgePairs.length) { hideInstance(rods, 0); hideInstance(halos, 0); }
     rods.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
   }

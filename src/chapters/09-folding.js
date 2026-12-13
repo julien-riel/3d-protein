@@ -123,23 +123,28 @@ export function layoutOf(chain, narrow) {
       }
       // pont vu en bout : il se réduit à un point
     }
-    for (const [i, j] of pairs) occ += 3 * Math.abs(FOLD[j].clone().sub(FOLD[i]).normalize().dot(dv)) ** 4;
+    // (pénalité forte : un pont à 35–55° de l'axe de vue se lisait comme un moignon ; revue D5 passe 2)
+    for (const [i, j] of pairs) occ += 12 * Math.abs(FOLD[j].clone().sub(FOLD[i]).normalize().dot(dv)) ** 2;
     return occ;
   };
   // vue la plus proche de V (± 45°) où aucune perle ne cache le pont
-  const searchView = (pairs) => {
+  // (plusieurs ponts : le plus caché compte triple, sinon un pont reste derrière les perles ; recherche plus
+  // large ; revue D5 passe 2 : B19–A20 caché au plan « proinsuline repliée »)
+  const searchView = (pairs, [yMax, pMax] = [35, 25]) => {
     let best = V.clone(), bs = Infinity;
-    for (let ya = -35; ya <= 35; ya += 5) for (let pa = -25; pa <= 25; pa += 5) {
+    for (let ya = -yMax; ya <= yMax; ya += 5) for (let pa = -pMax; pa <= pMax; pa += 5) {
       const dv = V.clone().applyAxisAngle(up0, THREE.MathUtils.degToRad(ya)).applyAxisAngle(right, THREE.MathUtils.degToRad(pa));
-      const sc = occluders(dv, pairs) + 0.06 * (Math.abs(ya) + Math.abs(pa)) / 10;
+      const each = pairs.map((pr) => occluders(dv, [pr]));
+      const sc = each.reduce((x, y) => x + y, 0) + (pairs.length > 1 ? 2 * Math.max(...each) : 0) + 0.06 * (Math.abs(ya) + Math.abs(pa)) / 10;
       if (sc < bs) { bs = sc; best = dv; }
     }
     return best;
   };
-  const viewFor = (i, j) => searchView([[i, j]]);
+  // (A6–A11, dernier pont : recherche plus étroite, le mouvement depuis la vue de B7–A7 reste sous 30°/s)
+  const viewFor = (i, j, last) => searchView([[i, j]], last ? [40, 30] : [50, 35]);
   const bonds = DISULFIDES.map((bd, index) => {
     const i = bd.prepro[0] - 1, j = bd.prepro[1] - 1;
-    const view = viewFor(i, j);
+    const view = viewFor(i, j, bd.id === DISULFIDE_ORDER[DISULFIDE_ORDER.length - 1]);
     const rightB = new THREE.Vector3(0, 1, 0).cross(view.clone().negate()).normalize();
     const upB = new THREE.Vector3().crossVectors(view.clone().negate(), rightB).negate();
     const m = FOLD[i].clone().add(FOLD[j]).multiplyScalar(0.5);
@@ -169,9 +174,11 @@ export function layoutOf(chain, narrow) {
   const order = DISULFIDE_ORDER.map((id) => bonds.find((x) => x.id === id));
   const first = order[0], last = order[order.length - 1];
   // plan « proinsuline repliée » : les trois ponts visibles à la fois
-  const foldedView = searchView(bonds.map((x) => [x.i, x.j]));
+  const foldedView = searchView(bonds.map((x) => [x.i, x.j]), [55, 40]);
+  // pont le moins caché dans ce plan : ancre de l'étiquette « 3 ponts disulfure »
+  const shownBond = bonds.reduce((m, x) => (occluders(foldedView, [[x.i, x.j]]) < occluders(foldedView, [[m.i, m.j]]) ? x : m), bonds[0]);
   return {
-    V, narrow, LOOP, FOLD, FC, C0, bonds, order, foldedView,
+    V, narrow, LOOP, FOLD, FC, C0, bonds, order, foldedView, shownBond,
     // (arrivée du fond de la lumière, côté opposé à la membrane : la PDI ne sort pas du translocon ; elle apparaît
     // loin derrière, dans le brouillard, et s'approche : pas de matérialisation au milieu de l'image, revue C6 R-09)
     pdiOff: first.pos.clone().addScaledVector(N, 4).addScaledVector(first.out, 2).addScaledVector(V, -9),
@@ -246,6 +253,7 @@ function pdiPts(g, bd) { return [v3(-0.6, 0.6, 0), v3(0.6, 0.6, 0), v3(0, -0.4, 
 // plan « proinsuline repliée » : sujet décalé vers la droite (en NDC, ≈ 70 px à 1440 px de large) : la boucle C,
 // qui déborde du cadrage, ne passe plus sous le panneau (revue C6 R-11)
 const FOLDED_SHIFT = 0.1;
+const BOND_LEAD = 2.5;
 function buildShots(ctx, g) {
   const narrow = g.narrow;
   const shiftRight = (k, ndc) => {
@@ -268,8 +276,10 @@ function buildShots(ctx, g) {
     fk(S.collapse + 2.2, [...mature, ...pdiPts(g, b1)], 4, 0.06, b1.view),
     // (ponts : le cœur (chaînes B et A) et la PDI, plus serrés ; la boucle C peut déborder)
     fk(S.b19a20 - 1.4, [...core, ...pdiPts(g, b1)], 3.4, narrow ? 0.1 : 0.2, b1.view),
-    fk(S.b7a7 - 0.5, [...core, ...pdiPts(g, b2)], 3.4, narrow ? 0.1 : 0.2, b2.view),
-    fk(S.a6a11 - 0.5, [...core, ...pdiPts(g, b3)], 3.4, narrow ? 0.1 : 0.2, b3.view),
+    // (départ 2,5 s avant l'étape, 0,6 s après la formation du pont précédent : le mouvement, long quand les deux
+    // vues sont éloignées, est fini avant le rapprochement des cystéines ; revue D5 passe 2)
+    fk(S.b7a7 - BOND_LEAD, [...core, ...pdiPts(g, b2)], 3.4, narrow ? 0.1 : 0.2, b2.view),
+    { ...fk(S.a6a11 - BOND_LEAD, [...core, ...pdiPts(g, b3)], 3.4, narrow ? 0.1 : 0.2, b3.view), maxRate: 21 },
     // (proinsuline repliée : le cœur et ses trois ponts, le début de la boucle C ; la boucle peut déborder)
     shiftRight(fk(S.folded - 0.4, [...core, ...range(B.end + 1, B.end + 8).map((p) => g.FOLD[p - 1]), ...range(A.start - 8, A.start - 1).map((p) => g.FOLD[p - 1])], 3.4, narrow ? 0.1 : 0.14, g.foldedView), narrow ? 0 : FOLDED_SHIFT),
   ];
@@ -423,7 +433,7 @@ export default {
     // lumière de la lumière du RE : la chaîne B sortait plus sombre que son hex (clarté 0,73 pour 0,77, revue C6
     // C10-07) ; gain de couleur des perles, en fondu après le raccord (pas de saut avec le chapitre 8)
     const gain = 1 + (CHAIN_GAIN - 1) * ramp(s, 0.5, 2.5);
-    b.sc.chain.group.traverse((o) => { const u = o.isInstancedMesh && o.material?.uniforms?.uGain; if (u) u.value = gain; });
+    b.sc.chain.group.traverse((o) => { const u = o.isInstancedMesh && !o.material?.userData?.role?.startsWith('disulfide') && o.material?.uniforms?.uGain; if (u) u.value = gain; });
     if (frame.presence < 1) ctx.style.setPresence(b.decor.group, frame.presence);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -512,7 +522,7 @@ function labels(s, ctx) {
     pdi: () => b.pdi.group.visible && { p: b.pdi.group.localToWorld(_a.set(0, -0.3, 0)), text: L_('pdi'), o: { dx: narrow ? 40 : 100, dy: 70, expect: 'pdi', clear: coreClear(), side: 'bottom' } },
     folded: () => ({ p: res(mid(B), _a), text: L_('folded'), o: { dx: narrow ? -40 : -100, dy: -50, expect: ON_CHAIN, clear: coreClear(false) } }),
     cLoop: () => ({ p: res(region('cPeptide').start + 3, _a), text: L_('cLoop'), o: { dx: narrow ? 40 : 100, dy: -40, expect: ON_CHAIN, clear: coreClear(false) } }),
-    bonds: () => { const bd = b.g.order[0]; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 60 : 100, dy: narrow ? 80 : 50, expect: `disulfide|${ON_CHAIN}|aaCysteine`, clear: coreClear(false) } }; },
+    bonds: () => { const bd = b.g.shownBond; return { p: _a.copy(res(bd.prepro[0], _a)).add(res(bd.prepro[1], _b)).multiplyScalar(0.5), text: L_('bonds', { n: String(DISULFIDES.length) }), o: { dx: narrow ? 60 : 100, dy: narrow ? 80 : 50, expect: `disulfide|${ON_CHAIN}|aaCysteine`, clear: coreClear(false) } }; },
   };
   for (const bd of b.g.bonds) {
     const side = (right) => (right ? 1 : -1) * (narrow ? 70 : 130);

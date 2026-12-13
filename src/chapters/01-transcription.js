@@ -324,6 +324,8 @@ const W = (v) => b.holder.localToWorld(v);
 
 // ── Étiquettes et bandeau de séquence ─────────────────────────────────────────────────────────
 const POOL = 14, INCOMING = POOL; // réserve de NTP, puis le NTP qui arrive
+const NTP_W = []; // positions (monde) de la réserve de NTP : ancres de leur étiquette
+const _m4 = new THREE.Matrix4();
 const fade = (s, a, b, w = 0.6) => smoothstep(a, a + w, s) * (1 - smoothstep(b - w, b, s));
 
 // lettres des bases : décalées à l'écran (avec un trait), matrice d'un côté, ARN de l'autre (traits parallèles)
@@ -424,8 +426,14 @@ function labels(s, st, q, A, ctx) {
       const pos = st.flying ? _b.copy(b.ntpPos) : A.hasRna ? _b.copy(A.rna3) : null;
       if (pos && RNA_LETTER[rnaLetter]) L(pos, st.flying ? rnaLetter : `${rnaLetter} · 3′`, { kind: 'base', color: P[`base${rnaLetter}`], alpha: kL * kNew * kSeen, ...RNA_OFF, away: W(cx.strand('template', up + k, _e, q)), expect: st.flying ? 'key:molecules.items.ntp' : BASE_ROLE[rnaLetter] });
     }
-    // NTP nommés aux premiers pas (le brin matrice ne l'est qu'ensuite : trois étiquettes au plus)
-    if (st.flying && k < NTP_NAMED) L(_c.copy(b.ntpPos), tr('molecules.items.ntp.name'), { alpha: kL * kSeen * kNew, dx: 56, dy: -60, expect: 'key:molecules.items.ntp' });
+  }
+  // NTP nommés aux premiers pas (le brin matrice ne l'est qu'ensuite : trois étiquettes au plus), sur la réserve qui
+  // dérive sous la Pol II, en continu (nommé sur chaque NTP en vol, il durait 0,4 s par pas ; revue D5 passe 2)
+  const kNtp = fade(s, S.pairing + 0.5, S.pairing + NTP_NAMED * STEP + 0.4);
+  if (kNtp > 0) {
+    b.ntps.updateWorldMatrix(true, false);
+    for (let i = 0; i < POOL; i++) { b.ntps.getMatrixAt(i, _m4); (NTP_W[i] ??= new THREE.Vector3()).setFromMatrixPosition(_m4).applyMatrix4(b.ntps.matrixWorld); }
+    ov.labelAmong(NTP_W, tr('molecules.items.ntp.name'), { blend: true, near: [110, 280], alpha: kNtp, dx: 56, dy: -60, prefer: [0.35, -0.2], maxDepth: 60, expect: 'key:molecules.items.ntp' });
   }
 
   // extrémités de l'ARN : 3′ avec la lettre à l'appariement (plus haut), seul à l'élongation ; 5′ de l'élongation

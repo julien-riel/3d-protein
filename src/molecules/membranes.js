@@ -425,6 +425,8 @@ export function prepareErMembraneGeometry({ size = 26, depth = 4, seed = 101 } =
  * bicouche (faces cytosolique et luminale), interrompus sur |x| < section.gap (le translocon montré de près).
  * Aucun ribosome arrimé à moins de 3 unités du plan, côté gardé.
  */
+// tranche de la citerne en coupe : rayon des liserés, opacité du voile de la bicouche entre eux
+const EDGE_R = 0.05, BILAYER_VEIL = 0.18;
 export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, depth = 4, stack = 0, avoid = [], section = null } = {}) {
   const R = createRng(seed);
   const group = new THREE.Group();
@@ -486,7 +488,7 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
         // liseré fin (DA §2.6) : près de Sec61 et au bord de la coupe, il s'efface en fondu (attribut edgeFade) et
         // s'amincit, au lieu d'un bout de tube coupé net (revue C5 passe 3)
         const curve = new THREE.CatmullRomCurve3(pts), seg = pts.length * 3, rad = 8, len = curve.getLength();
-        const tube = new THREE.TubeGeometry(curve, seg, 0.075, rad, false);
+        const tube = new THREE.TubeGeometry(curve, seg, EDGE_R, rad, false);
         const pos = tube.attributes.position, c = new THREE.Vector3(), q = new THREE.Vector3();
         const fade = new Float32Array(pos.count);
         for (let i = 0; i < pos.count; i++) {
@@ -505,11 +507,42 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
     const geo = mergeGeometries(edges);
     edges.forEach((e) => e.dispose());
     // (classe membrane, translucide, comme la bicouche ; plus un tube opaque texturé : effet « tuyauterie » ;
-    // assez dense pour que la tranche se lise en deux traits, faces cytosolique et luminale : revue D5, 289–302 s)
-    const line = style.mesh(geo, 'erMembrane', { opacity: 0.4, rimAlpha: 0.6 });
+    // liserés fins et sombres (deux tubes de verre clairs, revue D5 passe 2) : la tranche se lit par son voile)
+    const line = style.mesh(geo, 'erMembrane', { opacity: 0.32, rim: 0.45, rimAlpha: 0.4 });
     line.name = 'er:cutEdge';
     group.add(line);
     edgeMeshes.push(line);
+    // voile de la bicouche entre les deux liserés, dans le plan de la coupe (DA §2.6 : opacité 0,15–0,2), fondu aux
+    // bouts comme les liserés
+    const ribbons = [];
+    for (const sd of [-1, 1]) {
+      const xs = [];
+      for (let x = section.gap; x <= a * sa * 0.96; x += 0.6) xs.push(x);
+      if (xs.length < 2) continue;
+      const P = [], F = [], I = [];
+      const len = xs[xs.length - 1] - xs[0];
+      xs.forEach((x, k) => {
+        const yo = yc + shellTop(sd * x, section.z), yi = yc + sb * shellTop((sd * x) / sa, section.z / sa);
+        const f = THREE.MathUtils.smoothstep(x - xs[0], 0, 1.6) * THREE.MathUtils.smoothstep(len - (x - xs[0]), 0, 2.4);
+        P.push(sd * x, yo - EDGE_R, section.z, sd * x, yi + EDGE_R, section.z);
+        F.push(f, f);
+        if (k) { const j = 2 * k; I.push(j - 2, j - 1, j, j - 1, j + 1, j); }
+      });
+      const rg = new THREE.BufferGeometry();
+      rg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      rg.setAttribute('edgeFade', new THREE.Float32BufferAttribute(F, 1));
+      rg.setIndex(I);
+      rg.computeVertexNormals();
+      ribbons.push(rg);
+    }
+    if (ribbons.length) {
+      const rgeo = mergeGeometries(ribbons);
+      ribbons.forEach((r) => r.dispose());
+      const veil = style.mesh(rgeo, 'erMembrane', { opacity: BILAYER_VEIL, rim: 0, rimAlpha: 0 });
+      veil.name = 'er:cutVeil';
+      group.add(veil);
+      edgeMeshes.push(veil);
+    }
   }
   const geos = ribosomeGeometries();
   // (ribosomes arrimés : décor flou de l'arrière-plan, sans micro-relief, invisible flou et coûteux à l'écran ; budget
@@ -538,6 +571,13 @@ export function createErMembrane(style, { size = 26, ribosomes = 5, seed = 101, 
     group, sites,
     anchors: { cytosolSide: v3(0, 1, 0), lumenSide: v3(0, -1, 0), thickness: MEMBRANE_THICK, lumenDepth: 2 * b - 2 * MEMBRANE_THICK },
     surfaceY,
+    // milieu de la tranche de la bicouche (coupe) à l'abscisse x, repère de la citerne (étiquette sur le voile)
+    sliceAt: section ? (x, out = new THREE.Vector3()) => {
+      const ripple = (u, w) => 0.18 * Math.sin(u * 0.23 + seed) * Math.cos(w * 0.19 - seed);
+      const top = (u, w) => b * Math.max(0, 1 - (Math.hypot(u, w) / a) ** 4) ** 0.25 + ripple(u, w);
+      const sa = (a - MEMBRANE_THICK) / a, sb = (b - MEMBRANE_THICK) / b;
+      return out.set(x, yc + 0.5 * (top(x, section.z) + sb * top(x / sa, section.z / sa)), section.z);
+    } : null,
     update,
     pickKey: 'molecules.items.erMembrane',
     pickables: [...sheets.map((m) => [m, 'molecules.items.erMembrane']), ...edgeMeshes.map((m) => [m, 'molecules.items.erMembrane']), [small, 'molecules.items.ribosome40S'],

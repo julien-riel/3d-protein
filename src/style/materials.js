@@ -53,6 +53,7 @@ uniform vec2 uOof;
 // plan net (style.setFocus, partagé) : distance, demi-profondeur nette, gain du cercle de flou,
 // FOCUS_CAP × luminance de l'hex de l'acteur net (0 : pas de limite)
 uniform vec4 uFocus;
+uniform float uDepthBias; // rapproche la profondeur (unités du monde, le long du rayon de vue), position à l'écran inchangée
 varying vec2 vOof;
 varying vec3 vN;
 varying vec3 vV;
@@ -141,11 +142,15 @@ void main() {
   vN = normalize(normalMatrix * n);
   #ifdef USE_GLOW
     vec4 c0 = vec4(0.0, 0.0, 0.0, 1.0);
+    #ifdef GLOW_AXIS
+      c0.y = position.y; // bâtonnet (axe local y) : noyau le long de l'axe, pas au centre de la base
+    #endif
     #ifdef USE_INSTANCING
       c0 = instanceMatrix * c0;
     #endif
     vC = mvPosition.xyz - (modelViewMatrix * c0).xyz;
   #endif
+  if (uDepthBias > 0.0) mvPosition.xyz *= max(0.05, 1.0 - uDepthBias / max(1e-3, length(mvPosition.xyz)));
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -320,6 +325,9 @@ export const CLASS_PARAMS = Object.freeze({
 // Noyau des lueurs : début du fondu, en cosinus entre la direction centre -> surface et la direction de vue.
 // 0,93 : le noyau passe le seuil du bloom sur ≈ 1,5 à 3 % de la surface vue de l'objet.
 const GLOW_EDGE = 0.93;
+// bâtonnet lumineux (glowAxis) : noyau plus large, ±40° autour de la direction de vue (un bâtonnet fin n'a que
+// quelques pixels de large : à 0,93, son noyau n'en faisait qu'un ou deux)
+const GLOW_AXIS_EDGE = 0.8;
 
 // Matériaux vivants avec micro-relief : la qualité adaptative peut le couper (palier 6).
 const microMaterials = new Set();
@@ -357,7 +365,8 @@ function centerK(p) {
 /**
  * Crée un matériau gelée.
  * @param {object} p  core, rim, rimPow, opacity, spec, back, wrap, micro, microFreq, semEdge, side, color,
- *                   comp, cap, peak, glow, desat, bilayer, rimLight (0..1 : liseré éclairci vers le gris clair)
+ *                   comp, cap, peak, glow, desat, bilayer, rimLight (0..1 : liseré éclairci vers le gris clair),
+ *                   glowAxis (lueur en bâtonnet, axe local y : noyau le long de l'axe) ; uniforme uDepthBias
  */
 export function jellyMaterial(p) {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -371,14 +380,14 @@ export function jellyMaterial(p) {
     uComp: { value: p.comp ?? 0 }, uCap: { value: p.cap ?? 0.42 },
     uCenterK: { value: centerK(p.glow ? { ...p, opacity: Math.max(p.opacity, CLASS_PARAMS.glow.opacity) } : p) }, uLOffset: { value: p.lOffset ?? 0.04 }, uChromaK: { value: p.chromaK ?? 1.12 },
     uDesat: { value: p.desat ?? 0 }, uBilayer: { value: p.bilayer ? 1 : 0 }, uOofDim: { value: p.oofDim ?? 1 }, uRimLight: { value: p.rimLight ?? 0 },
-    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) }, uClose: { value: 0 },
+    uMicroAmp: { value: p.micro ?? 0 }, uMicroFreq: { value: p.microFreq ?? 11 }, uSemEdge: { value: p.semEdge ?? 0 }, uSpecCap: { value: p.specCap ?? 0.25 }, uPeak: { value: p.peak ?? 1.2 }, uOof: { value: new THREE.Vector2(0, 1) }, uClose: { value: 0 }, uDepthBias: { value: 0 },
   }]);
   uniforms.uFocus = FOCUS_UNIFORM; // partagé (merge copie les valeurs)
   const defines = {};
   const wantsMicro = (p.micro ?? 0) > 0;
   if (wantsMicro && microEnabled) defines.USE_MICRO = '';
   if ((p.semEdge ?? 0) > 0) defines.USE_SEM_EDGE = '';
-  if (p.glow) { defines.USE_GLOW = ''; defines.GLOW_EDGE = GLOW_EDGE.toFixed(3); }
+  if (p.glow) { defines.USE_GLOW = ''; defines.GLOW_EDGE = GLOW_EDGE.toFixed(3); if (p.glowAxis) { defines.GLOW_AXIS = ''; defines.GLOW_EDGE = GLOW_AXIS_EDGE.toFixed(3); } }
   const m = new THREE.ShaderMaterial({
     uniforms, defines, vertexShader: VERT, fragmentShader: FRAG, fog: true,
     transparent: true, depthWrite: true, side: p.side ?? THREE.FrontSide,

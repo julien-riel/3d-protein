@@ -301,8 +301,9 @@ test('raccord sans voile entre deux chapitres du même lieu (overlap)', () => {
   tl.seek(14);
   tl.sync({});
   assert.deepEqual(log, ['enter:a', 'enter:b', 'exit:a']);
-  // aller au chapitre : après le raccord
-  assert.equal(tl.entryTime(1), 13);
+  // aller au chapitre : à la fin du fondu du raccord (55 % de overlap, 1,8 s au plus), le sortant effacé
+  assert.equal(tl.entryTime(1), 10 + 3 * 0.55);
+  assert.equal(tl.presenceAt(tl.entryTime(1)).find((x) => x.outgoing).presence, 0);
   // sans overlap (mouvement réduit) : comportement d'origine
   assert.equal(new Timeline(chapters).isContinuous(1), false);
 });

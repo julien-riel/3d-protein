@@ -86,6 +86,8 @@
  *                           Les plis d'une même coque se mélangent sans tri (forme convexe conseillée).
  *                           Les membranes (classe membrane, hors dense) le reçoivent toujours : une vésicule
  *                           dessinée avant une citerne ne la masque plus (billes sombres du Golgi).
+ *   tight: true             instanced() : sphère englobante sans les instances cachées (échelle nulle) ; sinon
+ *                           elle s'étend jusqu'à l'origine (boîte écran d'un sujet fait de quelques instances)
  *   bilayer: true           membranes : second liseré fin en retrait du contour (bicouche, §2.6) ;
  *                           l'épaisseur vient de membraneGeometry({ offset }) (deux voiles parallèles)
  *
@@ -204,9 +206,13 @@ const ROLE_PARAMS = Object.freeze({
   // l'éclaircissaient de +0,045 à +0,06 en clarté (pipette éclairée, revue C2 passe 5) : couleur du corps baissée
   // (gain linéaire) et sa chroma relevée (la pipette perdait ≈ 20 % de chroma) : l'hex mesuré à l'écran reste #277A55
   nxf1: { lit: 0.8, chroma: 1.3 },
-  // PDI : enzyme translucide sombre sur le fond sombre de la lumière du RE, à 1,6–2,4:1 (revue C6 passe 4) : gain
-  // d'écran (après la compensation du centre éclairé) ; ≥ 3:1 mesuré (debug.contrastOf).
-  pdi: { screenGain: 1.6 },
+  // PDI : enzyme translucide sombre sur le fond sombre de la lumière du RE, à 1,6–2,4:1 (revue C6 passe 4). Le gain
+  // d'écran (× 1,6) la rendait trop claire (clarté 0,69–0,75 pour 0,58, ΔE 0,10–0,17 ; revue D5 passe 2) : corps à
+  // son hex, plus opaque, et liseré clair (comme PC1/3) qui la détache du fond
+  pdi: { opacity: 0.86, rim: 1.4, rimPow: 3.0, rimAlpha: 0.85, rimLight: 0.6 },
+  // pont disulfure : bâtonnet lumineux, noyau le long de l'axe (sinon seul le bout face à la caméra passait le
+  // seuil du bloom : aucun pixel éclairé, revue D5 passe 2)
+  disulfide: { glowAxis: true, opacity: 0.95, cap: 1.75, peak: 1.15 },
   // PC1/3 : le gain d'écran la rendait lavande claire (clarté 0,63 pour 0,37, ΔE 0,23) sur le peptide C lavande
   // (revue D5) : corps sombre à son hex, opaque et mat ; lisible sur le fond sombre du granule par un liseré clair
   pc13: { ...FINISH.matte, opacity: 0.9, rim: 1.5, rimPow: 3.2, rimAlpha: 0.9, rimLight: 0.75 },
@@ -314,7 +320,7 @@ const _is = new THREE.Sphere();
  * pour trier les objets transparents (profondeur de son centre) : l'ordre de dessin, donc l'image,
  * dépendait de l'instant où l'objet avait été rendu pour la première fois.
  */
-function liveBoundingSphere(m) {
+function liveBoundingSphere(m, tight = false) {
   const sphere = new THREE.Sphere();
   let version = -1, count = -1;
   Object.defineProperty(m, 'boundingSphere', {
@@ -326,6 +332,8 @@ function liveBoundingSphere(m) {
         sphere.makeEmpty();
         for (let i = 0; i < m.count; i++) {
           m.getMatrixAt(i, _im);
+          // tight : instances cachées (échelle nulle, à l'origine) exclues ; sinon la sphère va jusqu'à l'origine
+          if (tight && _im.determinant() === 0) continue;
           sphere.union(_is.copy(g.boundingSphere).applyMatrix4(_im));
         }
         version = m.instanceMatrix.version;
@@ -335,11 +343,14 @@ function liveBoundingSphere(m) {
     },
     set() {}, // calculée, jamais affectée (three et picking y écrivent null)
   });
+  // computeBoundingSphere de three réécrit la même sphère avec toutes les instances (cachées comprises) :
+  // recalcul par le calcul ci-dessus
+  m.computeBoundingSphere = () => { version = -1; return m.boundingSphere; };
 }
 
 function instanced(geometry, role, count, options = {}) {
   const m = new THREE.InstancedMesh(geometry, material(role, options), count);
-  liveBoundingSphere(m);
+  liveBoundingSphere(m, !!options.tight);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   if (options.instanceColors) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);

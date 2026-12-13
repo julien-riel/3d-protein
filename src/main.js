@@ -349,7 +349,7 @@ function start() {
   // la plus longue (texte de chaque étape mesuré, avec une réserve d'une rangée de pastilles) : titre et
   // introduction ne bougent plus d'une étape à l'autre. Resserrée encore seulement si la place manque malgré tout,
   // jamais relâchée avant l'étape suivante.
-  let colStep = null, colLevel = 0, colChapterKey = null, chapterLevel = 0;
+  let colStep = null, colLevel = 0, colChapterKey = null, chapterLevel = 0, scrollBeat = false;
   const COL_RESERVE = 34;
   const MAX_LEVEL = () => (matchMedia('(max-width: 760px)').matches ? 3 : 2);
   function refreshColumn() {
@@ -394,6 +394,9 @@ function start() {
         colLevel = chapterLevel;
         setLevel(colLevel);
         while (colLevel < MAX_LEVEL() && over(0)) setLevel(++colLevel);
+        // nouvelle étape : son texte revient dans le panneau (panneau défilé vers « Aller plus loin » ou les
+        // simplifications, il restait hors de vue ; revue D5 passe 2)
+        scrollBeat = true;
       } else {
         setLevel(colLevel);
         while (colLevel < MAX_LEVEL() && over(0)) setLevel(++colLevel);
@@ -405,6 +408,13 @@ function start() {
       if (wide && colLevel >= 3 && !$('chapter-beat').hidden) {
         const bt = $('beat-text'), top = chapterEl.getBoundingClientRect().top - chapterEl.scrollTop;
         if (bt.getBoundingClientRect().bottom - top > chapterEl.clientHeight - 4) chapterEl.classList.add('bare');
+      }
+      if (scrollBeat && wide && !$('chapter-beat').hidden) {
+        scrollBeat = false;
+        const box = chapterEl.getBoundingClientRect(), bb = $('chapter-beat').getBoundingClientRect();
+        const bt = $('beat-text').getBoundingClientRect();
+        // haut de l'étape caché, ou bas de son texte sous le fondu : l'étape remonte en haut du panneau
+        if (bb.top < box.top + 4 || bt.bottom > box.bottom - 24) chapterEl.scrollTop += bb.top - box.top - 8;
       }
       for (const elx of [chapterEl, $('info')]) {
         const over = elx.scrollHeight - elx.clientHeight - elx.scrollTop > 4;
@@ -445,7 +455,9 @@ function start() {
     // (relu à chaque relecture de la liste, chaque seconde : le bandeau de séquence peut apparaître ou disparaître)
     refreshColumn();
   };
-  timeline.on('chapter', () => { chapterPanel.render(); refreshItems(); refreshColumn(); });
+  // changement de chapitre : « Simplifications assumées » se referme (liste propre à chaque chapitre ; « Aller plus
+  // loin » reste comme le lecteur l'a laissé ; revue D5 passe 2)
+  timeline.on('chapter', () => { $('chapter-cheats').open = false; chapterPanel.render(); refreshItems(); refreshColumn(); });
   // Chaque objet posé dans la scène par un chapitre porte sa portée (rang du chapitre) : pendant un raccord
   // sans voile, deux chapitres sont en scène et chacun ne retire que ce qui lui appartient.
   let rootBefore = null;
@@ -750,8 +762,9 @@ function start() {
 
   chapterPanel.render();
   updateLayout();
-  // lien vers les directions artistiques : outil de travail, seulement en développement ou avec ?debug
-  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) $('art-link').hidden = false;
+  // lien vers les directions artistiques : outil de travail, seulement avec ?debug (pas sur la page servie au public,
+  // même en développement ; revue D5 passe 2)
+  if (new URLSearchParams(location.search).has('debug')) $('art-link').hidden = false;
   engine.start();
   // mouvement réduit : la consigne s'affiche 6 s (puis elle masquerait la barre d'échelle), ou jusqu'à la lecture
   if (reduced) { motionNote.hidden = false; setTimeout(() => { motionNote.hidden = true; }, 6000); }

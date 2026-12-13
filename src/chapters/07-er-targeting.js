@@ -265,12 +265,16 @@ const WIN = {
   signal: [-1, S.srp + 3.0],
   nTerm: [-1, S.srp + 0.4],
   exit: [-1, 3.0],
-  srp: [S.srp + 0.4, S.pause + 0.4],
+  // (dès que la SRP est entrée dans le champ : nommée plus tôt, elle clignotait 0,7 s à 279,2 s ; revue D5 passe 2)
+  srp: [S.srp + 2.0, S.pause + 0.4],
   m: [S.srp + 3.4, S.pause + 1.0],
   alu: [S.pause + 1.8, S.target + 0.2],
   factorSite: [S.pause + 1.8, S.target + 0.2],
   aEmpty: [S.pause + 0.4, S.target - 0.6],
-  er: [S.target + 1.2, S.transfer - 0.2],
+  // membrane du RE nommée jusqu'à 306 s, sauf pendant « GTP hydrolysés » et « La SRP repart » (3 étiquettes au
+  // plus ; revue D5 passe 2)
+  er: [S.target + 2.2, S.transfer + 2.4], // (écran étroit : clignement de 0,1 s à 291,6 s quand elle partait de + 1,2)
+  er2: [S.transfer + 6.2, S.open + 3.7],
   sr: [S.target + 2.4, S.transfer + 0.2],
   srp54: [S.target + 3.6, S.transfer + 0.9],
   // transfert : Sec61 nommé dès que le ribosome s'y pose, puis GTP hydrolysés et départ de la SRP
@@ -279,7 +283,7 @@ const WIN = {
   // avant l'étape 6 ; D4)
   gtp: [S.transfer + 2.6, S.transfer + 6.0],
   srpLeave: [S.transfer + 2.7, S.transfer + 6.2],
-  gate: [S.open + 2.6, S.resume + 0.2],
+  gate: [S.open + 3.3, S.resume + 0.2],
   // (nommé quand la boucle se lit, insertion à mi-course : il l'était dès 304,5 s, avant la boucle ; D4)
   signalIn: [S.open + 4.6, S.resume],
   // (après « Translocon Sec61 », dont la pastille couvrait la sienne de 304,2 à 304,7 s ; pendant que le bouchon bouge)

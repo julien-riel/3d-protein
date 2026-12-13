@@ -490,7 +490,15 @@ export function installDebug(a) {
       const x = b.x0 + (b.x1 - b.x0) * i / 30, y = b.y0 + (b.y1 - b.y0) * j / 30;
       if (Math.abs(x) > 0.97 || Math.abs(y) > 0.97) continue;
       rc.setFromCamera({ x, y }, cam);
-      const hits = rc.intersectObjects(objs, false);
+      let hits = rc.intersectObjects(objs, false);
+      // objet à profondeur rapprochée (uDepthBias : ponts disulfure, dessinés devant les perles qui les
+      // contiennent) : rangé à sa profondeur affichée ; les objets derrière lui ne comptent pas
+      const bias = s?.object.material?.uniforms?.uDepthBias?.value ?? 0;
+      if (bias > 0 && !instance) {
+        hits = hits.map((h) => ({ h, d: h.object === s.object ? h.distance - bias : h.distance })).sort((p, q) => p.d - q.d).map((x) => x.h);
+        const k = hits.findIndex((h) => h.object === s.object);
+        if (k === 0) hits = hits.filter((h) => h.object === s.object);
+      }
       // une seule couche de l'acteur sur le rayon : une coque ouverte (Pol II en coupe) montre ailleurs sa face
       // extérieure ET la face intérieure de sa paroi du fond, deux couches translucides qui s'additionnent
       if (instance) {

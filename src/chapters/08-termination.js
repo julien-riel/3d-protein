@@ -326,7 +326,7 @@ const WIN = {
   // (dans la lumière : les chaînes B et A nommées tôt, lisibles aussi en deutéranopie ; au plus 3 étiquettes)
   chainBName0: [S.lumen + 1.5, S.cleave + 0.4],
   chainAName0: [S.lumen + 1.6, S.cleave + 0.4],
-  spc: [S.lumen + 5.0, S.cleave + 3.0],
+  spc: [S.lumen + 5.0, S.cleave + 6.0], // (nommée jusqu’à ≈ 366 s, tant qu’elle est au site de coupure ; revue D5 passe 2)
   cutSite: [S.cleave + 0.6, S.proinsulin - 0.4],
   signalCut: [S.cleave + 1.6, S.cleave + 5.0],
   proinsulin: [S.proinsulin + 0.4, DURATION + 1],

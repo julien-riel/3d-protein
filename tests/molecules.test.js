@@ -356,7 +356,8 @@ test('chaîne : pas de pont disulfure sur une chaîne dépliée ; extrémités =
     let k = 0;
     const m = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (let i = 0; i < rods.count; i++) { rods.getMatrixAt(i, m); if (sc.setFromMatrixScale(m).lengthSq() > 1e-12) k++; }
-    return rods.visible ? k : 0;
+    // (deux demi-bâtonnets par pont, chacun partant d'un soufre)
+    return rods.visible ? k / 2 : 0;
   };
   pp.update({ motion: 0, fold: 0, bridges: 1 });
   assert.equal(shown(), 0, 'fold = 0 : aucun pont');

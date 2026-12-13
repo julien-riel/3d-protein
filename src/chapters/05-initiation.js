@@ -226,7 +226,9 @@ function buildShots(ctx, sc) {
     // le 43S autour du Met-ARNtᵢ, au-dessus du début de l'ARNm et de sa coiffe (eIF4F)
     { at: 0, ...initiationOpeningShot(ctx) },
     // accroché près de la coiffe ; la caméra suit ensuite le balayage (décalage scanShift)
-    fk(2.4, [...ribAt(APPROACH[1], SMALL_BOX), ...handAt(APPROACH[1]), ...capPts(), ...nts(APPROACH[1], 0, 30)], D1, 8.5, 0.1),
+    // (part plus tôt : la coiffe et eIF4F, sujets de l'étape, restaient sous le panneau jusqu'à ≈ 195 s ; revue D5
+    // passe 2 ; avant 2,4 s)
+    fk(0.8, [...ribAt(APPROACH[1], SMALL_BOX), ...handAt(APPROACH[1]), ...capPts(), ...nts(APPROACH[1], 0, 30)], D1, 8.5, 0.1),
     // l'AUG dans le site P : gros plan, presque à l'horizontale, sur l'appariement (codon sous l'anticodon, les trois
     // paires de bases lisibles) ; l'ARNt entier, les codons voisins
     // (écran étroit : vu un peu plus haut, la 40S ne passe pas devant l'AUG)
@@ -510,9 +512,13 @@ function labels(s, ctx) {
   // (pas à l'étape 1 : le plan d'ouverture, serré sur l'ARNt, ne montre la 40S entière qu'à la fin de l'étape)
   const kS = fade(s, WIN.factors[0], WIN.factors[1]);
   if (kS > 0) { SMALL_MARKS.forEach((p, i) => W_SMALL[i].copy(p).applyMatrix4(sc.rib.small.matrixWorld)); ov.labelAmong(W_SMALL, tr('chapters.initiation.labels.small'), { blend: true, near: NEAR_RIB, alpha: kS, dx: 50, dy: 46, prefer: narrow ? [0.2, -0.1] : [0.3, -0.45], maxDepth: 60, expect: 'ribosome40S' }); }
-  const kT = fade(s, WIN.hold[0], WIN.hold[1]) + fade(s, WIN.start[0], WIN.start[1]);
+  const kH = fade(s, WIN.hold[0], WIN.hold[1]), kT = fade(s, WIN.start[0], WIN.start[1]);
   // (étape du codon initiateur : le Met-ARNtᵢ nommé à son coude, l'anticodon et l'AUG à l'interface)
   if (kT > 0) ov.label(tPoint('elbow'), tr('chapters.initiation.labels.initiator'), { alpha: kT, dx: -56, dy: -40, expect: ON_TRNA });
+  // (étape 1, écran étroit seulement, à mi-hauteur du bras de l'anticodon : au grand écran, la caméra part tôt vers la
+  // coiffe et l'ARNt sort du champ par la droite à 191,2 s (deux éclairs de 1 s) ; il vient d'être nommé à la fin du
+  // chapitre 5 ; revue D5 passe 2)
+  if (kH > 0 && narrow) ov.label(tPoint('anticodon').lerp(sc.trna.group.localToWorld(sc.trna.anchor('elbow', undefined, _b)), 0.4), tr('chapters.initiation.labels.initiator'), { alpha: kH, dx: 60, dy: -30, expect: ON_TRNA });
   // balayage : le 43S en marche et la 5′UTR qu'il parcourt
   const kB = fade(s, WIN.scan[0], WIN.scan[1]);
   // (sur la 40S qui avance, pas sur l'ARNt)

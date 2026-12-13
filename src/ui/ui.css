@@ -190,7 +190,7 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 /* anticodon d'un ARNt rejeté : base non appariée atténuée, soulignée de la couleur d'erreur ; mention calée à gauche */
 .seq-unpaired { opacity: 0.45; text-decoration: underline 2px var(--error); text-underline-offset: 3px; }
 .seq-alert { color: var(--error); text-align: left; position: relative; z-index: 2; }
-.seq-site { grid-row: 1; font: 12px/1 var(--sans); color: var(--text-2); text-align: center; white-space: nowrap; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
+.seq-site { grid-row: 1; font: 13px/1 var(--sans); color: var(--text-2); text-align: center; white-space: nowrap; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
 .seq-cursor { border: 1.5px solid var(--text); border-radius: 3px; align-self: stretch; margin: -1px -1px; pointer-events: none; }
 details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; max-width: 62ch; }
 details.cheats li + li { margin-top: 4px; }
@@ -567,7 +567,7 @@ details.cheats li + li { margin-top: 4px; }
 .code-panel .ct-table thead tr:last-child > * { position: sticky; top: var(--ct-sticky, 0px); z-index: 1; background: var(--panel-solid); }
 .ct-table th { font-weight: 400; }
 .ct-axis { font: 13px/1.2 var(--sans); color: var(--text-2); text-align: center; padding: 0 0 2px; }
-.ct-axis-first, .ct-axis-third { width: 3.2em; white-space: normal; font-size: 12px; }
+.ct-axis-first, .ct-axis-third { width: 3.2em; white-space: normal; font-size: 13px; } /* (12 px : revue D5 passe 2) */
 .ct-corner { width: 3.2em; }
 .ct-b1, .ct-b2, .ct-b3 { font: 700 16px/1 var(--mono); text-align: center; }
 .ct-b1 { vertical-align: middle; background: rgba(234, 246, 250, 0.04); border-radius: 3px; }
@@ -796,7 +796,7 @@ details.cheats li + li { margin-top: 4px; }
   .sm-controls .tbtn { width: 44px; height: 44px; }
   .sm-range { height: 44px; }
   .sm-head .close, .ref-head .close, .code-actions .close { width: 44px; height: 44px; }
-  .ct-axis-first, .ct-axis-third, .ct-corner { width: 2.6em; font-size: 12px; }
+  .ct-axis-first, .ct-axis-third, .ct-corner { width: 2.6em; font-size: 13px; }
   .seq-mode { --sm-pad: 12px; padding: var(--sm-pad) var(--gap) 28px; }
   .sm-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .sm-side { position: static; }

@@ -47,6 +47,8 @@ export const ELLIPSIS8 = 1.2 + SH8;
 // faits (src/data)
 export const RATE = fact('translationElongationRate').value;
 export const SIGNAL = REGIONS.find((r) => r.id === 'signal').prepro;
+// chaîne du tunnel hors sujet (chapitre 7) : part du gris, baisse de luminance
+const TUNNEL_DIM = { desat: 0.75, dark: 0.3 };
 export const CAP = TUNNEL_CAPACITY.value;
 export const SIGNAL_OUT_CODON = SIGNAL.end + CAP;              // 59 : fin du chapitre 6
 export const codon = (n) => CODONS[n - 1];
@@ -241,6 +243,9 @@ export function erState(g) {
     gate: ramp(g, 28.8, 31.2),
     plug: ramp(g, 29.4, 32.4),
     mrnaBend: ramp(g, 11.0, 15.0),
+    // chaîne du tunnel (après le peptide signal) désaturée tant que le sujet est la SRP, son récepteur et le peptide
+    // signal ; elle redevient le sujet quand le canal s'ouvre (revue D5 passe 2)
+    tunnelDim: ramp(g, 3.6, 5.0) * (1 - ramp(g, 27.0, 28.6)),
     erf: { arrive: Math.min(1, Math.max(0, (g - T8(S8.release)) / 1.5)), gtp: ramp(g, T8s(17.0), T8s(18.0)), off3: ramp(g, T8s(17.4), T8s(19.6)), accommodate: ramp(g, T8s(18.0), T8s(20.2)), leave: ramp(g, T8s(26.0), T8s(28.5)) },
     release: hydro,
     glow: ramp(g, T8(S8.hydrolysis - 0.4), T8(S8.hydrolysis + 0.4)) * (1 - ramp(g, T8(S8.hydrolysis + 2.6), T8(S8.hydrolysis + 3.4))),
@@ -783,7 +788,10 @@ export function chainState(st, attach = W(L.cca.P), shift = 0, motion = 1) {
     cut: st.cut ? [SIGNAL.end] : [],
     // (peptide signal coupé : grisé, perles un peu réduites ; il reste à l'écran, dans la membrane)
     hide: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.3 * signalFade }] : [],
-    dim: signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.75 * signalFade }] : [],
+    dim: [
+      ...(signalFade > 0 ? [{ from: SIGNAL.start, to: SIGNAL.end, amount: 0.75 * signalFade }] : []),
+      ...(st.tunnelDim > 0 ? [{ from: SIGNAL.end + 1, to: PREPRO_LENGTH, amount: st.tunnelDim, desat: TUNNEL_DIM.desat, dark: TUNNEL_DIM.dark }] : []),
+    ],
     posAt,
   };
 }

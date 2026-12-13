@@ -69,12 +69,15 @@ function trnaSdf() {
   const e = L.elbow;
   const loop = ellipsoid([0, 0.13, 0.0], [0.21, 0.15, 0.18]);
   // (bras affinés, revue D5 : deux ARNt voisins se lisaient comme une seule masse ; le L se lit)
-  const acArm = capsule([0, 0.18, 0.02], [0, e.y - 0.07, e.z - 0.12], 0.15, 0.155);
-  const accArm = capsule([0, e.y + 0.08, e.z - 0.05], [L.acceptorEnd.x, L.acceptorEnd.y, L.acceptorEnd.z], 0.155, 0.13);
-  const corner = ellipsoid([0, e.y + 0.03, e.z + 0.03], [0.21, 0.21, 0.22]);
-  const tLoop = sphere([0.06, e.y + 0.17, e.z + 0.17], 0.14);
-  const dLoop = sphere([-0.07, e.y - 0.08, e.z + 0.15], 0.13);
-  return smoothUnion(0.1, loop, acArm, accArm, corner, tLoop, dLoop);
+  // (passe 2 : bras plus fins encore, ≈ 1,3 nm de diamètre pour ≈ 2 nm d'hélice, dans la tolérance de ± 50 % ;
+  // coude plus marqué (angle net, boucles T et D resserrées), boucle de l'anticodon en bulbe distinct au bout de sa
+  // tige, tige acceptrice amincie vers l'extrémité CCA)
+  const acArm = capsule([0, 0.2, 0.02], [0, e.y - 0.07, e.z - 0.12], 0.105, 0.12);
+  const accArm = capsule([0, e.y + 0.08, e.z - 0.05], [L.acceptorEnd.x, L.acceptorEnd.y, L.acceptorEnd.z], 0.125, 0.095);
+  const corner = ellipsoid([0, e.y + 0.03, e.z + 0.03], [0.17, 0.17, 0.18]);
+  const tLoop = sphere([0.06, e.y + 0.15, e.z + 0.15], 0.115);
+  const dLoop = sphere([-0.07, e.y - 0.07, e.z + 0.13], 0.105);
+  return smoothUnion(0.06, loop, acArm, accArm, corner, tLoop, dLoop);
 }
 
 /**
@@ -114,7 +117,7 @@ export function createTrna(style, { codon = 'AUG', anticodon: anticodon53, amino
   const body = new THREE.Group();
   group.add(body);
   // relief allégé (revue D5) : bosses moins hautes, le contour du L reste net
-  const geo = sharedGeometry('trna:body:v3', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 3.2, amp: 0.02 }, { freq: 7, amp: 0.013 }, { freq: 14, amp: 0.006, billow: true }], seed: 7 }));
+  const geo = sharedGeometry('trna:body:v4', () => meshSdf(trnaSdf(), { bounds: [[-0.3, -0.1, -0.3], [0.3, SPAN + 0.05, SPAN / 2 + 0.45]], res: 60, bumps: [{ freq: 3.2, amp: 0.02 }, { freq: 7, amp: 0.013 }, { freq: 14, amp: 0.006, billow: true }], seed: 7 }));
   // dense : corps plus opaque, liseré réduit (lisible devant une coque claire, ex. la 60S)
   const mesh = style.mesh(geo, 'trna', { emphasis, ...(dense && { dense: true }), ...(finish && { finish }), ...(rim !== undefined && { rim }), ...(rimAlpha !== undefined && { rimAlpha }) });
   mesh.name = 'trna:body';

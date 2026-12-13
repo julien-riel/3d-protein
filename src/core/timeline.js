@@ -138,7 +138,9 @@ export class Timeline {
   entryTime(i) {
     i = clamp(i, 0, this.chapters.length - 1);
     if (i === 0) return 0;
-    const lead = this.isContinuous(i) ? this.options.overlap : this.options.veilIn;
+    // raccord sans voile : à la fin du fondu entrant/sortant (presenceAt), pas à la fin du raccord entier, qui sautait
+    // jusqu'à 5,5 s du chapitre (sa première étape ; revue D5 passe 2, « chapitre suivant » à 279,5 s pour 274 s)
+    const lead = this.isContinuous(i) ? Math.min(this.options.overlap * 0.55, 1.8) : this.options.veilIn;
     return Math.min(this.starts[i] + lead, this.starts[i] + this.chapters[i].duration * 0.5);
   }
 

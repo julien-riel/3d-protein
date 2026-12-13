@@ -20,7 +20,9 @@ const D0 = GENE_SHOT.dist; // distance caméra-cible dans le monde (constante)
 const S = { cell: 0, release: 7, restock: 14, nucleus: 20, chromatin: 26.5, gene: 31 };
 // mouvements de caméra entre plans fixes [début, fin] (s) ; la plongée se tient à l'échelle des nucléosomes
 // (vers les granules neufs : recul jusqu'à voir les deux sites, puis approche, sans traverser le RE)
-const MOVES = [[3.8, 7, 'cell', 'exo'], [13.5, 15.5, 'exo', 'mid'], [15.5, 17.5, 'mid', 'restock'], [19.6, 22.4, 'restock', 'nucleus']];
+// (vue d'ensemble tenue toute l'étape 1, plongée vers l'exocytose à l'étape 2 ; revue D5 passe 2, avant 3,8–7 s)
+const MOVES = [[S.release, S.release + 3.2, 'cell', 'exo'], [13.3, 15.4, 'exo', 'mid'], [15.4, 16.9, 'mid', 'restock'], [19.6, 22.4, 'restock', 'nucleus']];
+const RELEASE0 = S.release + 1.6; // début de la fusion du granule de tête (s)
 const MOVE = { exo: MOVES[0], restock: [MOVES[1][0], MOVES[2][1]], nucleus: MOVES[3] };
 const DIVE = [22.4, 33.3];   // plongée : du noyau entier au gène
 const HOLD = [26.8, 30.8];   // pause de la plongée sur le collier de nucléosomes (perles lisibles)
@@ -36,8 +38,8 @@ const PORE_HOLE = BETA_CELL_DRAW.pathPoreHoleOfCell * CELL_DRAW;
 // mouvement réduit : un plan fixe par étape (instant représentatif de l'étape), coupe franche entre deux
 // formation des granules neufs [début, fin] (s) : à l'arrivée sur le Golgi ; en mouvement réduit (plan fixe dès le
 // début de l'étape), dès le début de l'étape : ils ne restent pas des points de 2 px pendant la moitié de l'étape
-// (revue D5)
-const RESTOCK = (ctx) => (ctx.reducedMotion ? [S.restock + 0.4, S.restock + 3] : [MOVE.restock[1] - 1, MOVE.restock[1] + 1.6]);
+// (revue D5) ; approche plus courte, granules formés dès 18 s (des points de 5 px à 17 s ; revue D5 passe 2)
+const RESTOCK = (ctx) => (ctx.reducedMotion ? [S.restock + 0.4, S.restock + 3] : [MOVE.restock[1] - 0.5, MOVE.restock[1] + 1.3]);
 const REDUCED_AT = { cell: 0, release: MOVE.exo[1], restock: MOVE.restock[1], nucleus: MOVE.nucleus[1], chromatin: (HOLD[0] + HOLD[1]) / 2, gene: DURATION };
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -214,7 +216,7 @@ export default {
     // repères d'étiquettes (repère de la bibliothèque)
     const marks = {
       nucleus: toMol(nc.clone().add(v3(-0.45, 0.75, 0.5).normalize().multiplyScalar(Rn))),
-      golgi: toMol(A.golgi), restock: toMol(A.freshGranule), er: toMol(A.er),
+      golgi: toMol(A.golgi), restock: toMol(A.freshGranule),
       plasmaAll: A.plasmaMembraneAll.map(toMol), outsideAll: A.extracellularAll.map(toMol),
       geneOn: dna.codingBaseTip(GENE_UPSTREAM + 24, GENE_DNA_STATE, new THREE.Vector3()), // sur une paire de bases du gène
       // repères du promoteur, aux mêmes places qu'au début du chapitre 1 (raccord)
@@ -237,7 +239,8 @@ export default {
     const s = t * DURATION;
     const motion = ctx.motion;
     // cellule : exocytose du granule de tête (avancement linéaire sur l'étape), puis granules neufs près du Golgi
-    const release = Math.min(1, Math.max(0, (s - S.release) / (S.restock - 0.5 - S.release)));
+    // (la fusion commence pendant l'approche de la caméra, pour être vue dès son début)
+    const release = Math.min(1, Math.max(0, (s - RELEASE0) / (S.restock - 0.5 - RELEASE0)));
     b.cell.update({ time: frame.seconds, motion, release, restock: smoothstep(RESTOCK(ctx)[0], RESTOCK(ctx)[1], s) });
     b.release = release;
     b.dna.update({ ...GENE_DNA_STATE, time: frame.seconds, motion: 0 });
@@ -287,19 +290,21 @@ function labels(s, G, ctx) {
   const at = (p) => _c.copy(p).multiplyScalar(G);
   const gw = (p) => _c.copy(p).applyMatrix4(b.holder.matrixWorld);
   const E = S.restock - 0.5; // fin du geste d'exocytose
-  // cellule : noyau, Golgi et le granule de tête au plan d'ensemble (le RE est nommé au trajet vers le Golgi)
-  ov.label(at(m.nucleus), tr('molecules.items.nucleus.name'), { alpha: fade(s, 1, MOVE.exo[0] + 0.6) + fade(s, MOVE.nucleus[1] - 1.2, DIVE[0] + 1.2), dx: -30, dy: -30 });
-  ov.label(at(m.golgi), tr('molecules.items.golgi.name'), { alpha: fade(s, 1.6, MOVE.exo[0] + 0.6) + fade(s, MOVE.restock[1] - 0.4, MOVE.nucleus[0]), dx: 30, dy: -30, expect: 'golgiMembrane' });
-  // RE rugueux : nommé au passage vers le Golgi (ses points sarcelle : ribosomes)
-  ov.label(at(m.er), tr('molecules.items.erMembrane.name'), { alpha: fade(s, MOVE.restock[0] + 1, MOVE.restock[1] - 0.6), dx: 36, dy: 30, expect: 'erMembrane|ribosomeMarker' });
+  // cellule : noyau, Golgi et le granule de tête au plan d'ensemble 
+  ov.label(at(m.nucleus), tr('molecules.items.nucleus.name'), { alpha: fade(s, 1, MOVE.exo[0] + 0.6), dx: -30, dy: -30 });
+  // (plus de seconde étiquette « Noyau » à l'arrivée sur le noyau : 1,6 s lisible, pendant le zoom, l'ancre filant à
+  // 20 px par image ; le noyau est nommé au plan d'ensemble ; revue D5 passe 2, étiquettes de moins de 2,8 s)
+  ov.label(at(m.golgi), tr('molecules.items.golgi.name'), { alpha: fade(s, 1.6, MOVE.exo[0] + 0.6) + fade(s, MOVE.restock[1] - 0.6, MOVE.nucleus[0] + 0.3), dx: 30, dy: -30, expect: 'golgiMembrane' });
+  // (RE rugueux : plus nommé au passage vers le Golgi, l'ancre ne restait que ≈ 1 s dans le champ pendant un
+  // mouvement rapide ; il est nommé au chapitre 8 ; revue D5 passe 2, étiquettes de moins de 2,8 s)
   // granule de tête : nommé au plan d'ensemble et pendant son arrimage (≥ 2,5 s), puis le geste ; membrane plasmique
   // et dehors
   ov.label(at(b.toMol(b.cell.leadGranule(b.release, b.leadP))), tr('molecules.items.granule.name'), { alpha: fade(s, 2.2, S.release + 2.8, 0.5), dx: -46, dy: -40, expect: 'granuleMembrane|granuleCore' });
   b.cell.fusion(b.release, b.fusion);
   ov.label(at(b.toMol(b.fusion)), tr('data.glossary.exocytosis.term'), { alpha: fade(s, S.release + 2.8, E + 0.2, 0.5), dx: -50, dy: -46 });
-  ov.labelAmong(m.plasmaAll.map((p, i) => (b.plasmaW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.plasmaMembrane'), { near: BEAD_NEAR, prefer: [0.5, 0.3], alpha: fade(s, S.release + 0.4, E + 0.2), dx: 40, dy: 40, expect: 'plasmaMembrane' });
+  ov.labelAmong(m.plasmaAll.map((p, i) => (b.plasmaW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.plasmaMembrane'), { near: BEAD_NEAR, prefer: [0.5, 0.3], alpha: fade(s, MOVE.exo[1] - 0.6, E + 0.2), dx: 40, dy: 40, expect: 'plasmaMembrane' }); // (une fois la caméra arrivée)
   // dehors : la première des places candidates qui est dans l'image (écran étroit : le panneau couvre le bas)
-  ov.labelAmong(m.outsideAll.map((p, i) => (b.outsideW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.extracellular'), { kind: 'tag', prefer: [0.6, -0.5], alpha: fade(s, S.release + 0.8, E + 0.2) });
+  ov.labelAmong(m.outsideAll.map((p, i) => (b.outsideW[i] ??= new THREE.Vector3()).copy(p).multiplyScalar(G)), tr('data.place.extracellular'), { kind: 'tag', prefer: [0.6, -0.5], alpha: fade(s, MOVE.exo[1] - 0.3, E + 0.2) });
   // granules neufs (reconstitution), nommés dès qu'ils se forment
   ov.label(at(m.restock), tr('chapters.betaCell.labels.newGranules'), { alpha: fade(s, RESTOCK(ctx)[0], MOVE.nucleus[0] + 0.4), dx: 40, dy: 34, expect: 'granuleMembrane|granuleCore' });
   // ellipse : la reconstitution des stocks prend des heures (SCIENCE.md §3 étape 0)

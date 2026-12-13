@@ -160,7 +160,9 @@ void main() {
       float edge = 0.5 * (e0 + edgeAt(uv + 0.5 / uRes, px));
       float zmin = min(zc, min(min(z1, z2), min(z3, z4)));
       float fade = m * exp(-pow((zmin - uFocus) / uOutlineFocusW, 2.0));
-      fade *= 1.0 - smoothstep(0.5, 1.6, abs(cocAt(zmin)) * uCocScale); // jamais d'encre sur un objet flou
+      // jamais d'encre sur un objet flou : coupée dès ≈ 1 px de flou (§3.5 ; perles floues cerclées d'encre, revue D5
+      // passe 2 ; avant : fondu de 0,5 à 1,6 px)
+      fade *= 1.0 - smoothstep(0.4, 1.0, abs(cocAt(zmin)) * uCocScale);
       col = mix(col, uOutlineColor, edge * uOutline * fade);
     }
   }
@@ -423,7 +425,9 @@ export class PostPipeline {
       swapped.push(o, o.material);
       const hl = u?.uHighlight?.value ?? 0;
       const fade = !!o.geometry?.getAttribute('edgeFade') && !o.isInstancedMesh;
-      o.material = hl > 0 ? this._hlMask(mask === 1 ? 1 : 0, hl, !!o.userData.hlOnTop) : fade ? this.maskFade[mask === 1 ? 1 : 0] : mask === 1 ? this.maskOn : this.maskOff;
+      // userData.noInk : acteur sans liseré d'encre (voisines du sujet : le liseré est réservé à la molécule suivie)
+      const ink = mask === 1 && !o.userData.noInk ? 1 : 0;
+      o.material = hl > 0 ? this._hlMask(ink, hl, !!o.userData.hlOnTop) : fade ? this.maskFade[ink] : ink ? this.maskOn : this.maskOff;
     });
     for (const o of hidden) o.visible = false;
     const fog = scene.fog;

@@ -145,7 +145,7 @@ export default {
       seq: { mrna: 'ARNm', anticodons: 'Anticodons', chain: 'Chaîne', siteE: 'site E', siteP: 'site P', siteA: 'site A', stop: 'stop', erf1: 'eRF1', unpaired: '✗ non apparié' },
       labels: {
         trialTrna: 'ARNt-{aa} · 3′-{anticodon}-5′',
-        mismatch: 'Codon {codon} : non apparié',
+        mismatch: 'Codon {codon} : appariement incomplet',
         eef1aGtp: 'eEF1A·GTP',
         trna: 'ARNt-{aa} · 3′-{anticodon}-5′',
         paired: '5′-{codon}-3′ apparié à 3′-{anticodon}-5′',
@@ -306,7 +306,7 @@ export default {
         chainB: 'Chaîne B · {n} aa',
         bonds: '{n} ponts disulfure',
       },
-      seq: { row: 'Proinsuline', intermediate: 'Intermédiaire (des-31,32)', split: 'Insuline + peptide C', chainB: 'Chaîne B', cPeptide: 'Peptide C', chainA: 'Chaîne A' },
+      seq: { row: 'Proinsuline', intermediate: 'Intermédiaire (des-31,32)', split: 'Insuline + peptide C', splitKR: 'Insuline + peptide C-Lys-Arg', chainB: 'Chaîne B', cPeptide: 'Peptide C', chainA: 'Chaîne A' },
       notes: {
         acidify: 'Accéléré : ≈\u00a0{n}\u00a0min en réalité',
         conversion: 'Accéléré : la moitié de la proinsuline est convertie en ≈\u00a0{n}\u00a0min',

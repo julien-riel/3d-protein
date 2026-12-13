@@ -463,6 +463,22 @@ export default {
         pose: (x) => { const r = pose(x, frame, ctx); return focusPoint(x, r.st, new THREE.Vector3(), narrowOf(ctx)); },
       });
     }
+    // grand écran, guidé : l'accrochage reprend le cadrage du mouvement réduit (la mRNP entière sur toute l'étape ;
+    // le plan dessiné la coupait par le bas et la barre de lecture, revue D5 passe 2). Calculé une fois, avant la
+    // première image (l'état reste une fonction du temps)
+    if (!ctx.reducedMotion && !narrowOf(ctx) && !b.dockFit) {
+      const di = BEATS.indexOf(S.dock);
+      b.dockFit = fitBeatShots(ctx, {
+        owners: [b.group, b.holder], s0: BEATS[di] + 0.1, s1: BEATS[di + 1] - 0.1, key: b.reducedShots[di],
+        maxDist: fogSafeDist(ctx, 'pore', 200), depth: 3,
+        // (horloge de l'agitation fixée par l'instant échantillonné : même cadrage quel que soit le chemin suivi)
+        pose: (x) => { const r = pose(x, { ...frame, seconds: x, time: x }, ctx); return focusPoint(x, r.st, new THREE.Vector3(), false); },
+        // et la tranche de la double membrane à droite du pore (l'enveloppe nommée dans le cadre, pas au bord)
+        extra: () => b.lay.marks.membrane.filter((_, i) => i % 12 < 6),
+      });
+      const k = b.dockFit[0].shot, i = b.shots.indexOf(b.reducedShots[di]);
+      if (b.dockFit.length === 1 && i >= 0) b.shots[i] = { ...b.shots[i], target: k.target, dir: k.dir, dist: k.dist };
+    }
     const { st, ms } = pose(s, frame, ctx);
     if (ctx.reducedMotion) {
       const kb = shotAt(b.fixed[bi], s);
@@ -649,16 +665,16 @@ function labels(s, st, ms, ctx) {
   // (pore, barrière FG : pièces d'un même anneau, plein ; l'ancre glisse de l'une à l'autre plutôt que de s'effacer)
   // pore, puis enveloppe : l'un après l'autre (≥ 2,5 s lisibles chacun), jamais deux pastilles sur la même pièce ;
   // l'enveloppe sur la tranche de sa double membrane (liserés de la coupe), sinon sur la membrane gardée
-  const kP = fade(s, 11.5, 14.7);
+  const kP = fade(s, 11.4, 15.1); // (≥ 2,8 s lisibles, revue D5 passe 2)
   if (kP > 0) ov.labelAmong(lay.marks.pore, tr('molecules.items.nuclearPore.name'), { blend: true, near: [60, 160], alpha: kP, dx: 56, dy: -40, prefer: [0.55, 0.1], maxDepth: 60, expect: 'nuclearPore' });
-  const kE = fade(s, 14.5, 18);
-  // (écran large et bas, 16:9 : la tranche du haut frôle le bord, l'étiquette vise celle du dessous ; l'ancre
-  // glisse le long de la tranche, droite, d'un point à l'autre)
-  const aspect = ctx.camera.camera?.aspect ?? 1.6, eY = 0.55 - 0.2 * smoothstep(1.62, 1.78, aspect);
+  const kE = fade(s, 14.9, 18.6);
+  // (grand écran : l'accrochage cadre la tranche de la double membrane, à droite du pore ; l'étiquette vise la
+  // ligne du haut, pastille dessous, entre les deux membranes ; l'ancre glisse le long de la tranche)
   if (kE > 0) ov.labelAmong(lay.marks.membrane.length ? lay.marks.membrane : lay.marks.envelope, tr('molecules.items.nuclearEnvelope.name'),
-    { blend: true, near: [90, 200], alpha: kE, dx: 40, dy: -40, prefer: narrow ? [0.4, 0.5] : [0.82, eY], maxDepth: 60, expect: 'nuclearEnvelope' });
+    // (grand écran : pastille à gauche de l'ancre, la tranche part vers le bord droit ; candidats dispersés)
+    { blend: true, near: narrow ? [90, 200] : [160, 340], alpha: kE, dx: narrow ? 40 : -40, dy: narrow ? -40 : 40, prefer: narrow ? [0.4, 0.5] : [0.8, 0.72], maxDepth: narrow ? 60 : 90, expect: 'nuclearEnvelope' });
   // barrière FG : dans le canal
-  const kF = fade(s, PASS[0] - 0.4, PASS[1] + 0.6);
+  const kF = fade(s, PASS[0] - 0.4, PASS[1] + 0.9);
   if (kF > 0) ov.labelAmong(lay.marks.fg, tr('molecules.items.fgBarrier.name'), { blend: true, order: !narrow, near: [60, 160], alpha: kF, dx: 64, dy: 30, prefer: [0.6, -0.1], maxDepth: 60, expect: 'key:molecules.items.fgBarrier' });
   // côtés de l'enveloppe, une fois la mRNP sortie
   // (noyau : 0,8 s plus tôt, il sort du champ pendant le mouvement vers le cytoplasme ; ≥ 2,5 s lisibles)

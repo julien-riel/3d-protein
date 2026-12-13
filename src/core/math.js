@@ -140,6 +140,7 @@ export function trackPose(keys, seconds, { instant = false, minDuration = CAMERA
 function poseStep(keys, i, seconds, opts) {
   const from = i === 1 ? keys[0] : poseStep(keys, i - 1, keys[i].at, opts);
   const to = keys[i];
-  const D = moveDuration(angleBetween(from.dir, to.dir), opts);
+  // (clé à vitesse propre : maxRate plus bas quand la cible se déplace aussi, revue D5 passe 2)
+  const D = moveDuration(angleBetween(from.dir, to.dir), to.maxRate ? { ...opts, maxRate: Math.min(opts.maxRate, to.maxRate) } : opts);
   return mixPose(from, to, smoothstep(0, D, seconds - to.at));
 }
