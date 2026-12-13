@@ -360,6 +360,7 @@ function start() {
       // replie, puis le panneau se resserre ; mesurée dépliée à chaque fois, dans la même image (pas de clignement ;
       // revue C5) ; écran étroit compris (revue C6 : texte d'étape rogné sous l'introduction)
       const wide = !info.isOpen;
+      chapterEl.classList.remove('bare'); // (mesures sans le niveau « titre masqué », décidé plus bas)
       // 3 (écran étroit seulement, CSS) : sous-titre du chapitre masqué, titre plus petit : le texte de l'étape
       // reste entier (revue C6 J-13)
       const setLevel = (k) => { chapterEl.classList.toggle('tight', k >= 1); chapterEl.classList.toggle('compact', k >= 2); chapterEl.classList.toggle('squeezed', k >= 3); };
@@ -398,6 +399,13 @@ function start() {
         while (colLevel < MAX_LEVEL() && over(0)) setLevel(++colLevel);
       }
       setLevel(colLevel);
+      // écran étroit, niveau 3, texte de l'étape encore coupé par le bas du panneau : titre du chapitre masqué à
+      // l'œil (gardé pour les lecteurs d'écran ; le chapitre reste lisible sur la piste et dans la ligne d'étape).
+      // Mesuré panneau défilé en haut : fonction de l'étape, de la langue et de la taille d'écran (D4)
+      if (wide && colLevel >= 3 && !$('chapter-beat').hidden) {
+        const bt = $('beat-text'), top = chapterEl.getBoundingClientRect().top - chapterEl.scrollTop;
+        if (bt.getBoundingClientRect().bottom - top > chapterEl.clientHeight - 4) chapterEl.classList.add('bare');
+      }
       for (const elx of [chapterEl, $('info')]) {
         const over = elx.scrollHeight - elx.clientHeight - elx.scrollTop > 4;
         elx.classList.toggle('overflowing', over);

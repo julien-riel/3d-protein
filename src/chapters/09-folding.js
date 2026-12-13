@@ -286,7 +286,8 @@ function focusPoint(s, g, out, reduced = false) {
   out.lerp(g.FC, step(S.folded, 1.2));
   return out;
 }
-const focusRange = (s) => 3.0 + (2.2 - 3.0) * ramp(s, S.collapse + 1, S.collapse + 3) + (1.5 - 2.2) * ramp(s, S.b19a20 - 0.6, S.b19a20 + 0.6) + (2.2 - 1.5) * ramp(s, S.folded - 0.6, S.folded + 0.6);
+const R0 = TERMINATION_FOCUS.range; // (zone nette de la fin du chapitre 8 : raccord)
+const focusRange = (s) => R0 + (2.2 - R0) * ramp(s, S.collapse + 1, S.collapse + 3) + (1.5 - 2.2) * ramp(s, S.b19a20 - 0.6, S.b19a20 + 0.6) + (2.2 - 1.5) * ramp(s, S.folded - 0.6, S.folded + 0.6);
 
 // sujet de chaque étape : le premier rôle est le rôle principal
 // (les perles de la chaîne ont le rôle chainB, couleur par région par instance)

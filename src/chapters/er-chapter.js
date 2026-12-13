@@ -84,17 +84,24 @@ function specs(ctx, b, k) {
     sr: () => sc.sr?.group.visible && { p: at(sc.sr, v3(0.5, 0.6, 0.1)), text: L_('srpReceptor'), o: { dx: narrow ? 40 : 100, dy: -40, expect: 'srpReceptor' } },
     srp54: () => srpOn && { p: at(sc.srp, sc.srp.anchors.ng), text: L_('srp54Gtp'), o: { dx: narrow ? -40 : -110, dy: 40, expect: 'srp' } },
     // (ancre sur le corps de la SRP (ARN 7SL), visible hors de Sec61 : le domaine NG passe derrière Sec61 ; revue C5)
-    gtp: () => srpOn && { p: at(sc.srp, SRP_BODY), text: L_('gtpHydrolysed'), o: { kind: 'tag', dx: narrow ? -20 : 110, dy: 52, expect: 'srp|srpReceptor' } },
+    // (D4 : près du domaine M, comme « La SRP repart » ; le corps sort de l'image quand la SRP part)
+    gtp: () => srpOn && { p: at(sc.srp, v3(0.61, 0.13, 0.19)), text: L_('gtpHydrolysed'), o: { kind: 'tag', dx: narrow ? -20 : 110, dy: 52, expect: 'srp|srpReceptor' } },
     sec61: () => sc.sec61 && { p: chP(-0.5, -0.15, 0.1, off), text: L_('sec61'), o: { dx: narrow ? -50 : -110, dy: -30, expect: 'sec61' } },
     // (ancre sur le domaine NG, côté membrane : le corps, en partant, passe derrière la 60S)
     // (domaine M de SRP54, qui a lâché le peptide signal : le trait ne finit pas sur lui)
     // (ancre sur le domaine Alu, hors de Sec61, étiquette à droite ; revue C5 passe 3)
-    srpLeave: () => srpOn && { p: at(sc.srp, sc.srp.anchors.alu), text: L_('srpLeaves'), o: { kind: 'tag', dx: narrow ? 40 : 100, dy: -30, expect: 'srp' } },
+    // (D4 : la SRP part plus tôt et en courbe ; le domaine Alu passait sous le bas de l'image, l'étiquette ne
+    // s'affichait plus : ancre près du domaine M, qui reste le plus longtemps dans l'image, pastille au-dessus)
+    srpLeave: () => srpOn && { p: at(sc.srp, v3(0.61, 0.13, 0.19)), text: L_('srpLeaves'), o: { kind: 'tag', dx: narrow ? 40 : 100, dy: -30, expect: 'srp' } },
     gate: () => sc.sec61 && { p: chP(0.62, 0.05, 0.05, off), text: L_('lateralGate'), o: { dx: narrow ? 50 : 110, dy: -20, expect: `sec61|erMembrane|${ON_CHAIN}` } },
     // (ancre près de l'extrémité N, côté cytosol ; pendant l'insertion, elle passe derrière la coque translucide
     // de Sec61, vue au travers : le rayon peut la toucher)
-    signalIn: () => res(SIGNAL_REGIONS.n.from + 1, _a) && { p: _a, text: L_('signalLoop'), o: { dx: narrow ? 70 : 160, dy: narrow ? -90 : -80, expect: ON_CHAIN + '|sec61' } },
-    plug: () => sc.plug?.visible && { p: sc.plug.getWorldPosition(_b), text: L_('plug'), o: { kind: 'tag', dx: -90, dy: 40, expect: 'sec61' } },
+    // (étiquette sous l'ancre ; au-dessus, elle chevauchait « Porte latérale » et s'estompait de 303,6 à
+    // 308 s ; D4. Rayon attendu sur le peptide signal lui-même)
+    signalIn: () => res(SIGNAL_REGIONS.n.from + 1, _a) && { p: _a, text: L_('signalLoop'), o: { dx: narrow ? 50 : 120, dy: narrow ? 80 : 70, expect: `signalPeptide|${ON_CHAIN}|sec61` } },
+    // (ancre au bout du bouchon côté −G, hors de l'amas du peptide signal qui en couvre le milieu ; étiquette en haut
+    // à gauche, le trait ne traverse pas les perles ; D4)
+    plug: () => sc.plug?.visible && { p: sc.plug.localToWorld(_b.set(0, -0.19, 0)), text: L_('plug'), o: { kind: 'tag', dx: -90, dy: -36, expect: 'sec61' } },
     lumen: () => sc.er && { p: chP(-2.4, 0.3, 2.0, off), text: L_('lumen'), o: { kind: 'tag', dx: 0, dy: 0, expect: '' } },
     // (côté porte latérale, hors du panneau de texte)
     cytosol: () => sc.er && { p: chP(2.6, 0.3, -1.4, off), text: L_('cytosol'), o: { kind: 'tag', dx: 0, dy: 0, expect: '' } },

@@ -77,8 +77,9 @@ function buildShots(ctx) {
     // (mouvement amorcé avant l'étape : membrane et récepteur dans le cadre quand le texte les annonce ; revue C5)
     // (écran étroit : la SRP entière, bas du domaine Alu compris, au-dessus du panneau)
     fk(S.target - (narrowOf(ctx) ? 0.8 : 2.4), narrowOf(ctx) ? dockNarrowPts() : dockPts(), VIEW, 9, narrowOf(ctx) ? 0.08 : 0.06),
-    // (amorcé 1 s plus tôt : Sec61 assez grand dès le début de l'étape ; revue C5 passe 3)
-    fk(S.transfer - (narrowOf(ctx) ? 0 : 1.0), [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], TRANSFER_VIEW, 6, 0.08),
+    // (amorcé plus tôt : Sec61 assez grand dès le début de l'étape ; revue C5 passe 3 ; 1 → 2,4 s, Sec61 n'occupait
+    // que 18 % de la hauteur à 296,6 s, D4)
+    fk(S.transfer - (narrowOf(ctx) ? 0 : 2.4), [...channelPts(), POINTS.srBase, POINTS.srpM, POINTS.srpNg], TRANSFER_VIEW, 6, 0.08),
     // (après le départ de la SRP, nommé dans le plan du transfert)
     fk(S.open + 1.2, channelPts(), VIEW, 4.2, 0.1),
     { at: S.resume, ...erTargetingClosingShot(ctx) },
@@ -202,7 +203,7 @@ export default {
       const at = S.transfer + 3.6, end = (BEATS[bi + 1] ?? DURATION) - 0.1;
       const common = { maxDist: fogSafeDist(ctx, 'cytoplasm', 60), depth: 2.5, pose: (x) => { pose(x); return focusPoint(x, new THREE.Vector3()); } };
       const A = fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: BEATS[bi] + 0.1, s1: at, key: b.reducedShots[4], radius: 3.6 });
-      const B = fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: at, s1: end, key: { ...b.reducedShots[5], dist: b.reducedShots[5].dist * 0.75 }, radius: 2.6 });
+      const B = fitBeatShots(ctx, { ...common, owners: [b.sc.sec61.group, b.sc.srp.group], s0: at, s1: end, key: { ...b.reducedShots[5], dist: b.reducedShots[5].dist * 0.75 }, radius: 5 }); // (2,6 → 5 : la SRP, qui part plus loin, reste dans le plan ; D4)
       B[0].from = at;
       // (écran étroit : un seul plan fixe pour l'étape ; le second, plus serré, mettait la SRP sous le panneau)
       b.fixed[bi] = narrowOf(ctx)
@@ -273,12 +274,16 @@ const WIN = {
   sr: [S.target + 2.4, S.transfer + 0.2],
   srp54: [S.target + 3.6, S.transfer + 0.9],
   // transfert : Sec61 nommé dès que le ribosome s'y pose, puis GTP hydrolysés et départ de la SRP
-  sec61: [S.transfer + 0.6, S.open + 2.4],
-  gtp: [S.transfer + 3.2, S.transfer + 6.6],
-  srpLeave: [S.transfer + 3.6, S.open + 1.0],
+  sec61: [S.transfer + 0.6, S.open + 1.6],
+  // (GTP nommés une fois le peptide signal engagé, départ nommé quand la SRP bouge (≈ 299,6 s), les deux finis
+  // avant l'étape 6 ; D4)
+  gtp: [S.transfer + 2.6, S.transfer + 6.0],
+  srpLeave: [S.transfer + 2.7, S.transfer + 6.2],
   gate: [S.open + 2.6, S.resume + 0.2],
-  signalIn: [S.open + 2.0, S.resume - 1.0],
-  plug: [S.open + 0.8, S.open + 4.8],
+  // (nommé quand la boucle se lit, insertion à mi-course : il l'était dès 304,5 s, avant la boucle ; D4)
+  signalIn: [S.open + 4.6, S.resume],
+  // (après « Translocon Sec61 », dont la pastille couvrait la sienne de 304,2 à 304,7 s ; pendant que le bouchon bouge)
+  plug: [S.open + 1.8, S.open + 5.4],
   lumen: [S.resume + 0.4, DURATION + 1],
   cytosol: [S.resume + 0.4, DURATION + 1],
   chainIn: [S.resume + 1.8, DURATION + 1],
@@ -286,8 +291,8 @@ const WIN = {
 
 function labels(s, ctx) {
   // (écran étroit : le récepteur nommé une fois la membrane descendue sous l'encadré d'échelle, sans clignement ;
-  // GTP et départ de la SRP terminés tôt : la SRP qui repart passe sous le panneau)
-  erLabels(ctx, b, s, narrowOf(ctx) ? { ...WIN, sr: [S.target + 3.5, WIN.sr[1]], gtp: [S.transfer + 3.2, S.transfer + 6.6], srpLeave: [S.transfer + 3.8, S.transfer + 6.7] } : WIN, 'erTargeting');
+  // GTP et départ de la SRP aux mêmes instants qu'au bureau, tôt : la SRP qui repart sort du cadre ; D4)
+  erLabels(ctx, b, s, narrowOf(ctx) ? { ...WIN, sr: [S.target + 3.5, WIN.sr[1]] } : WIN, 'erTargeting');
   erBand(ctx, b);
   const tr = ctx.t;
   // temps : durée non chiffrée (reconnaissance, adressage), pause déclarée, puis ralenti des cycles

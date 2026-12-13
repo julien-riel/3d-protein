@@ -153,9 +153,11 @@ const SRP_PIVOT_AXIS = (() => {
 })();
 const SRP_LIFT = 0.6; // rad (signe : le domaine Alu s'écarte de la surface)
 const SRP_FROM = MEMBRANE_VIEW.clone().multiplyScalar(3).addScaledVector(G, 3.6).addScaledVector(N, -1.2); // arrivée
-// départ (côté opposé au panneau) : court, la SRP reste dans le plan le temps d'être nommée, puis s'efface
-// (vers la caméra : le domaine NG passe devant la 60S, pas derrière)
-const SRP_AWAY = N.clone().multiplyScalar(-0.8).addScaledVector(G, 1.3).addScaledVector(MEMBRANE_VIEW, 1.2);
+// départ (côté opposé au panneau) : trajectoire courbe d'≈ 2,5 unités (reste dans le cadre, nommée), le long de la membrane (+G, à l'écart de Sec61
+// dans l'image) en s'en éloignant de plus en plus (−N, côté cytosol), un peu en profondeur (elle passe au flou et
+// ne devient pas l'objet le plus lumineux de l'image) ; elle s'estompe en partant (revue C5 : elle restait immobile
+// devant Sec61 puis s'effaçait sur place ; D4)
+const srpAway = (u, out) => out.copy(G).multiplyScalar(2.0 * u).addScaledVector(N, -(0.2 * u + 0.5 * u * u)).addScaledVector(MEMBRANE_VIEW, -0.6 * u);
 // récepteur de la SRP : rotation propre autour de −N (corps hors de l'empreinte du ribosome)
 const SR_YAW = 2.2;
 const QSR = QM.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), SR_YAW));
@@ -231,9 +233,9 @@ export function erState(g) {
   const st = {
     g, el,
     hold: ramp(g, 5.6, 9.2),
-    srp: { arrive: ramp(g, 2.0, 5.6), dock: ramp(g, 11.0, 13.6), leave: ramp(g, 26.2, 29.8) },
+    srp: { arrive: ramp(g, 2.0, 5.6), dock: ramp(g, 11.0, 13.6), leave: ramp(g, 25.6, 29.8), aside: ramp(g, 23.0, 25.0) }, // (départ dès l'engagement fini, ≈ 299,6 s ; aside : estompée une fois le ribosome posé sur Sec61, D4)
     sr: { bound: ramp(g, 19.6, 21.0), away: ramp(g, 26.2, 28.8) },
-    engage: ramp(g, 24.4, 26.2),
+    engage: ramp(g, 24.6, 25.6), // (engagement plus vif : la SRP part dès qu'il est fini, à ≈ 299,6 s ; D4)
     hover, off: approach + hover,
     insert: ramp(g, 29.0, 38.0),
     gate: ramp(g, 28.8, 31.2),
@@ -320,6 +322,14 @@ export function outsideSlots(st, vf, spiralAt) {
   };
   const pts = new Map();
   for (let p = 1; p <= Math.floor(pE); p++) pts.set(p, at(p, new THREE.Vector3()));
+  // liaisons bornées (revue C5, D4) : pendant l'insertion, le résidu 25 en chemin vers sa place, puis une boucle plus
+  // courte que la corde B–A, étiraient une liaison en bâtonnet droit d'≈ 5 perles à travers Sec61 (305–314 s). La
+  // région c du peptide signal et la boucle de la lumière (libres) cèdent ; l'hélice, le canal et le tunnel (fixés)
+  // ne bougent pas. Sans liaison trop longue, rien ne change. Liaison coupée par la signal peptidase : non bornée.
+  if (st.insert > 0) {
+    const free = (p) => p >= SIGNAL_REGIONS.c.from && (p <= SIGNAL.end || (Math.max(0, pE - p) * SPAN > lPore || st.push >= CAP + 1));
+    boundLinks(pts, Math.floor(pE), free, st.cut ? SIGNAL.end : -1);
+  }
   const edge = at(pE, new THREE.Vector3());
   return (p, out) => {
     if (p >= pE) return out.copy(edge);
@@ -331,7 +341,32 @@ export function outsideSlots(st, vf, spiralAt) {
     return out.copy(a).lerp(b, Math.min(1, f / span));
   };
 }
-const _sp = new THREE.Vector3();
+const _sp = new THREE.Vector3(), _srpAway = new THREE.Vector3();
+/** Distance maximale entre deux résidus voisins (centres), en pas d'acide aminé. */
+const LINK_MAX = 1.5 * SPAN;
+const _bl = new THREE.Vector3();
+/**
+ * Bornage des liaisons : projection itérée (passes alternées, nombre fixe : fonction pure des positions) ; une paire
+ * (p, p + 1) plus longue que LINK_MAX est raccourcie en déplaçant le ou les résidus libres. skip : paire non bornée.
+ */
+function boundLinks(pts, n, free, skip) {
+  for (let pass = 0; pass < 16; pass++) {
+    for (let k = 1; k < n; k++) {
+      const p = pass % 2 === 0 ? k : n - k;
+      if (p === skip) continue;
+      const a = pts.get(p), c = pts.get(p + 1);
+      if (!a || !c) continue;
+      const d = a.distanceTo(c);
+      if (d <= LINK_MAX) continue;
+      const fa = free(p), fc = free(p + 1);
+      if (!fa && !fc) continue;
+      const wa = fa && fc ? 0.5 : fa ? 1 : 0, ex = d - LINK_MAX;
+      _bl.subVectors(c, a).multiplyScalar(1 / d);
+      a.addScaledVector(_bl, ex * wa);
+      c.addScaledVector(_bl, -ex * (1 - wa));
+    }
+  }
+}
 const _h = new THREE.Vector3(), _s = new THREE.Vector3(), _via = new THREE.Vector3(), _pa = new THREE.Vector3();
 /**
  * Pelote serrée tenue par le domaine M de SRP54 : axe le long de G, juste au-delà de la sortie du tunnel.
@@ -703,9 +738,10 @@ export function poseEr(sc, st, ctx) {
       const qFrom = _q.setFromAxisAngle(SRP_PIVOT_AXIS, lift);
       const tilt = new THREE.Quaternion().setFromAxisAngle(G, 0.9 * (1 - sm(s.arrive)));
       sc.srp.group.quaternion.copy(tilt).multiply(qFrom);
-      sc.srp.group.position.copy(SRP_M).addScaledVector(SRP_FROM, 1 - sm(s.arrive)).addScaledVector(SRP_AWAY, sm(s.leave));
+      sc.srp.group.position.copy(SRP_M).addScaledVector(SRP_FROM, 1 - sm(s.arrive)).add(srpAway(s.leave, _srpAway));
       sc.srp.update({ time, motion, visible: 1 });
-      ctx.style.setPresence(sc.srp.group, Math.min(sm(s.arrive / 0.4), 1 - sm((s.leave - 0.8) / 0.2)));
+      // (ribosome posé sur Sec61 : la SRP, devant le canal et la plus claire de l'image, passe au second plan)
+      ctx.style.setPresence(sc.srp.group, Math.min(sm(s.arrive / 0.4), (1 - 0.45 * s.aside) * (1 - sm((s.leave - 0.7) / 0.3))));
     }
   }
 

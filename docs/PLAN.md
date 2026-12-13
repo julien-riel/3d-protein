@@ -86,27 +86,24 @@ Jalon C4 clos à 77,5/100 en esthétique (seuil 75, trois passes : 57,5 ; 71,25 
 
 Jalon C5 clos **sous le seuil** : 71,25/100 en esthétique après quatre passes (63,75 ; 68,75 ; 71,25 ; 71,25 ; seuil 75), 100/100 en science. Sept critères à 3/4, palette à 2/4. Restent à traiter :
 
-- **Peptide C de la proinsuline (366,4–376 s)** : milieu de l'arc violet ardoise (clarté 0,40–0,53 pour 0,813), assombri hors foyer ; élargir la zone nette (`focusRange` ≈ 3,8) ou rapprocher `PRO_FOCUS`.
-- **Liaison étirée dans le canal (305–314 s)** : bâtonnet droit d'environ 5 diamètres de perle, gris puis orange, à travers Sec61 (`outsideSlots`, `setLoopProfile`) ; borner la longueur d'une liaison.
-- **Départ de la SRP (296,5–304 s)** : la SRP reste immobile puis s'efface sur place ; trajectoire courbe d'au moins 4 unités dès 299,5 s. Elle masque Sec61 et est l'objet le plus lumineux (Y 0,59 contre 0,20) de 299 à 302,6 s.
+- **Départ de la SRP (299,6–302,5 s)** : départ visible dès 299,6 s et non 299,5 s (la SRP ne part qu'une fois le peptide signal engagé, test « ordre des événements ») ; trajectoire courbe d'≈ 2,1 unités et non 4 (plus longue, la SRP sortait du cadre avant d'avoir été nommée 2,8 s) ; estompée, elle reste plus claire que Sec61 (Y 0,50 contre 0,21 à 300 s), sous la 60S floue (0,57), et masque encore 13–16 % de Sec61 jusqu'à 300,5 s.
 - **Saut à froid dans le chapitre 7** : ≈ 0,7 s.
 - **Colonne de gauche** : niveau (normal, introduction repliée, resserré) décidé par étape, donc titre et texte qui bougent d'une étape à l'autre ; le décider par chapitre. À 60 s, mode resserré alors que la place semble suffire.
-- **Étiquettes** : « GTP hydrolysés » débordant sur l'étape 6 (302,5–303,5 s) ; « Bouchon écarté » visant l'amas du peptide signal, « Peptide signal en boucle » affiché avant que la boucle se lise (303,6–309 s) ; en mobile, étiquettes sur le sujet à 306, 346 et 371,5 s, Sec61 sous l'encadré d'échelle à 293 et 350,5 s, bout du domaine Alu contre le panneau.
-- **Cadrage** : Sec61 à 18 % de la hauteur à 296,6 s ; translocon coupé par le haut à 289,6 s ; chaîne sortant par le haut à 347,8 s ; plan réduit de la coupure large (signal peptidase à 20 %).
+- **Étiquettes** : en mobile, étiquettes sur le sujet à 306, 346 et 371,5 s, Sec61 sous l'encadré d'échelle à 293 et 350,5 s, bout du domaine Alu contre le panneau.
+- **Cadrage** : translocon coupé par le haut à 289,6 s ; chaîne sortant par le haut à 347,8 s ; plan réduit de la coupure large (signal peptidase à 20 %).
 - **Couleurs à l'écran** : 40S 0,039–0,061 et 60S 0,043 (332,7 et 351,2 s, gros plan `closeFade`) ; perles de chaîne 0,04–0,09 ; chaîne A cyan vue dans le tunnel (335, 344 s).
 - **Contraste** : signal peptidase et Sec61 faibles sur le fond de la lumière (360–366 s) et deux bleus voisins en deutéranopie ; chaînes A et B du même jaune en deutéranopie (compensé par les étiquettes).
 - **Divers** : intérieur de la 60S chargé en gros plan (326–343 s) ; traits d'encre coupant les perles vers 312 s ; règle `partlyIn` de « Dans la scène » et teintes d'eRF1/peptide C non revues hors des chapitres 7–8.
 
 Jalon C6 clos **sous le seuil** : 66,25/100 en esthétique après quatre passes (63,75 ; 65 ; 70 ; 66,25 ; seuil 75) suivies d'une finition non renotée, 100/100 en science. Critères hiérarchie, cadrage et mouvement à 2/4 à la dernière passe. Restent à traiter :
 
-- **Hiérarchie pendant les coupures (464–490 s)** : zinc et voisines assombris, mais le plan net n'a pas pu être resserré (écart lecture/saut de 3/255) ; à revoir par un réviseur.
-- **Cadrage** : vésicule de transport à ≈ 8 % de la hauteur (421–428 s) ; Golgi sous la colonne et la barre de lecture pendant le bourgeonnement et l'acidification (448,5–457,5 s, `uiScan` 29–43 %) ; en mobile, proinsuline repliée à ≈ 14 % (417 s) et hexamère à ≈ 20 % (493 s) ; `stepStartCheck` ne voit pas ces cas (il compte toute la charge du Golgi).
+- **Cadrage** : Golgi sous la colonne et la barre de lecture pendant le bourgeonnement et l'acidification (448,5–457,5 s, `uiScan` 29–43 %) ; en mobile, proinsuline repliée à ≈ 14 % (417 s) et hexamère à ≈ 20 % (493 s) ; `stepStartCheck` ne voit pas ces cas (il compte toute la charge du Golgi).
 - **Deutéranopie** : cystéines, chaînes A et B du même jaune (compensé par les étiquettes, le bâtonnet blanc et la taille des perles de A) ; CPE translucide et voisines du même beige à 487 s.
-- **Étiquettes sur le sujet** : « Dimère de proinsuline » (438,5 s), « Hexamère de proinsuline » (445,5 s), « Arg31–Arg32 » (474 s), « Lys64–Arg65 » (487 s) ; en mobile « 3 ponts disulfure » (417, 515 s) et « Pont S–S B7–A7 » (402,9 s) ; traits croisés au plan replié (420 s) ; en mobile « His B10 » et « 2 Zn²⁺ » absents.
+- **Étiquettes sur le sujet** : en mobile, pastille « Hexamère de proinsuline » poussée par le panneau contre la boucle basse (445,5 s), « 3 ponts disulfure » (417, 515 s) et « Pont S–S B7–A7 » (402,9 s) ; traits croisés au plan replié (420 s) ; en mobile « His B10 » et « 2 Zn²⁺ » absents.
 - **Couleurs à l'écran** : PC1/3 (teinte relevée à l'écran par `screenGain`, à remesurer), chaîne B 0,035 à 514 s, zinc 0,038 à 499,5 s, cystéine 0,06–0,074 à 416–419 s, peptide C flou du chapitre 9.
-- **Cœur dense** : l'étape commence sur le gros plan de l'hexamère (503,4 s) ; fond cristallin du plan final gris et non ambré.
+- **Cœur dense** : « Cœur dense » posé sur l'hexamère central ; fond cristallin du plan final gris et non ambré.
 - **Mouvement réduit** : 12 coupes internes entre 467 et 498 s ; arrêt de fin d'étape manqué trois fois par un réviseur, non reproduit (une lecture lancée dans les 0,1 s avant une frontière la franchit).
-- **Mobile** : panneau débordant à 394,5 et 515 s (texte d'étape long) ; à 300 s le bandeau masque 14 px du texte d'étape.
+- **Mobile** : à 394,5 et 515 s, texte d'étape entier (22 et 66 px au-dessus du bas du panneau) mais la rangée « Dans la scène » / « Simplifications » déborde (71 et 26 px), masquée et atteinte en faisant défiler.
 - **Fin de piste** : pas de signal de fin ni d'invitation à revoir (à faire en phase D).
 
 Jalon D4 (construction, côté interface et plateforme ; chapitres 3D non modifiés). Traité :
@@ -120,7 +117,6 @@ Jalon D4 (construction, côté interface et plateforme ; chapitres 3D non modifi
 
 Reste ouvert après D4 :
 
-- **Mobile, texte d'étape coupé d'une ligne (16 px)** à 220,6–227,6 s et 349,6 s ; dernière ligne sous le fondu à 18 autres instants (171–392 s). La colonne est bornée à 36 % de la hauteur (cadrage déterministe) : à traiter par des textes plus courts ou un autre partage de l'écran.
 - **Table du code, colonne de 355 à 500 px** : codon et acide aminé serrés (2 px) pour tenir sur une ligne.
 
 Jalon D4 (construction, côté 3D : mise en scène, étiquettes, fluidité ; récit et faits inchangés). Traité :
@@ -135,9 +131,19 @@ Jalon D4 (construction, côté 3D : mise en scène, étiquettes, fluidité ; ré
 Reste ouvert après D4 (3D) :
 
 - **Image la plus lente aux frontières** (production, après la suite D4) : 25–26 ms à la préparation du chapitre 4 (153,2 s : un ARNt, `createTrna`, coûte à lui seul 18 ms), 27–30 ms vers 368,3 s (préparation du chapitre 9) et 21–22 ms à l'entrée du chapitre 10 (421 s), inchangés. Les mesures varient de ±10 ms d'une passe à l'autre.
-- **Étiquettes courtes déjà présentes** : « Barrière FG » 2,3–2,5 s, « Complexe du pore nucléaire » 2,7 s ; en mobile, « Pré-ARNm » morcelé (87,8–90,6 s, étiquette couverte), comme avant.
-- **`stepStartCheck`** : 5 échecs restent (sujet petit à 6,8, 13,8, 26,3, 30,8 et 87,3 s : chapitre 0 sans sujet déclaré par étape, puis chapitre 2) ; non traités.
-- **Cadrage et gestes clés (coupures 464–490 s, vésicule 421–428 s, liaison étirée 305–314 s, départ de la SRP, « cœur dense » à 503,4 s, étiquettes à 438,5–487 s, peptide C assombri 366–376 s), hiérarchie des chapitres 5 et 6, couleurs à l'écran des chapitres 6 à 10, mobile (texte coupé, panneau débordant à 394,5 et 515 s)** : non traités, voir les jalons C5 et C6 et la liste ci-dessus.
+- **Étiquettes courtes déjà présentes** : « Barrière FG » 2,3–2,5 s, « Complexe du pore nucléaire » 2,7 s ; en mobile, « Pré-ARNm » morcelé (87,8–90,6 s, étiquette couverte), « Membrane du RE » 0,1 s (291,6 s) et « Récepteur de la SRP » 2,7 s (293,8 s), comme avant.
+- **`stepStartCheck`** : 5 échecs restent (sujet petit à 6,8, 13,8, 26,3, 30,8 et 87,3 s : chapitre 0 sans sujet déclaré par étape, puis chapitre 2) ; non traités. Mesures (D4, gestes clés) : hauteur des points nets 0,27 (6,8 s), 0 (13,8 s, caméra en recul entre deux plans), 0,20 (26,3 s), 0,19 (30,8 s, 0,43 à 32 s) ; les nucléosomes et les granules ne sont pas des « acteurs » (pas de masque), le contrôle ne voit que l'ADN du gène et le noyau : déclarer un sujet par étape ne suffit pas, il faut aussi recadrer la plongée ou compter ces objets.
+- **Hiérarchie des chapitres 5 et 6, couleurs à l'écran des chapitres 6 à 10** : non traités (couleurs : seul le peptide C du chapitre 8 a été remesuré, ΔE ≤ 0,05), voir les jalons C4 à C6.
+
+Jalon D4 (gestes clés, côté 3D et colonne mobile ; récit et faits inchangés). Traité, mesuré avant et après, vu à 1440×900, 1440×800 et 390×844 :
+
+- **Coupures (464–490 s)** : voisines (rôle `chainBOther`, `tagNeighbours`) assombries de 0,3 de plus et zinc de 0,8 pendant les coupures, zone nette resserrée de 3 à 1,4 (`CUT_RANGE`) : au bureau, sujet Y 0,22–0,24, voisines 0,17–0,18 → 0,12–0,13, zinc 0,18–0,19 → 0,08–0,10, voisines floues 11–15 % → 43–55 % ; en mobile, voisines 0,12–0,13 → 0,08–0,09, zinc 0,20–0,21 (égal au sujet à 474 s) → 0,11–0,12. Plan serré sur la molécule entière en mobile (sujet sous l'interface 0,15 → 0). Étiquettes des sites sous la molécule (`clear`, `side`). L'écart lecture/saut (1/255 à 477,5 et 490,5 s) venait du fondu des enzymes passé à `setPresence`, réécrit à l'entrée d'un chapitre : passé par `userData.fade`, 0 écart.
+- **Vésicule de transport (421–429 s)** : approche puis élargissement vers la face cis ; hauteur 0,10 → 0,29–0,48 (bureau), 0,13–0,23 (mobile) ; nommée dès ≈ 421,5 s ; mouvement ≤ 1,1 %/image, ≤ 4,4°/s.
+- **« Dimère » et « Hexamère de proinsuline » (438,5, 445,5 s)** : pastilles hors des molécules (`clear`).
+- **« Cœur dense » (503 s)** : le plan et la mise en réseau commencent 2,2 s plus tôt (`CORE_LEAD`) ; cœur à 0,92 de la hauteur et nommé dès 503,6 s au bureau (mobile : nommé à 503 s au lieu de 504,5–505 s).
+- **Chapitre 7** : liaisons bornées à 1,5 pas d'acide aminé (`boundLinks`, er-scene.js ; liaison la plus longue 1,13 → 0,44 unité, 305–314 s) ; engagement du peptide signal plus vif (24,6–25,6 s du chapitre) et SRP qui part dès qu'il est fini (299,6 s au lieu de 300,2 s), en courbe le long de la membrane en s'en éloignant, estompée une fois le ribosome posé (part de Sec61 masquée 0,21–0,27 → 0,13–0,16 jusqu'à 300,5 s, puis ≤ 0,04) ; Sec61 à 0,18 → 0,41 de la hauteur à 296,6 s (plan du transfert amorcé 2,4 s avant l'étape) ; « GTP hydrolysés » (299,1–302,5 s) et « La SRP repart » (qui ne s'affichait plus) ancrées près du domaine M, finies avant l'étape 6 ; « Bouchon écarté » au bout du bouchon, après « Translocon Sec61 » ; « Peptide signal en boucle » sous la boucle, nommé à 307,1 s ; mouvement réduit : second plan fixe du transfert cadré sur 5 unités autour du point net (2,6 avant), la SRP qui part y reste entière.
+- **Peptide C de la proinsuline (366,4–376 s)** : zone nette 3,0 → 3,8 (`PRO_RANGE`, reprise au début du chapitre 9) ; flou du haut de l'arc 0,8–1,6 px → 0 ; `swatchLit` ΔE 0,067 → 0,014 (370 s), 0,108 → 0,05 (375,8 s).
+- **Mobile, texte d'étape coupé (220,6–227,6 s, 349,6 s)** : au niveau 3, si le texte d'étape dépasse encore, le titre du chapitre est masqué à l'œil (gardé pour les lecteurs d'écran, `bare`, main.js et ui.css) et le fondu du bas raccourci : aux 79 débuts d'étape, texte entier (10 px au moins au-dessus du bas) ; titre masqué à 7 débuts d'étape (171,6 ; 220,6 ; 225,2 ; 239,8 ; 297,1 ; 312,6 ; 349,6 s). Bureau inchangé (niveau 3 réservé à l'écran étroit).
 
 ## Risques
 

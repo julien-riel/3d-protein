@@ -64,6 +64,9 @@ const recycleNarrowPts = () => [chP(0, 0, 1.2), W(v3(0, 3.0, 0)), W(v3(-2.0, 1.2
 // (point net au milieu de la boucle : elle reste nette en entier, peptide C compris)
 const LUMEN_FOCUS = chP(-0.5, 0, 2.8);
 const PRO_FOCUS = chP(-0.6, 0, 3.4);
+// zone nette de la proinsuline : 3,0 → 3,8, le haut de l'arc du peptide C, hors foyer, s'assombrissait (D4) ;
+// reprise telle quelle au début du chapitre 9
+const PRO_RANGE = 3.8;
 const lumenPts = (x) => {
   const st = erState(g0 + x), { posAt } = chainPath(st, W(L.cca.P));
   const pts = [chP(-1.0, 0, -0.5), chP(1.0, 0, -0.5)];
@@ -122,7 +125,7 @@ export function terminationClosingShot(ctx) {
   return { target: k.target, dir: k.dir, dist: k.dist, fits: k.fits };
 }
 /** Point net et zone nette de la fin du chapitre (raccord avec le chapitre 9). */
-export const TERMINATION_FOCUS = Object.freeze({ point: PRO_FOCUS.clone(), range: 3.0 });
+export const TERMINATION_FOCUS = Object.freeze({ point: PRO_FOCUS.clone(), range: PRO_RANGE });
 
 const _ra = new THREE.Vector3();
 function focusPoint(s, out, reduced = false, narrow = false) {
@@ -146,7 +149,7 @@ function focusPoint(s, out, reduced = false, narrow = false) {
 }
 // (lumière : zone nette large, la boucle entière garde ses teintes ; le peptide C flou virait à l'indigo)
 // (arrêt et libération : 1,3, les sous-unités autour du site A restent lisibles à leur couleur ; revue C5)
-const focusRange = (s, reduced = false) => (s < ELLIPSIS8 ? 1.0 : s < S.hydrolysis + 1.2 ? 1.3 : s < S.recycle ? 1.6 : s < LUMEN_AT ? (reduced ? 3.2 : 2.2) : s < S.cleave ? 3.0 : s < S.proinsulin ? 1.8 : 3.0);
+const focusRange = (s, reduced = false) => (s < ELLIPSIS8 ? 1.0 : s < S.hydrolysis + 1.2 ? 1.3 : s < S.recycle ? 1.6 : s < LUMEN_AT ? (reduced ? 3.2 : 2.2) : s < S.cleave ? 3.0 : s < S.proinsulin ? 1.8 : PRO_RANGE);
 
 // sujet de chaque étape : le premier rôle est le rôle principal (l'acteur que le texte annonce)
 const SUBJECT = {

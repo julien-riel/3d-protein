@@ -190,8 +190,16 @@ const zincDim = (s) => ramp(s, S.pc13BC - 0.6, S.pc13BC + 0.6) * (1 - ramp(s, S.
 // voisines grisées ET assombries : grisées seules, leurs chaînes B restaient pêche pâle, aussi claires que le sujet
 // (revue C6 C10-02)
 const NEIGHBOUR_DARK = 0.7; // (≈ × 0,6 de luminance à dimOthers 0,55 ; revue C6 R-05)
-const ZINC_CUT_DARK = 0.65;
-const dimOthers = (s) => 0.55 * (ramp(s, S.pc13BC, S.pc13BC + 1) * (1 - ramp(s, S.release + 3, S.release + 5))) + 0.6 * ramp(s, S.mature, S.mature + 1.2);
+const ZINC_CUT_DARK = 0.8; // (0,65 → 0,8 : le zinc restait aussi clair que la molécule suivie en écran étroit, D4)
+/** Étapes de coupure (PC1/3, CPE) : 0..1, en fondu aux bords (voisines plus sombres, plan net resserré). */
+const cutK = (s) => ramp(s, S.pc13BC - 0.6, S.pc13BC + 0.6) * (1 - ramp(s, S.release, S.release + 1.2));
+// pendant les coupures, les voisines (≈ 30 % de l'image, beiges, nettes) concurrençaient le sujet : assombries
+// davantage (D4 ; × 0,6 → × 0,35 de luminance)
+const NEIGHBOUR_CUT_DIM = 0.3;
+const dimOthers = (s) => 0.55 * (ramp(s, S.pc13BC, S.pc13BC + 1) * (1 - ramp(s, S.release + 3, S.release + 5))) + NEIGHBOUR_CUT_DIM * cutK(s) + 0.6 * ramp(s, S.mature, S.mature + 1.2);
+/** Demi-profondeur nette pendant les coupures : la jonction et la molécule suivie nettes, les voisines devant et
+ *  derrière floues (D4 ; 3 → CUT_RANGE). */
+const CUT_RANGE = 1.4;
 
 // Enzymes : PC1/3 (deux passages), CPE (deux passages) ; arrivée décélérée, départ accéléré
 const ENZ = { scale: 0.75, from: 6 };
@@ -245,6 +253,10 @@ function cargoPoint(s, k, golgi, out) {
   const f = ramp(s, 6.0, 7.6); // fusion : la charge passe dans la citerne cis
   return out.copy(ves).add(inV).lerp(inG, f);
 }
+// plan de la vésicule : suivie de près (départ du mouvement à VES_FOLLOW[0], vers sa position à VES_FOLLOW[1]), puis
+// élargissement vers la face cis (départ à VES_WIDEN, ≥ 2,2 s)
+const VES_FOLLOW = [0.5, 2.4], VES_WIDEN = 3.4;
+const VES_RANGE_CUT = 3; // plan serré : champ net resserré sur la vésicule (5 → 2), les citernes derrière passent au flou
 const vesiclePos = (s) => OV.vesFrom.clone().lerp(OV.vesTo, easeOut(s, 0.2, 5.8));
 const vesicleScale = (s) => 1 - ramp(s, 6.0, 7.6);
 // bourgeonnement (secondes depuis S.budding) : calotte soudée au rebord (0,3–2,6), le col s'étrangle (2,6–4,2) et se
@@ -392,9 +404,13 @@ const REDUCED_CUT_RANGE = 1.4;
 const hexBeat = (s) => s >= S.insulinHexamer && s < S.core;
 const REDUCED_HEX = { radius: 4.2, range: 2.2 };
 /** Arrivée (décélérée) des hexamères voisins, du plus proche au plus lointain. */
-const siteIn = (s, k, n) => { const u = (k * 0.618034) % 1, a = S.core + 0.4 + 2.6 * (k / n) + 0.5 * u; return easeOut(s, a, a + 2.8); };
+// cœur dense : les hexamères voisins arrivent dès la fin de l'étape précédente (CORE_LEAD s avant), pendant le recul
+// de la caméra : au début de l'étape « Un cœur dense », le cœur est à l'image et nommé (il commençait sur le gros plan
+// de l'hexamère, D4)
+const CORE_LEAD = 2.2;
+const siteIn = (s, k, n) => { const u = (k * 0.618034) % 1, a = S.core - CORE_LEAD + 0.2 + 2.6 * (k / n) + 0.5 * u; return easeOut(s, a, a + 2.8); };
 function poseLattice(s, g, L) {
-  const on = s >= S.core;
+  const on = s >= S.core - CORE_LEAD;
   L.group.visible = on;
   if (!on) return;
   const n = L.sites.length;
@@ -439,7 +455,6 @@ function buildShots(ctx, g, ov) {
   ov.group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(G.group, true);
   const golgiPts = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => v3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
-  const vesPts = [OV.vesFrom, OV.vesTo].map((p) => W(p));
   const budPts = (from, to) => [from, to].flatMap((c) => [-1, 1].flatMap((sx) => [-1, 1].map((sy) => W(c.clone().add(v3(sx * GRANULE_R * 1.1, sy * GRANULE_R * 1.1, 0))))));
   const hexPts = (all) => g.mons.flatMap((mo) => mo.F.filter((_, i) => all || (i + FIRST <= BCH.end || i + FIRST >= ACH.start)));
   const mons = g.mons;
@@ -452,12 +467,22 @@ function buildShots(ctx, g, ov) {
   // jonction de la molécule suivie (± 6 résidus) et les deux enzymes qui s'y posent, plus la place des résidus libérés
   const junctionPts = (J, P1, P2) => [...g.mons[g.H].F.filter((_, i) => Math.abs(i + FIRST - J.end) <= 6), ...site(P1), ...site(P2),
     P2.site.clone().addScaledVector(P2.out, 2.2 * AA_RADIUS * BEAD * 2)];
-  // écran étroit : la molécule suivie entière reste dans le plan serré (la jonction seule la faisait sortir du cadre
-  // au début des étapes de coupure)
-  const tightPts = (J, P1, P2) => (g.narrow ? [...junctionPts(J, P1, P2), ...insPts(g.mons[g.H])] : junctionPts(J, P1, P2));
+  // chaînes A et B de la molécule suivie dans le plan serré : la jonction seule les faisait sortir du cadre (écran
+  // étroit) ou passer sous la colonne (bureau, D4) ; au bureau, la boucle du peptide C peut déborder (plan serré
+  // gardé) ; en écran étroit, elle passait sous l'encadré d'échelle près de la jonction C/A : molécule entière
+  const tightPts = (J, P1, P2) => [...junctionPts(J, P1, P2), ...(g.narrow ? g.mons[g.H].F : insPts(g.mons[g.H]))];
+  // vésicule (sphère : centre ± rayon sur les trois axes, monde) à l'instant s
+  const vesBall = (s) => { const c = W(vesiclePos(s)), r = OV.vesR * OV_K; return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((d) => c.clone().addScaledVector(v3(...d), r)); };
+  // face cis (citerne du bas), côté où la vésicule l'aborde
+  const cisPts = [[-1, 0], [0.4, 0], [-0.3, 0.75], [-0.3, -0.75]].map(([x, z]) => W(v3(x * GOLGI_DRAW_RADIUS * 1.06, G.anchors.cis.y, z * GOLGI_DRAW_RADIUS)));
   const segs = [
-    // 0 : vésicule → face cis ; traversée du Golgi
-    [fk('golgi', S.transport, [...golgiPts, ...vesPts], OV_DIR, 12, 0.06),
+    // 0 : la vésicule de transport, de près (sujet de l'étape : ≈ 8 % de la hauteur dans le plan large, D4) ; la
+    // caméra la suit, puis s'élargit vers la face cis où elle fusionne ; traversée du Golgi
+    // (chaque plan serré cadre un tronçon du trajet : la vésicule, rapide au départ, reste dans l'image)
+    [fk('golgi', S.transport, [...vesBall(0.3), ...vesBall(1.6)], OV_DIR, 5, 0.1),
+      fk('golgi', S.transport + VES_FOLLOW[0], [...vesBall(VES_FOLLOW[1]), ...vesBall(VES_FOLLOW[1] + 1.4)], OV_DIR, 5, 0.1),
+      // (le milieu de l'empilement aussi : la charge y monte dès l'étape suivante, point net au centre du Golgi)
+      fk('golgi', S.transport + VES_WIDEN, [...cisPts, ...vesBall(5.8), W(v3(0, 1.2, 0)), W(v3(-5, 1.2, 0))], OV_DIR, 8, 0.08),
       fk('golgi', S.golgi, golgiPts, OV_DIR, 12, 0.08)],
     // 1 : hexamère de proinsuline
     [fk('golgi', S.hexamer, [...hexPts(true), ...startPts(S.hexamer)], g.V, 8, 0.05),
@@ -475,7 +500,7 @@ function buildShots(ctx, g, ov) {
       fk('granule', S.cpeBC + TRIM_END + 0.6, tightPts(CA, g.poses.pc13CA, g.poses.cpeCA), g.V, 3, 0.1),
       fk('granule', S.cpeCA + TRIM_END + 0.5, [...mons.flatMap(cPepPts), ...hexPts(false)], g.V, 6, 0.08),
       fk('granule', S.insulinHexamer - 0.2, hexPts(false), g.axisView, 6, g.narrow ? 0.1 : 0.14),
-      fk('granule', S.core + 0.6, [...hexPts(false), ...g.latticeExtent], g.V, 10, 0.04),
+      fk('granule', S.core - CORE_LEAD - 0.2, [...hexPts(false), ...g.latticeExtent], g.V, 10, 0.04),
       fk('granule', S.mature - 2.6, insPts(mons[g.H]), g.matureView, 4, g.narrow ? 0.3 : 0.24)],
   ];
   const views = segs.flat().map((k) => ({ ...ctx.camera.viewOf({ position: v3(...k.dir).multiplyScalar(k.dist).add(v3(...k.target)), target: k.target }), radius: 4 }));
@@ -503,6 +528,15 @@ function narrowLook(ov, narrow) {
     u.uRimAlpha.value = m.userData.base.rim * (narrow ? 1.9 : 1);
     u.uOpacity.value = m.userData.base.op * (narrow ? 1.5 : 1);
   }
+}
+/** Rôle de sujet propre aux cinq voisines (perles et liaisons) : le cadrage et les contrôles distinguent la molécule
+ *  suivie (chainB) de ses voisines (chainBOther), comme le cœur dense (chainBCore). Légende inchangée (clé). */
+function tagNeighbours(mol, g) {
+  mol.chains.forEach((c, i) => c.group.traverse((o) => {
+    if (!o.isMesh) return;
+    o.userData.baseRole ??= o.userData.role;
+    o.userData.role = i !== g.H && o.userData.baseRole === 'chainB' ? 'chainBOther' : o.userData.baseRole;
+  }));
 }
 const keyAt = (segs, s) => trackPose(segs[segmentOf(s)], s);
 /** Volumes laissés libres par la foule de la vue d'ensemble : le Golgi, le granule sur tout son trajet et le cône
@@ -736,6 +770,8 @@ function molGeometry(narrow) {
   // His B10 liée au Zn²⁺ du haut, la plus tournée vers la caméra (étiquette)
   g.hisMon = g.coord.filter(([z]) => z === top).map(([, m]) => m)
     .sort((a, c) => g.mons[c].F[g.idx(HIS_B10)].dot(g.axisView) - g.mons[a].F[g.idx(HIS_B10)].dot(g.axisView))[0] ?? g.H;
+  // perle du cœur (chaînes A et B) la plus basse de l'hexamère : ancre de l'étiquette « Hexamère de proinsuline »
+  g.lowBead = g.mons.flatMap((mo) => mo.F.map((p, i) => [mo.i, i, p.y]).filter(([, i]) => i + FIRST <= BCH.end || i + FIRST >= ACH.start)).sort((a, c) => a[2] - c[2])[0];
   g.latticeExtent = latticeSites(g).filter((p) => p.length() < 2.2 * (2 * g.rh)).map((p) => p.clone());
   return g;
 }
@@ -747,7 +783,7 @@ function layout(ctx, ov) {
 // ── Étiquettes, bandeau, temps ────────────────────────────────────────────────────────────────────────────────
 const fade = (s, a, z, w = 0.5) => sm((s - a) / w) * (1 - sm((s - (z - w)) / w));
 const WIN = {
-  vesicle: [0.4, 6.4], golgi: [0.8, S.golgi + 0.9], cis: [S.golgi - 4.2, S.golgi + 0.6],
+  vesicle: [0.0, 6.4], golgi: [S.transport + VES_WIDEN + 2.0, S.golgi + 0.9], cis: [S.transport + VES_WIDEN + 1.4, S.golgi + 0.6],
   proinsulin: [S.golgi - 0.2, S.hexamer - 0.3], tgn: [S.golgi + 3.0, S.hexamer - 0.2],
   dimer: [S.hexamer + 0.4, S.hexamer + 3.8], zinc: [S.hexamer + 6.0, S.hexamer + 9.6], proHexamer: [S.hexamer + 7.2, S.budding - 0.3],
   tgnB: [S.budding + 0.3, S.budding + 4.0], immatureGranule: [S.budding + 1.0, S.pc13BC - 0.3], clathrin: [S.budding + 0.3, S.acidify + 4.5],
@@ -758,7 +794,7 @@ const WIN = {
   cpeb: [S.cpeCA - 0.2, S.cpeCA + TRIM_END + 1.6], kr: [S.cpeCA + 0.3, S.cpeCA + TRIM_END + 0.3],
   cPeptide: [S.release + 1.2, S.insulinHexamer - 0.3], insulin: [S.release + 2.0, S.insulinHexamer - 0.3],
   insHexamer: [S.insulinHexamer + 0.3, S.core - 0.1], zincN: [S.insulinHexamer + 1.0, S.core - 0.3], his: [S.insulinHexamer + 1.6, S.core - 0.3],
-  core: [S.core + 0.5, S.mature - 2.0], // (fermée avant que le cœur passe au gris du plan final)
+  core: [S.core - 0.3, S.mature - 2.0], // (fermée avant que le cœur passe au gris du plan final)
   chainA: [S.mature + 0.6, DURATION + 1], chainB: [S.mature + 1.0, DURATION + 1], bonds: [S.mature + 1.4, DURATION + 1],
 };
 
@@ -788,6 +824,13 @@ function labels(s, ctx) {
     }
     return pts;
   };
+  // molécule suivie entière (positions courantes, boucle du peptide C comprise ; jonction et enzyme posée y sont) :
+  // les repères des coupures sortent de cette boîte (D4 : « Arg31–Arg32 », « Lys64–Arg65 » étaient posés sur les
+  // perles) ; l'enzyme qui s'en va n'y entre pas (la boîte la suivait : saut de pastille de 40 px)
+  const cutClear = () => Hm.F.map((_, i) => res(i + FIRST, new THREE.Vector3()));
+  const cutSide = 'bottom';
+  // les six molécules entières (une perle sur deux, boucles des peptides C comprises)
+  const allClear = () => g.mons.flatMap((mo) => toW(mo, mo.F.map((_, i) => i).filter((i) => i % 2 === 0)));
   const hexClear = () => g.mons.flatMap((mo) => toW(mo, mo.F.map((_, i) => i).filter((i) => i % 3 === 0 && (i + FIRST <= BCH.end || i + FIRST >= ACH.start))));
   // perle de la chaîne B la plus éloignée de l'axe (bord de l'hexamère), côté caméra
   const edgeRes = (out) => {
@@ -796,16 +839,21 @@ function labels(s, ctx) {
     return res(best, out);
   };
   const spec = {
-    vesicle: () => ov.vesicle.visible && { p: W(vesiclePos(s), _a), text: L_('vesicle'), o: { dx: dx(-90), dy: 50, expect: 'golgiMembrane' } },
-    golgi: () => ({ p: W(v3(-6, ov.golgi.anchors.trans.y - 2.4, 3), _a), text: L_('golgi'), o: { dx: dx(-100), dy: -60, expect: 'golgiMembrane' } }),
-    cis: () => ({ p: W(v3(6, ov.golgi.anchors.cis.y, 4), _a), text: L_('cis'), o: { kind: 'tag', dx: dx(90), dy: 40, expect: 'golgiMembrane' } }),
+    // (pastille hors de la vésicule : sous elle, D4)
+    vesicle: () => ov.vesicle.visible && { p: W(vesiclePos(s).add(v3(-0.45, -0.55, 0.4).multiplyScalar(ov.vesicle.scale.x)), _a), text: L_('vesicle'), o: { dx: dx(-90), dy: 50, expect: 'golgiMembrane', clear: [-1, 1].flatMap((k) => [W(vesiclePos(s).add(v3(k * ov.vesicle.scale.x, 0, 0)), new THREE.Vector3()), W(vesiclePos(s).add(v3(0, k * ov.vesicle.scale.x, 0)), new THREE.Vector3())]), side: 'bottom' } },
+    // (deuxième citerne et face cis, côté vésicule : dans l'image du plan élargi sur la face cis comme du plan du Golgi, D4)
+    golgi: () => ({ p: W(v3(-4.5, ov.golgi.anchors.cis.y + 0.27 * GOLGI_DRAW_RADIUS - GOLGI_BEND * (4.5 * 4.5 + 9), 3), _a), text: L_('golgi'), o: { dx: dx(-60), dy: -60, expect: 'golgiMembrane' } }),
+    cis: () => ({ p: W(v3(-3, ov.golgi.anchors.cis.y, 3), _a), text: L_('cis'), o: { kind: 'tag', dx: dx(90), dy: 40, expect: 'golgiMembrane' } }),
     proinsulin: () => ({ p: ov.halo.visible ? ov.halo.getWorldPosition(_a) : W(cargoPoint(s, 3, ov.golgi, _b), _a), text: L_('proinsulin'), o: { dx: dx(-100), dy: -50, expect: 'chainB|cPeptide|golgiMembrane' } }),
     tgn: () => ({ p: W(v3(5.5, ov.golgi.anchors.trans.y, 1), _a), text: L_('tgn'), o: { dx: dx(100), dy: narrow ? 50 : -50, expect: 'golgiMembrane|chainB' } }),
     tgnB: () => ({ p: W(v3(-2.5, ov.golgi.anchors.trans.y - 0.2, 1.5), _a), text: L_('tgn'), o: { dx: dx(-100), dy: -50, expect: 'golgiMembrane' } }),
     // dimère qui arrive le dernier (encore à l'écart) : point de contact de ses deux monomères (brins B24–B26)
-    dimer: () => ({ p: mol.chains[4].group.localToWorld(_a.copy(g.mons[4].F[g.idx(BCH.start + 23)])).add(mol.chains[5].group.localToWorld(_b.copy(g.mons[5].F[g.idx(BCH.start + 23)]))).multiplyScalar(0.5), text: L_('dimer'), o: { dx: dx(100), dy: -50, expect: 'chainB|chainA|cPeptide', clear: [4, 5].flatMap((i) => toW(g.mons[i], g.mons[i].F.map((_, k) => k).filter((k) => k % 3 === 0))), side: 'top' } }),
+    // (pastille bien au-dessus du dimère, boucles comprises : elle touchait la boucle de son peptide C, D4)
+    dimer: () => ({ p: mol.chains[4].group.localToWorld(_a.copy(g.mons[4].F[g.idx(BCH.start + 23)])).add(mol.chains[5].group.localToWorld(_b.copy(g.mons[5].F[g.idx(BCH.start + 23)]))).multiplyScalar(0.5), text: L_('dimer'), o: { dx: dx(60), dy: -140, expect: 'chainB|chainA|cPeptide', clear: [4, 5].flatMap((i) => toW(g.mons[i], g.mons[i].F.map((_, k) => k).filter((k) => k % 2 === 0))), side: 'top' } }),
     zinc: () => ({ p: _a.copy(g.zinc[g.topZinc]).addScaledVector(v3(0, 1, 0), 4 * (1 - zincIn(s))), text: L_('zinc'), o: { dx: dx(90), dy: -60, expect: 'zinc' } }),
-    proHexamer: () => ({ p: res(CPEP.start + 15, _a), text: L_('proHexamer'), o: { dx: dx(-100), dy: -50, expect: 'cPeptide|chainB|chainA', clear: hexClear() } }),
+    // (ancre sur la perle la plus basse du cœur ; pastille sous l'hexamère entier, boucles des peptides C comprises :
+    // posée sur une boucle, son trait traversait tout l'hexamère, D4)
+    proHexamer: () => ({ p: mol.chains[g.lowBead[0]].group.localToWorld(_a.copy(g.mons[g.lowBead[0]].F[g.lowBead[1]])), text: L_('proHexamer'), o: { dx: dx(-60), dy: 60, expect: 'chainB|chainA', clear: allClear(), side: 'bottom' } }),
     // (en bas à droite du granule : hors des citernes, revue C6 C10-06)
     immatureGranule: () => ({ p: W(budPos(s).add(v3(GRANULE_R * budScale(s) * 0.7, -GRANULE_R * budScale(s) * 0.5, GRANULE_R * 0.5)), _a), text: L_('immatureGranule'), o: { dx: dx(100), dy: 60, expect: 'granuleMembrane|chainB|cPeptide' } }),
     clathrin: () => ({ p: W(budPos(s).add(v3(0, GRANULE_R * budScale(s), 0)), _a), text: L_('clathrin'), o: { dx: dx(90), dy: -50, expect: 'clathrin|granuleMembrane' } }),
@@ -814,10 +862,10 @@ function labels(s, ctx) {
     pc13b: () => mol.pc13.group.visible && { p: mol.pc13.group.localToWorld(_a.set(0, 0, 0)), text: L_('pc13'), o: { dx: dx(100), dy: -40, expect: 'pc13', clear: jClear(CA, mol.pc13) } },
     cpea: () => mol.cpe.group.visible && { p: mol.cpe.group.localToWorld(_a.set(0, 0, 0)), text: L_('cpe'), o: { dx: dx(100), dy: -40, expect: 'cpe', clear: jClear(BC, mol.cpe) } },
     cpeb: () => mol.cpe.group.visible && { p: mol.cpe.group.localToWorld(_a.set(0, 0, 0)), text: L_('cpe'), o: { dx: dx(100), dy: -40, expect: 'cpe', clear: jClear(CA, mol.cpe) } },
-    cutBC: () => ({ p: res(AFTER.bc, _a), text: L_('cut', { n: String(CUT.bc.after.pro) }), o: { kind: 'tag', dx: dx(-90), dy: 50, expect: 'chainB|dibasic|cPeptide', clear: jClear(BC, mol.pc13) } }),
-    cutCA: () => ({ p: res(AFTER.ca, _a), text: L_('cut', { n: String(CUT.ca.after.pro) }), o: { kind: 'tag', dx: dx(-90), dy: 50, expect: 'chainA|dibasic|cPeptide', clear: jClear(CA, mol.pc13) } }),
-    rr: () => ({ p: res(BC.start, _a), text: L_('rr', { a: String(pro(BC.start)), b: String(pro(BC.end)) }), o: { kind: 'tag', dx: dx(-90), dy: 50, color: pal.dibasic, expect: 'dibasic|chainB', clear: jClear(BC, mol.cpe) } }),
-    kr: () => ({ p: res(CA.start, _a), text: L_('kr', { a: String(pro(CA.start)), b: String(pro(CA.end)) }), o: { kind: 'tag', dx: dx(-90), dy: 50, color: pal.dibasic, expect: 'dibasic|cPeptide', clear: jClear(CA, mol.cpe) } }),
+    cutBC: () => ({ p: res(AFTER.bc, _a), text: L_('cut', { n: String(CUT.bc.after.pro) }), o: { kind: 'tag', dx: dx(-90), dy: 50, expect: 'chainB|dibasic|cPeptide', clear: cutClear(), side: cutSide } }),
+    cutCA: () => ({ p: res(AFTER.ca, _a), text: L_('cut', { n: String(CUT.ca.after.pro) }), o: { kind: 'tag', dx: dx(-90), dy: 50, expect: 'chainA|dibasic|cPeptide', clear: cutClear(), side: cutSide } }),
+    rr: () => ({ p: res(BC.start, _a), text: L_('rr', { a: String(pro(BC.start)), b: String(pro(BC.end)) }), o: { kind: 'tag', dx: dx(-90), dy: 50, color: pal.dibasic, expect: 'dibasic|chainB', clear: cutClear(), side: cutSide } }),
+    kr: () => ({ p: res(CA.start, _a), text: L_('kr', { a: String(pro(CA.start)), b: String(pro(CA.end)) }), o: { kind: 'tag', dx: dx(-90), dy: 50, color: pal.dibasic, expect: 'dibasic|cPeptide', clear: cutClear(), side: cutSide } }),
     // (écran étroit : le milieu de la boucle sort à gauche du cadre ; ancre au bout C du peptide, resté dans l'image)
     cPeptide: () => ({ p: res(narrow ? CPEP.end : CPEP.start + 15, _a), text: L_('cPeptide'), o: { dx: dx(100), dy: -50, expect: 'cPeptide' } }),
     insulin: () => ({ p: res(BCH.start + 15, _a), text: L_('insulin'), o: { dx: dx(-100), dy: 50, expect: 'chainB|chainA', clear: hexClear() } }),
@@ -876,9 +924,10 @@ function band(s, ctx) {
 // (premier rôle : rôle principal, présent dès la première image de l'étape ; les perles de la proinsuline ont le
 // rôle chainB, couleur par instance ; vue d'ensemble : la proinsuline des vésicules et du granule, rôle chainB)
 const SUBJECT = {
-  transport: ['chainB'], golgi: ['chainB'], hexamer: ['chainB', 'zinc'], budding: ['chainB'], acidify: ['chainB'],
+  // (vue moléculaire : chainB = la molécule suivie, chainBOther = ses cinq voisines, tagNeighbours)
+  transport: ['chainB'], golgi: ['chainB'], hexamer: ['chainB', 'chainBOther', 'zinc'], budding: ['chainB'], acidify: ['chainB'],
   pc13BC: ['chainB', 'pc13'], cpeBC: ['chainB', 'cpe'], pc13CA: ['chainB', 'pc13'], cpeCA: ['chainB', 'cpe'],
-  release: ['chainB'], insulinHexamer: ['chainB', 'zinc'], core: ['chainB', 'chainBCore'], mature: ['chainB', 'disulfide'],
+  release: ['chainB', 'chainBOther'], insulinHexamer: ['chainB', 'chainBOther', 'zinc'], core: ['chainB', 'chainBOther', 'chainBCore'], mature: ['chainB', 'disulfide'],
 };
 const BEAT_PARAMS = {
   hexamer: { zn: String(ZN) },
@@ -910,8 +959,8 @@ export default {
     const ov = pre?.ov ?? buildOverview(style, pre?.granule);
     const L = layout(ctx, ov);
     const mol = pre?.mol ?? buildMolecular(style, L.g);
-    const decorOv = pre?.decorOv ?? style.createDecor({ seed: 2001, center: [0, 0, 0], crowd: 40, views: L.views.slice(0, 2), foreground: 0, avoid: ovAvoid(L.segs) });
-    const decorMol = pre?.decorMol ?? style.createDecor({ seed: 2002, center: [0, 0, 0], crowd: 50, views: L.views.slice(2), foreground: 0, avoid: [{ center: [0, 0, 0], radius: 9 }] });
+    const decorOv = pre?.decorOv ?? style.createDecor({ seed: 2001, center: [0, 0, 0], crowd: 40, views: L.views.slice(0, L.segs[0].length), foreground: 0, avoid: ovAvoid(L.segs) });
+    const decorMol = pre?.decorMol ?? style.createDecor({ seed: 2002, center: [0, 0, 0], crowd: 50, views: L.views.slice(L.segs[0].length), foreground: 0, avoid: [{ center: [0, 0, 0], radius: 9 }] });
     pre = null;
     group.add(ov.group, mol.group, decorOv.group, decorMol.group);
     for (const [o, k] of ov.golgi.pickables) ctx.picking.register(o, k);
@@ -938,6 +987,7 @@ export default {
     ctx.picking.register(mol.lattice.mZ, zincKey);
     b = { group, ov, mol, decorOv, decorMol, g: L.g, segs: L.segs, fixed: [], cs: null, pcK: 0, cpeK: 0 };
     narrowLook(ov, narrowOf(ctx));
+    tagNeighbours(mol, L.g);
   },
 
   prepare(ctx, budget = 3) {
@@ -950,8 +1000,8 @@ export default {
     if (!pre.mol) { pre.mol = buildMolecular(ctx.style, molGeometry(narrowOf(ctx))); return false; }
     if (!pre.decorOv) {
       const L = layout(ctx, pre.ov);
-      pre.decorOv = ctx.style.createDecor({ seed: 2001, center: [0, 0, 0], crowd: 40, views: L.views.slice(0, 2), foreground: 0, avoid: ovAvoid(L.segs) });
-      pre.decorMol = ctx.style.createDecor({ seed: 2002, center: [0, 0, 0], crowd: 50, views: L.views.slice(2), foreground: 0, avoid: [{ center: [0, 0, 0], radius: 9 }] });
+      pre.decorOv = ctx.style.createDecor({ seed: 2001, center: [0, 0, 0], crowd: 40, views: L.views.slice(0, L.segs[0].length), foreground: 0, avoid: ovAvoid(L.segs) });
+      pre.decorMol = ctx.style.createDecor({ seed: 2002, center: [0, 0, 0], crowd: 50, views: L.views.slice(L.segs[0].length), foreground: 0, avoid: [{ center: [0, 0, 0], radius: 9 }] });
       return false;
     }
     if (!pre.compiled && ctx.precompile) {
@@ -969,6 +1019,7 @@ export default {
     const L = layout(ctx, b.ov);
     Object.assign(b, { g: L.g, segs: L.segs, fixed: [] });
     narrowLook(b.ov, narrowOf(ctx));
+    tagNeighbours(b.mol, L.g);
   },
 
   reducedCuts() { return b ? [...cutsOf(b.fixed)] : []; },
@@ -1004,8 +1055,13 @@ export default {
         : fit(s0 + 0.1, s1 - 0.1);
     }
     pose(s, ctx);
-    ctx.style.setPresence(b.mol.pc13.group, b.pcK * frame.presence);
-    ctx.style.setPresence(b.mol.cpe.group, b.cpeK * frame.presence);
+    // fondu propre des enzymes (arrivée, départ) : survit au fondu de présence que le raccord réapplique à l'entrée
+    // du chapitre (sinon, après un saut depuis un autre chapitre, l'enzyme qui part était pleine : seekCheck
+    // 477,5 et 490,5 s, D4)
+    b.mol.pc13.group.userData.fade = b.pcK;
+    b.mol.cpe.group.userData.fade = b.cpeK;
+    ctx.style.setPresence(b.mol.pc13.group, frame.presence);
+    ctx.style.setPresence(b.mol.cpe.group, frame.presence);
     for (const c of b.mol.chains) ctx.style.setPresence(c.group, frame.presence);
     // Golgi et cargaison voilés au détachement du granule : fondu propre appliqué à chaque image (le raccord ne
     // le réapplique que quand la présence change : en lecture, le Golgi ne s'effaçait pas ; seekCheck 455–462 s)
@@ -1041,7 +1097,7 @@ export default {
     }
     // vue d'ensemble : une fois le granule formé, champ net resserré sur lui ; le Golgi, derrière, passe au flou
     // (revue C6 C10-06)
-    const range = modeAt(s) === 'ov' ? 5 - (5 - GRANULE_FOCUS) * ramp(s, S.budding + 1.5, S.budding + 3.5) : ctx.reducedMotion && cutBeat(s) ? REDUCED_CUT_RANGE : ctx.reducedMotion && hexBeat(s) ? REDUCED_HEX.range : 3 - 2.0 * ramp(s, CORE_DIM[0], CORE_DIM[1] + 0.2);
+    const range = modeAt(s) === 'ov' ? 5 - (5 - GRANULE_FOCUS) * ramp(s, S.budding + 1.5, S.budding + 3.5) - VES_RANGE_CUT * (1 - ramp(s, VES_WIDEN, VES_WIDEN + 2.2)) : ctx.reducedMotion && cutBeat(s) ? REDUCED_CUT_RANGE : ctx.reducedMotion && hexBeat(s) ? REDUCED_HEX.range : 3 - (3 - CUT_RANGE) * cutK(s) - 2.0 * ramp(s, CORE_DIM[0], CORE_DIM[1] + 0.2);
     ctx.camera.setFocus(focusPoint(s, _fp), { range });
     if (!frame.outgoing) labels(s, ctx);
   },
