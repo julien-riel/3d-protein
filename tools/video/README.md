@@ -30,24 +30,52 @@ node tools/video/thumb.mjs --t 262 --text "L'USINE À INSULINE" --lang fr [--for
 node tools/video/check.mjs --format tall --lang en
 ```
 
+## Production (`production.mjs`, `describe.mjs`, `qc.mjs`)
+
+```sh
+node tools/video/production.mjs [--only insuline-fr,short-ribosome-en] [--skip-render] [--no-repo]
+node tools/video/qc.mjs [--only noms]
+```
+
+- **Les huit vidéos.** `production.mjs` fait, pour chacune, plan → rendu → assemblage dans `video/out/final/` :
+  - longues : `insuline-fr`, `insuline-en` ;
+  - shorts : `short-ribosome-*`, `short-origami-*`, `short-noyau-*`.
+- **Cadrages de production.** Ils sont inscrits dans le script, sans toucher au scénario :
+  - hook-1 : ×1,2 sur le zinc, sujet remonté ;
+  - shorts : sujet remonté au-dessus de l'accroche, gène ×1,3, insuline libérée ×1,4.
+- **Livraison.**
+  - Longues : CRF 19, plafond 22 Mb/s, moins de 2 Go.
+  - Shorts : CRF 20, plafond 11 Mb/s, moins de 100 Mo et moins de 60 s.
+  - Rendu intermédiaire en CRF 16.
+  - `.srt` pour toutes, `.chapters.txt` pour les longues, et `insuline-fr-bed.mp4` (avec nappe) pour comparer.
+  - À la fin, `describe.mjs` écrit `video/out/final/<nom>.description.txt` à partir de `video/youtube.md`, avec les chapitres réels. `{{DEPOT}}` et `{{SITE}}` y sont remplacés par les adresses publiques (`--depot`, `--site`) ; `{{VIDEO_LONGUE}}` reste à remplir (`--video-longue` une fois la longue en ligne).
+- **Carton de fin.** « Fait avec Claude », l'adresse de la version interactive (`--site`, par défaut https://julien-riel.github.io/3d-protein/ ; `--no-site` : simple invitation, sans adresse) et celle du dépôt (`--repo` ; `--no-repo` la masque).
+- **`qc.mjs`** produit `video/out/final/qc.md` et des planches-contact `video/out/final/qc/<nom>-NN.jpg` (une image toutes les 20 s des longues, toutes les 5 s des shorts). Il contrôle :
+  - format : taille, 30 i/s, AAC 48 kHz ;
+  - durée et poids ;
+  - niveau (−14 LUFS ± 0,5) et crête vraie (≤ −1 dBTP) ;
+  - synchronisation : début de chaque phrase mesuré dans la piste son, comparé à son bloc `.srt`, ± 100 ms ;
+  - images noires, et images figées de plus de 2 s hors gels et cartons voulus.
+
 ## Voix (`tts.mjs`)
 
-- **Unité de synthèse : la phrase.** Ce sont les `parts` du segment s'il en donne, sinon les phrases de `say`, à défaut de `text`, avec 400 caractères au plus par appel. Les jobs ecurie passent un par un ; un verrou (`video/out/voice/.tts.lock`) empêche deux `tts.mjs` simultanés.
+- **Unité de synthèse : la phrase.** Ce sont les `parts` du segment s'il en donne, sinon les phrases de `say`, à défaut de `text`, avec 400 caractères au plus par appel. Des points de suspension suivis d'une minuscule ne coupent pas la phrase. Les jobs ecurie passent un par un ; un verrou (`video/out/voice/.tts.lock`) empêche deux `tts.mjs` simultanés.
   - FR : `voxtral-4b-tts@6bit-mlx`, voix `fr_female`, ≈ 5 à 7 s par phrase.
   - EN : `kokoro-82m@bf16`, voix `af_heart`, ≈ 3 s.
   - Options : `--voice`, `--variant`, `--speed`.
 - **Cache par empreinte** (texte prononcé, modèle, voix, vitesse) : `video/out/voice/<lang>/phrases/<empreinte>.wav`, avec un `.json` qui garde la graine, la transcription et les écarts.
 - **Silence retiré** en tête et en queue (fenêtres de 10 ms, −50 dBFS, 60 ms gardées). Aucune normalisation par phrase : un seul gain, au mixage.
 - **Contrôle de justesse.** Chaque nouvelle phrase est retranscrite par `moss-transcribe@bf16` (speech-to-text d'ecurie) et comparée mot à mot, après normalisation : casse, ponctuation, nombres en lettres, sigles épelés recollés.
-  - Une prise est refaite avec la graine suivante (`--tries 3`), et la meilleure est gardée, quand elle trahit une amorce parasite : mots ajoutés en tête ou en queue, ou plus de 0,8 s de son non transcrit. C'est le défaut connu de voxtral.
-  - Elle est aussi refaite si le taux d'erreur dépasse 12 %.
+  - Une prise est refaite avec la graine suivante (`--tries 3`, 5 en production), et la meilleure est gardée, tant qu'elle trahit une amorce parasite (mots ajoutés en tête ou en queue, ou plus de 0,8 s de son non transcrit ; c'est le défaut connu de voxtral) ou un mot ajouté, manquant ou faux.
+  - Ne comptent pas comme écarts : les homophones que la transcription ne peut pas départager (-er/-é, est/et, ils/il, pluriels muets) ; les confusions manifestes du transcripteur sur « l'ARN », signalées à part.
+  - Relancer avec un `--tries` plus grand reprend les phrases encore douteuses là où elles en étaient.
   - Kokoro étant déterministe, une prise identique arrête les essais.
   - Une amorce qui subsiste est coupée à 0,15 s de la parole transcrite.
 - **Échec d'ecurie :** un nouvel essai, puis arrêt avec le message d'ecurie.
 - **Sorties :**
   - `video/out/voice/<lang>/<id>.wav` : le segment, pour l'écoute ;
   - `index.json` : durées mesurées par ffprobe, texte, empreintes, phrases ;
-  - `check.md` : WER, écarts, nombres et sigles à vérifier.
+  - `check.md` : WER, écarts, nombres et sigles à vérifier, puis la liste des phrases à écouter, avec leur fichier.
 
   Un écart peut venir de la transcription autant que de la voix : écoutez avant de corriger `say`.
 - **Options :** `--only b05,b06`, `--limit 3`, `--force`, `--no-check`.

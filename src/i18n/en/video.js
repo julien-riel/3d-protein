@@ -5,8 +5,9 @@ export default {
     end: {
       title: 'From DNA to insulin',
       madeWith: 'Made with Claude',
-      source: 'Source code',
-      tour: 'Interactive tour',
+      source: 'Source code:',
+      tour: 'Interactive version:',
+      invite: 'Interactive version, in English and French: link in the description',
     },
   },
 };

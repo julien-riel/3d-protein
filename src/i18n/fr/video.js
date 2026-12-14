@@ -5,8 +5,9 @@ export default {
     end: {
       title: 'De l’ADN à l’insuline',
       madeWith: 'Fait avec Claude',
-      source: 'Code source',
-      tour: 'Visite interactive',
+      source: 'Code source :',
+      tour: 'Version interactive :',
+      invite: 'Version interactive, en français et en anglais : lien dans la description',
     },
   },
 };

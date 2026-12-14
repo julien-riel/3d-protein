@@ -29,11 +29,13 @@ function clean(s, i) {
   return { ...s, id };
 }
 
-/** Phrases d'un texte : coupure après . ! ? … (guillemets fermants compris) suivis d'une espace ; « 5.6 » reste entier. */
+/** Phrases d'un texte : coupure après . ! ? (guillemets fermants compris) suivis d'une espace, après … suivis d'une
+ * majuscule ; « 5.6 » reste entier. */
 export function sentences(text) {
   const s = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!s) return [];
-  return s.split(/(?<=[.!?…][»"”’)]*)\s+(?=\S)/u).map((x) => x.trim()).filter(Boolean);
+  // points de suspension suivis d'une minuscule (« trois ponts… et se fait découper ») : même phrase
+  return s.split(/(?<=[.!?][»"”’)]*)\s+(?=\S)|(?<=…[»"”’)]*)\s+(?=[«"“(]?\p{Lu})/u).map((x) => x.trim()).filter(Boolean);
 }
 
 /** Texte prononcé d'un segment, en morceaux d'au plus `max` caractères : parts, sinon phrases de say | text. */
@@ -103,15 +105,20 @@ export function writeWav(file, { rate, channels = 1, samples }) {
  * Silence de tête et de queue retiré : fenêtres de 10 ms, seuil prudent (−50 dBFS efficaces, les consonnes douces
  * passent au-dessus), `keep` s gardées de part et d'autre. Aucune normalisation.
  */
-export function trimSilence(wav, { thresholdDb = -50, keep = 0.06 } = {}) {
+export function trimSilence(wav, { thresholdDb = -50, relDb = 35, keep = 0.06 } = {}) {
   const { rate, channels, samples } = wav;
-  const win = Math.round(rate * 0.01) * channels, lim = 32768 * 10 ** (thresholdDb / 20);
-  const loud = (i) => {
+  const win = Math.round(rate * 0.01) * channels;
+  const rms = (i) => {
     let e = 0;
     const end = Math.min(samples.length, i + win);
     for (let k = i; k < end; k++) e += samples[k] * samples[k];
-    return Math.sqrt(e / Math.max(1, end - i)) > lim;
+    return Math.sqrt(e / Math.max(1, end - i));
   };
+  // seuil : absolu (−50 dBFS) ou, s'il est plus haut, relatif à la crête (souffle de tête d'une prise forte)
+  let peak = 0;
+  for (let i = 0; i < samples.length; i += win) peak = Math.max(peak, rms(i));
+  const lim = Math.max(32768 * 10 ** (thresholdDb / 20), peak * 10 ** (-relDb / 20));
+  const loud = (i) => rms(i) > lim;
   let a = 0, z = samples.length;
   while (a < samples.length && !loud(a)) a += win;
   while (z > a && !loud(Math.max(0, z - win))) z -= win;
@@ -168,13 +175,14 @@ function intWords(n, lang) {
 
 /** Mots normalisés : minuscules, ponctuation retirée, nombres en lettres, lettres épelées (« R N A ») recollées. */
 export function words(text, lang) {
-  let s = String(text ?? '').normalize('NFC').toLowerCase()
+  // sigle suivi d'une lettre (« ARN T », « ARN-T », « ARNt ») : un seul mot
+  let s = String(text ?? '').normalize('NFC').replace(/\b(\p{Lu}{2,})[\s-]?([\p{Lu}t])\b/gu, (m, a, c) => `${a}${c.toUpperCase()}`).toLowerCase()
     .replace(/[’′']/g, ' ').replace(/[-‑–—]/g, ' ')
     .replace(/(\d)[\s  ](?=\d{3}\b)/g, '$1');
   // décimaux : 5.6 / 5,6 → « 5 point 6 » / « 5 virgule 6 »
   s = s.replace(/(\d+)[.,](\d+)/g, (m, a, b) => `${a} ${lang === 'fr' ? 'virgule' : 'point'} ${b}`);
   s = s.replace(/\d+/g, (m) => intWords(Number(m), lang) ?? m);
-  if (lang !== 'fr') s = s.replace(/\band\b/g, ' ');
+  if (lang !== 'fr') s = s.replace(/\band\b/g, ' ').replace(/\b(read)\b/g, 'red');
   // graphies de la transcription pour un même son : « la RN » pour « l'ARN »
   else s = s.replace(/\bla r n\b|\bla rn\b/g, 'l arn');
   const raw = s.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
@@ -185,7 +193,12 @@ export function words(text, lang) {
     if (w.length === 1 && prev && prev.spelled) { prev.w += w; continue; }
     out.push({ w, spelled: w.length === 1 && /\p{L}/u.test(w) });
   }
-  return out.map((x) => x.w);
+  // homophones que la transcription ne peut pas départager (participe ou infinitif en -er/-é, est/et, a/à, ses/ces…)
+  const H = lang === 'fr'
+    ? (w) => ({ est: 'et', à: 'a', ses: 'ces', où: 'ou', sont: 'son', peu: 'peut', peux: 'peut', cet: 'cette', ils: 'il', elles: 'elle', leurs: 'leur' }[w]
+      ?? (w.length > 4 ? w.replace(/(ées|ée|és|er|ez)$/, 'é').replace(/([^aeiouyé])(ent|es|s)$/, '$1e').replace(/([aeiouyé])s$/, '$1') : w))
+    : (w) => ({ its: 'it s', their: 'there', theyre: 'there', to: 'two', too: 'two' }[w] ?? w);
+  return out.map((x) => H(x.w)).join(' ').split(' ');
 }
 
 /** Différence mot à mot (plus longue sous-suite commune) : [{ op: '=' | '-' | '+', w }]. */
@@ -217,9 +230,11 @@ export function compareSpoken(spoken, heard, lang) {
     const miss = [], add = [];
     while (k < d.length && d[k].op !== '=') (d[k].op === '-' ? miss : add).push(d[k++].w);
     const at = !d.slice(0, k).some((x) => x.op === '=') ? 'start' : !d.slice(k).some((x) => x.op === '=') ? 'end' : 'mid';
-    issues.push({ kind: miss.length && add.length ? 'remplacé' : miss.length ? 'manquant' : 'ajouté', expected: miss.join(' '), heard: add.join(' '), n: Math.max(miss.length, add.length), at });
+    // confusion manifeste du transcripteur sur « l'ARN » (« la RN », « l'Aéren », « la hirène ») : signalée, pas comptée
+    const stt = lang === 'fr' && /\barn/.test(miss.join(' ')) && add.length > 0 && add.length <= 3 && !/\barn\b/.test(add.join(' '));
+    issues.push({ kind: miss.length && add.length ? 'remplacé' : miss.length ? 'manquant' : 'ajouté', expected: miss.join(' '), heard: add.join(' '), n: Math.max(miss.length, add.length), at, stt });
   }
-  const errors = issues.reduce((n, x) => n + x.n, 0);
+  const errors = issues.filter((x) => !x.stt).reduce((n, x) => n + x.n, 0);
   // nombres et sigles du texte prononcé : à relire en priorité
   const tokens = [...String(spoken).matchAll(/\d+(?:[.,]\d+)?|\b\p{Lu}{2,}\p{Ll}?\b|\b(?:\p{Lu}[ ,]+){1,}\p{Lu}\b/gu)].map((m) => m[0]);
   const sensitive = tokens.map((tok) => {

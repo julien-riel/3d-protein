@@ -86,12 +86,16 @@ function placeTitle(node, pos, g, low) {
  *   chapter  titre de chapitre : chapter (identifiant : numéro et lieu), text (titre ; sinon celui du chapitre) ;
  *            pos : 'bottom-left' (tiers inférieur, par défaut), 'top-left', 'bottom-right' (choisi par
  *            placeTitle : là où aucune étiquette 3D n'est dessous)
- *   keyword  mot-clé animé : text | key ; big (accroche d'un short) ; x, y (parts de l'image, centre) ; sinon en haut
+ *   keyword  mot-clé animé : text | key ; big (accroche, en très gros) ; pos 'low' (centré au-dessus des sous-titres,
+ *            remonté de lift, part de l'image) ; x, y (parts de l'image, centre) ; sinon en haut
  *            à gauche (16:9) ou centré
  *            sous l'encadré d'échelle (9:16), sous un titre posé en haut
  *   subtitle sous-titre : text
- *   end      carton de fin : repo (adresse du dépôt), url (visite interactive, facultatif)
- *   thumb    texte d'une miniature : lines (2 ou 3 lignes), variant 'a' | 'b'
+ *   end      carton de fin : repo (adresse du dépôt, facultative), url (visite interactive) ou invite (invitation
+ *            à la visite interactive, sans adresse)
+ *   thumb    texte d'une miniature : lines (2 ou 3 lignes), variant 'a' (dernière ligne en accent) | 'b' (jaune,
+ *            première ligne en blanc) | 'w' (blanc) | 'y' (jaune) ; pos 'low' (9:16 : en bas, au-dessus de la réserve)
+ *   black    passage au noir (fondu enchaîné par le noir autour d'une coupe)
  * fadeIn, fadeOut (s, 0,4 par défaut). Les textes passent par t() (clés) ; un texte libre (narration, montage)
  * reçoit la typographie de la langue.
  */
@@ -119,9 +123,10 @@ export function createVideoOverlays({ chapters, geometry }) {
     }
     if (o.type === 'keyword') return el('div', { class: `vo-keyword${o.big ? ' vo-keyword-big' : ''}` }, el('span', { text: txt(o) }), el('i'));
     if (o.type === 'subtitle') return el('div', { class: 'vo-sub' }, el('span', { text: txt(o) }));
+    if (o.type === 'black') return el('div', { class: 'vo-card vo-black' });
     if (o.type === 'thumb') {
       const fix = (x) => (getLang() === 'fr' ? frenchTypography(String(x)) : String(x));
-      return el('div', { class: `vo-thumb vo-thumb-${o.variant === 'b' ? 'b' : 'a'}` }, (o.lines ?? []).map((l) => el('span', { text: fix(l) })));
+      return el('div', { class: `vo-thumb vo-thumb-${['a', 'b', 'w', 'y'].includes(o.variant) ? o.variant : 'a'}` }, (o.lines ?? []).map((l) => el('span', { text: fix(l) })));
     }
     if (o.type === 'end') {
       return el('div', { class: 'vo-card vo-end' },
@@ -129,8 +134,9 @@ export function createVideoOverlays({ chapters, geometry }) {
         el('div', { class: 'vo-card-inner' },
           el('h1', { class: 'vo-end-title', text: t('video.end.title') }),
           el('p', { class: 'vo-end-made', text: t('video.end.madeWith') }),
-          o.url ? el('p', { class: 'vo-end-link' }, el('span', { text: t('video.end.tour') }), el('b', { text: o.url })) : null,
-          o.repo ? el('p', { class: 'vo-end-link' }, el('span', { text: t('video.end.source') }), el('b', { text: o.repo })) : null));
+          o.url ? el('p', { class: 'vo-end-link' }, el('span', { text: t('video.end.tour') }), el('b', { text: String(o.url).replace(/^https?:\/\//, '').replace(/\/$/, '') }))
+            : o.invite ? el('p', { class: 'vo-end-invite', text: t('video.end.invite') }) : null,
+          o.repo ? el('p', { class: 'vo-end-link' }, el('span', { text: t('video.end.source') }), el('b', { text: String(o.repo).replace(/^https?:\/\//, '') })) : null));
     }
     return null;
   }
@@ -187,7 +193,12 @@ export function createVideoOverlays({ chapters, geometry }) {
         } else if (o.type === 'keyword') {
           node.style.left = node.style.top = '';
           const rise = `translateY(${((1 - k) * 10).toFixed(2)}px)`;
-          if (o.x != null && o.y != null) {
+          node.style.bottom = '';
+          if (o.pos === 'low') {
+            // accroche : centrée, posée juste au-dessus des sous-titres (et du bandeau de séquence s'il est affiché)
+            node.style.left = `${g.W / 2}px`; node.style.bottom = `${g.H - low + (o.lift ?? 0) * g.H}px`;
+            node.style.transform = `translateX(-50%) ${rise}`;
+          } else if (o.x != null && o.y != null) {
             node.style.left = `${(o.x * g.W).toFixed(1)}px`; node.style.top = `${(o.y * g.H).toFixed(1)}px`;
             node.style.transform = `translate(-50%, -50%) ${rise}`;
           } else if (g.format === 'tall') {
@@ -199,7 +210,15 @@ export function createVideoOverlays({ chapters, geometry }) {
           }
           node.style.setProperty('--wipe', k.toFixed(3));
         } else if (o.type === 'thumb') {
-          node.style.left = `${g.left}px`; node.style.top = `${g.format === 'tall' ? g.top : g.H / 2}px`;
+          // texte ramené à la largeur permise (une ligne par élément, jamais coupée) ; en 9:16, en haut ou en bas
+          node.style.fontSize = '';
+          const maxW = (g.right - g.left) * (g.format === 'tall' ? 1 : 0.62);
+          const widest = Math.max(...[...node.children].map((c) => c.scrollWidth));
+          if (widest > maxW) node.style.fontSize = `${(parseFloat(getComputedStyle(node).fontSize) * maxW / widest).toFixed(1)}px`;
+          node.style.left = `${g.left}px`; node.style.top = node.style.bottom = '';
+          if (g.format !== 'tall') node.style.top = `${g.H / 2}px`;
+          else if (o.pos === 'low') node.style.bottom = `${g.H - g.subTop}px`;
+          else node.style.top = `${g.top}px`;
         } else if (o.type === 'subtitle') {
           node.style.left = `${g.left}px`; node.style.right = `${g.W - g.right}px`;
           node.style.top = `${g.subTop}px`; node.style.height = `${g.subBottom - g.subTop}px`;

@@ -4,7 +4,7 @@
 // −14 LUFS, AAC 48 kHz, +faststart.
 //   node tools/video/compose.mjs --video video/out/x.mp4 --narration narration.json [--out video/out/x-final.mp4]
 //        [--srt x.srt] [--burn] [--music musique.mp3] [--music-db -16] [--bed] [--bed-db -26] [--format wide|tall]
-//        [--lang fr|en] [--base http://localhost:5173]
+//        [--lang fr|en] [--base http://localhost:5173] [--crf 19 --maxrate 24M --preset medium]
 // --bed : nappe synthétisée par ffmpeg (désactivée par défaut) ; --burn : sous-titres incrustés après coup (préférer
 // plan.mjs --burn, qui les fait rendre par la page avec le reste des incrustations)
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -125,10 +125,14 @@ if (args.burn) {
 }
 
 // 4. assemblage
+// encodage de livraison (--crf 19 [--maxrate 24M]) : réencodage, débit plafonné pour tenir les tailles de téléversement
+const crf = args.crf != null ? String(args.crf) : vf ? '16' : null;
+const rate = args.maxrate ? ['-maxrate', String(args.maxrate), '-bufsize', `${parseFloat(args.maxrate) * 2}M`] : [];
+const x264 = ['-c:v', 'libx264', '-preset', args.preset ?? 'medium', '-crf', crf ?? '16', ...rate, '-pix_fmt', 'yuv420p', '-r', '30', '-g', '60',
+  '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
 const enc = vf
-  ? ['-filter_complex', vf, '-map', '[vout]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', '30',
-    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv']
-  : ['-map', '0:v', '-c:v', 'copy'];
+  ? ['-filter_complex', vf, '-map', '[vout]', ...x264]
+  : crf ? ['-map', '0:v', ...x264] : ['-map', '0:v', '-c:v', 'copy'];
 const aIndex = vf ? 2 : 1;
 await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...vInputs, '-i', raw, ...enc,
   '-map', `${aIndex}:a`, '-af', norm, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',

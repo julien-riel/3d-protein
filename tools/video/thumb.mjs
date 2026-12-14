@@ -6,7 +6,8 @@
 //        [--zoom 1.3] [--dx -0.14] [--dy 0] [--focus rôle] [--variant a|b] [--name usine-fr] [--base …]
 //
 // Texte : coupé en lignes équilibrées (ou aux « | » donnés) ; variante a : dernière ligne en couleur d'accent ;
-// b : lignes en jaune de mise au point, la première en blanc. dx < 0 pousse le sujet vers la droite (place du texte).
+// b : lignes en jaune de mise au point, la première en blanc ; w : blanc ; y : jaune. dx < 0 pousse le sujet vers la
+// droite (place du texte). --out : dossier de sortie. --text-pos low (9:16) : texte en bas, au-dessus de la réserve.
 // Sorties (video/out/thumbs/) : <nom>.png (< 2 Mo), <nom>.jpg, <nom>-160.png (aperçu à 160 px de large : lisible ?).
 import { mkdirSync, writeFileSync, statSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -24,10 +25,10 @@ const lang = args.lang === 'en' ? 'en' : 'fr';
 const size = format === 'tall' ? [1080, 1920] : [1280, 720];
 const num = (k, d) => (args[k] != null && args[k] !== true ? Number(args[k]) : d);
 const pose = { zoom: num('zoom', 1.25), dx: num('dx', format === 'tall' ? 0 : -0.14), dy: num('dy', format === 'tall' ? -0.08 : 0), focus: args.focus ?? null };
-const variant = args.variant === 'b' ? 'b' : 'a';
+const variant = ['a', 'b', 'w', 'y'].includes(args.variant) ? args.variant : 'a';
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const name = args.name ?? `${slug(String(args.text))}-${format}-${variant}`;
-const outDir = join(ROOT, 'video/out/thumbs');
+const outDir = resolve(args.out ?? join(ROOT, 'video/out/thumbs'));
 mkdirSync(outDir, { recursive: true });
 
 // lignes : « | » explicites, sinon 2 lignes (3 pour 4 mots longs) de longueurs voisines
@@ -54,10 +55,10 @@ const L = lines(String(args.text));
 
 const cap = await openCapture({ base: args.base, format, lang });
 try {
-  await cap.page.evaluate(([l, v]) => {
+  await cap.page.evaluate(([l, v, pos]) => {
     window.__capture.setMode({ thumb: true });
-    window.__capture.setOverlays([{ type: 'thumb', lines: l, variant: v, start: -1, end: 1e9, fadeIn: 0, fadeOut: 0 }]);
-  }, [L, variant]);
+    window.__capture.setOverlays([{ type: 'thumb', lines: l, variant: v, pos, start: -1, end: 1e9, fadeIn: 0, fadeOut: 0 }]);
+  }, [L, variant, args['text-pos'] === 'low' ? 'low' : 'top']);
   const t = Number(args.t);
   const png = await cap.shot(t, 0, { png: true, pose });
   const raw = join(outDir, `${name}.raw.png`);

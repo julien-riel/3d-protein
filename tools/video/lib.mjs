@@ -198,6 +198,10 @@ export function loadNarration(file) {
 }
 
 /** Coupe une suite de mots en deux lignes équilibrées (une seule si elle tient), ou null si impossible. */
+// mots-outils : une ligne ou un bloc ne finit pas sur eux (« one strand of the / DNA »)
+const WEAK = new Set(('the a an of to and or in on at by for with from as its their this that these is are '
+  + 'le la les l un une des du de d et ou à au aux en par pour sur dans son sa ses leur leurs ce cet cette qui que se s n est').split(' '));
+const weakEnd = (w) => WEAK.has(String(w).toLowerCase().replace(/[’']$/, '').replace(/^.*[’']/, (m) => (m.length > 1 ? '' : m)));
 function twoLines(words, max) {
   const text = words.join(' ');
   if (text.length <= max) return [text];
@@ -205,7 +209,7 @@ function twoLines(words, max) {
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
     if (a.length > max || b.length > max) continue;
-    const score = Math.max(a.length, b.length);
+    const score = Math.max(a.length, b.length) + (weakEnd(words[i - 1]) ? 6 : 0);
     if (!best || score < best.score) best = { score, lines: [a, b] };
   }
   return best?.lines ?? null;
@@ -213,7 +217,11 @@ function twoLines(words, max) {
 
 /** Phrase → blocs de deux lignes au plus, de longueurs voisines (le moins de blocs possible). */
 function blocksOf(sentence, max) {
-  const words = sentence.split(' ').filter(Boolean);
+  // ponctuation haute isolée (« : », « ; », « ! », « ? », « » ») : soudée au mot précédent par une espace insécable
+  const words = sentence.split(' ').filter(Boolean).reduce((acc, w) => {
+    if (acc.length && /^[:;!?»]+[.,…]*$/.test(w)) acc[acc.length - 1] += `\u00a0${w}`; else acc.push(w);
+    return acc;
+  }, []);
   if (twoLines(words, max)) return [twoLines(words, max).join('\n')];
   // deux blocs : coupure de préférence après une virgule (ou : ; —), sinon au plus près du milieu
   let best = null;
@@ -222,7 +230,7 @@ function blocksOf(sentence, max) {
     const a = twoLines(words.slice(0, i), max), b = twoLines(words.slice(i), max);
     if (!a || !b) continue;
     const left = words.slice(0, i).join(' ').length;
-    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0);
+    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0) + (weakEnd(words[i - 1]) ? 0.4 : 0);
     if (!best || score < best.score) best = { score, blocks: [a.join('\n'), b.join('\n')] };
   }
   if (best) return best.blocks;
@@ -234,6 +242,8 @@ function blocksOf(sentence, max) {
       acc += w.length + 1;
       if (j < k && acc >= (total * j) / k && i + 1 < words.length) { cuts.push(i + 1); j++; }
     });
+    // coupure juste après un mot-outil : reculée d'un mot
+    for (let c = 1; c < cuts.length; c++) if (weakEnd(words[cuts[c] - 1]) && cuts[c] - 1 > cuts[c - 1]) cuts[c]--;
     cuts.push(words.length);
     const blocks = [];
     for (let c = 0; c + 1 < cuts.length; c++) blocks.push(twoLines(words.slice(cuts[c], cuts[c + 1]), max));
@@ -253,7 +263,7 @@ export function cuesFrom(narration, { max = 42, bridge = 0.7 } = {}) {
     if (!text) continue;
     const blocks = [];
     // phrases : coupure après . ! ? … suivis d'une espace (« 5.6 » reste entier)
-    for (const sentence of text.split(/(?<=[.!?…][»"”’)]*)\s+(?=\S)/u)) blocks.push(...blocksOf(sentence.trim(), max));
+    for (const sentence of text.split(/(?<=[.!?][»"”’)]*)\s+(?=\S)|(?<=…[»"”’)]*)\s+(?=[«"“(]?\p{Lu})/u)) blocks.push(...blocksOf(sentence.trim(), max));
     // blocs courts consécutifs (une ligne chacun) : regroupés s'ils tiennent sur deux lignes
     const merged = [];
     for (const b of blocks) {

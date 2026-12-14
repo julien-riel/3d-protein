@@ -7,7 +7,8 @@
 //        [--pause-sentence 0.25] [--pause-segment 0.6] [--pause-chapter 1.2] [--lead 0.4]
 //        [--slow 1.7] [--fast 0.6] [--max-speed 1.8] [--ramp 0.3]
 //        [--burn | --no-burn] [--sub-chars 26] [--title-card 3] [--end 5] [--tail 0.8] [--hook-zoom 1]
-//        [--shot "hook-1:zoom=2,focus=zinc;b05:hold=44.5"] [--repo github.com/…]
+//        [--shot "hook-1:zoom=2,focus=zinc;b05:hold=44.5"] [--repo https://github.com/… | --no-repo] [--site https://… | --no-site] [--dip outro-1]
+//        [--hook-lift 0] [--hook-max 5]
 //
 // Sorties : video/out/plan/<nom>.json (montage), <nom>.narration.json, <nom>.report.md ; video/out/<nom>.chapters.txt.
 //
@@ -42,7 +43,11 @@ const titleCard = num('title-card', short ? 0 : 3);
 const endCard = num('end', short ? 0 : 5);
 const hookZoom = num('hook-zoom', 1);
 const fps = num('fps', 30);
-const repo = args.repo ?? 'github.com/julien-riel/3d-protein';
+// carton de fin : adresse de la version interactive (--no-site : invitation sans adresse) et du dépôt (--no-repo : masquée)
+const repo = args['no-repo'] ? null : args.repo ?? 'https://github.com/julien-riel/3d-protein';
+const site = args['no-site'] ? null : args.site ?? 'https://julien-riel.github.io/3d-protein/';
+// passages au noir avant ces segments (coupe adoucie) ; par défaut l'épilogue de la vidéo longue
+const dips = new Set(String(args.dip ?? (short ? '' : 'outro-1')).split(',').filter(Boolean));
 
 // cadrages donnés en ligne de commande (sans toucher au scénario) : "id:k=v,k=v;id2:…"
 const shotArg = {};
@@ -120,6 +125,7 @@ rows.forEach((r, i) => {
     t += titleCard;
   }
   r.start = t;
+  if (dips.has(r.s.id) && i > 0) overlays.push({ type: 'black', start: +(t - 0.45).toFixed(3), end: +(t + 0.45).toFixed(3), fadeIn: 0.45, fadeOut: 0.45 });
   const seg = { id: r.s.id, from: r.from, to: r.to, duration: r.R > 0 ? r.move : r.D + r.breath, ease: r.R > 0 ? 'profile' : 'linear' };
   if (r.R > 0) Object.assign(seg, { vIn: +r.vIn.toFixed(4), vOut: +r.vOut.toFixed(4), ramp: P.ramp });
   if (r.freeze > 0) seg.hold = +r.freeze.toFixed(3);
@@ -153,7 +159,9 @@ if (tail > 0) {
 if (endCard > 0) {
   const last = rows[rows.length - 1];
   montageSegs.push({ id: 'end', from: last.to, to: last.to, duration: endCard, ease: 'linear' });
-  overlays.push({ type: 'end', start: t + 0.2, end: t + endCard, fadeOut: 0, repo });
+  // fondu au noir, puis carton (le décor et ses étiquettes ne transparaissent plus sous les adresses)
+  overlays.push({ type: 'black', start: t, end: t + endCard, fadeIn: 0.6, fadeOut: 0 });
+  overlays.push({ type: 'end', start: t + 0.2, end: t + endCard, fadeOut: 0, ...(site ? { url: site } : { invite: true }), ...(repo ? { repo } : {}) });
   t += endCard;
 }
 const total = t;
@@ -170,14 +178,16 @@ function sentenceOf(r, kw) {
   }
   return best;
 }
-const hookText = meta.hookOnScreen ?? meta.hook ?? null;
+// accroche : celle du short, sinon le mot-clé du premier segment (vidéo longue) ; en très gros, centrée juste
+// au-dessus des sous-titres (revue éditoriale 2, R6 et R10), dès la première image, le temps de la première phrase
+const hookText = meta.hookOnScreen ?? meta.hook ?? rows[0].s.onScreen ?? null;
+const hookLift = num('hook-lift', 0);
 rows.forEach((r, i) => {
   const kw = r.s.onScreen;
   if (i === 0 && hookText) {
-    // accroche : visible dès la première image, au moins jusqu'à la fin de la première phrase
-    const end = Math.max(2.5, r.sentences[0].end + 0.4);
-    overlays.push({ type: 'keyword', big: true, text: hookText, start: 0, end: +end.toFixed(3), fadeIn: 0, fadeOut: 0.3 });
-    if (kw && norm(kw) === norm(hookText)) return;
+    const end = Math.min(num('hook-max', 5), Math.max(2.5, r.sentences[0].end + 0.4));
+    overlays.push({ type: 'keyword', big: true, pos: 'low', lift: hookLift, text: hookText, start: 0, end: +end.toFixed(3), fadeIn: 0, fadeOut: 0.35 });
+    if (!kw || norm(kw) === norm(hookText)) return;
   }
   if (!kw) return;
   const it = sentenceOf(r, kw);
@@ -197,7 +207,7 @@ overlays.sort((a, b) => a.start - b.start);
 // ——— 3. sorties ———
 const planDir = join(ROOT, 'video/out/plan');
 mkdirSync(planDir, { recursive: true });
-const montage = { format, lang, fps, repo, mode: { burn }, source: { script, short, voice: voiceFile }, segments: montageSegs, overlays };
+const montage = { format, lang, fps, repo, site, mode: { burn }, source: { script, short, voice: voiceFile }, segments: montageSegs, overlays };
 writeFileSync(join(planDir, `${name}.json`), `${JSON.stringify(montage, null, 1)}\n`);
 writeFileSync(join(planDir, `${name}.narration.json`), `${JSON.stringify(narration, null, 1)}\n`);
 
