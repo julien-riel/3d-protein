@@ -5,6 +5,7 @@
 //   node tools/video/compose.mjs --video video/out/x.mp4 --narration narration.json [--out video/out/x-final.mp4]
 //        [--srt x.srt] [--burn] [--music musique.mp3] [--music-db -16] [--bed] [--bed-db -26] [--format wide|tall]
 //        [--lang fr|en] [--base http://localhost:5173] [--crf 19 --maxrate 24M --preset medium]
+// --tail-bed S [--tail-bed-db -30] : la même nappe, très bas, sur les S dernières secondes seulement (carton de fin) ;
 // --bed : nappe synthétisée par ffmpeg (désactivée par défaut) ; --burn : sous-titres incrustés après coup (préférer
 // plan.mjs --burn, qui les fait rendre par la page avec le reste des incrustations)
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -40,7 +41,7 @@ const tmp = `${out}.tmp`;
 mkdirSync(tmp, { recursive: true });
 const D = mediaDuration(video);
 const narration = loadNarration(args.narration);
-const cues = cuesFrom(narration, { max: Number(args['line-chars'] ?? (args.format === 'tall' ? 32 : 42)) });
+const cues = cuesFrom(narration, { max: Number(args['line-chars'] ?? (args.format === 'tall' ? 24 : 42)), lang: args.lang ?? null });
 
 // 1. sous-titres .srt (YouTube)
 writeFileSync(srt, toSrt(cues));
@@ -75,6 +76,14 @@ if (args.music || args.bed) {
     parts.push('[voice]asplit=2[vo][sc]', '[mus][sc]sidechaincompress=threshold=0.015:ratio=10:attack=30:release=600:makeup=1[duck]',
       '[vo][duck]amix=inputs=2:normalize=0:dropout_transition=0[mix]');
   } else parts.push('[mus]anull[mix]');
+  mix = '[mix]';
+} else if (voice && Number(args['tail-bed']) > 0) {
+  // queue de nappe sous le carton de fin (--tail-bed S) : très discrète, pour ne pas finir en silence numérique
+  const S = Math.min(D, Number(args['tail-bed']));
+  inputs.push('-f', 'lavfi', '-i', bedSource(S));
+  parts.push(`[${voices.length}:a]lowpass=f=700,lowpass=f=1400,aecho=0.8:0.6:90|170:0.25|0.18,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,`
+    + `afade=t=in:d=2.5,afade=t=out:st=${Math.max(0, S - 3).toFixed(2)}:d=3,volume=${Number(args['tail-bed-db'] ?? -30)}dB,adelay=${Math.round((D - S) * 1000)}:all=1[tail]`,
+  '[voice][tail]amix=inputs=2:normalize=0:dropout_transition=0[mix]');
   mix = '[mix]';
 } else if (voice) mix = voice;
 else {

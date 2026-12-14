@@ -82,27 +82,27 @@
     "id": "b05",
     "chapter": "transcription",
     "from": 38,
-    "to": 49,
+    "to": 49.5,
     "chapterTitle": "Copying the gene",
-    "text": "Step one, transcription: copying the gene into RNA. RNA polymerase, an enzyme, settles onto the promoter, and the double helix opens up.",
+    "text": "Step one, transcription: copying the gene into RNA. RNA polymerase, an enzyme, settles onto the promoter, and the double helix opens up. The polymerase reads just one of the two strands: the template strand. Opposite each base, it places a partner.",
     "onScreen": "RNA polymerase II",
-    "note": "“opens up” on the DNA opening (44.5 s; “Coding strand | Template strand” at 46 s). Do not say the polymerase opens the DNA by itself (simplification §7.1 no. 21).",
-    "estSeconds": 8.5
+    "note": "“opens up” as the DNA opens (44.5 s; “Coding strand | Template strand” at 46 s). The two template-strand sentences moved here from b06 (v4): they land before the first addition (T → A at 49.5 s), so the pairs spoken in b06 match the highlighted pairs. Don't say the polymerase opens the DNA on its own.",
+    "estSeconds": 15.9
   },
   {
     "id": "b06",
     "chapter": "transcription",
-    "from": 49,
-    "to": 62.5,
-    "text": "The polymerase reads just one of the two strands: the template strand. Opposite each base, it places a partner. Opposite a T, it adds an A. Opposite a C, a G. And opposite an A… a U, because RNA has no T.",
+    "from": 49.5,
+    "to": 60,
+    "text": "Opposite a T, it adds an A. Opposite a C, a G. And opposite an A… a U, because RNA has no T.",
     "onScreen": "Template strand",
-    "note": "Pair order = order of additions on screen: A (opposite T) around 50 s, then G and C (52–56 s), then U (opposite A) around 57 s. Slow motion shown (×11 to ×54).",
-    "estSeconds": 14.9
+    "note": "Pairs highlighted in the sequence strip (.seq-base.cur read in capture mode, v4): T → A 49.5–50.5 s; C → G 51–51.9 s; G → C 52–56 s; A → U 56.5–57.4 s; G → C 57.5–60 s. “Opposite a T” on 49.5 s; “a U” around 56.5 s. “Opposite a C, a G” comes ≈ 1 s after the C → G pair: a 1 s hold around 51.5 s (editing) would catch it.",
+    "estSeconds": 7.5
   },
   {
     "id": "b07",
     "chapter": "transcription",
-    "from": 62.5,
+    "from": 60,
     "to": 71,
     "text": "RNA always grows from the same end: it's built 5′ to 3′. Behind the polymerase, the DNA zips shut again.",
     "say": "RNA always grows from the same end: it's built five prime to three prime. Behind the polymerase, the DNA zips shut again.",
@@ -578,7 +578,7 @@
     "chapter": "betaCell",
     "from": 6.5,
     "to": 14,
-    "chapterTitle": "The cycle starts again",
+    "chapterTitle": "Epilogue: the cycle starts again",
     "text": "When blood glucose rises again, a granule fuses with the membrane. Outside, the crystal dissolves, and insulin travels on its own.",
     "onScreen": "Insulin as a monomer",
     "note": "Epilogue: reprise of the chapter 1 exocytosis, fading in from 518 s. Start the voice at 7 s, “fuses” on 8.6 s.",
@@ -599,11 +599,21 @@
     "chapter": "betaCell",
     "from": 22,
     "to": 33.5,
-    "text": "And when this assembly line breaks down? Some mutations in the INS gene keep proinsulin from folding properly. Stuck in the ER, it causes a rare form of diabetes, often in the first months of life.",
-    "say": "And when this assembly line breaks down? Some mutations in the I N S gene keep pro-insulin from folding properly. Stuck in the E R, it causes a rare form of diabetes, often in the first months of life.",
+    "text": "And when this assembly line breaks down? Some mutations in the INS gene keep proinsulin from folding properly.",
+    "say": "And when this assembly line breaks down? Some mutations in the I N S gene keep pro-insulin from folding properly.",
+    "note": "On the dive toward chromatin, then the INS gene (“INS gene” around 33 s). Sources: Støy et al. 2007 (PMID 17855560), Edghill et al. 2008 (PMID 18162506), in SCIENCE.md step 7.",
+    "estSeconds": 7.2
+  },
+  {
+    "id": "outro-3b",
+    "chapter": "betaCell",
+    "from": 374,
+    "to": 383,
+    "text": "Stuck in the ER, it causes a rare form of diabetes, often in the first months of life.",
+    "say": "Stuck in the E R, it causes a rare form of diabetes, often in the first months of life.",
     "onScreen": "A rare form of diabetes",
-    "note": "Over the dive to chromatin, then the INS gene (“INS gene” around 33 s). Source: Støy et al. 2007 (PMID 17855560), to be added to SCIENCE.md before release (see NOTES.md).",
-    "estSeconds": 14.1
+    "note": "v4: the ER sentence moves off the chromatin (long-video review, M1) onto the still-unfolded proinsulin in the ER lumen (“Proinsulin (86 aa) | B chain | A chain”, 374–383 s; PDI only enters at 384 s). Footage reused from chapter 9, like the whole epilogue; `chapter` left as betaCell (epilogue) so the pause is a segment pause, not a chapter pause. Then back to the gene (outro-4, 33.5 s).",
+    "estSeconds": 7
   },
   {
     "id": "outro-4",

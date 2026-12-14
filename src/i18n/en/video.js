@@ -2,6 +2,8 @@
 export default {
   video: {
     chapterNumber: 'Chapter {n} of {total}',
+    epilogue: 'Epilogue',
+    epilogueWhere: 'Exocytosis, then back to the gene',
     end: {
       title: 'From DNA to insulin',
       madeWith: 'Made with Claude',

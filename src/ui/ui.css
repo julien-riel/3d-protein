@@ -900,6 +900,22 @@ details.cheats li + li { margin-top: 4px; }
 .vo-black { background: #000; }
 .vo-end-invite { margin: 12px 0 0; font: 18px/1.4 var(--sans); color: var(--text-2); }
 .capture-tall .vo-end-invite { font-size: 15px; max-width: 80%; margin-inline: auto; }
+/* carton de fin long : colonne à gauche, les deux tiers droits libres pour les éléments de fin de YouTube */
+.vo-end-left { place-items: center start; }
+.vo-end-left .vo-card-inner { text-align: left; max-width: 36%; margin-left: var(--cap-side, 6%); }
+.vo-end-left .vo-end-title::after { margin-left: 0; }
+.vo-end-left .vo-end-link b { display: block; }
+.vo-end-left .vo-veil { background: linear-gradient(90deg, rgba(2, 13, 26, 0.92), rgba(2, 13, 26, 0.6) 55%, rgba(2, 13, 26, 0.85)); }
+/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone (revues des vidéos : ×1,4 et ×1,2) */
+.capture .ov-label { font-size: 18px; padding: 4px 11px; }
+.capture .ov-end { font-size: 18px; }
+.capture .ov-base { font-size: 20px; }
+.capture .scalebar { font-size: 18px; }
+.capture:not(.capture-burn) .column .seq { --colw: 21px; font-size: 19px; }
+.capture:not(.capture-burn) .column .seq .seq-label, .capture:not(.capture-burn) .column .seq .seq-end,
+.capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 16px; }
+.capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 23px; }
+/* sous-titres incrustés en 9:16 : hors de la bande des boutons de YouTube à droite */
 /* titre de chapitre, tiers inférieur : trait d'accent qui se déroule (--wipe), numéro, titre, lieu */
 .vo-chapter {
   position: absolute; max-width: 60%; padding: 12px 20px 14px 18px;
@@ -945,7 +961,7 @@ details.cheats li + li { margin-top: 4px; }
 .capture-burn .column .seq { --colw: 14px; font-size: 13px; padding: 4px 8px 5px; grid-auto-rows: 1.15em; }
 .capture-burn .column .seq .seq-label, .capture-burn .column .seq .seq-site, .capture-burn .column .seq .seq-end { font-size: 11px; }
 .capture-burn .vo-sub span { font-size: 34px; font-weight: 600; }
-.capture-tall.capture-burn .vo-sub span { font-size: 30px; line-height: 1.25; font-weight: 600; }
+.capture-tall.capture-burn .vo-sub span { font-size: 28px; line-height: 1.25; font-weight: 600; } /* 24 caractères par ligne : ≤ 800 px de large, hors des boutons de YouTube */
 /* accroche d'un short : grand mot-clé dès la première image */
 .vo-keyword.vo-keyword-big { font: 800 52px/1.1 var(--sans); padding: 12px 26px 18px; white-space: normal; width: max-content; max-width: 86vw; text-align: center; text-wrap: balance; }
 .vo-keyword.vo-keyword-big i { left: 26px; right: 26px; bottom: 8px; height: 3px; }

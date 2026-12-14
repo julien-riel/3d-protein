@@ -42,14 +42,16 @@ node tools/video/qc.mjs [--only noms]
   - shorts : `short-ribosome-*`, `short-origami-*`, `short-noyau-*`.
 - **Cadrages de production.** Ils sont inscrits dans le script, sans toucher au scénario :
   - hook-1 : ×1,2 sur le zinc, sujet remonté ;
-  - shorts : sujet remonté au-dessus de l'accroche, gène ×1,3, insuline libérée ×1,4.
+  - longues : paires de bases calées sur la voix (`kf`, une liste par langue), lente poussée dans le réticulum (b38, b39) ;
+  - shorts : plages de piste recadrées (`from`, `to`) pour que l'action commence dans la première seconde, dérive de caméra dans les plans lents, cadrage sur les deux chaînes pendant les coupes, mots-clés déplacés hors du sujet (`kw`, `kwy`).
+- **Rythme des shorts.** `--pause-segment 0.45`, `--pause-chapter 0.5`, `--lead 0.1`, `--tail 0.3`.
 - **Livraison.**
   - Longues : CRF 19, plafond 22 Mb/s, moins de 2 Go.
   - Shorts : CRF 20, plafond 11 Mb/s, moins de 100 Mo et moins de 60 s.
   - Rendu intermédiaire en CRF 16.
   - `.srt` pour toutes, `.chapters.txt` pour les longues, et `insuline-fr-bed.mp4` (avec nappe) pour comparer.
-  - À la fin, `describe.mjs` écrit `video/out/final/<nom>.description.txt` à partir de `video/youtube.md`, avec les chapitres réels. `{{DEPOT}}` et `{{SITE}}` y sont remplacés par les adresses publiques (`--depot`, `--site`) ; `{{VIDEO_LONGUE}}` reste à remplir (`--video-longue` une fois la longue en ligne).
-- **Carton de fin.** « Fait avec Claude », l'adresse de la version interactive (`--site`, par défaut https://julien-riel.github.io/3d-protein/ ; `--no-site` : simple invitation, sans adresse) et celle du dépôt (`--repo` ; `--no-repo` la masque).
+  - À la fin, `describe.mjs` écrit `video/out/final/<nom>.description.txt` à partir de `video/youtube.md`, avec les chapitres réels, et `<nom>.pinned.txt` pour le commentaire épinglé (« ### Commentaire épinglé » / « ### Pinned comment »). Il vérifie les plafonds de YouTube : 5 000 caractères pour la description, 10 000 pour le commentaire. `{{DEPOT}}` et `{{SITE}}` y sont remplacés par les adresses publiques (`--depot`, `--site`) ; `{{VIDEO_LONGUE}}` reste à remplir (`--video-longue` une fois la longue en ligne).
+- **Carton de fin.** 13 s sur les longues, en colonne à gauche : le reste du cadre est libre pour les éléments de fin de YouTube. Une nappe très discrète (`compose.mjs --tail-bed 13`) évite le silence numérique. Il contient « Fait avec Claude », l'adresse de la version interactive (`--site`, par défaut https://julien-riel.github.io/3d-protein/ ; `--no-site` : simple invitation, sans adresse) et celle du dépôt (`--repo` ; `--no-repo` la masque).
 - **`qc.mjs`** produit `video/out/final/qc.md` et des planches-contact `video/out/final/qc/<nom>-NN.jpg` (une image toutes les 20 s des longues, toutes les 5 s des shorts). Il contrôle :
   - format : taille, 30 i/s, AAC 48 kHz ;
   - durée et poids ;
@@ -84,7 +86,7 @@ node tools/video/qc.mjs [--only noms]
 
 Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, onScreen?, chapterTitle?, parts?, shot?, …}`. Pour un short, il prend `shorts.json` avec `--short id`, puis les segments et le `hook` de la langue. Les champs facultatifs peuvent manquer. Il lit aussi l'index de voix, et refuse une voix périmée.
 
-- **Créneau d'un segment.** Il vaut la voix (phrases séparées de `--pause-sentence 0.25` s) plus une pause : `--pause-segment 0.6` s, ou `--pause-chapter 1.2` s au changement de chapitre. Le premier segment commence après `--lead 0.4` s.
+- **Créneau d'un segment.** Il vaut la voix (phrases séparées de `--pause-sentence 0.25` s) plus une pause : `--pause-segment 0.6` s, ou `--pause-chapter 1.2` s au changement de chapitre. Le premier segment commence après `--lead 0.4` s. Après la dernière phrase de l'ouverture, la pause vaut `--hook-pause 0.3` s.
 - **Vitesse de la piste** = plage / créneau, avec des bornes :
   - au-delà de `--slow 1.7` × la plage, la piste est parcourue à 1/1,7, puis l'image gèle en fin de segment ;
   - au-delà de `--max-speed 1.8`, la vitesse est plafonnée, et le créneau s'allonge d'une respiration sans voix ;
@@ -94,16 +96,22 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
   - `hold: t` donne un plan fixe sur l'instant t de la piste ;
   - `zoom` est un facteur de focale, ou `[début, fin]` pour un resserrement qui se relâche. C'est utile quand la caméra du chapitre pousse déjà : l'hexamère d'ouverture n'occupe que ≈ 15 % du cadre à 496,5 s ;
   - `focus` est un rôle (ex. `zinc`) amené au centre de la zone libre ;
-  - `dx` et `dy` décalent le cadre (parts de l'image) ;
+  - `focus=chainA+chainB` vise le milieu de plusieurs rôles ; `focus=x/y/z` vise un point de la scène ;
+  - `dx` et `dy` décalent le cadre (parts de l'image ; `dy` positif remonte le sujet) ;
+  - `from` et `to` remplacent la plage de piste du segment ;
+  - `fz=t,fzd=d` gèle l'image `d` s à l'instant `t` de la piste, au milieu du segment ;
+  - `kf=p@v+p@v…` : images clés. La piste passe à l'instant `p` à `v` s du début du segment. Le segment est coupé en morceaux (`b06`, `b06~2`, …), avec des vitesses de raccord moyennées. Sert à faire coïncider une image et un mot ;
+  - mot-clé : `kws=n` l'attache à la phrase n, `kwd=s` le retarde, `kw=low` le pose au-dessus des sous-titres, `kw=off` le retire, `kwy=0.5` fixe sa hauteur (part de l'image) ;
   - le mode capture applique ce cadrage : la barre d'échelle suit le zoom.
 - **Incrustations.**
   - Accroche du short (`hookOnScreen`, sinon `hook`) en grand dès la première image ; sur la vidéo longue, le mot-clé du premier segment apparaît dès 0 s.
   - `chapterTitle` en tiers inférieur pendant 3 s. Il n'apparaît pas sur l'ouverture `hook-*` : c'est alors seulement un chapitre YouTube.
   - `onScreen` pendant la phrase qui le contient.
-  - Carton de titre (`--title-card 3`) après l'ouverture et carton de fin (`--end 5`) sur la vidéo longue ; image tenue `--tail 0.8` s sur un short.
-- **Sous-titres** : blocs de deux lignes tirés de `text`, jamais de `say`, qui commencent à l'instant de leur phrase.
+  - Carton de titre (`--title-card 1.5`) après l'ouverture ; son titre déborde de `--title-over 1` s sur le segment suivant. Carton de fin (`--end 13`) sur la vidéo longue ; image tenue `--tail 0.8` s sur un short.
+  - Un `chapterTitle` qui commence par « Épilogue : » / « Epilogue: » donne un carton sans numéro : « Épilogue », le titre, puis le lieu.
+- **Sous-titres** : blocs de deux lignes tirés de `text`, jamais de `say`, qui commencent à l'instant de leur phrase et durent 1 s au moins. La typographie est corrigée à l'affichage, sans toucher au texte : en français, apostrophe ’, espace fine insécable avant « : ; ? ! » ; dans les deux langues, espace insécable entre un nombre et son unité.
   - Vidéo longue : pas d'incrustation, le `.srt` (fait par `compose.mjs`) s'envoie à YouTube.
-  - Short (`--burn`, par défaut avec `--short`) : sous-titres rendus par la page, en grand, deux lignes de 26 caractères au plus (`--sub-chars`). Le bandeau de séquence devient plus compact et reste à 24 px au moins du sous-titre.
+  - Short (`--burn`, par défaut avec `--short`) : sous-titres rendus par la page, en grand, deux lignes de 24 caractères au plus (`--sub-chars`). Le bandeau de séquence devient plus compact et reste à 24 px au moins du sous-titre.
   - Mots-clés et titres sont toujours incrustés.
 - **Sorties :**
   - `video/out/plan/<nom>.json` : le montage ;
@@ -158,9 +166,10 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
 
 - **Placement des voix.** Chaque phrase est posée à son instant (`narration.json`), dont les chemins sont relatifs au fichier.
 - **Son.** Normalisation en deux passes à −14 LUFS (pic −1,5 dBTP), puis AAC 48 kHz 192 kb/s, `+faststart`.
-- **`.srt`** écrit à côté de la vidéo : 42 caractères par ligne (32 en 9:16). Une pause de moins de 0,7 s entre deux blocs ne fait pas clignoter le sous-titre.
+- **`.srt`** écrit à côté de la vidéo : 42 caractères par ligne (24 en 9:16). Une pause de moins de 0,7 s entre deux blocs ne fait pas clignoter le sous-titre.
 - **Musique.**
   - `--music fichier --music-db -16` : en boucle, comprimée sous la voix.
+  - `--tail-bed S [--tail-bed-db -30]` : nappe très discrète sur les S dernières secondes (carton de fin), en fondu, pour éviter le silence numérique.
   - `--bed` (désactivé par défaut) : nappe calculée par ffmpeg, sans fichier ni droits. C'est un accord tenu grave et très doux (la, mi, la, do, mi), aux battements lents, passé au passe-bas avec un écho diffus. Elle est réglée à `--bed-db -26` et baisse encore sous la voix.
 - **`--burn`** (incrustation après coup, par PNG) reste disponible. Mieux vaut `plan.mjs --burn`.
 

@@ -200,7 +200,7 @@ export function loadNarration(file) {
 /** Coupe une suite de mots en deux lignes équilibrées (une seule si elle tient), ou null si impossible. */
 // mots-outils : une ligne ou un bloc ne finit pas sur eux (« one strand of the / DNA »)
 const WEAK = new Set(('the a an of to and or in on at by for with from as its their this that these is are '
-  + 'le la les l un une des du de d et ou à au aux en par pour sur dans son sa ses leur leurs ce cet cette qui que se s n est').split(' '));
+  + 'le la les l un une des du de d et ou à au aux en par pour sur dans son sa ses leur leurs ce cet cette qui que se s n est grâce jusqu').split(' '));
 const weakEnd = (w) => WEAK.has(String(w).toLowerCase().replace(/[’']$/, '').replace(/^.*[’']/, (m) => (m.length > 1 ? '' : m)));
 function twoLines(words, max) {
   const text = words.join(' ');
@@ -256,10 +256,26 @@ function blocksOf(sentence, max) {
  * Sous-titres : chaque réplique coupée en blocs de deux lignes de `max` caractères au plus (aux fins de phrase,
  * puis en parts égales), temps répartis selon le nombre de caractères.
  */
-export function cuesFrom(narration, { max = 42, bridge = 0.7 } = {}) {
+/** Typographie des sous-titres (le texte lu ne change pas) : apostrophe ’ et espaces insécables en français ; partout,
+ *  nombre soudé à son unité (« 30 nanomètres », « 465 maillons ») et lettre grecque à son nom (« β cell »). */
+export function subtitleTypography(text, lang = 'fr') {
+  let x = text.replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1\u00a0')   // 1 431
+    .replace(/(\d)\s+(?=[\p{L}%])/gu, '$1\u00a0')                 // 30 nanomètres, 110 amino acids
+    .replace(/(^|[\s(])(\p{Script=Greek})\s+(?=\p{L})/gu, '$1$2\u00a0'); // β cell
+  if (lang === 'fr') {
+    x = x.replace(/'/g, '’')
+      .replace(/\s*([:;?!])(?=\s|$)/g, '\u202f$1')
+      .replace(/«\s*/g, '«\u202f').replace(/\s*»/g, '\u202f»')
+      .replace(/\bn°\s+/g, 'n°\u00a0');
+  }
+  return x;
+}
+
+export function cuesFrom(narration, { max = 42, bridge = 0.7, lang = null } = {}) {
   const cues = [];
   for (const it of narration) {
-    const text = String(it.text ?? '').replace(/\s+/g, ' ').trim();
+    const plain = String(it.text ?? '').replace(/\s+/g, ' ').trim();
+    const text = lang ? subtitleTypography(plain, lang) : plain;
     if (!text) continue;
     const blocks = [];
     // phrases : coupure après . ! ? … suivis d'une espace (« 5.6 » reste entier)
@@ -282,6 +298,8 @@ export function cuesFrom(narration, { max = 42, bridge = 0.7 } = {}) {
   // courte respiration entre deux répliques : le bloc reste affiché jusqu'au suivant (pas de clignotement)
   cues.sort((a, b) => a.start - b.start);
   for (let i = 0; i + 1 < cues.length; i++) if (cues[i + 1].start - cues[i].end < bridge) cues[i].end = Math.max(cues[i].end, cues[i + 1].start);
+  // bloc de moins de 1 s : prolongé sur la pause qui suit (jamais sur le bloc suivant)
+  for (let i = 0; i < cues.length; i++) if (cues[i].end - cues[i].start < 1) cues[i].end = Math.min(cues[i].start + 1, cues[i + 1]?.start ?? Infinity);
   return cues;
 }
 

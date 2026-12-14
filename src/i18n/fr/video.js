@@ -2,6 +2,8 @@
 export default {
   video: {
     chapterNumber: 'Chapitre {n} sur {total}',
+    epilogue: 'Épilogue',
+    epilogueWhere: 'Exocytose, puis retour au gène',
     end: {
       title: 'De l’ADN à l’insuline',
       madeWith: 'Fait avec Claude',

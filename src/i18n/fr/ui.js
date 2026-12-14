@@ -32,7 +32,7 @@ export default {
       acceleratedSplicing: 'Accéléré : en réalité {min} à {max} s par intron',
       acceleratedTravel: 'Accéléré : en réalité {min} à {max} min',
       slowedBy: 'Ralenti : ×{x}',
-      ellipsisCodons: 'Ellipse : codons {from} à {to} (≈ {s} s en réalité)',
+      ellipsisCodons: 'On saute les codons {from} à {to} (≈ {s} s en réalité)',
       timeUnquantified: 'Temps stylisé : durée réelle non chiffrée ici',
       elongationPaused: 'Élongation en pause (durée réelle non chiffrée ici)',
       position: 'Chapitre {n} sur {total}',

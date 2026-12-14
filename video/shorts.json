@@ -47,10 +47,10 @@
             "chapter": "elongation",
             "from": 235,
             "to": 246.8,
-            "text": "Il apporte son acide aminé, et l'ARN du ribosome le soude à la chaîne. Puis tout avance de trois lettres.",
-            "onScreen": "Soudé par de l'ARN",
-            "note": "Liaison peptidique vers 241 s (« Centre peptidyl-transférase (ARNr) ») ; « avance » sur « L'ARNm avance de 3 nt » (244 s).",
-            "estSeconds": 8
+            "text": "Il apporte son acide aminé, et l'ARN du ribosome y accroche la chaîne. Puis tout avance de trois lettres.",
+            "onScreen": "Liaison faite par de l’ARN",
+            "note": "Liaison peptidique vers 241 s (« Centre peptidyl-transférase (ARNr) ») ; « avance » sur « L'ARNm avance de 3 nt » (244 s). v4 : « y accroche la chaîne » et non « le soude à la chaîne » : c’est la chaîne qui passe de l’ARNt du site P sur l’acide aminé du site A (SCIENCE.md étape 6).",
+            "estSeconds": 7.6
           },
           {
             "id": "s1-4",
@@ -69,7 +69,7 @@
             "from": 332.6,
             "to": 343.6,
             "text": "Jusqu'au mot final, le codon stop. Aucun ARN de transfert ne le lit : c'est une protéine qui vient libérer la chaîne.",
-            "onScreen": "Stop : UAG",
+            "onScreen": "Stop : UAG",
             "note": "Geler ≈ 1 s sur « Codon stop UAG : aucun ARNt » (333 s) ; « une protéine » sur « eRF1 (facteur de terminaison) » (339 s).",
             "estSeconds": 8.4
           },
@@ -80,12 +80,12 @@
             "to": 350,
             "text": "110 acides aminés : la préproinsuline. Et ce n'est pas encore de l'insuline…",
             "say": "Cent dix acides aminés : la pré-pro-insuline. Et ce n'est pas encore de l'insuline…",
-            "onScreen": "Pas encore de l'insuline",
+            "onScreen": "Pas encore de l’insuline",
             "note": "Chute, sur « Chaîne libérée » (345–348 s). Pas d'appel à l'action : couper net après « insuline… » pour que la boucle reparte sur le ribosome de 220 s.",
             "estSeconds": 5.2
           }
         ],
-        "estSeconds": 39.2
+        "estSeconds": 38.8
       },
       "en": {
         "title": "This Machine in Your Cells Reads 3-Letter Words",
@@ -119,9 +119,9 @@
             "chapter": "elongation",
             "from": 235,
             "to": 246.8,
-            "text": "It delivers its amino acid, and the ribosome's own RNA welds it onto the chain. Then everything moves forward three letters.",
-            "onScreen": "Welded by RNA",
-            "note": "Peptide bond around 241 s (“Peptidyl transferase center (rRNA)”); “moves forward” on “mRNA moves 3 nt” (244 s).",
+            "text": "It delivers its amino acid, and the ribosome's own RNA joins the chain onto it. Then everything moves forward three letters.",
+            "onScreen": "Bond made by RNA",
+            "note": "Peptide bond around 241 s (“Peptidyl transferase center (rRNA)”); “moves forward” on “mRNA moves 3 nt” (244 s). v4: “joins the chain onto it”, not “welds it onto the chain”: the chain moves from the P-site tRNA onto the A-site amino acid (SCIENCE.md step 6).",
             "estSeconds": 8.1
           },
           {
@@ -165,9 +165,9 @@
       "angle": "L'insuline a deux chaînes, mais naît en une seule : trois ponts de soufre la verrouillent, deux coupes en retirent le peptide C.",
       "why": "Pose d'abord ce que le public ne sait pas (l'insuline a deux chaînes), puis le renverse (elle naît en une seule), avec les images les plus « objet » de la visite : ponts qui s'allument, boucle du peptide C, coupes, insuline finale.",
       "fr": {
-        "title": "L'insuline a 2 chaînes… mais naît en une seule",
+        "title": "L’insuline a 2 chaînes… mais naît en une seule",
         "hook": "L'insuline est faite de deux chaînes. Pourtant, elle naît en une seule.",
-        "hookOnScreen": "2 chaînes, nées d'une seule",
+        "hookOnScreen": "2 chaînes, nées d’une seule",
         "punchline": "Une chaîne, trois ponts, deux coupes : voilà l'insuline.",
         "cta": "Commentaire épinglé : « D'où vient cette chaîne ? Du gène au ribosome, tout le parcours dans la vidéo complète : {{VIDEO_LONGUE}} »",
         "segments": [
@@ -178,7 +178,7 @@
             "to": 389,
             "text": "L'insuline est faite de deux chaînes. Pourtant, elle naît en une seule. La voici : la proinsuline, dans une cellule du pancréas.",
             "say": "L'insuline est faite de deux chaînes. Pourtant, elle naît en une seule. La voici : la pro-insuline, dans une cellule du pancréas.",
-            "onScreen": "2 chaînes, nées d'une seule",
+            "onScreen": "2 chaînes, nées d’une seule",
             "note": "Accroche dès la première image. Cadrage vertical vérifié : à 379 s, un seul fil porte les étiquettes « Chaîne B » (orange) et « Chaîne A » (vert), reliées par la boucle lilas : l'image montre le paradoxe. Repliement à partir de 382,5 s.",
             "estSeconds": 8.4
           },
@@ -209,7 +209,7 @@
             "from": 466,
             "to": 472,
             "text": "Plus tard, dans un granule acide, une enzyme coupe une première fois…",
-            "onScreen": "Coupe n° 1 : PC1/3",
+            "onScreen": "Coupe n° 1 : PC1/3",
             "note": "Coupe franche depuis 418 s ; « coupe » sur « Coupure après Arg32 » (470 s).",
             "estSeconds": 4.8
           },
@@ -219,7 +219,7 @@
             "from": 477.5,
             "to": 483,
             "text": "…puis une seconde fois, de l'autre côté du peptide C.",
-            "onScreen": "Coupe n° 2",
+            "onScreen": "Coupe n° 2",
             "note": "« Coupure après Arg65 » à 483 s.",
             "estSeconds": 3.8
           },
@@ -228,9 +228,9 @@
             "chapter": "finalMaturation",
             "from": 490,
             "to": 496,
-            "text": "Le peptide C s'en va. Reste l'insuline : deux chaînes, tenues par les ponts formés plus tôt.",
-            "onScreen": "Insuline : chaînes A + B",
-            "note": "« Peptide C (soluble) | Insuline » à 493 s. Le sujet est petit en vertical : zoom numérique ×1,4 possible.",
+            "text": "Le peptide C se détache. Reste l'insuline : deux chaînes, tenues par les ponts formés plus tôt.",
+            "onScreen": "Insuline : chaînes A + B",
+            "note": "« Peptide C (soluble) | Insuline » à 493 s. Le sujet est petit en vertical : zoom numérique ×1,4 possible. v4 : « se détache » et non « s’en va » : le peptide C reste soluble dans le granule et sort avec l’insuline (SCIENCE.md étape 8).",
             "estSeconds": 6.2
           },
           {
@@ -312,10 +312,10 @@
             "chapter": "finalMaturation",
             "from": 490,
             "to": 496,
-            "text": "The C-peptide drifts away. What's left is insulin: two chains, held by the bridges made earlier.",
-            "say": "The C peptide drifts away. What's left is insulin: two chains, held by the bridges made earlier.",
+            "text": "The C-peptide breaks free. What's left is insulin: two chains, held by the bridges made earlier.",
+            "say": "The C peptide breaks free. What's left is insulin: two chains, held by the bridges made earlier.",
             "onScreen": "Insulin: A + B chains",
-            "note": "“C-peptide (soluble) | Insulin” at 493 s. The subject is small in vertical: a ×1.4 digital zoom is possible.",
+            "note": "“C-peptide (soluble) | Insulin” at 493 s. The subject is small in vertical: a ×1.4 digital zoom is possible. v4: “breaks free”, not “drifts away”: the C-peptide stays dissolved in the granule and is secreted with insulin (SCIENCE.md step 8).",
             "estSeconds": 6.4
           },
           {
@@ -369,7 +369,7 @@
             "from": 49,
             "to": 62.5,
             "text": "Par une copie. Une enzyme lit un brin du gène et assemble un ARN, base par base. Petite différence : l'ARN met un U là où l'ADN aurait un T.",
-            "onScreen": "La copie : un ARN",
+            "onScreen": "La copie : un ARN",
             "note": "Ajouts au ralenti (facteur affiché) ; « un U » sur l'ajout du U, face à un A (≈ 57 s).",
             "estSeconds": 11.2
           },
@@ -409,7 +409,7 @@
             "from": 151.3,
             "to": 158,
             "text": "Le gène reste à l'abri dans le noyau : c'est sa copie qui part.",
-            "onScreen": "La copie part, pas l'ADN",
+            "onScreen": "La copie part, pas l’ADN",
             "note": "Chute, sur l'ARNm qui débouche dans le cytoplasme. Pas d'appel à l'action ; la boucle reprend sur le pore.",
             "estSeconds": 5.2
           }

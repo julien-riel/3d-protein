@@ -63,7 +63,7 @@
     "from": 20,
     "to": 31,
     "text": "Tout commence par un gène, dans le noyau. On traverse l'enveloppe nucléaire : l'ADN, lui, n'en sort jamais. Il s'enroule autour de protéines, en perles : les nucléosomes.",
-    "onScreen": "L'ADN reste dans le noyau",
+    "onScreen": "L’ADN reste dans le noyau",
     "note": "« nucléosomes » sur l'apparition des perles (étiquette « Nucléosome » vers 28 s).",
     "estSeconds": 10.4
   },
@@ -82,27 +82,27 @@
     "id": "b05",
     "chapter": "transcription",
     "from": 38,
-    "to": 49,
+    "to": 49.5,
     "chapterTitle": "Copier le gène",
-    "text": "Première étape, la transcription : on copie le gène en ARN. L'ARN polymérase, une enzyme, se pose sur le promoteur, et la double hélice s'ouvre.",
+    "text": "Première étape, la transcription : on copie le gène en ARN. L'ARN polymérase, une enzyme, se pose sur le promoteur, et la double hélice s'ouvre. On ne lit qu'un des deux brins : le brin matrice. En face de chaque base, la polymérase place sa partenaire.",
     "onScreen": "ARN polymérase II",
-    "note": "« s'ouvre » sur l'ouverture de l'ADN (44,5 s ; « Brin codant | Brin matrice » à 46 s). Ne pas dire que la polymérase ouvre seule l'ADN (simplification §7.1 n° 21).",
-    "estSeconds": 9.6
+    "note": "« s'ouvre » sur l'ouverture de l'ADN (44,5 s ; « Brin codant | Brin matrice » à 46 s). Les deux phrases sur le brin matrice viennent de b06 (v4) : elles tombent avant le premier ajout (T → A à 49,5 s), pour que les paires dites en b06 tombent sur les paires surlignées. Ne pas dire que la polymérase ouvre seule l'ADN (simplification §7.1 n° 21).",
+    "estSeconds": 17.6
   },
   {
     "id": "b06",
     "chapter": "transcription",
-    "from": 49,
-    "to": 62.5,
-    "text": "On ne lit qu'un des deux brins : le brin matrice. En face de chaque base, la polymérase place sa partenaire. Face à un T, un A. Face à un C, un G. Et face à un A… un U, car l'ARN n'a pas de T.",
+    "from": 49.5,
+    "to": 60,
+    "text": "Face à un T, un A. Face à un C, un G. Et face à un A… un U, car l'ARN n'a pas de T.",
     "onScreen": "Brin matrice",
-    "note": "Ordre des paires = ordre des ajouts à l'écran : A (face à T) vers 50 s, puis G et C (52–56 s), puis U (face à A) vers 57 s. Ralenti affiché (×11 à ×54).",
-    "estSeconds": 16.6
+    "note": "Paires surlignées dans le bandeau (relevé .seq-base.cur en mode capture, v4) : T → A 49,5–50,5 s ; C → G 51–51,9 s ; G → C 52–56 s ; A → U 56,5–57,4 s ; G → C 57,5–60 s. « Face à un T, un A » sur 49,5 s ; « un U » vers 56,5 s. « Face à un C, un G » arrive ≈ 1 s après la paire C → G : un gel de 1 s vers 51,5 s (montage) la rattraperait. Ralenti affiché (×11 à ×54).",
+    "estSeconds": 8.6
   },
   {
     "id": "b07",
     "chapter": "transcription",
-    "from": 62.5,
+    "from": 60,
     "to": 71,
     "text": "L'ARN grandit toujours par le même bout, de 5′ vers 3′. Derrière, l'ADN se referme.",
     "say": "L'ARN grandit toujours par le même bout, de cinq prime vers trois prime. Derrière, l'ADN se referme.",
@@ -129,7 +129,7 @@
     "chapterTitle": "Le brouillon retouché",
     "text": "Avant de sortir, ce brouillon est retouché. D'abord, une coiffe protège son extrémité 5′. Puis la copie se poursuit, au-delà même de la fin du gène.",
     "say": "Avant de sortir, ce brouillon est retouché. D'abord, une coiffe protège son extrémité cinq prime. Puis la copie se poursuit, au-delà même de la fin du gène.",
-    "onScreen": "Pré-ARNm : 1 431 nucléotides",
+    "onScreen": "Pré-ARNm : 1 431 nucléotides",
     "note": "« coiffe » sur l'étiquette « Coiffe 5′ » (85 s) ; « la copie se poursuit » sur le pré-ARNm complet (87,5–91 s). Les 1 431 nucléotides (de la coiffe au site de coupure) restent à l'écran. La coiffe est en réalité posée pendant la transcription (§7.1 n° 22).",
     "estSeconds": 10.8
   },
@@ -330,7 +330,7 @@
     "from": 266.6,
     "to": 274,
     "text": "Une cinquantaine de codons plus loin, tout le début de la chaîne a émergé du tunnel. Et ce n'est pas de l'insuline : c'est une étiquette d'adresse.",
-    "onScreen": "Ellipse : 50 codons",
+    "onScreen": "On saute 50 codons",
     "note": "La coupe de l'ellipse (266,6 s) tombe sur « Une cinquantaine de codons plus loin ». « étiquette » sur « Peptide signal (aa 1–24) » (271 s).",
     "estSeconds": 10.4
   },
@@ -339,10 +339,10 @@
     "chapter": "erTargeting",
     "from": 274,
     "to": 284.5,
-    "chapterTitle": "L'étiquette d'adresse",
+    "chapterTitle": "L’étiquette d’adresse",
     "text": "Cette étiquette, le peptide signal, veut dire : direction le réticulum endoplasmique, la porte d'entrée des protéines à sécréter. Une particule vient la saisir : la SRP.",
     "say": "Cette étiquette, le peptide signal, veut dire : direction le réticulum endoplasmique, la porte d'entrée des protéines à sécréter. Une particule vient la saisir : la S R P.",
-    "onScreen": "SRP : reconnaissance du signal",
+    "onScreen": "SRP : reconnaissance du signal",
     "note": "« la SRP » sur son étiquette (283 s, « SRP54 tient le peptide signal »).",
     "estSeconds": 10.2
   },
@@ -406,7 +406,7 @@
     "to": 343.6,
     "text": "Puis arrive le codon stop. Aucun ARNt ne lui correspond. À sa place, une protéine, le facteur de terminaison, se loge au site A.",
     "say": "Puis arrive le codon stop. Aucun ARN T ne lui correspond. À sa place, une protéine, le facteur de terminaison, se loge au site A.",
-    "onScreen": "Stop : UAG",
+    "onScreen": "Stop : UAG",
     "note": "Geler ≈ 1 s sur « Codon stop UAG : aucun ARNt » (334 s) après « ne lui correspond ». « facteur de terminaison » sur « eRF1 » (340 s).",
     "estSeconds": 9.4
   },
@@ -490,7 +490,7 @@
     "chapter": "finalMaturation",
     "from": 421,
     "to": 433,
-    "chapterTitle": "Deux coupes : l'insuline",
+    "chapterTitle": "Deux coupes : l’insuline",
     "text": "Dans de petites vésicules, elle quitte le réticulum pour l'appareil de Golgi, un empilement de sacs aplatis qui trie les protéines.",
     "onScreen": "Appareil de Golgi",
     "note": "« vésicules » sur « Vésicule de transport » (424 s) ; « Golgi » à 427 s.",
@@ -524,7 +524,7 @@
     "to": 477,
     "text": "Première coupe : l'enzyme PC1/3 tranche entre la chaîne B et le peptide C. Puis une autre enzyme, la carboxypeptidase E, retire les deux acides aminés restés au bout.",
     "say": "Première coupe : l'enzyme PC un-trois tranche entre la chaîne B et le peptide C. Puis une autre enzyme, la carboxypeptidase E, retire les deux acides aminés restés au bout.",
-    "onScreen": "Coupe n° 1 : PC1/3",
+    "onScreen": "Coupe n° 1 : PC1/3",
     "note": "« tranche » sur « Coupure après Arg32 » (469 s) ; « carboxypeptidase E » sur son étiquette (472 s).",
     "estSeconds": 11
   },
@@ -534,7 +534,7 @@
     "from": 477,
     "to": 490,
     "text": "Deuxième coupe, même enzyme, entre le peptide C et la chaîne A, et deux acides aminés de plus sont retirés. Chez l'humain, c'est le plus souvent dans cet ordre.",
-    "onScreen": "Coupe n° 2",
+    "onScreen": "Coupe n° 2",
     "note": "« Deuxième coupe » sur « PC1/3 » (478 s) puis « Coupure après Arg65 » (481 s). « le plus souvent » : la voie des-64,65 existe (≈ 5 %, Sizonenko 1993).",
     "estSeconds": 11.2
   },
@@ -573,7 +573,7 @@
     "chapter": "betaCell",
     "from": 6.5,
     "to": 14,
-    "chapterTitle": "Le cycle recommence",
+    "chapterTitle": "Épilogue : le cycle recommence",
     "text": "Quand la glycémie remonte, un granule fusionne avec la membrane. Dehors, le cristal se dissout, et l'insuline circule seule.",
     "onScreen": "Insuline en monomère",
     "note": "Épilogue : reprise de l'exocytose du chapitre 1, en fondu depuis 518 s. Démarrer la voix à 7 s, « fusionne » sur 8,6 s.",
@@ -594,11 +594,21 @@
     "chapter": "betaCell",
     "from": 22,
     "to": 33.5,
-    "text": "Et quand ce parcours déraille ? Certaines mutations du gène INS empêchent la proinsuline de bien se replier. Bloquée dans le réticulum, elle est à l'origine d'une forme rare de diabète, souvent dès les premiers mois de vie.",
-    "say": "Et quand ce parcours déraille ? Certaines mutations du gène I N S empêchent la pro-insuline de bien se replier. Bloquée dans le réticulum, elle est à l'origine d'une forme rare de diabète, souvent dès les premiers mois de vie.",
+    "text": "Et quand ce parcours déraille ? Certaines mutations du gène INS empêchent la proinsuline de bien se replier.",
+    "say": "Et quand ce parcours déraille ? Certaines mutations du gène I N S empêchent la pro-insuline de bien se replier.",
+    "note": "Sur la plongée vers la chromatine puis le gène INS (« Gène INS » vers 33 s). Sources : Støy et al. 2007 (PMID 17855560), Edghill et al. 2008 (PMID 18162506), dans SCIENCE.md étape 7.",
+    "estSeconds": 7
+  },
+  {
+    "id": "outro-3b",
+    "chapter": "betaCell",
+    "from": 374,
+    "to": 383,
+    "text": "Bloquée dans le réticulum, elle est à l'origine d'une forme rare de diabète, souvent dès les premiers mois de vie.",
+    "say": "Bloquée dans le réticulum, elle est à l'origine d'une forme rare de diabète, souvent dès les premiers mois de vie.",
     "onScreen": "Une forme rare de diabète",
-    "note": "Sur la plongée vers la chromatine puis le gène INS (« Gène INS » vers 33 s). Source : Støy et al. 2007 (PMID 17855560), à ajouter à SCIENCE.md avant publication (voir NOTES.md).",
-    "estSeconds": 15
+    "note": "v4 : la phrase sur le réticulum quitte la chromatine (revue des longues, M1) pour la proinsuline encore dépliée dans la lumière du RE (« Proinsuline (86 aa) | Chaîne B | Chaîne A », 374–383 s ; la PDI n'entre qu'à 384 s). Plan repris du chapitre 9, comme toute l'épilogue reprend des images ; `chapter` laissé à betaCell (épilogue), pour une pause de segment et non de chapitre. Puis retour au gène (outro-4, 33,5 s).",
+    "estSeconds": 8
   },
   {
     "id": "outro-4",

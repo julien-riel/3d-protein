@@ -2,6 +2,18 @@
 
 Ces notes accompagnent `narration.fr.json`, `narration.en.json`, `shorts.json` et `youtube.md`. La version 3 applique les contre-revues de `reviews/` (`editorial-2.md`, `science-2.md`), après la version 2 qui appliquait `science-1.md` et `editorial-1.md`. En cas de conflit, la science l'emporte.
 
+## 0. Version 4 (revues des vidéos rendues)
+
+Constats « texte » de `reviews/video-longues-1.md` et `reviews/video-shorts-1.md` ; cadrage, rythme et rendu restent au constructeur.
+
+- **Phrases nouvelles à synthétiser (4)** : s1-3 FR « …et l'ARN du ribosome y accroche la chaîne. » et EN « …and the ribosome's own RNA joins the chain onto it. » (sens du transfert : la chaîne passe sur le nouvel acide aminé) ; s2-6 FR « Le peptide C se détache. » et EN « The C-peptide breaks free. » (il reste dans le granule). La vidéo longue n'avait pas la tournure « soude ».
+- **Phrases déplacées, sans nouvelle synthèse** (le cache de `tts.mjs` est indexé par phrase) :
+  - b06 → b05 : « On ne lit qu'un des deux brins… sa partenaire » / « The polymerase reads just one… a partner ». Plages b05 38–49,5, b06 49,5–60, b07 60–71 : les paires dites tombent sur les paires surlignées du bandeau (relevé en mode capture : T → A 49,5 s, C → G 51 s, A → U 56,5 s). Reste ≈ 1 s de retard sur « Face à un C, un G » : un gel de 1 s vers 51,5 s, au montage.
+  - outro-3 coupé en outro-3 (22–33,5, sur la plongée vers le gène) et **outro-3b** (374–383, proinsuline encore dépliée dans la lumière du RE) pour « Bloquée dans le réticulum… » / « Stuck in the ER… ».
+- **Textes affichés** : « On saute 50 codons » (b28, au lieu de « Ellipse ») ; s1-3 « Liaison faite par de l'ARN » / « Bond made by RNA » ; chapitre final « Épilogue : le cycle recommence » / « Epilogue: the cycle starts again ». Typographie française (apostrophe ’, insécables avant : ; ? ! et dans « », n° 1, 1 431) appliquée à `onScreen`, `chapterTitle`, titres et accroches des Shorts, titres et descriptions FR de `youtube.md`. Les `text` (sous-titres) ne sont pas touchés : les modifier ferait réenregistrer les segments sans `say`.
+- **`youtube.md`** : lien complet vers SCIENCE.md dans les six descriptions de Shorts ; simplification ajoutée au Short origami (« deux coupes » ne compte pas le travail de la carboxypeptidase E).
+- **11 cartons, 13 lignes de chapitres** : les cartons numérotent les 11 chapitres de la visite. La description ajoute « Introduction » (les accroches, sans carton) et l'épilogue (reprise des images du chapitre 1, d'où le carton erroné « Chapitre 1 sur 11 »). La description n'avait pas tort ; l'épilogue est maintenant nommé comme tel.
+
 ## 1. Mode d'emploi des fichiers
 
 - **Lecture des segments.** Chaque segment couvre la plage `from` → `to` de la piste (secondes, 0 à 518). Au rendu, `tools/video/plan.mjs` étire ou comprime la plage pour qu'elle dure autant que la voix. Le rapport `estSeconds / (to − from)` reste entre 0,6 et 1,7 pour tous les segments : 0,70 à 1,60 en français, 0,62 à 1,65 en anglais.

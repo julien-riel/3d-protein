@@ -2,7 +2,8 @@
 // Descriptions YouTube prêtes à coller, tirées de video/youtube.md (section « Description » de chaque fiche) :
 // citation Markdown retirée, gras et italique retirés (YouTube ne les rend pas), horodatages des chapitres remplacés
 // par ceux du montage réel (video/out/<plan>.chapters.txt). {{DEPOT}} et {{SITE}} remplacés (--depot, --site) ;
-// {{VIDEO_LONGUE}} reste tel quel tant que --video-longue n'est pas donné.
+// {{VIDEO_LONGUE}} reste tel quel tant que --video-longue n'est pas donné. Commentaire épinglé des longues :
+// <nom>.pinned.txt. Limites vérifiées : description ≤ 5 000 caractères, commentaire ≤ 10 000 (sortie en échec sinon).
 //
 //   node tools/video/describe.mjs [--md video/youtube.md] [--out video/out/final]
 //        [--map "1=insuline-fr:insuline-fr,2=insuline-en:insuline-en,3=short-ribosome-fr,…"] (nom:plan)
@@ -22,6 +23,17 @@ const MAP = String(args.map ?? '1=insuline-fr:insuline-fr,2=insuline-en:insuline
 
 const sections = md.split(/^## /m).slice(1);
 const placeholders = new Set();
+const tooLong = [];
+// Markdown retiré (YouTube ne le rend pas), lignes vides réduites, adresses remplies
+function clean(lines) {
+  const text = lines.join('\n')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/(^|[\s(«“])\*([^*\n]+)\*(?=[\s).,;:»”]|$)/gm, '$1$2')
+    .replace(/\n{3,}/g, '\n\n').trim()
+    .replace(/\{\{[A-Z_]+\}\}/g, (p) => FILL[p] ?? p);
+  for (const p of text.match(/\{\{[A-Z_]+\}\}/g) ?? []) placeholders.add(p);
+  return text;
+}
 const FILL = {
   '{{DEPOT}}': args.depot ?? 'https://github.com/julien-riel/3d-protein',
   '{{SITE}}': args.site ?? 'https://julien-riel.github.io/3d-protein/',
@@ -45,13 +57,20 @@ for (const { n, name, plan } of MAP) {
       lines.splice(i, j - i, ...chap);
     } else console.warn(`${name} : pas de bloc de chapitres dans la description`);
   }
-  let text = lines.join('\n')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/(^|[\s(«“])\*([^*\n]+)\*(?=[\s).,;:»”]|$)/gm, '$1$2')
-    .replace(/\n{3,}/g, '\n\n').trim();
-  text = text.replace(/\{\{[A-Z_]+\}\}/g, (p) => FILL[p] ?? p);
-  for (const p of text.match(/\{\{[A-Z_]+\}\}/g) ?? []) placeholders.add(p);
+  const text = clean(lines);
   writeFileSync(join(outDir, `${name}.description.txt`), `${text}\n`);
-  console.log(`${name}.description.txt  ${text.length} caractères${text.length > 5000 ? '  (> 5 000 : trop long pour YouTube)' : ''}`);
+  const n1 = [...text].length;
+  console.log(`${name}.description.txt  ${n1} caractères${n1 > 5000 ? '  ** DÉPASSE 5 000 : refusé par YouTube **' : ''}`);
+  if (n1 > 5000) tooLong.push(`${name}.description.txt`);
+  // commentaire épinglé (vidéos longues) : sources complètes et simplifications, ≤ 10 000 caractères
+  const pin = sec.match(/### (?:Commentaire épinglé|Pinned comment)[^\n]*\n([\s\S]*?)(?=\n#{2,3} |\n---|$)/);
+  if (pin) {
+    const ptext = clean(pin[1].split('\n').filter((l) => l.startsWith('>')).map((l) => l.replace(/^> ?/, '')));
+    writeFileSync(join(outDir, `${name}.pinned.txt`), `${ptext}\n`);
+    const n2 = [...ptext].length;
+    console.log(`${name}.pinned.txt  ${n2} caractères${n2 > 10000 ? '  ** DÉPASSE 10 000 **' : ''}`);
+    if (n2 > 10000) tooLong.push(`${name}.pinned.txt`);
+  }
 }
+if (tooLong.length) { console.error(`trop long : ${tooLong.join(', ')}`); process.exitCode = 1; }
 console.log(`à remplir : ${[...placeholders].join(', ') || 'rien'}`);

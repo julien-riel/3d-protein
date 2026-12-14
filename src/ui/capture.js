@@ -95,6 +95,8 @@ function placeTitle(node, pos, g, low) {
  *            à la visite interactive, sans adresse)
  *   thumb    texte d'une miniature : lines (2 ou 3 lignes), variant 'a' (dernière ligne en accent) | 'b' (jaune,
  *            première ligne en blanc) | 'w' (blanc) | 'y' (jaune) ; pos 'low' (9:16 : en bas, au-dessus de la réserve)
+ *            (chapter : epilogue → « Épilogue » sans numéro ; end : side 'left' → colonne à gauche, le reste libre
+ *            pour les éléments de fin de YouTube)
  *   black    passage au noir (fondu enchaîné par le noir autour d'une coupe)
  * fadeIn, fadeOut (s, 0,4 par défaut). Les textes passent par t() (clés) ; un texte libre (narration, montage)
  * reçoit la typographie de la langue.
@@ -116,6 +118,13 @@ export function createVideoOverlays({ chapters, geometry }) {
     if (o.type === 'chapter') {
       const i = chapters.findIndex((c) => c.id === o.chapter);
       const title = txt(o) || (i >= 0 ? t(`chapters.${o.chapter}.title`) : '');
+      // épilogue : reprise d'images d'un chapitre, sans numéro (« Épilogue », puis son propre lieu)
+      if (o.epilogue) {
+        return el('div', { class: 'vo-chapter' },
+          el('p', { class: 'vo-chapter-num', text: t('video.epilogue') }),
+          el('h2', { class: 'vo-chapter-title', text: title }),
+          el('p', { class: 'vo-chapter-where', text: t('video.epilogueWhere') }));
+      }
       return el('div', { class: 'vo-chapter' },
         i >= 0 ? el('p', { class: 'vo-chapter-num', text: t('video.chapterNumber', { n: i + 1, total: chapters.length }) }) : null,
         el('h2', { class: 'vo-chapter-title', text: title }),
@@ -129,7 +138,7 @@ export function createVideoOverlays({ chapters, geometry }) {
       return el('div', { class: `vo-thumb vo-thumb-${['a', 'b', 'w', 'y'].includes(o.variant) ? o.variant : 'a'}` }, (o.lines ?? []).map((l) => el('span', { text: fix(l) })));
     }
     if (o.type === 'end') {
-      return el('div', { class: 'vo-card vo-end' },
+      return el('div', { class: `vo-card vo-end${o.side === 'left' ? ' vo-end-left' : ''}` },
         el('div', { class: 'vo-veil' }),
         el('div', { class: 'vo-card-inner' },
           el('h1', { class: 'vo-end-title', text: t('video.end.title') }),

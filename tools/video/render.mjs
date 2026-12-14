@@ -84,7 +84,7 @@ await placeTitles();
 
 const tasks = plan.segments.map((s) => {
   const ov = overlays.filter((o) => o.start < s.end && o.end > s.start);
-  const sig = createHash('sha1').update(JSON.stringify({ v: 2, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, mode, ov, png, crf, preset })).digest('hex');
+  const sig = createHash('sha1').update(JSON.stringify({ v: 3, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, mode, ov, png, crf, preset })).digest('hex');
   const stem = join(work, `${String(s.index + 1).padStart(3, '0')}-${s.id.replace(/[^\w.-]+/g, '_')}`);
   const done = existsSync(`${stem}.mp4`) && existsSync(`${stem}.json`) && readJson(`${stem}.json`).sig === sig;
   // à faire : segment absent ou périmé ; --only id… : ces segments refaits ; --force : tous refaits
