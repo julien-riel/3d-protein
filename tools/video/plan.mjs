@@ -8,7 +8,7 @@
 //        [--slow 1.7] [--fast 0.6] [--max-speed 1.8] [--ramp 0.3]
 //        [--burn | --no-burn] [--sub-chars 24] [--title-card 1.5] [--end 13] [--tail 0.8] [--hook-zoom 1] [--skip a-b,c-d]
 //        [--shot "hook-1:zoom=2,focus=zinc;b05:hold=44.5"] [--repo https://github.com/… | --no-repo] [--site https://… | --no-site] [--dip outro-1]
-//        [--hook-lift 0] [--hook-max 5] [--hook-sentence 1] [--hook-pause 0.3] [--title-over 1]
+//        [--hook-lift 0] [--hook-max 5] [--hook-sentence 1] [--hook-until 0] [--hook-pause 0.3] [--title-over 1]
 //
 // Sorties : video/out/plan/<nom>.json (montage), <nom>.narration.json, <nom>.report.md ; video/out/<nom>.chapters.txt.
 //
@@ -110,7 +110,8 @@ const rows = segs.map((s, i) => {
   const R = to - from;
   let move = D, freeze = 0, breath = 0, status = 'normal';
   if (R <= 0) status = 'fixe';
-  else if (D > P.slow * R) { move = P.slow * R; freeze = D - move; status = 'gel'; }
+  // shot.slow : ralenti maximal propre au plan (piste lente plutôt qu'une image gelée)
+  else if (D > (shot.slow ?? P.slow) * R) { move = (shot.slow ?? P.slow) * R; freeze = D - move; status = 'gel'; }
   else if (R / D > P.maxSpeed) { move = R / P.maxSpeed; breath = move - D; status = 'respiration'; }
   else if (D < P.fast * R) status = 'accéléré';
   return { s, v, shot, lead, voiceDur, pause, D, from, to, R, move, freeze, breath, status, cruise: R > 0 ? R / move : 0 };
@@ -147,7 +148,10 @@ rows.forEach((r, i) => {
   for (const k of ['zoom', 'focus', 'dx', 'dy', 'rot']) if (r.shot[k] != null) seg[k] = r.shot[k];
   // effets de capture (capture.js, fx)
   if (r.shot.notime) seg.notime = true;
+  // nolabels=1 : étiquettes de la scène masquées ; nlu=s : masquées les s premières secondes du segment
   if (r.shot.nolabels) seg.nolabels = true;
+  if (r.shot.lin) seg.lin = true;
+  else if (Number(r.shot.nlu) > 0) seg.nolabels = Number(r.shot.nlu);
   if (r.shot.iso) { const [roles, a] = String(r.shot.iso).split('@'); seg.iso = { roles: roles.split('+'), ...(a ? { amount: Number(a) } : {}) }; }
   if (r.shot.hl) {
     const n = Math.max(1, Math.min(r.v.chunks.length, r.shot.hls ?? 1));
@@ -164,7 +168,7 @@ rows.forEach((r, i) => {
     if (prev) prev.end = +end.toFixed(3);
     else overlays.push({ type: 'keyword', small: true, key: `video.${key}`, x, y, start: +t.toFixed(3), end: +end.toFixed(3), fadeIn: i === 0 ? 0 : 0.4, fadeOut: 0.4 });
   }
-  const FX = ['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'nolabels', 'iso', 'hl'];
+  const FX = ['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'nolabels', 'iso', 'hl', 'lin'];
   const fz = r.shot.fz, fzd = r.shot.fzd ?? 1;
   // points de calage (kf=50.45@1.71+51@1.96…) : l'instant de piste p est atteint t s après le début du segment ;
   // morceaux à vitesse propre, raccordés par la moyenne des vitesses voisines (pas de saut visible)
@@ -190,8 +194,11 @@ rows.forEach((r, i) => {
     const pts = [[r.from, 0], ...kf, [r.to, r.move]];
     const v = pts.slice(1).map(([p, q], k) => (p - pts[k][0]) / (q - pts[k][1]));
     const common = Object.fromEntries(FX.filter((k) => seg[k] != null).map((k) => [k, seg[k]]));
+    const drift = ['zoom', 'dx', 'dy', 'rot'].some((k) => Array.isArray(seg[k]));
     for (let k = 0; k + 1 < pts.length; k++) {
       const last = k + 2 === pts.length;
+      // dérive (zoom a/b…) répartie sur les morceaux par leur part du temps
+      if (drift) common.pq = [+(pts[k][1] / r.move).toFixed(4), +(pts[k + 1][1] / r.move).toFixed(4)];
       montageSegs.push({ id: k ? `${r.s.id}~${k + 1}` : r.s.id, from: pts[k][0], to: pts[k + 1][0], duration: +(pts[k + 1][1] - pts[k][1]).toFixed(4), ease: 'profile',
         vIn: +(k ? (v[k - 1] + v[k]) / 2 : r.vIn).toFixed(4), vOut: +(last ? (r.freeze > 0 ? 0 : r.vOut) : (v[k] + v[k + 1]) / 2).toFixed(4),
         ramp: Math.min(P.ramp, (pts[k + 1][1] - pts[k][1]) / 3), ...(last && r.freeze > 0 ? { hold: seg.hold } : {}), ...common });
@@ -233,7 +240,11 @@ const voiceEnd = t;
 const tail = num('tail', endCard > 0 ? 0 : 0.8);
 if (tail > 0) {
   const last = rows[rows.length - 1];
-  montageSegs.push({ id: 'tail', from: last.to, to: last.to, duration: tail, ease: 'linear' });
+  // même cadrage et mêmes effets que la fin du dernier plan (étiquettes masquées, zoom final) : pas de saut
+  const ls = montageSegs[montageSegs.length - 1], endOf = (x) => (Array.isArray(x) ? x[1] : x);
+  const keep = Object.fromEntries(['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'iso', 'hl'].filter((k) => ls?.[k] != null).map((k) => [k, endOf(ls[k])]));
+  if (ls?.nolabels) keep.nolabels = true;
+  montageSegs.push({ id: 'tail', from: last.to, to: last.to, duration: tail, ease: 'linear', ...keep });
   t += tail;
 }
 if (endCard > 0) {
@@ -268,7 +279,9 @@ rows.forEach((r, i) => {
     // --hook-sentence n : l'accroche n'apparaît qu'avec la phrase n (avant, le sous-titre seul : un texte à la fois)
     const hs = Math.min(r.sentences.length, Math.max(1, num('hook-sentence', 1))) - 1;
     const start = hs ? Math.max(0, r.sentences[hs].start - 0.1) : 0;
-    const end = hs ? r.sentences[hs].end + 0.4 : Math.min(num('hook-max', 5), Math.max(2.5, r.sentences[0].end + 0.4));
+    // --hook-until n : tenue jusqu'à la fin de la phrase n (l'accroche accompagne la phrase qui la nuance)
+    const hu = Math.min(r.sentences.length, num('hook-until', 0)) - 1;
+    const end = hs ? r.sentences[hs].end + 0.4 : hu >= 0 ? r.sentences[hu].end + 0.2 : Math.min(num('hook-max', 5), Math.max(2.5, r.sentences[0].end + 0.4));
     overlays.push({ type: 'keyword', big: true, pos: 'low', lift: hookLift, text: hookText, start: +start.toFixed(3), end: +end.toFixed(3), fadeIn: hs ? 0.25 : 0, fadeOut: 0.35 });
     if (!kw || norm(kw) === norm(hookText)) return;
   }
@@ -284,7 +297,7 @@ rows.forEach((r, i) => {
 
 // sous-titres incrustés (shorts) : blocs de deux lignes courtes, depuis `text`, à l'instant de chaque phrase
 if (burn) {
-  for (const c of cuesFrom(narration, { max: subChars, lang })) {
+  for (const c of cuesFrom(narration, { max: subChars, lang, strict: !!args['sub-strict'] })) {
     overlays.push({ type: 'subtitle', text: c.text, start: +c.start.toFixed(3), end: +Math.min(c.end, voiceEnd).toFixed(3), fadeIn: 0.06, fadeOut: 0.06 });
   }
 }

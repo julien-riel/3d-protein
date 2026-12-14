@@ -73,17 +73,19 @@ for (const name of names) {
     const cues = readFileSync(srtFile, 'utf8').trim().split(/\n\n+/).map((b) => { const l = b.split('\n'); const [x, y] = l[1].split('-->'); return { start: ts(x), end: ts(y) }; });
     const narr = JSON.parse(readFileSync(narrFile, 'utf8'));
     let worst = 0, worstId = '', n = 0, missing = 0;
-    for (const it of narr) {
+    narr.forEach((it, i) => {
       const cue = cues.reduce((b, c) => (Math.abs(c.start - it.start) < Math.abs(b.start - it.start) ? c : b));
       let peak = -200;
       for (let t = it.start; t < it.end; t += 0.01) peak = Math.max(peak, db(t));
       let on = null;
-      for (let t = it.start - 0.22; t < it.start + 0.6; t += 0.01) if (db(t) > peak - 32) { on = t; break; }  // −32 dB : les consonnes soufflées (f, h, s) comptent
-      if (on == null) { missing++; continue; }
+      // recherche à partir de 0,22 s avant la phrase, mais jamais dans la phrase précédente (pauses de 0,15 s)
+      const from = Math.max(it.start - 0.22, i ? narr[i - 1].end + 0.02 : 0);
+      for (let t = from; t < it.start + 0.6; t += 0.01) if (db(t) > peak - 32) { on = t; break; }  // −32 dB : les consonnes soufflées (f, h, s) comptent
+      if (on == null) { missing++; return; }
       const d = Math.abs(on - cue.start);
       n++;
       if (d > worst) { worst = d; worstId = `${it.id} (${it.start.toFixed(2)} s)`; }
-    }
+    });
     rmSync(tmp, { force: true });
     out.push(`- synchronisation : ${n} phrases ; écart maximal parole / sous-titre ${(worst * 1000).toFixed(0)} ms (${worstId})${missing ? ` ; ${missing} début(s) non mesuré(s)` : ''}`);
     if (worst > 0.1) bad(`synchronisation : ${(worst * 1000).toFixed(0)} ms sur ${worstId}`);

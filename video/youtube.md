@@ -140,6 +140,7 @@ insuline, synthèse de l'insuline, synthèse des protéines, ADN, ARN messager, 
 2. **(variante de test) Du gène à l’insuline**, *t* = 2 s : la cellule bêta entière (noyau bleu, Golgi violet, granules orange). Cellule centrée, un peu décalée à droite. Texte « DU GÈNE À L’INSULINE » en blanc sur le bleu nuit ; le contraste vient de la grappe de granules orange.
 3. **(variante) Lu en 3 lettres**, *t* = 241 s : la liaison Met–Ala, deux ARNt magenta, la sphère du centre peptidyl-transférase. Cadrage serré sur les deux ARNt, en légère contre-plongée. Texte « LU EN 3 LETTRES » en jaune chaud sur le vert d’eau, contour sombre.
 4. **(variante, ancienne préférée) L’hexamère**, *t* = 500 s : hexamère d’insuline, 12 chaînes et 2 Zn²⁺, recadré très serré (il n’occupe qu’un quart de la largeur dans l’image d’origine). Texte « FABRIQUÉE AVANT LE REPAS ». À réserver à un test : en petit format, l’hexamère devient une tache orange.
+5. **(variante de test, `insuline-fr-variante-2`) L’essentiel avant le repas**, *t* = 2 s : la cellule bêta entière, décalée à droite. Texte sur fond sombre, à gauche : « L’ESSENTIEL | EST FAIT | AVANT LE REPAS » (blanc, puis jaune), nuancé comme la vidéo (≈ 80 % du stock). (`--t 2 --text "L’ESSENTIEL|EST FAIT|AVANT LE REPAS" --variant b --zoom 0.95 --dx -0.34`)
 
 ---
 
@@ -266,6 +267,7 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 2. **(test variant) Gene to insulin**, *t* = 2 s: the whole beta cell (blue nucleus, purple Golgi, orange granules). Cell centered, slightly right. Text “FROM GENE TO INSULIN” in white on navy; contrast comes from the cluster of orange granules.
 3. **(variant) Read in 3 letters**, *t* = 241 s: the Met–Ala bond, two magenta tRNAs, the peptidyl-transferase sphere. Tight crop on the two tRNAs, slightly from below. Text “READ IN 3 LETTERS” in warm yellow on teal, dark outline.
 4. **(variant, former favorite) The hexamer**, *t* = 500 s: insulin hexamer, 12 chains and 2 Zn²⁺, cropped very tight (it fills only a quarter of the original width). Text “MADE BEFORE THE MEAL”. Test only: at small sizes the hexamer turns into an orange blob.
+5. **(test variant, `insuline-en-variante-2`) Mostly made before the meal**, *t* = 2 s: the whole beta cell, shifted right. Text on the dark background, on the left: “MOSTLY MADE | BEFORE THE MEAL” (white, then yellow), as nuanced as the video (≈ 80% of the stock). (`--t 2 --text "MOSTLY MADE|BEFORE THE MEAL" --variant b --zoom 0.95 --dx -0.34`)
 
 ---
 

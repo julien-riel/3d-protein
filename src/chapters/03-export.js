@@ -651,7 +651,8 @@ function labels(s, st, ms, ctx) {
   const nt = (i, out) => rna.group.localToWorld(rna.nucleotidePosition(i, ms, out));
   // coiffe 5′ en tête : à la présentation, puis à l'entrée du canal et pendant la traversée
   const kCap = fade(s, -1, 5.5) + fade(s, DOCK[1] - 1.8, PASS[1] + 0.6);
-  if (kCap > 0) L(capW(), tr('data.molecule.cap'), { alpha: kCap, dx: s > DOCK[0] ? 54 : -50, dy: -44, expect: 'cap' });
+  // (au passage, au-dessus de l'étiquette du canal central, posée juste en dessous : sans contact)
+  if (kCap > 0) L(capW(), tr('data.molecule.cap'), { alpha: kCap, dx: s > DOCK[0] ? 54 : -50, dy: s > DOCK[0] ? -76 : -44, expect: 'cap' });
   // mRNP : un point de la pelote hors de l'interface
   // (écran étroit : jusqu'à 6,6 s, ensuite NXF1 passe devant la pelote)
   const kM = fade(s, 2.5, narrow ? 6.6 : 8.5);

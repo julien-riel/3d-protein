@@ -38,13 +38,19 @@ mkdirSync(FINAL, { recursive: true });
 // shorts : chute de l'origami en quatre plans, lieux nommés (RE, granule), boucle du peptide C entière avant « cette
 // longue boucle » ; noyau : un texte à la fois dans l'accroche, mRNP plus grande et désignée, U tenu pendant sa phrase ;
 // ribosome : départ après le changement de mention, étiquettes masquées sur la chute.
+// Passe 5 (finition, revues n° 4) : accroche qui tourne franchement dès la première image, sans les étiquettes
+// techniques (His B10, 2 Zn²⁺) ; étiquettes du plan b01 masquées tant que le titre est à l'écran ; ARN polymérase dès
+// « la machinerie de copie s'y installe » (b04 → piste 40,6, b05 depuis 42) ; pore entier (b15) ; cystéines allumées
+// dès « Pour l'instant, c'est un fil », PDI pendant « deux à deux » (b39) ; shorts : lieu sous la mention de temps,
+// mRNP suivie dans la zone sûre et désignée tout le plan, hélice du gène plus grande, jonction des exons à l'écran sur
+// « se soudent », étiquettes du ribosome masquées avant la boucle, plan large resserré.
 const LONG = [
-  'hook-1:zoom=1.15/1.4,rot=-14/10,focus=zinc,dy=0.06,notime=1', 'hook-2:notime=1', 'hook-3:notime=1',
-  'b01:zoom=1/1.15', 'b02:zoom=1.15/1', 'b03:kws=2', 'b04:zoom=1.05/1.4', 'b05:zoom=1.4/1', 'b08:zoom=1/1.3', 'b09:zoom=1.3/1',
+  'hook-1:zoom=1.15/1.4,rot=-40/20,lin=1,focus=zinc,dy=0.06,notime=1,nolabels=1', 'hook-2:notime=1', 'hook-3:notime=1',
+  'b01:zoom=1/1.15,nlu=2.2', 'b05:from=42,slow=2.7', 'b15:zoom=0.88', 'b02:zoom=1.15/1', 'b03:kws=2', 'b04:zoom=1.05/1.4', 'b05:zoom=1.4/1', 'b08:zoom=1/1.3', 'b09:zoom=1.3/1',
   'b13:zoom=1.05/1.4', 'b14:zoom=1.4/1', 'b17:focus=aars', 'b18:zoom=1.55/1.4,focus=aars', 'b20:from=190',
   'b21:dy=0/0.1', 'b22:dy=0.1', 'b23:dy=0.1', 'b24:dy=0.1', 'b25:dy=0.1', 'b26:dy=0.1', 'b27:dy=0.1/0',
   'b28:zoom=1/1.5,dx=0/-0.12,dy=0/-0.18', 'b29:kws=2,zoom=1.5/1,dx=-0.12/0,dy=-0.18/0',
-  'b38:zoom=1/1.35,rot=0/-10', 'b39:zoom=1.35/1.7,rot=-10/-20,dy=-0.03,hl=cys,hls=2,hld=1.8', 'b40:zoom=1.7/1,rot=-20/0',
+  'b38:zoom=1/1.35,rot=0/-10', 'b39:zoom=1.35/1.7,rot=-10/-20,dy=-0.03,hl=cys,hls=1,hld=0.3', 'b40:zoom=1.7/1,rot=-20/0',
   'b41:rot=0/-20', 'b42:rot=-20/0',
   'outro-1:kws=2', 'outro-2:notime=1', 'outro-3b:zoom=1/1.2',
 ].join(';');
@@ -56,13 +62,14 @@ const SKIP = '13.6-14.4,160.7-161.35,188.5-189.05,266.25-266.95,323.45-324.15,42
 // plans calés sur la durée de chaque langue ; b17 : MetRS, puis un ARNt chargé sur « Les ARN de transfert… », puis
 // retour à la MetRS sur « Ici, une enzyme active la méthionine »
 const PAIRS = {
-  fr: 'b06:kf=50.45@1.71+51@1.96+51.85@3.57+56.1@4.9+56.4@6.1+57.35@6.75;hook-3:seq=389-392@1.5+413-418@1.5+466-470;outro-2:seq=49.5-51@1.4+262-264@1.4+414-416@1.4+466.5-468.5@1.4+18-22;b17:seq=161.35-164@5.18*1.35/1.5+175.5-178.5@5.82*1.6+165-171*1.5/1.6',
-  en: 'b06:kf=50.45@1.76+51@2.01+51.85@3.43+56.1@4.6+56.4@5.25+57.35@5.85;hook-3:seq=389-392@1.4+413-418@1.4+466-470;outro-2:seq=49.5-51@1.1+262-264@1.1+414-416@1.1+466.5-468.5@1.1+19-22;b17:seq=161.35-164@5.59*1.35/1.5+175.5-178.5@4.57*1.6+165-171*1.5/1.6',
+  fr: 'b06:kf=50.45@1.71+51@1.96+51.85@3.57+56.1@4.9+56.4@6.1+57.35@6.75;hook-3:seq=389-392@1.5+413-418@1.5+466-470;outro-2:seq=49.5-51@1.4+262-264@1.4+414-416@1.4+466.5-468.5@1.4+18-22;b17:seq=161.35-164@5.18*1.35/1.5+175.5-178.5@5.82*1.6+165-171*1.5/1.6;b04:kf=40.6@6,to=42;b39:kf=385@8.2',
+  en: 'b06:kf=50.45@1.76+51@2.01+51.85@3.43+56.1@4.6+56.4@5.25+57.35@5.85;hook-3:seq=389-392@1.4+413-418@1.4+466-470;outro-2:seq=49.5-51@1.1+262-264@1.1+414-416@1.1+466.5-468.5@1.1+19-22;b17:seq=161.35-164@5.59*1.35/1.5+175.5-178.5@4.57*1.6+165-171*1.5/1.6;b04:kf=40.3@4.6,to=42;b39:kf=385@6.5',
 };
-const RIBO = 's1-1:from=224.3,to=229,zoom=0.9/1.02,dy=0.07;s1-2:from=229;s1-4:zoom=1/1.1;s1-6:kw=low,nolabels=1';
+const RIBO = 's1-1:from=224.3,to=229,zoom=0.9/1.02,dy=0.07;s1-2:from=229;s1-4:zoom=1.1/1.2;s1-5:to=343.1;s1-6:from=343.1,kw=low,nolabels=1';
 // ARNt-Gly au site A (≈ 229,8–231,8 s de piste) pendant « Celui-ci ne colle pas : refusé », l'ARNt-Ala sur « Celui-là, si »
 const RIBO_KF = { fr: 's1-2:kf=230.3@4.8+231.8@7.5+233.2@8.4', en: 's1-2:kf=230.3@3.1+231.8@5.15+233.2@5.9' };
-const ER = 'tags=erPlace@0.32/0.17', GR = 'tags=granulePlace@0.3/0.17';
+// lieux sous la mention de temps (en haut à droite), jamais par-dessus
+const ER = 'tags=erPlace@0.32/0.215', GR = 'tags=granulePlace@0.3/0.215';
 const ORIG = [`s2-1:from=383.5,dy=0.06,zoom=1.06/0.88,${ER}`, `s2-2:zoom=0.72,dy=-0.1,${ER}`, `s2-3:zoom=0.56/0.62,dy=-0.14,notime=1,${ER}`,
   `s2-4:zoom=0.85/0.95,focus=chainA+chainB,${GR}`, `s2-5:${GR}`, `s2-6:focus=chainA+chainB,iso=chainBOther,${GR}`, 's2-7:kw=low,nolabels=1,iso=chainBOther'].join(';');
 // « un premier pont » / « a first bridge forms right here » pendant l'étiquette du pont B19–A20 (≈ 394–396,5 s) ;
@@ -74,8 +81,9 @@ const ORIG_L = {
   en: 's2-2:kf=394.3@5.3+395.9@6.6;s2-3:kf=413.5@2.6;s2-6:seq=491-494.6@1.8*2+509.5-513.5*1.35/1;s2-7:seq=385-386@0.6*0.95!0+416-417@0.7*0.7!-0.1+479.5-480.5@0.7*1.2!0+514-518*1/1.1!0',
 };
 // noyau : U encadré (≈ 56,45–57,25 s de piste) tenu pendant « l'ARN met un U là où l'ADN aurait un T »
-const NOYAU = 's3-1:from=147.5,zoom=0.95/1,dy=0.1,notime=1,tags=cytoplasmSide@0.2/0.15+nucleusSide@0.2/0.36+mrnaPointer@0.72/0.45/2.6;s3-2:zoom=1.5/1.75,dy=-0.08,kw=off;s3-3:to=58.5;s3-5:zoom=0.9;s3-6:zoom=0.55,dy=0.05,kwy=0.6';
-const NOYAU_KF = { fr: 's3-3:kf=56.45@6.2+57.25@11.2', en: 's3-3:kf=56.45@6.0+57.25@9.3' };
+const NOYAU = 's3-1:from=147.5,to=148.8,zoom=0.95/1,dy=0.1/-0.04,notime=1,tags=cytoplasmSide@0.2/0.15+nucleusSide@0.2/0.45+mrnaPointer@0.72/0.45;s3-2:zoom=1.95/2.3,dy=-0.08,dx=0.05/-0.05,kw=off;s3-3:to=58.5;s3-5:zoom=0.9;s3-6:zoom=0.55,dy=0.05,kwy=0.6';
+// s3-4 : jonction « Exon 1 | Exon 2 » (piste 102,6–104,4) à l'écran pendant « et les exons se soudent »
+const NOYAU_KF = { fr: 's3-3:kf=56.45@6.2+57.25@11.2;s3-4:kf=102.6@5.2,to=104.3', en: 's3-3:kf=56.45@6.0+57.25@9.3;s3-4:kf=102.6@4.4,to=104.3' };
 const VIDEOS = [
   { name: 'insuline-fr', lang: 'fr', shot: `${LONG};${PAIRS.fr}` },
   { name: 'insuline-en', lang: 'en', shot: `${LONG};${PAIRS.en}` },
@@ -83,8 +91,8 @@ const VIDEOS = [
   { name: 'short-ribosome-en', lang: 'en', short: 'short-ribosome', shot: `${RIBO};${RIBO_KF.en}` },
   { name: 'short-origami-fr', lang: 'fr', short: 'short-origami', shot: `${ORIG};${ORIG_L.fr}`, pauses: ['--pause-segment', '0.25', '--pause-chapter', '0.3', '--pause-sentence', '0.15'] },
   { name: 'short-origami-en', lang: 'en', short: 'short-origami', shot: `${ORIG};${ORIG_L.en}` },
-  { name: 'short-noyau-fr', lang: 'fr', short: 'short-nucleus', shot: `${NOYAU};${NOYAU_KF.fr}`, extra: ['--hook-sentence', '2'] },
-  { name: 'short-noyau-en', lang: 'en', short: 'short-nucleus', shot: `${NOYAU};${NOYAU_KF.en}`, extra: ['--hook-sentence', '2'] },
+  { name: 'short-noyau-fr', lang: 'fr', short: 'short-nucleus', shot: `${NOYAU};${NOYAU_KF.fr}`, extra: ['--hook-sentence', '2', '--sub-strict'] },
+  { name: 'short-noyau-en', lang: 'en', short: 'short-nucleus', shot: `${NOYAU};${NOYAU_KF.en}`, extra: ['--hook-sentence', '2', '--sub-strict'] },
 ];
 const only = args.only ? new Set(String(args.only).split(',')) : null;
 
@@ -101,7 +109,7 @@ for (const v of VIDEOS) {
   // (origami FR : pauses resserrées, la voix française étant plus longue)
   const shortArgs = ['--short', v.short, '--tail', '0.3', ...(v.pauses ?? ['--pause-segment', '0.45', '--pause-chapter', '0.5']), '--lead', '0.1'];
   // longues : carton-titre de 0,7 s (blanc de ≈ 1 s), titre tenu 1,6 s sur les premiers mots
-  const longArgs = ['--title-card', '0.7', '--title-over', '1.6'];
+  const longArgs = ['--title-card', '0.7', '--title-over', '1.6', '--hook-until', '2'];
   const plan = ['--lang', v.lang, '--name', v.name, '--shot', v.shot, '--skip', SKIP, ...(v.short ? shortArgs : longArgs), ...(v.extra ?? []), ...(args['no-repo'] ? ['--no-repo'] : [])];
   sh('plan.mjs', plan);
   if (args['plan-only']) continue;
@@ -109,7 +117,8 @@ for (const v of VIDEOS) {
   const muted = join(ROOT, 'video/out', `${v.name}-muette.mp4`);
   if (!args['skip-render'] || !existsSync(muted)) sh('render.mjs', [montage, '--out', muted, '--jobs', String(args.jobs ?? 3)]);
   const deliver = v.short ? ['--crf', '20', '--maxrate', '11M'] : ['--crf', '19', '--maxrate', '22M'];
-  const common = ['--video', muted, '--narration', join(ROOT, 'video/out/plan', `${v.name}.narration.json`), '--format', v.short ? 'tall' : 'wide', '--lang', v.lang, ...deliver];
+  const common = ['--video', muted, '--narration', join(ROOT, 'video/out/plan', `${v.name}.narration.json`), '--format', v.short ? 'tall' : 'wide', '--lang', v.lang, ...deliver,
+    ...(v.extra?.includes('--sub-strict') ? ['--sub-strict'] : [])];
   // longues : queue de nappe très discrète sous le carton de fin (13 s), pour ne pas finir en silence numérique
   sh('compose.mjs', [...common, ...(v.short ? [] : ['--tail-bed', '13']), '--out', join(FINAL, `${v.name}.mp4`)]);
   if (!v.short) copyFileSync(join(ROOT, 'video/out', `${v.name}.chapters.txt`), join(FINAL, `${v.name}.chapters.txt`));

@@ -130,7 +130,9 @@ export function planMontage(m) {
     const along = s.ease === 'profile' ? profile(s.to - s.from, dur, s.vIn ?? 0, s.vOut ?? 0, s.ramp ?? 0.3) : null;
     // cadrage de capture : zoom constant ou [début, fin] (resserrement progressif sur le segment, gel compris)
     // dx, dy, rot (rotation autour du focus, degrés) : constants ou [début, fin], de même
-    const at = (x, q, d) => (Array.isArray(x) ? x[0] + (x[1] - x[0]) * smooth(q) : x ?? d);
+    // lin : dérive à vitesse constante dès la première image (sinon départ et arrivée en douceur)
+    const ez = s.lin ? (q) => q : smooth;
+    const at = (x, q, d) => (Array.isArray(x) ? x[0] + (x[1] - x[0]) * ez(q) : x ?? d);
     const zoomAt = (q) => at(s.zoom, q, 1);
     for (let f = f0; f < f1; f++) {
       const u = f / fps - v;
@@ -138,13 +140,16 @@ export function planMontage(m) {
       const track = along ? s.from + along(Math.min(u, dur)) : s.from + (s.to - s.from) * ease(p);
       const fr = { video: f / fps, track };
       if (s.zoom != null || s.focus != null || s.dx || s.dy || s.rot) {
-        const q = Math.min(1, u / Math.max(1e-6, dur + hold));
+        // pq : part [début, fin] d'une dérive commune à plusieurs morceaux (kf) : une seule courbe, sans arrêt aux raccords
+        const q0 = Math.min(1, u / Math.max(1e-6, dur + hold)), q = s.pq ? s.pq[0] + (s.pq[1] - s.pq[0]) * q0 : q0;
         Object.assign(fr, { zoom: zoomAt(q), focus: s.focus ?? null, dx: at(s.dx, q, 0), dy: at(s.dy, q, 0), ...(s.rot ? { rot: at(s.rot, q, 0) } : {}) });
       }
       // effets propres à la vidéo (capture.js, fx) : mention de temps masquée, voisines estompées, mise en évidence
       // à partir d'un instant de la vidéo (hl.from)
       const hl = s.hl && fr.video >= s.hl.from - 1e-6 ? s.hl.what : null;
-      if (s.notime || s.nolabels || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(s.nolabels ? { nolabels: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
+      // nolabels : true, ou durée (s) depuis le début du segment
+      const nl = s.nolabels === true || (typeof s.nolabels === 'number' && u < s.nolabels);
+      if (s.notime || nl || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(nl ? { nolabels: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
       frames.push(fr);
     }
     segs.push({ index: i, id: s.id ?? `s${i + 1}`, spec: s, start: v, end: v + dur + hold, frames });
@@ -227,14 +232,72 @@ function twoLines(words, max) {
   return best?.lines ?? null;
 }
 
+/** Trois lignes sans mot-outil en fin de ligne (Shorts : question entière, groupe non coupé), ou null. */
+function threeLines(words, max) {
+  let best = null;
+  for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++) {
+    const ls = [words.slice(0, i), words.slice(i, j), words.slice(j)].map((w) => w.join(' '));
+    if (ls.some((l) => l.length > max) || weakEnd(words[i - 1]) || weakEnd(words[j - 1])) continue;
+    const score = Math.max(...ls.map((l) => l.length)) - (/[,;:—–]$/.test(words[i - 1]) ? 4 : 0) - (/[,;:—–]$/.test(words[j - 1]) ? 4 : 0);
+    if (!best || score < best.score) best = { score, lines: ls };
+  }
+  return best?.lines ?? null;
+}
+// mot seul après une ponctuation en fin de bloc (« gets edited: stretches ») : début de la proposition suivante
+const orphanAt = (words, c) => c >= 2 && !/[,;:—–]$/.test(words[c - 1]) && /[,;:—–]$/.test(words[c - 2]);
+
 /** Phrase → blocs de deux lignes au plus, de longueurs voisines (le moins de blocs possible). */
-function blocksOf(sentence, max) {
+function blocksOf(sentence, max, strict = false) {
+  // strict (Short « noyau », revue 4) : question gardée en un bloc (trois lignes s'il le faut), bloc dont la première
+  // ligne finit sur un mot-outil refait sur trois lignes, pas de mot orphelin après une ponctuation en fin de bloc
+  const short = strict && max <= 30;
+  const out = blocksOf2(sentence, max, short);
+  if (!short) return out;
+  return out.map((b) => {
+    const ls = b.split('\n');
+    if (ls.length !== 2 || !weakEnd(ls[0].split(' ').pop())) return b;
+    return threeLines(b.replace(/\n/g, ' ').split(' '), max)?.join('\n') ?? b;
+  });
+}
+// Shorts : coupure en blocs par recherche exhaustive (le moins de blocs, puis le moindre coût : coupure sur un
+// mot-outil, mot orphelin, coupure hors ponctuation, bloc très court, blocs déséquilibrés)
+function bestBlocks(words, max) {
+  const n = words.length, fits = (i, j) => twoLines(words.slice(i, j), max);
+  let best = null;
+  for (let k = 2; k <= Math.min(5, n); k++) {
+    const rec = (start, left, cuts) => {
+      if (left === 1) {
+        if (!fits(start, n)) return;
+        const all = [...cuts, n], sizes = [];
+        let cost = 0, prev = 0;
+        for (const c of all) {
+          const len = words.slice(prev, c).join(' ').length;
+          sizes.push(len);
+          if (len < 18) cost += 2;
+          if (c < n) cost += (weakEnd(words[c - 1]) ? 8 : 0) + (orphanAt(words, c) ? 4 : 0) + (/[,;:—–]$/.test(words[c - 1]) ? 0 : 1);
+          prev = c;
+        }
+        cost += (Math.max(...sizes) - Math.min(...sizes)) / 40 + all.length * 1.5;
+        if (!best || cost < best.cost) best = { cost, cuts: all };
+        return;
+      }
+      for (let c = start + 1; c <= n - left + 1; c++) if (fits(start, c)) rec(c, left - 1, [...cuts, c]);
+    };
+    rec(0, k, []);
+  }
+  if (!best) return null;
+  let prev = 0;
+  return best.cuts.map((c) => { const l = twoLines(words.slice(prev, c), max).join('\n'); prev = c; return l; });
+}
+function blocksOf2(sentence, max, short) {
   // ponctuation haute isolée (« : », « ; », « ! », « ? », « » ») : soudée au mot précédent par une espace insécable
   const words = sentence.split(' ').filter(Boolean).reduce((acc, w) => {
     if (acc.length && /^[:;!?»]+[.,…]*$/.test(w)) acc[acc.length - 1] += `\u00a0${w}`; else acc.push(w);
     return acc;
   }, []);
   const one = twoLines(words, max);
+  if (short && !one && /\?\s*$/.test(sentence)) { const three = threeLines(words, max); if (three) return [three.join('\n')]; }
+  if (short && !one) { const bb = bestBlocks(words, max); if (bb) return bb; }
   // une seule coupure de ligne, sur un mot-outil (« et les / exons ») : deux blocs coupés à une virgule, s'il y en a
   const weakLine = one?.length === 2 && weakEnd(one[0].split(' ').pop());
   if (one && !weakLine) return [one.join('\n')];
@@ -245,7 +308,8 @@ function blocksOf(sentence, max) {
     const a = twoLines(words.slice(0, i), max), b = twoLines(words.slice(i), max);
     if (!a || !b) continue;
     const left = words.slice(0, i).join(' ').length;
-    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0) + (weakEnd(words[i - 1]) ? 0.6 : 0);
+    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0) + (weakEnd(words[i - 1]) ? 0.6 : 0)
+      + (short && orphanAt(words, i) ? 0.6 : 0);
     if (!best || score < best.score) best = { score, weak: weakEnd(words[i - 1]), blocks: [a.join('\n'), b.join('\n')] };
   }
   if (one) return best && !best.weak && /[,;:—–]$/.test(best.blocks[0].split(/\s/).pop()) ? best.blocks : [one.join('\n')];
@@ -261,6 +325,7 @@ function blocksOf(sentence, max) {
     });
     // coupure juste après un mot-outil : reculée d'un mot
     for (let c = 1; c < cuts.length; c++) if (weakEnd(words[cuts[c] - 1]) && cuts[c] - 1 > cuts[c - 1]) cuts[c]--;
+    if (short) for (let c = 1; c < cuts.length; c++) if (orphanAt(words, cuts[c]) && cuts[c] - 1 > cuts[c - 1]) cuts[c]--;
     cuts.push(words.length);
     const blocks = [];
     for (let c = 0; c + 1 < cuts.length; c++) blocks.push(twoLines(words.slice(cuts[c], cuts[c + 1]), max));
@@ -308,7 +373,7 @@ export function subtitleTypography(text, lang = 'fr') {
   return x;
 }
 
-export function cuesFrom(narration, { max = 42, bridge = 0.7, lang = null } = {}) {
+export function cuesFrom(narration, { max = 42, bridge = 0.7, lang = null, strict = false } = {}) {
   const cues = [];
   for (const it of narration) {
     const plain = String(it.text ?? '').replace(/\s+/g, ' ').trim();
@@ -316,7 +381,7 @@ export function cuesFrom(narration, { max = 42, bridge = 0.7, lang = null } = {}
     if (!text) continue;
     const blocks = [];
     // phrases : coupure après . ! ? … suivis d'une espace (« 5.6 » reste entier)
-    for (const sentence of text.split(/(?<=[.!?][»"”’)]*)\s+(?=\S)|(?<=…[»"”’)]*)\s+(?=[«"“(]?\p{Lu})/u)) blocks.push(...blocksOf(sentence.trim(), max));
+    for (const sentence of text.split(/(?<=[.!?][»"”’)]*)\s+(?=\S)|(?<=…[»"”’)]*)\s+(?=[«"“(]?\p{Lu})/u)) blocks.push(...blocksOf(sentence.trim(), max, strict));
     // blocs courts consécutifs (une ligne chacun) : regroupés s'ils tiennent sur deux lignes
     const merged = [];
     for (const b of blocks) {
@@ -337,6 +402,15 @@ export function cuesFrom(narration, { max = 42, bridge = 0.7, lang = null } = {}
   for (let i = 0; i + 1 < cues.length; i++) if (cues[i + 1].start - cues[i].end < bridge) cues[i].end = Math.max(cues[i].end, cues[i + 1].start);
   // bloc de moins de 1 s : prolongé sur la pause qui suit (jamais sur le bloc suivant)
   for (let i = 0; i < cues.length; i++) if (cues[i].end - cues[i].start < 1) cues[i].end = Math.min(cues[i].start + 1, cues[i + 1]?.start ?? Infinity);
+  // strict : 1,2 s au moins, en avançant le début sur la pause qui précède s'il le faut
+  if (strict && max <= 30) for (let i = 0; i < cues.length; i++) {
+    const c = cues[i];
+    if (c.end - c.start < 1.2) c.end = Math.min(c.start + 1.2, cues[i + 1]?.start ?? Infinity);
+    if (c.end - c.start < 1.2) c.start = Math.max(c.end - 1.2, cues[i - 1]?.end ?? 0);
+    // (bloc précédent prolongé sur la pause : il la rend, s'il garde 1,5 s)
+    const p = cues[i - 1];
+    if (c.end - c.start < 1.2 && p && p.end - p.start > 1.5 + (1.2 - (c.end - c.start))) { c.start = c.end - 1.2; p.end = c.start; }
+  }
   return cues;
 }
 

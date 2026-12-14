@@ -41,7 +41,7 @@ const tmp = `${out}.tmp`;
 mkdirSync(tmp, { recursive: true });
 const D = mediaDuration(video);
 const narration = loadNarration(args.narration);
-const cues = cuesFrom(narration, { max: Number(args['line-chars'] ?? (args.format === 'tall' ? 24 : 42)), lang: args.lang ?? null });
+const cues = cuesFrom(narration, { max: Number(args['line-chars'] ?? (args.format === 'tall' ? 24 : 42)), lang: args.lang ?? null, strict: !!args['sub-strict'] });
 
 // 1. sous-titres .srt (YouTube)
 writeFileSync(srt, toSrt(cues));
@@ -148,6 +148,8 @@ const enc = vf
 const aIndex = vf ? 2 : 1;
 await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...vInputs, '-i', raw, ...enc,
   '-map', `${aIndex}:a`, '-af', norm, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+  // langue de la piste audio (ISO 639-2 : fra, eng) : sinon « und »
+  ...(args.lang ? ['-metadata:s:a:0', `language=${{ fr: 'fra', en: 'eng' }[args.lang] ?? args.lang}`] : []),
   '-t', D.toFixed(3), '-movflags', '+faststart', out]);
 rmSync(tmp, { recursive: true, force: true });
 console.log(`vidéo finale : ${out}`);

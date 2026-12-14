@@ -918,6 +918,10 @@ details.cheats li + li { margin-top: 4px; }
 .capture:not(.capture-burn) .column .seq .seq-label, .capture:not(.capture-burn) .column .seq .seq-end,
 .capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 21px; }
 .capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 30px; }
+/* textes secondaires ≥ 28 px en 1080p (× 1,5) : en-têtes de bandeau, lieu des cartes de chapitre, mention de temps */
+.capture:not(.capture-burn) .column .seq .seq-split-label { font-size: 20px; overflow: visible; }
+.capture:not(.capture-tall) .vo-chapter-where, .capture:not(.capture-tall) .vo-chapter-num { font-size: 20px; }
+.capture:not(.capture-tall) .scalebar .scalebar-note { font-size: 21px; }
 .capture .seq-fill { font-size: 14px; }
 /* mention de temps masquée sur un plan (pose.fx.notime : accroche, plans où elle couvrirait le sujet) */
 .capture-notime .scalebar-note { display: none; }

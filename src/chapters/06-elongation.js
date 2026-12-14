@@ -872,12 +872,14 @@ function labels(s, ctx) {
     const col = pCenter(n) - (c - H);
     if (col >= 0 && col < cols.length) { chainRow[col] = codon(n).aa1; chainCol[col] = pal[REGION_ROLE[codon(n).region]]; }
   }
+  // début de la chaîne (Met 1) sorti de la fenêtre : « N… », pour ne pas lire la chaîne comme commençant à l'écran
+  const chainCut = st.chain >= 1 && pCenter(1) - (c - H) < 0;
   const mark = cols.indexOf(MRNA.startCodon.start - 1);
   ov.sequence({
     rows: [
       { label: tr('chapters.elongation.seq.mrna'), five: '5′', three: '3′', color: pal.mrna, letters: cols.map((i) => (i >= 0 && i < seq.length ? seq[i] : ' ')) },
       { label: tr('chapters.elongation.seq.anticodons'), five: '3′', three: '5′', color: pal.trna, letters: acRow, unpaired: acUnpaired },
-      { label: tr('chapters.elongation.seq.chain'), five: 'N', three: 'C', color: pal[REGION_ROLE[codon(st.chain || 1).region]], letters: chainRow, plain: true, colors: chainCol },
+      { label: tr('chapters.elongation.seq.chain'), five: chainCut ? 'N…' : 'N', three: 'C', color: pal[REGION_ROLE[codon(st.chain || 1).region]], letters: chainRow, plain: true, colors: chainCol },
     ],
     cursor: H + 2, cursorSpan: 3, scroll: pos - c,
     // essai : mention sous l'anticodon rejeté, dans la rangée de la chaîne, centrée dans le cadre du site A (vide)
