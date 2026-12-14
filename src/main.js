@@ -793,7 +793,7 @@ function start() {
     // capture : pas de boucle d'animation ni de lecture ; chaque image est demandée par __capture.frame(t)
     const beatTitle = (c, b) => t(`chapters.${c.id}.beats.${b.id}.title`, b.params && Object.fromEntries(Object.entries(b.params).map(([n, v]) => [n, typeof v === 'number' ? formatNumber(v) : v])));
     window.__capture = installCaptureApi({
-      format: capture.format, timeline, chapters: CHAPTERS, engine, style, beatTitle,
+      format: capture.format, timeline, chapters: CHAPTERS, engine, style, rig, beatTitle,
       renderAt(time) { timeline.pause(); timeline.seek(time); step(0); engine.render(); },
       // étiquettes replacées (même instant) une fois les incrustations posées
       relabel() { step(0); },

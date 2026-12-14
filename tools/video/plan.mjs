@@ -6,9 +6,9 @@
 //        [--format wide|tall] [--name long-fr] [--only ids | --limit n] [--voice video/out/voice/fr/index.json]
 //        [--pause-sentence 0.25] [--pause-segment 0.6] [--pause-chapter 1.2] [--lead 0.4]
 //        [--slow 1.7] [--fast 0.6] [--max-speed 1.8] [--ramp 0.3]
-//        [--burn | --no-burn] [--sub-chars 24] [--title-card 1.5] [--end 13] [--tail 0.8] [--hook-zoom 1]
+//        [--burn | --no-burn] [--sub-chars 24] [--title-card 1.5] [--end 13] [--tail 0.8] [--hook-zoom 1] [--skip a-b,c-d]
 //        [--shot "hook-1:zoom=2,focus=zinc;b05:hold=44.5"] [--repo https://github.com/… | --no-repo] [--site https://… | --no-site] [--dip outro-1]
-//        [--hook-lift 0] [--hook-max 5] [--hook-pause 0.3] [--title-over 1]
+//        [--hook-lift 0] [--hook-max 5] [--hook-sentence 1] [--hook-pause 0.3] [--title-over 1]
 //
 // Sorties : video/out/plan/<nom>.json (montage), <nom>.narration.json, <nom>.report.md ; video/out/<nom>.chapters.txt.
 //
@@ -65,7 +65,7 @@ for (const part of String(args.shot ?? '').split(';').filter(Boolean)) {
   shotArg[id] = { ...shotArg[id], ...Object.fromEntries((kv ?? '').split(',').filter(Boolean).map((x) => {
     const [k, v] = x.split('=');
     // zoom=2/1.2 : resserrement qui se relâche sur la durée du segment (compense la poussée de la caméra du chapitre)
-    if (k === 'zoom' && String(v).includes('/')) return [k, String(v).split('/').map(Number)];
+    if (['zoom', 'dx', 'dy', 'rot'].includes(k) && String(v).includes('/')) return [k, String(v).split('/').map(Number)];
     // focus=chainA+chainB : centre de plusieurs rôles ; focus=x/y/z : point fixe de la scène
     if (k === 'focus' && String(v).includes('+')) return [k, String(v).split('+')];
     if (k === 'focus' && String(v).includes('/')) return [k, String(v).split('/').map(Number)];
@@ -144,9 +144,10 @@ rows.forEach((r, i) => {
   const seg = { id: r.s.id, from: r.from, to: r.to, duration: r.R > 0 ? r.move : r.D + r.breath, ease: r.R > 0 ? 'profile' : 'linear' };
   if (r.R > 0) Object.assign(seg, { vIn: +r.vIn.toFixed(4), vOut: +r.vOut.toFixed(4), ramp: P.ramp });
   if (r.freeze > 0) seg.hold = +r.freeze.toFixed(3);
-  for (const k of ['zoom', 'focus', 'dx', 'dy']) if (r.shot[k] != null) seg[k] = r.shot[k];
+  for (const k of ['zoom', 'focus', 'dx', 'dy', 'rot']) if (r.shot[k] != null) seg[k] = r.shot[k];
   // effets de capture (capture.js, fx)
   if (r.shot.notime) seg.notime = true;
+  if (r.shot.nolabels) seg.nolabels = true;
   if (r.shot.iso) { const [roles, a] = String(r.shot.iso).split('@'); seg.iso = { roles: roles.split('+'), ...(a ? { amount: Number(a) } : {}) }; }
   if (r.shot.hl) {
     const n = Math.max(1, Math.min(r.v.chunks.length, r.shot.hls ?? 1));
@@ -155,19 +156,26 @@ rows.forEach((r, i) => {
   }
   // repères fixes (clés video.*) pendant tout le segment
   for (const tg of String(r.shot.tags ?? '').split('+').filter(Boolean)) {
-    const [key, pos] = tg.split('@'), [x, y] = (pos ?? '0.5/0.5').split('/').map(Number);
-    overlays.push({ type: 'keyword', small: true, key: `video.${key}`, x, y, start: +t.toFixed(3), end: +(t + r.D + r.breath).toFixed(3), fadeIn: i === 0 ? 0 : 0.4, fadeOut: 0.4 });
+    // clé@x/y[/durée] : durée en s depuis le début du segment (par défaut, tout le segment)
+    const [key, pos] = tg.split('@'), [x, y, d] = (pos ?? '0.5/0.5').split('/').map(Number);
+    const end = t + Math.min(r.D + r.breath, d > 0 ? d : Infinity);
+    // même repère au même endroit sur le segment précédent : prolongé (pas de clignotement à la coupe)
+    const prev = overlays.find((o) => o.small && o.key === `video.${key}` && o.x === x && o.y === y && Math.abs(o.end - t) < 0.05);
+    if (prev) prev.end = +end.toFixed(3);
+    else overlays.push({ type: 'keyword', small: true, key: `video.${key}`, x, y, start: +t.toFixed(3), end: +end.toFixed(3), fadeIn: i === 0 ? 0 : 0.4, fadeOut: 0.4 });
   }
-  const FX = ['zoom', 'focus', 'dx', 'dy', 'notime', 'iso', 'hl'];
+  const FX = ['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'nolabels', 'iso', 'hl'];
   const fz = r.shot.fz, fzd = r.shot.fzd ?? 1;
   // points de calage (kf=50.45@1.71+51@1.96…) : l'instant de piste p est atteint t s après le début du segment ;
   // morceaux à vitesse propre, raccordés par la moyenne des vitesses voisines (pas de saut visible)
   const kf = typeof r.shot.kf === 'string' ? r.shot.kf.split('+').map((x) => x.split('@').map(Number)) : null;
   // plans multiples (seq=389-392@1.5+413-418@1.5+466-470) : coupes franches, chaque morceau à vitesse constante
-  // un morceau peut porter son propre zoom : 491-494.6@2.8*1.5 ou 509.5-513.5*1.3/1
+  // un morceau peut porter son propre zoom (*) et son décalage vertical (!) : 491-494.6@2.8*1.5, 509.5-513.5*1.3/1,
+  // 416-417@0.7*0.62!-0.12
   const seq = typeof r.shot.seq === 'string' ? r.shot.seq.split('+').map((x) => {
-    const [body, z] = x.split('*'), [rg, d] = body.split('@'), [a, b] = rg.split('-').map(Number);
-    return { a, b: Number.isFinite(b) ? b : a, d: d != null ? Number(d) : null, ...(z ? { zoom: z.includes('/') ? z.split('/').map(Number) : Number(z) } : {}) };
+    const [main, dyS] = x.split('!'), [body, z] = main.split('*'), [rg, d] = body.split('@'), [a, b] = rg.split('-').map(Number);
+    return { a, b: Number.isFinite(b) ? b : a, d: d != null ? Number(d) : null, ...(z ? { zoom: z.includes('/') ? z.split('/').map(Number) : Number(z) } : {}),
+      ...(dyS != null ? { dy: Number(dyS) } : {}) };
   }) : null;
   if (seq) {
     const slot = r.D + r.breath, fixedD = seq.reduce((x, p) => x + (p.d ?? 0), 0), free = seq.filter((p) => p.d == null).length;
@@ -176,7 +184,7 @@ rows.forEach((r, i) => {
     seq.forEach((p, k) => {
       const d = p.d ?? Math.max(0.3, (slot - fixedD) / Math.max(1, free)), v = d > 0 ? (p.b - p.a) / d : 0;
       montageSegs.push({ id: k ? `${r.s.id}~${k + 1}` : r.s.id, from: p.a, to: p.b, duration: +d.toFixed(4),
-        ...(p.b !== p.a ? { ease: 'profile', vIn: +v.toFixed(4), vOut: +v.toFixed(4), ramp: 0 } : { ease: 'linear' }), ...common, ...(p.zoom != null ? { zoom: p.zoom } : {}) });
+        ...(p.b !== p.a ? { ease: 'profile', vIn: +v.toFixed(4), vOut: +v.toFixed(4), ramp: 0 } : { ease: 'linear' }), ...common, ...(p.zoom != null ? { zoom: p.zoom } : {}), ...(p.dy != null ? { dy: p.dy } : {}) });
     });
   } else if (kf && r.R > 0 && kf.every(([p, q]) => p > r.from && p < r.to && q > 0 && q < r.move)) {
     const pts = [[r.from, 0], ...kf, [r.to, r.move]];
@@ -257,8 +265,11 @@ const hookLift = num('hook-lift', 0);
 rows.forEach((r, i) => {
   const kw = r.s.onScreen;
   if (i === 0 && hookText) {
-    const end = Math.min(num('hook-max', 5), Math.max(2.5, r.sentences[0].end + 0.4));
-    overlays.push({ type: 'keyword', big: true, pos: 'low', lift: hookLift, text: hookText, start: 0, end: +end.toFixed(3), fadeIn: 0, fadeOut: 0.35 });
+    // --hook-sentence n : l'accroche n'apparaît qu'avec la phrase n (avant, le sous-titre seul : un texte à la fois)
+    const hs = Math.min(r.sentences.length, Math.max(1, num('hook-sentence', 1))) - 1;
+    const start = hs ? Math.max(0, r.sentences[hs].start - 0.1) : 0;
+    const end = hs ? r.sentences[hs].end + 0.4 : Math.min(num('hook-max', 5), Math.max(2.5, r.sentences[0].end + 0.4));
+    overlays.push({ type: 'keyword', big: true, pos: 'low', lift: hookLift, text: hookText, start: +start.toFixed(3), end: +end.toFixed(3), fadeIn: hs ? 0.25 : 0, fadeOut: 0.35 });
     if (!kw || norm(kw) === norm(hookText)) return;
   }
   if (!kw || r.shot.kw === 'off') return;
@@ -282,6 +293,27 @@ overlays.sort((a, b) => a.start - b.start);
 // ——— 3. sorties ———
 const planDir = join(ROOT, 'video/out/plan');
 mkdirSync(planDir, { recursive: true });
+// plages de piste à sauter (--skip a-b,c-d) : voiles de changement de scène, où l'image n'a plus que le fond. Un
+// segment qui en contient une est coupé franc de part et d'autre (durée totale inchangée) ; un segment qui y entre ou
+// en sort s'arrête avant ou commence après.
+const SKIPS = String(args.skip ?? '').split(',').filter(Boolean).map((x) => x.split('-').map(Number));
+const part = (x, k0, k1) => (Array.isArray(x) ? [x[0] + (x[1] - x[0]) * k0, x[0] + (x[1] - x[0]) * k1] : x);
+for (const [a, b] of SKIPS) {
+  for (let i = 0; i < montageSegs.length; i++) {
+    const p = montageSegs[i];
+    if (!(p.to > p.from) || p.to <= a || p.from >= b || (p.from >= a && p.to <= b)) continue;
+    if (p.from < a && p.to > b) {
+      const R = a - p.from + (p.to - b), dur = p.duration, dA = (dur * (a - p.from)) / R, v = R / dur, tot = dur + (p.hold ?? 0), k = dA / tot;
+      const A = { ...p, to: a, duration: +dA.toFixed(4), hold: undefined, ...(p.ease === 'profile' ? { vOut: +v.toFixed(4), ramp: Math.min(p.ramp ?? 0.3, dA / 3) } : {}) };
+      const B = { ...p, id: `${p.id}~saut`, from: b, duration: +(dur - dA).toFixed(4), ...(p.ease === 'profile' ? { vIn: +v.toFixed(4), ramp: Math.min(p.ramp ?? 0.3, (dur - dA) / 3) } : {}) };
+      for (const key of ['zoom', 'dx', 'dy', 'rot']) { if (Array.isArray(p[key])) { A[key] = part(p[key], 0, k); B[key] = part(p[key], k, 1); } }
+      montageSegs.splice(i, 1, A, B);
+      i++;
+    } else if (p.from < a) p.to = a;
+    else p.from = b;
+  }
+}
+
 const montage = { format, lang, fps, repo, site, mode: { burn }, source: { script, short, voice: voiceFile }, segments: montageSegs, overlays };
 writeFileSync(join(planDir, `${name}.json`), `${JSON.stringify(montage, null, 1)}\n`);
 writeFileSync(join(planDir, `${name}.narration.json`), `${JSON.stringify(narration, null, 1)}\n`);

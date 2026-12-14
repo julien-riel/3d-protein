@@ -134,7 +134,7 @@ if (todo.length) {
             inMatrix: png ? null : 'bt601',
           });
           for (const fr of task.s.frames) {
-            const pose = fr.zoom != null || fr.fx ? { zoom: fr.zoom ?? 1, focus: fr.focus ?? null, dx: fr.dx ?? 0, dy: fr.dy ?? 0, fx: fr.fx ?? null } : null;
+            const pose = fr.zoom != null || fr.fx ? { zoom: fr.zoom ?? 1, focus: fr.focus ?? null, dx: fr.dx ?? 0, dy: fr.dy ?? 0, rot: fr.rot ?? 0, fx: fr.fx ?? null } : null;
             await enc.write(await cap.shot(fr.track, fr.video, { png, pose }));
             rendered++;
           }

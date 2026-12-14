@@ -880,8 +880,8 @@ function labels(s, ctx) {
       { label: tr('chapters.elongation.seq.chain'), five: 'N', three: 'C', color: pal[REGION_ROLE[codon(st.chain || 1).region]], letters: chainRow, plain: true, colors: chainCol },
     ],
     cursor: H + 2, cursorSpan: 3, scroll: pos - c,
-    // essai : mention sous l'anticodon rejeté, dans la rangée de la chaîne (vide à droite du site P)
-    fills: trial && acUnpaired.some(Boolean) ? [{ row: 2, col: H + 1, span: H + 1, text: tr('chapters.elongation.seq.unpaired'), alert: true }] : [],
+    // essai : mention sous l'anticodon rejeté, dans la rangée de la chaîne, centrée dans le cadre du site A (vide)
+    fills: trial && acUnpaired.some(Boolean) ? [{ row: 2, col: H + 2, span: 3, text: tr('chapters.elongation.seq.unpaired'), alert: true }] : [],
     // codon au site A (table du code génétique) : le suivant dès que ses lettres occupent le cadre de la bande
     // (mi-translocation, 1,5 nucléotide de défilement)
     codon: { codon: codon(st.k + 1 + (st.translocate >= 1.5 ? 1 : 0)).rnaCodon, site: 'A' },

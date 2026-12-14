@@ -4,6 +4,7 @@
 //   t(clé, params)       texte de la clé dans la langue courante ; {nom} remplacé par params.nom.
 //                        Clé absente : la clé elle-même est renvoyée (les tests garantissent la parité).
 //   has(clé)             la clé existe-t-elle dans la langue courante ?
+//   setAliases(table)    clé → autre clé (mode capture : mentions de temps courtes) ; null pour aucune
 //   tIn(langue, clé)     texte de la clé dans une langue donnée (glossaire bilingue)
 //   getLang()            'fr' | 'en'
 //   setLang(lang)        change de langue : mémorise, met à jour <html lang>, ?lang= et les éléments [data-i18n]
@@ -36,7 +37,11 @@ const initial = typeof window === 'undefined' ? 'fr' : detectLang({
 });
 const i18n = createI18n(maps, initial);
 
-export const t = i18n.t;
+// substitutions de clés (mode capture seulement : mentions de temps courtes) ; vide sur le site
+let aliases = null;
+export const t = (key, params) => i18n.t(aliases?.[key] ?? key, params);
+/** Remplace des clés par d'autres pour tout l'affichage (mode capture) ; null : aucune. */
+export function setAliases(map) { aliases = map; }
 export const has = i18n.has;
 export const tIn = i18n.tIn;
 /** Texte accordé au nombre n (clés .one / .other), n mis en forme selon la langue. */

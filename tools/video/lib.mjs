@@ -129,19 +129,22 @@ export function planMontage(m) {
     const frames = [];
     const along = s.ease === 'profile' ? profile(s.to - s.from, dur, s.vIn ?? 0, s.vOut ?? 0, s.ramp ?? 0.3) : null;
     // cadrage de capture : zoom constant ou [début, fin] (resserrement progressif sur le segment, gel compris)
-    const zoomAt = (q) => (Array.isArray(s.zoom) ? s.zoom[0] + (s.zoom[1] - s.zoom[0]) * smooth(q) : s.zoom ?? 1);
+    // dx, dy, rot (rotation autour du focus, degrés) : constants ou [début, fin], de même
+    const at = (x, q, d) => (Array.isArray(x) ? x[0] + (x[1] - x[0]) * smooth(q) : x ?? d);
+    const zoomAt = (q) => at(s.zoom, q, 1);
     for (let f = f0; f < f1; f++) {
       const u = f / fps - v;
       const p = dur > 0 ? Math.min(1, u / dur) : 1;
       const track = along ? s.from + along(Math.min(u, dur)) : s.from + (s.to - s.from) * ease(p);
       const fr = { video: f / fps, track };
-      if (s.zoom != null || s.focus != null || s.dx || s.dy) {
-        Object.assign(fr, { zoom: zoomAt(Math.min(1, u / Math.max(1e-6, dur + hold))), focus: s.focus ?? null, dx: s.dx ?? 0, dy: s.dy ?? 0 });
+      if (s.zoom != null || s.focus != null || s.dx || s.dy || s.rot) {
+        const q = Math.min(1, u / Math.max(1e-6, dur + hold));
+        Object.assign(fr, { zoom: zoomAt(q), focus: s.focus ?? null, dx: at(s.dx, q, 0), dy: at(s.dy, q, 0), ...(s.rot ? { rot: at(s.rot, q, 0) } : {}) });
       }
       // effets propres à la vidéo (capture.js, fx) : mention de temps masquée, voisines estompées, mise en évidence
       // à partir d'un instant de la vidéo (hl.from)
       const hl = s.hl && fr.video >= s.hl.from - 1e-6 ? s.hl.what : null;
-      if (s.notime || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
+      if (s.notime || s.nolabels || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(s.nolabels ? { nolabels: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
       frames.push(fr);
     }
     segs.push({ index: i, id: s.id ?? `s${i + 1}`, spec: s, start: v, end: v + dur + hold, frames });
@@ -204,7 +207,7 @@ export function loadNarration(file) {
 /** Coupe une suite de mots en deux lignes équilibrées (une seule si elle tient), ou null si impossible. */
 // mots-outils : une ligne ou un bloc ne finit pas sur eux (« one strand of the / DNA »)
 const WEAK = new Set(('the a an of to and or in on at by for with from as its their this that these is are '
-  + 'le la les l un une des du de d et ou à au aux en par pour sur dans son sa ses leur leurs ce cet cette qui que se s n est grâce jusqu').split(' '));
+  + 'le la les l un une des du de d et ou à au aux en par pour sur dans son sa ses leur leurs ce cet cette qui que se s n est grâce jusqu environ about').split(' '));
 // mot-outil en fin de ligne : « l’ », « d’une » (élision) ; le possessif anglais (« ribosome’s ») n'en est pas un
 const weakEnd = (w) => {
   const x = String(w).toLowerCase().replace(/[’']$/, ''), m = x.match(/^(.*)[’'](.*)$/);
@@ -217,7 +220,8 @@ function twoLines(words, max) {
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
     if (a.length > max || b.length > max) continue;
-    const score = Math.max(a.length, b.length) + (weakEnd(words[i - 1]) ? 10 : 0);
+    // coupure de ligne après une virgule, un deux-points… préférée (« gets edited: / stretches »)
+    const score = Math.max(a.length, b.length) + (weakEnd(words[i - 1]) ? 10 : 0) - (/[,;:—–]$/.test(words[i - 1]) ? 4 : 0);
     if (!best || score < best.score) best = { score, lines: [a, b] };
   }
   return best?.lines ?? null;
@@ -275,15 +279,16 @@ function blocksOf(sentence, max) {
 const GLUE = {
   fr: [/\b(ARN) (messagers?|de transfert)\b/gu, /\b(acides?) (aminés?)\b/gu, /\b(réticulum) (endoplasmique)\b/gu,
     /\b(sites?) ([EPA])\b/gu, /\b(codons?) (stop)\b/gu, /\b(peptides?) (C|signal)\b/gu, /\b(chaînes?) ([AB])\b/gu,
-    /\b(brin) (matrice|codant)\b/gu, /\b(premier|deuxième|second|troisième) (pont|coupe)\b/gu, /\b(tout) (le début)\b/gu, /(^|\s)(à) (l’origine)\b/gu],
+    /\b(brin) (matrice|codant)\b/gu, /\b(sucre) (du sang)\b/gu, /\b(endoplasmique) (rugueux)\b/gu, /\b(partent) (en lasso)\b/gu, /\b(premier|deuxième|second|troisième) (pont|coupe)\b/gu, /\b(tout) (le début)\b/gu, /(^|\s)(à) (l’origine)\b/gu],
   en: [/\b(amino) (acids?)\b/gu, /\b(messenger|transfer) (RNA)\b/gu, /\b([EPA]) (site)\b/gu, /\b(stop) (codons?)\b/gu,
     /\b(signal) (peptide)\b/gu, /\b([AB]) (chain)\b/gu, /\b(template|coding) (strand)\b/gu, /\b(endoplasmic) (reticulum)\b/gu,
     /\b(pair) (up)\b/gu, /\b(loop) (off)\b/gu, /\b(steps) (in)\b/gu, /\b(gets) (edited)\b/gu, /\b(sulfur) (atoms)\b/gu,
-    /\b(it) (will)\b/gu, /\b(first|second|third) (bridge|cut|one)\b/gu, /\b(starts) (out)\b/gu, /\b(breaks) (free)\b/gu, /\b(slips) (through)\b/gu, /\b(the) (help of)\b/gu, /\b(floppy) (loop)\b/gu, /\b(own) (RNA)\b/gu, /\b(won’t) (stay)\b/gu],
+    /\b(it) (will)\b/gu, /\b(in your) (blood)\b/gu, /\b(help) (of some factors)\b/gu, /\b(rough) (endoplasmic)\b/gu, /\b(first|second|third) (bridge|cut|one)\b/gu, /\b(starts) (out)\b/gu, /\b(breaks) (free)\b/gu, /\b(slips) (through)\b/gu, /\b(the) (help of)\b/gu, /\b(floppy) (loop)\b/gu, /\b(own) (RNA)\b/gu, /\b(won’t) (stay)\b/gu],
 };
 const glue = (x, lang) => (GLUE[lang] ?? []).reduce((s, re) => s.replace(re, (...m) => {
   const g = m.slice(1, -2).filter((v) => typeof v === 'string');
-  return g.length === 3 ? `${g[0]}${g[1]}\u00a0${g[2]}` : g.join('\u00a0');
+  // (groupe de plusieurs mots, « de transfert » : toutes ses espaces deviennent insécables)
+  return (g.length === 3 ? `${g[0]}${g[1]}\u00a0${g[2]}` : g.join('\u00a0')).replace(/(\S) (?=\S)/g, '$1\u00a0');
 }), x);
 
 /** Typographie des sous-titres (le texte lu ne change pas) : apostrophe ’ ; en français, espaces insécables ; partout,

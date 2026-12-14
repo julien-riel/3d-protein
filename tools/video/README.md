@@ -97,20 +97,24 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
   - `zoom` est un facteur de focale, ou `[début, fin]` pour un resserrement qui se relâche. C'est utile quand la caméra du chapitre pousse déjà : l'hexamère d'ouverture n'occupe que ≈ 15 % du cadre à 496,5 s ;
   - `focus` est un rôle (ex. `zinc`) amené au centre de la zone libre ;
   - `focus=chainA+chainB` vise le milieu de plusieurs rôles ; `focus=x/y/z` vise un point de la scène ;
-  - `dx` et `dy` décalent le cadre (parts de l'image ; `dy` positif remonte le sujet) ;
+  - `dx` et `dy` décalent le cadre (parts de l'image ; `dy` positif remonte le sujet) ; `a/b` les fait glisser pendant le segment ;
+  - `rot=a/b` tourne la caméra autour du sujet (degrés, axe vertical ; pivot : le `focus`, sinon le point visé par le chapitre). Sert à animer un plan presque fixe ou à démasquer une étiquette ;
   - `from` et `to` remplacent la plage de piste du segment ;
   - `fz=t,fzd=d` gèle l'image `d` s à l'instant `t` de la piste, au milieu du segment ;
   - `kf=p@v+p@v…` : images clés. La piste passe à l'instant `p` à `v` s du début du segment. Le segment est coupé en morceaux (`b06`, `b06~2`, …), avec des vitesses de raccord moyennées. Sert à faire coïncider une image et un mot ;
   - mot-clé : `kws=n` l'attache à la phrase n, `kwd=s` le retarde, `kw=low` le pose au-dessus des sous-titres, `kw=off` le retire, `kwy=0.5` fixe sa hauteur (part de l'image) ;
-  - `seq=a-b@d+c-e@d+f-g` : plusieurs plans sous une même voix, coupés franc, chacun à vitesse constante ; `@d` fixe la durée (s), le dernier morceau sans durée prend le reste ; `*z` donne au morceau son propre zoom (`509.5-513.5*1.35/1`) ;
+  - `seq=a-b@d+c-e@d+f-g` : plusieurs plans sous une même voix, coupés franc, chacun à vitesse constante ; `@d` fixe la durée (s), le dernier morceau sans durée prend le reste ; `*z` donne au morceau son propre zoom (`509.5-513.5*1.35/1`) et `!dy` son propre décalage vertical (`416-417@0.7*0.7!-0.1`) ;
   - effets du mode capture, sans effet sur le site : `notime=1` masque la mention de temps (« Accéléré… », « Temps stylisé… ») ; `iso=chainBOther[@0.85]` estompe les rôles donnés (et les ignore pour `focus`) ; `hl=cys` met en évidence les six cystéines (plus grosses, teintées), à partir de la phrase `hls=n` plus `hld=s` ;
-  - `tags=clé@x/y+…` : petits repères fixes (`video.<clé>`, centre en part de l'image) pendant tout le segment, par exemple `tags=cytoplasmSide@0.2/0.13+nucleusSide@0.2/0.34` ;
+  - `tags=clé@x/y+…` : petits repères fixes (`video.<clé>`, centre en part de l'image) pendant tout le segment, ou `d` s avec `clé@x/y/d`, par exemple `tags=cytoplasmSide@0.2/0.13+nucleusSide@0.2/0.34` ; un même repère au même endroit sur deux segments qui se suivent reste affiché sans clignoter ;
+  - `nolabels=1` masque les étiquettes posées sur la scène et leurs traits (mode capture) ;
   - un même segment peut apparaître deux fois dans `--shot` (cadrage commun, puis calage propre à la langue) : les options se fusionnent ;
   - le mode capture applique ce cadrage : la barre d'échelle suit le zoom.
+- **`--skip a-b,c-d`** : plages de piste sautées par une coupe franche (voiles et fondus au noir des changements de scène du site, qui donnent des images vides). Le segment qui contient une plage est coupé en deux (`bNN~saut`), sa durée répartie au prorata ; un segment qui y commence ou y finit est raccourci.
 - **Incrustations.**
-  - Accroche du short (`hookOnScreen`, sinon `hook`) en grand dès la première image ; sur la vidéo longue, le mot-clé du premier segment apparaît dès 0 s.
+  - Accroche du short (`hookOnScreen`, sinon `hook`) en grand dès la première image, ou seulement avec la phrase n de la première réplique (`--hook-sentence n`, pour qu'un seul texte se lise à la fois) ; sur la vidéo longue, le mot-clé du premier segment apparaît dès 0 s.
   - `chapterTitle` en tiers inférieur pendant 3 s. Il n'apparaît pas sur l'ouverture `hook-*` : c'est alors seulement un chapitre YouTube.
   - `onScreen` pendant la phrase qui le contient.
+  - En mode capture, les mentions de temps prennent une forme courte d'une ligne (`video.notes.*`, par alias de clés : le site garde les siennes).
   - Carton de titre (`--title-card 1.5`) après l'ouverture ; son titre déborde de `--title-over 1` s sur le segment suivant. Carton de fin (`--end 13`) sur la vidéo longue ; image tenue `--tail 0.8` s sur un short.
   - Un `chapterTitle` qui commence par « Épilogue : » / « Epilogue: » donne un carton sans numéro : « Épilogue », le titre, puis le lieu.
 - **Sous-titres** : blocs de deux lignes tirés de `text`, jamais de `say`, qui commencent à l'instant de leur phrase et durent 1 s au moins. La typographie est corrigée à l'affichage, sans toucher au texte : en français, apostrophe ’, espace fine insécable avant « : ; ? ! » ; dans les deux langues, espace insécable entre un nombre et son unité.
@@ -174,7 +178,7 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
 - **Musique.**
   - `--music fichier --music-db -16` : en boucle, comprimée sous la voix.
   - `--tail-bed S [--tail-bed-db -30]` : nappe très discrète sur les S dernières secondes (carton de fin), en fondu, pour éviter le silence numérique.
-  - `--bed` (désactivé par défaut) : nappe calculée par ffmpeg, sans fichier ni droits. C'est un accord tenu grave et très doux (la, mi, la, do, mi), aux battements lents, passé au passe-bas avec un écho diffus. Elle est réglée à `--bed-db -26` et baisse encore sous la voix.
+  - `--bed` (désactivé par défaut) : nappe calculée par ffmpeg, sans fichier ni droits. C'est un accord tenu grave et très doux (la, mi, la, do, mi), aux battements lents, passé au passe-bas avec un écho diffus. Elle est réglée à `--bed-db -26` et baisse encore sous la voix. Elle dure toute la vidéo (la voix est complétée de silence pour le compresseur) ; avec `--tail-bed`, la queue de nappe s'y ajoute en fondu sur le carton de fin.
 - **`--burn`** (incrustation après coup, par PNG) reste disponible. Mieux vaut `plan.mjs --burn`.
 
 ## Miniatures (`thumb.mjs`)

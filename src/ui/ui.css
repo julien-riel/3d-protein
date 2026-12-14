@@ -189,7 +189,7 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .seq-fill { font: 600 11px/1 var(--sans); letter-spacing: -0.01em; color: var(--text); text-align: center; white-space: nowrap; align-self: center; }
 /* anticodon d'un ARNt rejeté : base non appariée atténuée, soulignée de la couleur d'erreur ; mention calée à gauche */
 .seq-unpaired { opacity: 0.45; text-decoration: underline 2px var(--error); text-underline-offset: 3px; }
-.seq-alert { color: var(--error); text-align: left; position: relative; z-index: 2; }
+.seq-alert { color: var(--error); text-align: center; letter-spacing: -0.03em; position: relative; z-index: 2; }
 .seq-site { grid-row: 1; font: 13px/1 var(--sans); color: var(--text-2); text-align: center; white-space: nowrap; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
 .seq-cursor { border: 1.5px solid var(--text); border-radius: 3px; align-self: stretch; margin: -1px -1px; pointer-events: none; }
 details.cheats ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); font-size: 16px; line-height: 1.55; max-width: 62ch; } /* texte courant ≥ 16 px (DA §7.1) */
@@ -906,21 +906,23 @@ details.cheats li + li { margin-top: 4px; }
 .vo-end-left .vo-end-title::after { margin-left: 0; }
 .vo-end-left .vo-end-link b { display: block; }
 .vo-end-left .vo-veil { background: linear-gradient(90deg, rgba(2, 13, 26, 0.92), rgba(2, 13, 26, 0.6) 55%, rgba(2, 13, 26, 0.85)); }
-/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone : ≥ 34 px à 1080p en 16:9
-   (page × 1,5), ≥ 36 px en 9:16 (page × 2) ; revues des vidéos */
-.capture .ov-label { font-size: 23px; padding: 5px 13px; }
+/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone : en 16:9 (page × 1,5), texte des
+   étiquettes ≥ 34 px de haut à 1080p (haut des capitales au bas des jambages) ; ≥ 36 px de corps en 9:16 (page × 2) */
+.capture .ov-label { font-size: 26px; padding: 5px 14px; }
 .capture-tall .ov-label { font-size: 18px; padding: 4px 11px; }
-.capture .ov-end { font-size: 22px; }
-.capture .ov-base { font-size: 24px; }
+.capture .ov-end { font-size: 24px; }
+.capture .ov-base { font-size: 26px; }
 .capture .scalebar { font-size: 21px; }
 .capture-tall .scalebar { font-size: 18px; }
-.capture:not(.capture-burn) .column .seq { --colw: 25px; font-size: 23px; }
+.capture:not(.capture-burn) .column .seq { --colw: 28px; font-size: 26px; }
 .capture:not(.capture-burn) .column .seq .seq-label, .capture:not(.capture-burn) .column .seq .seq-end,
-.capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 19px; }
-.capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 27px; }
+.capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 21px; }
+.capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 30px; }
 .capture .seq-fill { font-size: 14px; }
 /* mention de temps masquée sur un plan (pose.fx.notime : accroche, plans où elle couvrirait le sujet) */
 .capture-notime .scalebar-note { display: none; }
+/* étiquettes 3D masquées sur un plan (pose.fx.nolabels : chute d'un short) */
+.capture-nolabels .ov-label, .capture-nolabels .overlay-lines { display: none; }
 /* sous-titres incrustés en 9:16 : hors de la bande des boutons de YouTube à droite */
 /* titre de chapitre, tiers inférieur : trait d'accent qui se déroule (--wipe), numéro, titre, lieu */
 .vo-chapter {
@@ -985,6 +987,7 @@ details.cheats li + li { margin-top: 4px; }
   text-shadow: 0 0.04em 0.18em rgba(2, 13, 26, 0.85);
 }
 .vo-thumb span { display: block; white-space: nowrap; width: max-content; }
+.vo-thumb .vo-apos { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; letter-spacing: 0; }
 .vo-thumb-a span:last-child { color: var(--accent); }
 .vo-thumb-b span { color: var(--focus-hi); }
 .vo-thumb-b span:first-child { color: var(--text); }

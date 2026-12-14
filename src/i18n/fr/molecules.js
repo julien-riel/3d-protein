@@ -207,7 +207,7 @@ export default {
     },
 
     sheet: {
-      tata: 'boîte TATA ({from} à {to})',
+      tata: 'Promoteur · boîte TATA ({from} à {to})',
       charged: 'chargé',
       uncharged: 'non chargé',
       wrongTrna: 'ARNt mal apparié (anticodon 3′-{anticodon}-5′)',

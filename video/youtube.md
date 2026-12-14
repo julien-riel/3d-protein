@@ -36,6 +36,7 @@ Le titre 1 met les mots-clés (« insuline », « synthèse des protéines », l
 > Suivez cette fabrication en 3D, du gène INS jusqu’à l’hormone mise en réserve.
 >
 > Version interactive, à explorer à votre rythme (en français et en anglais) : {{SITE}}
+> Code source : {{DEPOT}}
 >
 > **Chapitres**
 > {{CHAPITRES}}
@@ -118,6 +119,7 @@ Le titre 1 met les mots-clés (« insuline », « synthèse des protéines », l
 >
 > Simplifications assumées
 > - Les échelles changent par zooms successifs ; les durées sont ralenties ou accélérées (facteur affiché à l’écran).
+> - Les chaînes d’acides aminés sont dessinées 3 à 4 fois plus longues que ne l’indique la barre d’échelle (en réalité, ≈ 0,38 nm d’un acide aminé au suivant), pour la lisibilité.
 > - Le cytoplasme est dépeuplé pour la lisibilité, et un seul ribosome lit l’ARNm, alors qu’en réalité plusieurs le lisent à la fois (polysome).
 > - Plusieurs acteurs sont regroupés ou non dessinés. Par exemple, l’ouverture de l’ADN est en réalité faite par le facteur TFIIH.
 > - Coiffe, épissage et queue poly(A) sont montrés l’un après l’autre ; en réalité, ils se chevauchent pendant la transcription.
@@ -160,6 +162,7 @@ Title 1 front-loads the search terms. Title 2 echoes the hook; it says “most�
 > Watch how it's built in 3D, from the INS gene to the stored hormone.
 >
 > Interactive version, to explore at your own pace (English and French): {{SITE}}
+> Source code: {{DEPOT}}
 >
 > **Chapters**
 > {{CHAPITRES}}
@@ -242,6 +245,7 @@ To post and pin under the video. Kept out of the description, which YouTube caps
 >
 > Deliberate simplifications
 > - Scales change through successive zooms, and timings are slowed down or sped up (the factor is shown on screen).
+> - Amino-acid chains are drawn 3 to 4 times longer than the scale bar implies (in reality, ≈ 0.38 nm from one amino acid to the next), for readability.
 > - The cytoplasm is emptied out for clarity. One ribosome reads the mRNA, whereas in reality several read it at once (a polysome).
 > - Several players are grouped or not drawn. For example, the DNA is actually opened by the factor TFIIH.
 > - Cap, splicing and poly(A) tail are shown one after another, although in reality they overlap during transcription.
@@ -424,7 +428,7 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 
 **Mots-clés** : ADN, noyau, gène, ARN messager, transcription, épissage, pore nucléaire, gène de l'insuline, biologie, SVT, shorts
 
-**Couverture** : *t* = 148,5 s, la mRNP traverse le pore nucléaire, coiffe en tête, entre les deux anneaux du pore. Cadrage vertical sur l'axe du pore. Texte « LE GÈNE, LUI, RESTE » (l'incrustation d'accroche) en jaune, en haut, au-dessus de la chromatine ; pas de flèche. La mRNP, en dessous, traverse le pore : l'image montre ce qui sort, le texte dit ce qui reste.
+**Couverture** : *t* = 148,5 s, la mRNP traverse le pore nucléaire, coiffe en tête, entre les deux anneaux du pore. Cadrage vertical sur l'axe du pore. Cadrage resserré : la mRNP occupe environ la moitié de la hauteur. Texte sur trois lignes, en jaune, en haut, au-dessus des filaments du pore : « CE N’EST PAS | LE GÈNE : | SA COPIE » (`--text "CE N’EST PAS|LE GÈNE :|SA COPIE" --zoom 1.05 --dy -0.16`) ; il désigne ce qu'on voit, la copie qui sort.
 
 **Commentaire épinglé** : voir `cta` dans `shorts.json`.
 
@@ -457,6 +461,6 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 
 **Tags**: DNA, nucleus, gene, messenger RNA, transcription, splicing, nuclear pore, insulin gene, biology, shorts
 
-**Cover frame**: *t* = 148.5 s, the mRNP crossing the nuclear pore cap first, between the pore's two rings. Vertical crop along the pore axis. Text “THE GENE STAYS INSIDE” (the hook overlay) in yellow, at the top, above the chromatin; no arrow. The mRNP, below, crosses the pore: the picture shows what leaves, the text says what stays.
+**Cover frame**: *t* = 148.5 s, the mRNP crossing the nuclear pore cap first, between the pore's two rings. Vertical crop along the pore axis. Tighter crop: the mRNP fills about half the height. Text on two lines, in yellow, at the top, above the pore filaments: “NOT THE GENE: | ITS COPY” (`--text "NOT THE GENE:|ITS COPY" --zoom 1.05 --dy -0.16`); it names what is on screen, the copy leaving.
 
 **Pinned comment**: see `cta` in `shorts.json`.

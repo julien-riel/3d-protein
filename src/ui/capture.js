@@ -4,7 +4,7 @@
 // incrustations de la vidéo (accroche, titres de chapitre, mots-clés, sous-titres, carton de fin) rendues ici,
 // en HTML/CSS (ui.css, section « Mode capture »), comme fonction pure du temps de la vidéo.
 import * as THREE from 'three';
-import { t, getLang } from '../i18n/index.js';
+import { t, getLang, setAliases } from '../i18n/index.js';
 import { frenchTypography } from '../i18n/core.js';
 import { el } from './dom.js';
 import { DISULFIDES } from '../data/insulin.js';
@@ -15,6 +15,13 @@ const HIGHLIGHT = { cys: [...new Set(DISULFIDES.flatMap((d) => d.prepro))] };
 const ISO_AMOUNT = 0.85;
 // mise en évidence : rayon relatif des résidus marqués (le site garde 1,45 pour les cystéines pontées)
 const HL_SCALE = 2.1;
+// mentions de temps sur une ligne courte (video.notes.*) à la place de celles du site
+const NOTE_ALIASES = Object.fromEntries([
+  ...['timeUnquantified', 'elongationPaused', 'ellipsis', 'acceleratedEnd', 'acceleratedSplicing', 'acceleratedTravel', 'ellipsisCodons']
+    .map((k) => [`ui.chapter.${k}`, `video.notes.${k}`]),
+  ...['conversion', 'maturation'].map((k) => [`chapters.finalMaturation.notes.${k}`, `video.notes.${k}`]),
+]);
+const _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _off = new THREE.Vector3();
 
 /** Paramètres du mode capture lus dans l'URL, ou null (mode absent : la page ne change en rien). */
 export function readCaptureParams(search) {
@@ -145,7 +152,9 @@ export function createVideoOverlays({ chapters, geometry }) {
     if (o.type === 'black') return el('div', { class: 'vo-card vo-black' });
     if (o.type === 'thumb') {
       const fix = (x) => (getLang() === 'fr' ? frenchTypography(String(x)) : String(x));
-      return el('div', { class: `vo-thumb vo-thumb-${['a', 'b', 'w', 'y'].includes(o.variant) ? o.variant : 'a'}` }, (o.lines ?? []).map((l) => el('span', { text: fix(l) })));
+      // apostrophe ’ dans une police à empattements : courbe bien visible (celle du texte très gras paraît droite)
+      const line = (l) => el('span', {}, fix(l).replace(/'/g, '’').split(/(’)/).filter(Boolean).map((p) => (p === '’' ? el('b', { class: 'vo-apos', text: p }) : p)));
+      return el('div', { class: `vo-thumb vo-thumb-${['a', 'b', 'w', 'y'].includes(o.variant) ? o.variant : 'a'}` }, (o.lines ?? []).map(line));
     }
     if (o.type === 'end') {
       return el('div', { class: `vo-card vo-end${o.side === 'left' ? ' vo-end-left' : ''}` },
@@ -279,12 +288,12 @@ function roleCenter(root, roles) {
 /**
  * window.__capture : pilotage image par image (tools/video/render.mjs).
  *   ready              promesse : page prête (polices chargées, première image rendue)
- *   frame(t, { video, zoom, focus, dx, dy }) rend l'état exact de la piste à t secondes (scène, étiquettes,
+ *   frame(t, { video, zoom, focus, dx, dy, rot }) rend l'état exact de la piste à t secondes (scène, étiquettes,
  *                      bandeau, échelle) et les incrustations au temps `video` de la vidéo (t par défaut) ; se résout
  *                      quand l'image est à l'écran. Cadrage de capture : zoom (facteur de focale), focus (rôle ou point
  *                      [x, y, z] amené au centre de la zone libre), dx, dy (décalage, parts de l'image) ; fx (effets
- *                      propres à la vidéo : notime, mention de temps masquée ; iso { roles, amount }, objets de ces
- *                      rôles estompés et hors du cadrage ; hl 'cys', cystéines teintées)
+ *                      propres à la vidéo : notime, mention de temps masquée ; nolabels, étiquettes 3D masquées ; iso { roles, amount }, objets de ces
+ *                      rôles estompés et hors du cadrage ; hl 'cys', cystéines teintées) ; rot : rotation (degrés) autour du focus
  *   setOverlays(list)  incrustations de la vidéo (voir createVideoOverlays)
  *   setMode({ burn, thumb }) burn : sous-titres incrustés (bandeau compact, à 24 px) ; thumb : miniature (ni
  *                      étiquettes, ni bandeau, ni échelle)
@@ -293,18 +302,20 @@ function roleCenter(root, roles) {
  *                      incrustés par tools/video/compose.mjs)
  *   info()             chapitres et étapes (début, fin, identifiant, titre dans la langue), taille, renderer WebGL
  */
-export function installCaptureApi({ format, timeline, chapters, engine, style, renderAt, relabel, beatTitle }) {
+export function installCaptureApi({ format, timeline, chapters, engine, style, rig, renderAt, relabel, beatTitle }) {
+  setAliases(NOTE_ALIASES);
   let mode = { burn: false, thumb: false };
   const geometry = () => captureGeometry(format, innerWidth, innerHeight, mode);
   const overlays = createVideoOverlays({ chapters, geometry });
   let lastVideo = 0, probing = false;
-  let pose = { zoom: 1, focus: null, dx: 0, dy: 0, fx: null };
+  let pose = { zoom: 1, focus: null, dx: 0, dy: 0, rot: 0, fx: null };
   let isolated = [];
   // effets propres à la vidéo, après la mise à jour du chapitre (fonction pure de l'instant et de fx) :
   //   notime : mention de temps masquée ; iso { roles, amount } : objets de ces rôles estompés (leur groupe à fondu
   //   propre) ; hl 'cys' : cystéines des chaînes visibles teintées
   const applyFx = (fx) => {
     document.documentElement.classList.toggle('capture-notime', !!fx?.notime);
+    document.documentElement.classList.toggle('capture-nolabels', !!fx?.nolabels);
     for (const p of isolated) p.userData.capIso = false;
     isolated = [];
     if (fx?.iso && style) {
@@ -354,8 +365,8 @@ export function installCaptureApi({ format, timeline, chapters, engine, style, r
       await nextPaint();
       return true;
     })(),
-    async frame(time, { video = time, zoom = 1, focus = null, dx = 0, dy = 0, fx = null } = {}) {
-      pose = { zoom: zoom > 0 ? zoom : 1, focus, dx, dy, fx };
+    async frame(time, { video = time, zoom = 1, focus = null, dx = 0, dy = 0, rot = 0, fx = null } = {}) {
+      pose = { zoom: zoom > 0 ? zoom : 1, focus, dx, dy, rot, fx };
       renderAt(time);
       lastVideo = video;
       overlays.render(video);
@@ -366,16 +377,26 @@ export function installCaptureApi({ format, timeline, chapters, engine, style, r
     // cadrage de capture, appliqué par main.js autour de rig.update (fonction pure de l'instant et de `pose`)
     poseBefore(cam) { if (cam.view?.enabled) cam.clearViewOffset(); },
     poseAfter(cam) {
-      const { zoom, focus, dx, dy, fx } = pose;
+      const { zoom, focus, dx, dy, rot, fx } = pose;
       applyFx(fx);
-      if (zoom === 1 && !focus && !dx && !dy) return;
+      if (zoom === 1 && !focus && !dx && !dy && !rot) return;
+      const c = !focus ? null : Array.isArray(focus) && typeof focus[0] === 'number' ? _v.fromArray(focus) : roleCenter(engine.root, focus);
+      // rotation de capture (rot, degrés) : la caméra tourne autour du sujet (focus, sinon point de mise au point du
+      // plan), axe vertical du monde
+      const pivot = c ?? rig?.focusPoint;
+      if (rot && pivot) {
+        _q.setFromAxisAngle(_ax.set(0, 1, 0), THREE.MathUtils.degToRad(rot));
+        _off.copy(cam.position).sub(pivot).applyQuaternion(_q);
+        cam.position.copy(pivot).add(_off);
+        cam.quaternion.premultiply(_q);
+        cam.updateMatrixWorld();
+      }
       if (zoom !== 1) {
         cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / zoom));
         cam.updateProjectionMatrix();
       }
       const W = innerWidth, H = innerHeight;
       let ox = dx * W, oy = dy * H;
-      const c = !focus ? null : Array.isArray(focus) && typeof focus[0] === 'number' ? _v.fromArray(focus) : roleCenter(engine.root, focus);
       if (c) {
         cam.updateMatrixWorld();
         const n = c.clone().project(cam), f = geometry().framing;

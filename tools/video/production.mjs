@@ -31,34 +31,60 @@ mkdirSync(FINAL, { recursive: true });
 // « refusé », « un premier pont » sur l'étiquette du pont B19–A20, boucle du peptide C entière (s2-3), départ du
 // peptide C en gros plan, voisines estompées, puis insuline isolée (s2-6) ; mRNP remontée et repères
 // « Cytoplasme ↑ / Noyau ↓ » dès la première image (s3-1, s3-6).
-const LONG = 'hook-1:zoom=1.38/1.15,focus=zinc,dy=0.06,notime=1;hook-2:notime=1;hook-3:notime=1;b03:kws=2;b17:zoom=1.35/1.6,focus=aars;b18:zoom=1.55/1.4,focus=aars;b20:from=190;b29:kws=2;outro-1:kws=2;b38:zoom=1/1.2;b39:zoom=1.3/1.55,dy=-0.03,hl=cys,hls=2,hld=1.8;outro-2:notime=1;outro-3b:zoom=1/1.2';
+// Passe 4 (revues des vidéos rendues, n° 3) : voiles de changement de scène sautés (SKIP) ; accroche qui tourne et
+// avance sur l'hexamère, carton-titre raccourci ; ARNt montré dès « Les ARN de transfert » (b17) ; plans fixes animés
+// (b01, b04, b08, b13, b28, b38–b42 : poussée, décalage ou rotation lente, raccordés au plan suivant) ; ribosome cadré
+// plus haut (b21–b27 : le bandeau ne couvre plus l'appariement) ; étiquettes Cys A6 et A11 vues de biais (b41) ;
+// shorts : chute de l'origami en quatre plans, lieux nommés (RE, granule), boucle du peptide C entière avant « cette
+// longue boucle » ; noyau : un texte à la fois dans l'accroche, mRNP plus grande et désignée, U tenu pendant sa phrase ;
+// ribosome : départ après le changement de mention, étiquettes masquées sur la chute.
+const LONG = [
+  'hook-1:zoom=1.15/1.4,rot=-14/10,focus=zinc,dy=0.06,notime=1', 'hook-2:notime=1', 'hook-3:notime=1',
+  'b01:zoom=1/1.15', 'b02:zoom=1.15/1', 'b03:kws=2', 'b04:zoom=1.05/1.4', 'b05:zoom=1.4/1', 'b08:zoom=1/1.3', 'b09:zoom=1.3/1',
+  'b13:zoom=1.05/1.4', 'b14:zoom=1.4/1', 'b17:focus=aars', 'b18:zoom=1.55/1.4,focus=aars', 'b20:from=190',
+  'b21:dy=0/0.1', 'b22:dy=0.1', 'b23:dy=0.1', 'b24:dy=0.1', 'b25:dy=0.1', 'b26:dy=0.1', 'b27:dy=0.1/0',
+  'b28:zoom=1/1.5,dx=0/-0.12,dy=0/-0.18', 'b29:kws=2,zoom=1.5/1,dx=-0.12/0,dy=-0.18/0',
+  'b38:zoom=1/1.35,rot=0/-10', 'b39:zoom=1.35/1.7,rot=-10/-20,dy=-0.03,hl=cys,hls=2,hld=1.8', 'b40:zoom=1.7/1,rot=-20/0',
+  'b41:rot=0/-20', 'b42:rot=-20/0',
+  'outro-1:kws=2', 'outro-2:notime=1', 'outro-3b:zoom=1/1.2',
+].join(';');
+// voiles de changement de scène de la piste (images vides de 0,3 à 0,5 s, mesurées sur les vidéos de la passe 3) :
+// sautés par une coupe franche (plan.mjs --skip)
+const SKIP = '13.6-14.4,160.7-161.35,188.5-189.05,266.25-266.95,323.45-324.15,420.8-421.55,436.65-437.4,447.75-448.5,463.75-464.35,24.3-24.55';
 // b06 : chaque paire dite pendant que le bandeau la surligne (T → A 49,5–50,5 ; C → G 51–51,9 ; A → U 56,5–57,4 s de
 // piste), d'après les pauses mesurées dans les phrases enregistrées (« un A », « un G », « un U ») ; hook-3 et outro-2 :
-// plans calés sur la durée de chaque langue
+// plans calés sur la durée de chaque langue ; b17 : MetRS, puis un ARNt chargé sur « Les ARN de transfert… », puis
+// retour à la MetRS sur « Ici, une enzyme active la méthionine »
 const PAIRS = {
-  fr: 'b06:kf=50.45@1.71+51@1.96+51.85@3.57+56.1@4.9+56.4@6.1+57.35@6.75;hook-3:seq=389-392@1.5+413-418@1.5+466-470;outro-2:seq=49.5-51@1.4+262-264@1.4+414-416@1.4+466.5-468.5@1.4+18-22',
-  en: 'b06:kf=50.45@1.76+51@2.01+51.85@3.43+56.1@4.6+56.4@5.25+57.35@5.85;hook-3:seq=389-392@1.4+413-418@1.4+466-470;outro-2:seq=49.5-51@1.1+262-264@1.1+414-416@1.1+466.5-468.5@1.1+19-22',
+  fr: 'b06:kf=50.45@1.71+51@1.96+51.85@3.57+56.1@4.9+56.4@6.1+57.35@6.75;hook-3:seq=389-392@1.5+413-418@1.5+466-470;outro-2:seq=49.5-51@1.4+262-264@1.4+414-416@1.4+466.5-468.5@1.4+18-22;b17:seq=161.35-164@5.18*1.35/1.5+175.5-178.5@5.82*1.6+165-171*1.5/1.6',
+  en: 'b06:kf=50.45@1.76+51@2.01+51.85@3.43+56.1@4.6+56.4@5.25+57.35@5.85;hook-3:seq=389-392@1.4+413-418@1.4+466-470;outro-2:seq=49.5-51@1.1+262-264@1.1+414-416@1.1+466.5-468.5@1.1+19-22;b17:seq=161.35-164@5.59*1.35/1.5+175.5-178.5@4.57*1.6+165-171*1.5/1.6',
 };
-const RIBO = 's1-1:from=224,to=229,zoom=0.9/1.02,dy=0.07;s1-2:from=229;s1-4:zoom=1/1.1;s1-6:kw=low';
+const RIBO = 's1-1:from=224.3,to=229,zoom=0.9/1.02,dy=0.07;s1-2:from=229;s1-4:zoom=1/1.1;s1-6:kw=low,nolabels=1';
 // ARNt-Gly au site A (≈ 229,8–231,8 s de piste) pendant « Celui-ci ne colle pas : refusé », l'ARNt-Ala sur « Celui-là, si »
 const RIBO_KF = { fr: 's1-2:kf=230.3@4.8+231.8@7.5+233.2@8.4', en: 's1-2:kf=230.3@3.1+231.8@5.15+233.2@5.9' };
-const ORIG = 's2-1:from=383.5,dy=0.06,zoom=1.06/0.88;s2-2:zoom=0.78,dy=-0.06;s2-3:zoom=0.64/0.62,dy=-0.12,notime=1;s2-4:zoom=0.85/0.95,focus=chainA+chainB;s2-6:focus=chainA+chainB,iso=chainBOther;s2-7:kw=low,zoom=1/1.12';
+const ER = 'tags=erPlace@0.32/0.17', GR = 'tags=granulePlace@0.3/0.17';
+const ORIG = [`s2-1:from=383.5,dy=0.06,zoom=1.06/0.88,${ER}`, `s2-2:zoom=0.72,dy=-0.1,${ER}`, `s2-3:zoom=0.56/0.62,dy=-0.14,notime=1,${ER}`,
+  `s2-4:zoom=0.85/0.95,focus=chainA+chainB,${GR}`, `s2-5:${GR}`, `s2-6:focus=chainA+chainB,iso=chainBOther,${GR}`, 's2-7:kw=low,nolabels=1,iso=chainBOther'].join(';');
 // « un premier pont » / « a first bridge forms right here » pendant l'étiquette du pont B19–A20 (≈ 394–396,5 s) ;
-// s2-6 : « se détache » sur le départ du peptide C (491–494,6 s), puis l'insuline seule (509,5–513,5 s)
+// s2-3 : boucle du peptide C déjà compacte (≈ 413,5 s) quand commence « Mais une partie de ce fil » ;
+// s2-6 : « se détache » sur le départ du peptide C (491–494,6 s), puis l'insuline seule (509,5–513,5 s) ;
+// s2-7 : « Une chaîne, trois ponts, deux coupes » en plans de rappel (fil ouvert, trois ponts, coupe), puis l'insuline
 const ORIG_L = {
-  fr: 's2-2:kf=394.3@6.2+395.9@7.4;s2-6:seq=491-494.6@2.77*1.5+509.5-513.5*1.35/1',
-  en: 's2-2:kf=394.3@5.3+395.9@6.6;s2-6:seq=491-494.6@1.8*1.5+509.5-513.5*1.35/1',
+  fr: 's2-2:kf=394.3@6.2+395.9@7.4;s2-3:kf=413.5@4.6;s2-6:seq=491-494.6@2.77*2+509.5-513.5*1.35/1;s2-7:seq=385-386@0.6*0.95!0+416-417@0.7*0.7!-0.1+479.5-480.5@0.7*1.2!0+514-518*1/1.1!0',
+  en: 's2-2:kf=394.3@5.3+395.9@6.6;s2-3:kf=413.5@2.6;s2-6:seq=491-494.6@1.8*2+509.5-513.5*1.35/1;s2-7:seq=385-386@0.6*0.95!0+416-417@0.7*0.7!-0.1+479.5-480.5@0.7*1.2!0+514-518*1/1.1!0',
 };
-const NOYAU = 's3-1:from=147,zoom=0.52/0.58,dy=0.1,tags=cytoplasmSide@0.2/0.13+nucleusSide@0.2/0.34;s3-2:zoom=1.5/1.75,dy=-0.08,kw=off;s3-5:zoom=0.9;s3-6:zoom=0.55,dy=0.05,kwy=0.6';
+// noyau : U encadré (≈ 56,45–57,25 s de piste) tenu pendant « l'ARN met un U là où l'ADN aurait un T »
+const NOYAU = 's3-1:from=147.5,zoom=0.95/1,dy=0.1,notime=1,tags=cytoplasmSide@0.2/0.15+nucleusSide@0.2/0.36+mrnaPointer@0.72/0.45/2.6;s3-2:zoom=1.5/1.75,dy=-0.08,kw=off;s3-3:to=58.5;s3-5:zoom=0.9;s3-6:zoom=0.55,dy=0.05,kwy=0.6';
+const NOYAU_KF = { fr: 's3-3:kf=56.45@6.2+57.25@11.2', en: 's3-3:kf=56.45@6.0+57.25@9.3' };
 const VIDEOS = [
   { name: 'insuline-fr', lang: 'fr', shot: `${LONG};${PAIRS.fr}` },
   { name: 'insuline-en', lang: 'en', shot: `${LONG};${PAIRS.en}` },
   { name: 'short-ribosome-fr', lang: 'fr', short: 'short-ribosome', shot: `${RIBO};${RIBO_KF.fr}` },
   { name: 'short-ribosome-en', lang: 'en', short: 'short-ribosome', shot: `${RIBO};${RIBO_KF.en}` },
-  { name: 'short-origami-fr', lang: 'fr', short: 'short-origami', shot: `${ORIG};${ORIG_L.fr}` },
+  { name: 'short-origami-fr', lang: 'fr', short: 'short-origami', shot: `${ORIG};${ORIG_L.fr}`, pauses: ['--pause-segment', '0.25', '--pause-chapter', '0.3', '--pause-sentence', '0.15'] },
   { name: 'short-origami-en', lang: 'en', short: 'short-origami', shot: `${ORIG};${ORIG_L.en}` },
-  { name: 'short-noyau-fr', lang: 'fr', short: 'short-nucleus', shot: NOYAU },
-  { name: 'short-noyau-en', lang: 'en', short: 'short-nucleus', shot: NOYAU },
+  { name: 'short-noyau-fr', lang: 'fr', short: 'short-nucleus', shot: `${NOYAU};${NOYAU_KF.fr}`, extra: ['--hook-sentence', '2'] },
+  { name: 'short-noyau-en', lang: 'en', short: 'short-nucleus', shot: `${NOYAU};${NOYAU_KF.en}`, extra: ['--hook-sentence', '2'] },
 ];
 const only = args.only ? new Set(String(args.only).split(',')) : null;
 
@@ -72,8 +98,11 @@ for (const v of VIDEOS) {
   if (only && !only.has(v.name)) continue;
   // shorts : coupe nette après la chute (la boucle repart), image tenue 0,3 s ; pauses courtes (0,45 s entre
   // segments, 0,5 s au changement de chapitre), voix dès 0,1 s
-  const shortArgs = ['--short', v.short, '--tail', '0.3', '--pause-segment', '0.45', '--pause-chapter', '0.5', '--lead', '0.1'];
-  const plan = ['--lang', v.lang, '--name', v.name, '--shot', v.shot, ...(v.short ? shortArgs : []), ...(args['no-repo'] ? ['--no-repo'] : [])];
+  // (origami FR : pauses resserrées, la voix française étant plus longue)
+  const shortArgs = ['--short', v.short, '--tail', '0.3', ...(v.pauses ?? ['--pause-segment', '0.45', '--pause-chapter', '0.5']), '--lead', '0.1'];
+  // longues : carton-titre de 0,7 s (blanc de ≈ 1 s), titre tenu 1,6 s sur les premiers mots
+  const longArgs = ['--title-card', '0.7', '--title-over', '1.6'];
+  const plan = ['--lang', v.lang, '--name', v.name, '--shot', v.shot, '--skip', SKIP, ...(v.short ? shortArgs : longArgs), ...(v.extra ?? []), ...(args['no-repo'] ? ['--no-repo'] : [])];
   sh('plan.mjs', plan);
   if (args['plan-only']) continue;
   const montage = join(ROOT, 'video/out/plan', `${v.name}.json`);
@@ -86,7 +115,7 @@ for (const v of VIDEOS) {
   if (!v.short) copyFileSync(join(ROOT, 'video/out', `${v.name}.chapters.txt`), join(FINAL, `${v.name}.chapters.txt`));
   // variantes avec nappe (le choix voix seule / nappe revient à l'auteur) : insuline-fr-bed.mp4, insuline-en-bed.mp4
   if (!v.short) {
-    sh('compose.mjs', [...common, '--bed', '--out', join(FINAL, `${v.name}-bed.mp4`), '--srt', join(FINAL, '.bed.srt')]);
+    sh('compose.mjs', [...common, '--bed', '--tail-bed', '13', '--out', join(FINAL, `${v.name}-bed.mp4`), '--srt', join(FINAL, '.bed.srt')]);
     rmSync(join(FINAL, '.bed.srt'), { force: true });
   }
   console.log(`${v.name} : ${mediaDuration(join(FINAL, `${v.name}.mp4`)).toFixed(2)} s`);

@@ -207,7 +207,7 @@ export default {
     },
 
     sheet: {
-      tata: 'TATA box ({from} to {to})',
+      tata: 'Promoter · TATA box ({from} to {to})',
       charged: 'charged',
       uncharged: 'uncharged',
       wrongTrna: 'mismatched tRNA (anticodon 3′-{anticodon}-5′)',

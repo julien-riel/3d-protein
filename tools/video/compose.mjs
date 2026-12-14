@@ -58,7 +58,8 @@ voices.forEach((n, i) => {
 });
 let voice = null;
 if (voices.length) {
-  parts.push(`${voices.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voices.length}:normalize=0:dropout_transition=0[voice]`);
+  // voix complétée en silence jusqu'à la fin : la nappe, compressée par la voix, ne s'arrête pas à la dernière syllabe
+  parts.push(`${voices.map((_, i) => `[v${i}]`).join('')}amix=inputs=${voices.length}:normalize=0:dropout_transition=0,apad=whole_dur=${D.toFixed(3)}[voice]`);
   voice = '[voice]';
 }
 let mix;
@@ -74,19 +75,21 @@ if (args.music || args.bed) {
   }
   if (voice) {
     parts.push('[voice]asplit=2[vo][sc]', '[mus][sc]sidechaincompress=threshold=0.015:ratio=10:attack=30:release=600:makeup=1[duck]',
-      '[vo][duck]amix=inputs=2:normalize=0:dropout_transition=0[mix]');
-  } else parts.push('[mus]anull[mix]');
-  mix = '[mix]';
-} else if (voice && Number(args['tail-bed']) > 0) {
-  // queue de nappe sous le carton de fin (--tail-bed S) : très discrète, pour ne pas finir en silence numérique
+      '[vo][duck]amix=inputs=2:normalize=0:dropout_transition=0[mix0]');
+  } else parts.push('[mus]anull[mix0]');
+  mix = '[mix0]';
+} else if (voice) mix = voice;
+if (voice && Number(args['tail-bed']) > 0) {
+  // queue de nappe sous le carton de fin (--tail-bed S) : très discrète, pour ne pas finir en silence numérique ;
+  // aussi sur la variante avec nappe (qui, elle, s'éteint en fondu sur ses 4 dernières secondes)
   const S = Math.min(D, Number(args['tail-bed']));
   inputs.push('-f', 'lavfi', '-i', bedSource(S));
-  parts.push(`[${voices.length}:a]lowpass=f=700,lowpass=f=1400,aecho=0.8:0.6:90|170:0.25|0.18,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,`
+  parts.push(`[${inputs.filter((x) => x === '-i').length - 1}:a]lowpass=f=700,lowpass=f=1400,aecho=0.8:0.6:90|170:0.25|0.18,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,`
     + `afade=t=in:d=2.5,afade=t=out:st=${Math.max(0, S - 3).toFixed(2)}:d=3,volume=${Number(args['tail-bed-db'] ?? -30)}dB,adelay=${Math.round((D - S) * 1000)}:all=1[tail]`,
-  '[voice][tail]amix=inputs=2:normalize=0:dropout_transition=0[mix]');
+  `${mix}[tail]amix=inputs=2:normalize=0:dropout_transition=0[mix]`);
   mix = '[mix]';
-} else if (voice) mix = voice;
-else {
+}
+else if (!mix) {
   inputs.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
   parts.push('[0:a]anull[mix]');
   mix = '[mix]';
