@@ -186,7 +186,7 @@ details.more p { margin: 8px 0 0; color: var(--text-2); font-size: 16px; max-wid
 .seq-scroll { transform: translateX(calc(var(--off, 0) * -1 * (var(--colw) + 1px))); }
 .seq-first { opacity: calc(1 - var(--off, 0)); }
 .seq-last { opacity: var(--off, 0); }
-.seq-fill { font: 600 12px/1 var(--sans); color: var(--text); text-align: center; white-space: nowrap; align-self: center; }
+.seq-fill { font: 600 11px/1 var(--sans); letter-spacing: -0.01em; color: var(--text); text-align: center; white-space: nowrap; align-self: center; }
 /* anticodon d'un ARNt rejeté : base non appariée atténuée, soulignée de la couleur d'erreur ; mention calée à gauche */
 .seq-unpaired { opacity: 0.45; text-decoration: underline 2px var(--error); text-underline-offset: 3px; }
 .seq-alert { color: var(--error); text-align: left; position: relative; z-index: 2; }
@@ -906,15 +906,21 @@ details.cheats li + li { margin-top: 4px; }
 .vo-end-left .vo-end-title::after { margin-left: 0; }
 .vo-end-left .vo-end-link b { display: block; }
 .vo-end-left .vo-veil { background: linear-gradient(90deg, rgba(2, 13, 26, 0.92), rgba(2, 13, 26, 0.6) 55%, rgba(2, 13, 26, 0.85)); }
-/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone (revues des vidéos : ×1,4 et ×1,2) */
-.capture .ov-label { font-size: 18px; padding: 4px 11px; }
-.capture .ov-end { font-size: 18px; }
-.capture .ov-base { font-size: 20px; }
-.capture .scalebar { font-size: 18px; }
-.capture:not(.capture-burn) .column .seq { --colw: 21px; font-size: 19px; }
+/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone : ≥ 34 px à 1080p en 16:9
+   (page × 1,5), ≥ 36 px en 9:16 (page × 2) ; revues des vidéos */
+.capture .ov-label { font-size: 23px; padding: 5px 13px; }
+.capture-tall .ov-label { font-size: 18px; padding: 4px 11px; }
+.capture .ov-end { font-size: 22px; }
+.capture .ov-base { font-size: 24px; }
+.capture .scalebar { font-size: 21px; }
+.capture-tall .scalebar { font-size: 18px; }
+.capture:not(.capture-burn) .column .seq { --colw: 25px; font-size: 23px; }
 .capture:not(.capture-burn) .column .seq .seq-label, .capture:not(.capture-burn) .column .seq .seq-end,
-.capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 16px; }
-.capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 23px; }
+.capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 19px; }
+.capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 27px; }
+.capture .seq-fill { font-size: 14px; }
+/* mention de temps masquée sur un plan (pose.fx.notime : accroche, plans où elle couvrirait le sujet) */
+.capture-notime .scalebar-note { display: none; }
 /* sous-titres incrustés en 9:16 : hors de la bande des boutons de YouTube à droite */
 /* titre de chapitre, tiers inférieur : trait d'accent qui se déroule (--wipe), numéro, titre, lieu */
 .vo-chapter {
@@ -926,7 +932,7 @@ details.cheats li + li { margin-top: 4px; }
   content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; border-radius: 4px 0 0 4px;
   background: var(--accent); transform-origin: top; transform: scaleY(var(--wipe, 1));
 }
-.vo-chapter-num { margin: 0; font: 14px/1.2 var(--mono); color: var(--text-2); letter-spacing: 0.02em; }
+.vo-chapter-num { margin: 0; font: 18px/1.2 var(--mono); color: var(--text-2); letter-spacing: 0.02em; }
 .vo-chapter-title { margin: 4px 0 0; font: 400 34px/1.15 var(--serif); letter-spacing: -0.01em; color: var(--text); }
 .vo-chapter-where { margin: 4px 0 0; font: 16px/1.3 var(--sans); color: var(--text-2); }
 /* mot-clé : pastille, soulignée d'un trait d'accent qui se déroule */
@@ -935,6 +941,9 @@ details.cheats li + li { margin-top: 4px; }
   background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
   -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
 }
+/* repère discret (côté noyau, côté cytoplasme) : sans trait */
+.vo-keyword.vo-keyword-small { padding: 4px 10px; font-size: 16px; font-weight: 500; color: var(--text-2); }
+.vo-keyword.vo-keyword-small i { display: none; }
 .vo-keyword i { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 2px; background: var(--focus-hi); transform-origin: left; transform: scaleX(var(--wipe, 1)); }
 /* sous-titre : centré dans sa bande, deux lignes au plus */
 .vo-sub { position: absolute; display: flex; align-items: flex-start; justify-content: center; text-align: center; }
@@ -953,13 +962,14 @@ details.cheats li + li { margin-top: 4px; }
 .capture-tall .vo-end-link span::after { content: ''; }
 .capture-tall .vo-chapter { max-width: 90%; padding: 10px 16px 12px 14px; }
 .capture-tall .vo-chapter-title { font-size: 27px; }
-.capture-tall .vo-chapter-num { font-size: 12px; }
+.capture-tall .vo-chapter-num { font-size: 13px; }
 .capture-tall .vo-chapter-where { font-size: 14px; }
 .capture-tall .vo-keyword { font-size: 20px; }
 .capture-tall .vo-sub span { font-size: 22px; }
 /* sous-titres incrustés (shorts) : bandeau de séquence compact, posé à 24 px au-dessus du sous-titre (capture.js) */
-.capture-burn .column .seq { --colw: 14px; font-size: 13px; padding: 4px 8px 5px; grid-auto-rows: 1.15em; }
-.capture-burn .column .seq .seq-label, .capture-burn .column .seq .seq-site, .capture-burn .column .seq .seq-end { font-size: 11px; }
+.capture-burn .column .seq { --colw: 19px; font-size: 18px; padding: 5px 9px 6px; grid-auto-rows: 1.15em; }
+.capture-burn .column .seq .seq-label, .capture-burn .column .seq .seq-site, .capture-burn .column .seq .seq-end { font-size: 14px; }
+.capture-burn .seq-fill { font-size: 11px; }
 .capture-burn .vo-sub span { font-size: 34px; font-weight: 600; }
 .capture-tall.capture-burn .vo-sub span { font-size: 28px; line-height: 1.25; font-weight: 600; } /* 24 caractères par ligne : ≤ 800 px de large, hors des boutons de YouTube */
 /* accroche d'un short : grand mot-clé dès la première image */

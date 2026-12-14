@@ -140,10 +140,10 @@ export default {
         accelerate: { title: 'The pace picks up', text: 'Codons {from} to {to}: the pace gets closer to reality, about {rate} amino acids per second in a mammalian cell. The nascent chain grows into the exit tunnel of the large subunit, N-terminus first.' },
         emerge: { title: 'The signal peptide leaves the tunnel', text: 'Time skip: codons {from} to {to} are read off screen. The tunnel holds about {capacity} amino acids (the value used here); around codon {n} (an inferred value: {min} to {max}), the {signal} amino acids of the signal peptide have come out of it, N-terminus first. They are recognized in the next chapter.' },
       },
-      seq: { mrna: 'mRNA', anticodons: 'Anticodons', chain: 'Chain', siteE: 'E site', siteP: 'P site', siteA: 'A site', stop: 'stop', erf1: 'eRF1', unpaired: '✗ unpaired' },
+      seq: { mrna: 'mRNA', anticodons: 'Anticodons', chain: 'Chain', siteE: 'E site', siteP: 'P site', siteA: 'A site', stop: 'stop', erf1: 'eRF1', unpaired: '✗ rejected' },
       labels: {
         trialTrna: 'tRNA-{aa} · 3′-{anticodon}-5′',
-        mismatch: 'Codon {codon}: incomplete pairing',
+        mismatch: '{codon} codon: incomplete pairing',
         eef1aGtp: 'eEF1A·GTP',
         trna: 'tRNA-{aa} · 3′-{anticodon}-5′',
         trnaSiteA: 'A site · tRNA-{aa} · 3′-{anticodon}-5′',

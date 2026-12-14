@@ -428,10 +428,11 @@
     "chapter": "termination",
     "from": 353,
     "to": 366.4,
-    "text": "Here the chain is all the way in, still anchored by its label. A membrane enzyme, signal peptidase, cuts the label off, sometimes even before translation ends.",
+    "text": "Here the chain is all the way in, still anchored by its label. A membrane enzyme, signal peptidase, cuts the label off on the ER side.",
+    "say": "Here the chain is all the way in, still anchored by its label. A membrane enzyme, signal peptidase, cuts the label off on the E R side.",
     "onScreen": "Cut after Ala24",
-    "note": "“cuts” on “Signal peptidase | Cut Ala24” (361 s). “Here” marks the case shown; the end of the sentence says the cut can also happen during translation (§7.1 no. 38).",
-    "estSeconds": 10.3
+    "note": "“cuts” on “Signal peptidase | Cut Ala24” (361 s). v5: “sometimes even before translation ends” removed: for preproinsulin (110 aa, ≈ 30–40 aa in the tunnel, ≈ 80 aa translocated before cleavage is possible), the cut can hardly happen before synthesis ends (SCIENCE.md step 6, point 6). “on the ER side”: active site on the lumen side (PMID 34388369).",
+    "estSeconds": 9.9
   },
   {
     "id": "b38",

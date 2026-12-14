@@ -7,7 +7,7 @@ Champs à remplir plus tard :
 - `{{DEPOT}}` : lien du dépôt.
 - `{{SITE}}` : lien de la version interactive.
 - `{{VIDEO_LONGUE}}` : lien de la vidéo longue dans la même langue (Shorts seulement).
-- Horodatages des chapitres : les valeurs ci-dessous sont **estimées** à partir des règles de `tools/video/plan.mjs` (carton de titre 3 s, attaque 0,4 s, 0,25 s entre phrases, 0,6 s entre segments, 1,2 s entre chapitres), avec la voix estimée à 150 mots/min (FR) et 155 mots/min (EN), sans les gels d'image. **Après la génération des voix, les recalculer avec `plan.mjs`** (fichier `video/out/<nom>.chapters.txt`) et coller ces valeurs-là : les premières voix réelles sont plus courtes que l'estimation (≈ −3 % en français, ≈ −10 % en anglais). Pour vérifier à la main : le titre de chaque chapitre est le `chapterTitle` du premier segment correspondant dans `narration.*.json`. YouTube exige un premier chapitre à 0:00 et des chapitres d'au moins 10 s.
+- `{{CHAPITRES}}` : chapitres de la vidéo longue. Ne rien écrire à la main : `tools/video/describe.mjs` y insère les horodatages réels du montage (`video/out/<plan>.chapters.txt`, produit par `plan.mjs`), titrés par le `chapterTitle` des segments de `narration.*.json`. YouTube exige un premier chapitre à 0:00 et des chapitres d'au moins 10 s. Coller la description produite (`video/out/final/<nom>.description.txt`), pas cette fiche.
 
 Pour toutes les vidéos, la catégorie YouTube est « Éducation » (Education, ID 27). Les miniatures sont extraites de la piste au temps *t* (en secondes).
 
@@ -38,19 +38,7 @@ Le titre 1 met les mots-clés (« insuline », « synthèse des protéines », l
 > Version interactive, à explorer à votre rythme (en français et en anglais) : {{SITE}}
 >
 > **Chapitres**
-> 0:00 Introduction
-> 0:24 Dans la cellule bêta
-> 1:08 Copier le gène
-> 1:54 Le brouillon retouché
-> 2:45 Sortir du noyau
-> 3:15 Les traducteurs (ARNt)
-> 3:52 Le ribosome se met en place
-> 4:21 Lire le code
-> 5:18 L’étiquette d’adresse
-> 6:06 Le mot stop
-> 7:02 Trois ponts de soufre
-> 7:48 Deux coupes : l’insuline
-> 9:12 Épilogue : le cycle recommence
+> {{CHAPITRES}}
 >
 > **Fait avec Claude**
 > Le code de la visite 3D (Three.js), les textes et cette narration ont été écrits par Claude (Anthropic), et des agents Claude en ont mené les revues scientifiques et esthétiques contre les sources. Chaque image est rendue depuis la visite interactive, qui affiche à l’écran les facteurs de ralenti et d’accélération.
@@ -134,7 +122,7 @@ Le titre 1 met les mots-clés (« insuline », « synthèse des protéines », l
 > - Plusieurs acteurs sont regroupés ou non dessinés. Par exemple, l’ouverture de l’ADN est en réalité faite par le facteur TFIIH.
 > - Coiffe, épissage et queue poly(A) sont montrés l’un après l’autre ; en réalité, ils se chevauchent pendant la transcription.
 > - Seule la voie de la SRP, pendant la traduction, est montrée. Une partie de la préproinsuline entre dans le réticulum après la traduction, par une voie qui dépend de Sec62.
-> - La coupure du peptide signal est montrée après la fin de la traduction ; elle peut aussi avoir lieu pendant.
+> - La coupure du peptide signal est montrée après la fin de la traduction : pour une protéine aussi courte, elle ne peut guère avoir lieu avant ; pour des protéines plus longues, elle a souvent lieu pendant.
 > - Aucune structure de la proinsuline native n’existe : sa forme est stylisée, d’après l’insuline (1MSO).
 > - L’ordre des ponts disulfure est l’ordre le plus fréquent observé in vitro, pas un ordre strict. L’ordre des deux coupes est le plus fréquent chez l’humain, pas le seul.
 > - Seules PC1/3 et la carboxypeptidase E sont montrées. PC2 relève d’un modèle établi chez la souris et contesté chez l’humain.
@@ -174,19 +162,7 @@ Title 1 front-loads the search terms. Title 2 echoes the hook; it says “most�
 > Interactive version, to explore at your own pace (English and French): {{SITE}}
 >
 > **Chapters**
-> 0:00 Introduction
-> 0:24 Inside a beta cell
-> 1:09 Copying the gene
-> 1:53 Editing the draft
-> 2:45 Leaving the nucleus
-> 3:18 The translators (tRNAs)
-> 3:55 The ribosome assembles
-> 4:25 Reading the code
-> 5:25 The shipping label
-> 6:12 The stop word
-> 7:04 Three sulfur bridges
-> 7:47 Two cuts make insulin
-> 9:10 Epilogue: the cycle starts again
+> {{CHAPITRES}}
 >
 > **Made with Claude**
 > Claude (Anthropic) wrote the code of the 3D tour (Three.js), the texts and this narration, and Claude agents ran the scientific and visual reviews against the sources. Every frame is rendered from the interactive tour, which shows slow-motion and speed-up factors on screen.
@@ -270,7 +246,7 @@ To post and pin under the video. Kept out of the description, which YouTube caps
 > - Several players are grouped or not drawn. For example, the DNA is actually opened by the factor TFIIH.
 > - Cap, splicing and poly(A) tail are shown one after another, although in reality they overlap during transcription.
 > - Only the SRP route during translation is shown. Some preproinsulin enters the ER after translation, by a Sec62-dependent route.
-> - The signal peptide is shown being cut after translation ends; it can also be cut during translation.
+> - The signal peptide is shown being cut after translation ends: for such a short protein, it can hardly happen earlier; for longer proteins, it often happens during translation.
 > - No structure of native proinsulin exists: its shape is stylized, based on insulin (1MSO).
 > - The disulfide-bond order is the most frequent one seen in vitro, not a fixed sequence. The order of the two cuts is the usual one in humans, not the only one.
 > - Only PC1/3 and carboxypeptidase E are shown. PC2 belongs to a model established in mice and disputed in humans.
@@ -382,7 +358,7 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 
 **Mots-clés** : insuline, proinsuline, peptide C, pont disulfure, repliement des protéines, PC1/3, granule de sécrétion, biologie, SVT, shorts
 
-**Couverture** : *t* = 418 s, la proinsuline repliée, avec la longue boucle lilas du peptide C et les cystéines jaunes : la plus forte des trois couvertures. Cadrage vertical : la boucle en haut, le cœur replié en bas. Texte « 2 CHAÎNES, NÉES D’UNE SEULE » (l'incrustation d'accroche) en blanc sur le fond vert sombre.
+**Couverture** : *t* = 418 s, la proinsuline repliée, avec la longue boucle lilas du peptide C et les cystéines jaunes : la plus forte des trois couvertures. Cadrage vertical : la boucle entière en haut, le cœur replié en bas, le sujet sur environ 60 % de la hauteur. Texte sur trois lignes, en jaune comme les autres couvertures, sur le fond vide : « 2 CHAÎNES, | NÉES | D’UNE SEULE », avec la virgule de l'incrustation d'accroche et l'apostrophe typographique (`--text "2 CHAÎNES,|NÉES|D’UNE SEULE"`).
 
 **Commentaire épinglé** : voir `cta` dans `shorts.json`.
 
@@ -415,7 +391,7 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 
 **Tags**: insulin, proinsulin, C-peptide, disulfide bridge, sulfur bridge, protein folding, PC1/3, secretory granule, biology, shorts
 
-**Cover frame**: *t* = 418 s, folded proinsulin, with the long lilac C-peptide loop and the yellow cysteines. Vertical crop: loop at the top, folded core below. Text “TWO CHAINS, BORN AS ONE” in white on the dark green background.
+**Cover frame**: *t* = 418 s, folded proinsulin, with the long lilac C-peptide loop and the yellow cysteines. Vertical crop: the whole loop at the top, the folded core below, the subject over about 60% of the height. Text in yellow like the other covers, on the empty background: “TWO CHAINS, | BORN AS ONE”.
 
 **Pinned comment**: see `cta` in `shorts.json`.
 
@@ -448,7 +424,7 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 
 **Mots-clés** : ADN, noyau, gène, ARN messager, transcription, épissage, pore nucléaire, gène de l'insuline, biologie, SVT, shorts
 
-**Couverture** : *t* = 148,5 s, la mRNP traverse le pore nucléaire, coiffe en tête, entre les deux anneaux du pore. Cadrage vertical sur l'axe du pore. Texte « LE GÈNE, LUI, RESTE » (l'incrustation d'accroche) en blanc sur le bleu nuit, avec une flèche vers le bas, côté noyau : l'image montre ce qui sort, le texte dit ce qui reste.
+**Couverture** : *t* = 148,5 s, la mRNP traverse le pore nucléaire, coiffe en tête, entre les deux anneaux du pore. Cadrage vertical sur l'axe du pore. Texte « LE GÈNE, LUI, RESTE » (l'incrustation d'accroche) en jaune, en haut, au-dessus de la chromatine ; pas de flèche. La mRNP, en dessous, traverse le pore : l'image montre ce qui sort, le texte dit ce qui reste.
 
 **Commentaire épinglé** : voir `cta` dans `shorts.json`.
 
@@ -481,6 +457,6 @@ insulin, how insulin is made, insulin synthesis, protein synthesis, DNA, messeng
 
 **Tags**: DNA, nucleus, gene, messenger RNA, transcription, splicing, nuclear pore, insulin gene, biology, shorts
 
-**Cover frame**: *t* = 148.5 s, the mRNP crossing the nuclear pore cap first, between the pore's two rings. Vertical crop along the pore axis. Text “THE GENE STAYS INSIDE” (the hook overlay) in white on navy, with a downward arrow on the nucleus side: the picture shows what leaves, the text says what stays.
+**Cover frame**: *t* = 148.5 s, the mRNP crossing the nuclear pore cap first, between the pore's two rings. Vertical crop along the pore axis. Text “THE GENE STAYS INSIDE” (the hook overlay) in yellow, at the top, above the chromatin; no arrow. The mRNP, below, crosses the pore: the picture shows what leaves, the text says what stays.
 
 **Pinned comment**: see `cta` in `shorts.json`.

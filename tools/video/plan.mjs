@@ -22,6 +22,10 @@
 //   remplacée ; shot.fz (instant de piste) et shot.fzd (s, 1 par défaut) : gel au milieu du segment (la voix
 //   rattrape l'image) ; shot.kf (p@t+p@t… : instant de piste p atteint t s après le début du segment) ; mot-clé : shot.kws (n° de la phrase qui le porte), shot.kwd (retard, s), shot.kw ('low' :
 //   au-dessus des sous-titres ; 'off' : masqué), shot.kwy (hauteur, fraction de l'image, centré).
+//   Plans multiples sous une même voix : shot.seq (a-b@d+c-e@d+f-g : plages de piste coupées franc, durées en s,
+//   le dernier morceau prend le reste). Effets de capture : shot.notime (mention de temps masquée), shot.iso
+//   (rôles estompés : chainBOther ou chainBOther@0.85), shot.hl (mise en évidence : cys) à partir de la phrase
+//   shot.hls (n°, 1 par défaut) + shot.hld s ; repères : shot.tags (clé@x/y+… : video.<clé>, parts de l'image).
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +61,8 @@ const dips = new Set(String(args.dip ?? (short ? '' : 'outro-1')).split(',').fil
 const shotArg = {};
 for (const part of String(args.shot ?? '').split(';').filter(Boolean)) {
   const [id, kv] = part.split(':');
-  shotArg[id] = Object.fromEntries((kv ?? '').split(',').filter(Boolean).map((x) => {
+  // un même segment peut revenir (cadrage commun puis calage propre à la langue) : options fusionnées
+  shotArg[id] = { ...shotArg[id], ...Object.fromEntries((kv ?? '').split(',').filter(Boolean).map((x) => {
     const [k, v] = x.split('=');
     // zoom=2/1.2 : resserrement qui se relâche sur la durée du segment (compense la poussée de la caméra du chapitre)
     if (k === 'zoom' && String(v).includes('/')) return [k, String(v).split('/').map(Number)];
@@ -65,7 +70,7 @@ for (const part of String(args.shot ?? '').split(';').filter(Boolean)) {
     if (k === 'focus' && String(v).includes('+')) return [k, String(v).split('+')];
     if (k === 'focus' && String(v).includes('/')) return [k, String(v).split('/').map(Number)];
     return [k, Number.isFinite(Number(v)) ? Number(v) : v];
-  }));
+  })) };
 }
 
 const { segments: all, meta } = loadScript(script, { lang, short });
@@ -140,14 +145,43 @@ rows.forEach((r, i) => {
   if (r.R > 0) Object.assign(seg, { vIn: +r.vIn.toFixed(4), vOut: +r.vOut.toFixed(4), ramp: P.ramp });
   if (r.freeze > 0) seg.hold = +r.freeze.toFixed(3);
   for (const k of ['zoom', 'focus', 'dx', 'dy']) if (r.shot[k] != null) seg[k] = r.shot[k];
+  // effets de capture (capture.js, fx)
+  if (r.shot.notime) seg.notime = true;
+  if (r.shot.iso) { const [roles, a] = String(r.shot.iso).split('@'); seg.iso = { roles: roles.split('+'), ...(a ? { amount: Number(a) } : {}) }; }
+  if (r.shot.hl) {
+    const n = Math.max(1, Math.min(r.v.chunks.length, r.shot.hls ?? 1));
+    const at = t + r.lead + r.v.chunks.slice(0, n - 1).reduce((x, c) => x + c.duration + P.sentence, 0) + (r.shot.hld ?? 0);
+    seg.hl = { what: String(r.shot.hl), from: +at.toFixed(3) };
+  }
+  // repères fixes (clés video.*) pendant tout le segment
+  for (const tg of String(r.shot.tags ?? '').split('+').filter(Boolean)) {
+    const [key, pos] = tg.split('@'), [x, y] = (pos ?? '0.5/0.5').split('/').map(Number);
+    overlays.push({ type: 'keyword', small: true, key: `video.${key}`, x, y, start: +t.toFixed(3), end: +(t + r.D + r.breath).toFixed(3), fadeIn: i === 0 ? 0 : 0.4, fadeOut: 0.4 });
+  }
+  const FX = ['zoom', 'focus', 'dx', 'dy', 'notime', 'iso', 'hl'];
   const fz = r.shot.fz, fzd = r.shot.fzd ?? 1;
   // points de calage (kf=50.45@1.71+51@1.96…) : l'instant de piste p est atteint t s après le début du segment ;
   // morceaux à vitesse propre, raccordés par la moyenne des vitesses voisines (pas de saut visible)
   const kf = typeof r.shot.kf === 'string' ? r.shot.kf.split('+').map((x) => x.split('@').map(Number)) : null;
-  if (kf && r.R > 0 && kf.every(([p, q]) => p > r.from && p < r.to && q > 0 && q < r.move)) {
+  // plans multiples (seq=389-392@1.5+413-418@1.5+466-470) : coupes franches, chaque morceau à vitesse constante
+  // un morceau peut porter son propre zoom : 491-494.6@2.8*1.5 ou 509.5-513.5*1.3/1
+  const seq = typeof r.shot.seq === 'string' ? r.shot.seq.split('+').map((x) => {
+    const [body, z] = x.split('*'), [rg, d] = body.split('@'), [a, b] = rg.split('-').map(Number);
+    return { a, b: Number.isFinite(b) ? b : a, d: d != null ? Number(d) : null, ...(z ? { zoom: z.includes('/') ? z.split('/').map(Number) : Number(z) } : {}) };
+  }) : null;
+  if (seq) {
+    const slot = r.D + r.breath, fixedD = seq.reduce((x, p) => x + (p.d ?? 0), 0), free = seq.filter((p) => p.d == null).length;
+    const common = Object.fromEntries(FX.filter((k) => seg[k] != null).map((k) => [k, seg[k]]));
+    if (!(slot - fixedD > 0.3) && free) problems.push(`${r.s.id} : plans multiples plus longs que le créneau`);
+    seq.forEach((p, k) => {
+      const d = p.d ?? Math.max(0.3, (slot - fixedD) / Math.max(1, free)), v = d > 0 ? (p.b - p.a) / d : 0;
+      montageSegs.push({ id: k ? `${r.s.id}~${k + 1}` : r.s.id, from: p.a, to: p.b, duration: +d.toFixed(4),
+        ...(p.b !== p.a ? { ease: 'profile', vIn: +v.toFixed(4), vOut: +v.toFixed(4), ramp: 0 } : { ease: 'linear' }), ...common, ...(p.zoom != null ? { zoom: p.zoom } : {}) });
+    });
+  } else if (kf && r.R > 0 && kf.every(([p, q]) => p > r.from && p < r.to && q > 0 && q < r.move)) {
     const pts = [[r.from, 0], ...kf, [r.to, r.move]];
     const v = pts.slice(1).map(([p, q], k) => (p - pts[k][0]) / (q - pts[k][1]));
-    const common = Object.fromEntries(['zoom', 'focus', 'dx', 'dy'].filter((k) => seg[k] != null).map((k) => [k, seg[k]]));
+    const common = Object.fromEntries(FX.filter((k) => seg[k] != null).map((k) => [k, seg[k]]));
     for (let k = 0; k + 1 < pts.length; k++) {
       const last = k + 2 === pts.length;
       montageSegs.push({ id: k ? `${r.s.id}~${k + 1}` : r.s.id, from: pts[k][0], to: pts[k + 1][0], duration: +(pts[k + 1][1] - pts[k][1]).toFixed(4), ease: 'profile',
@@ -158,7 +192,7 @@ rows.forEach((r, i) => {
   else if (Number.isFinite(fz) && r.R > 0 && fz > r.from && fz < r.to && r.move > fzd + 0.6) {
     // gel au milieu : avant (jusqu'à fz, arrêt en douceur), plan fixe, après (départ en douceur) ; durée inchangée
     const m = r.move - fzd, dA = (m * (fz - r.from)) / r.R;
-    const common = Object.fromEntries(['zoom', 'focus', 'dx', 'dy'].filter((k) => seg[k] != null).map((k) => [k, seg[k]]));
+    const common = Object.fromEntries(FX.filter((k) => seg[k] != null).map((k) => [k, seg[k]]));
     montageSegs.push({ ...seg, to: fz, duration: +dA.toFixed(4), vOut: 0, hold: undefined, ...common });
     montageSegs.push({ id: `${r.s.id}~gel`, from: fz, to: fz, duration: fzd, ease: 'linear', ...common });
     montageSegs.push({ ...seg, id: `${r.s.id}~2`, from: fz, duration: +(m - dA).toFixed(4), vIn: 0, ...common });

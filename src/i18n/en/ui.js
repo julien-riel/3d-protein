@@ -33,7 +33,7 @@ export default {
       acceleratedTravel: 'Sped up: {min} to {max} min in reality',
       slowedBy: 'Slowed down: ×{x}',
       ellipsisCodons: 'Skipping codons {from} to {to} (≈ {s} s in reality)',
-      timeUnquantified: 'Stylized timing: real duration not quantified here',
+      timeUnquantified: 'Stylized timing (real duration not quantified)',
       elongationPaused: 'Elongation paused (real duration not quantified here)',
       position: 'Chapter {n} of {total}',
       more: 'Go further',

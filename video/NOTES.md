@@ -2,6 +2,11 @@
 
 Ces notes accompagnent `narration.fr.json`, `narration.en.json`, `shorts.json` et `youtube.md`. La version 3 applique les contre-revues de `reviews/` (`editorial-2.md`, `science-2.md`), après la version 2 qui appliquait `science-1.md` et `editorial-1.md`. En cas de conflit, la science l'emporte.
 
+## 0 bis. Version 5 (secondes revues des vidéos rendues)
+
+- **b37, FR et EN, une phrase à réenregistrer** : « …la signal peptidase, coupe l'étiquette, côté réticulum. » / « …cuts the label off on the ER side. » (`say` : « the E R side »). Le membre « parfois même avant la fin de la traduction » contredisait SCIENCE.md, étape 6, point 6 (« Non établi pour la préproinsuline… la coupure ne peut guère avoir lieu avant la fin de la synthèse »). Les commentaires épinglés sont corrigés dans le même sens. Le n° 38 de la liste des simplifications de SCIENCE.md (« peut avoir lieu pendant ou après la traduction ») reste à harmoniser avec l'étape 6 : je ne l'ai pas modifié.
+- **`youtube.md`** : chapitres remplacés par le repère `{{CHAPITRES}}`, que `describe.mjs` remplit avec les horodatages réels ; fiches des couvertures alignées sur les images (texte jaune, pas de flèche sur « noyau », virgule et apostrophe typographique demandées pour « origami »).
+
 ## 0. Version 4 (revues des vidéos rendues)
 
 Constats « texte » de `reviews/video-longues-1.md` et `reviews/video-shorts-1.md` ; cadrage, rythme et rendu restent au constructeur.

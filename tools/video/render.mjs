@@ -5,7 +5,7 @@
 // Chaque segment est rendu dans son propre fichier (reprise : un segment déjà rendu, de même empreinte, n'est pas
 // refait), puis les segments sont mis bout à bout sans réencodage.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FFMPEG, FORMATS, openCapture, parseArgs, planMontage, readJson, run, spawnEncoder } from './lib.mjs';
@@ -82,11 +82,27 @@ async function placeTitles() {
 }
 await placeTitles();
 
+// reprise par empreinte : chaque segment rendu a aussi un lien by-sig/<empreinte>.mp4 ; un segment dont seul le rang
+// a changé (morceau ajouté avant lui) est repris sans être refait. Un fichier remplacé est d'abord délié (le lien
+// garde l'ancien contenu).
+const bySig = join(work, 'by-sig');
+mkdirSync(bySig, { recursive: true });
+const relink = (from, to) => { if (existsSync(to)) unlinkSync(to); linkSync(from, to); };
+for (const f of readdirSync(work).filter((x) => /^\d{3}-.*\.json$/.test(x))) {
+  const j = readJson(join(work, f)), mp4 = join(work, f.replace(/\.json$/, '.mp4'));
+  if (j.sig && existsSync(mp4) && !existsSync(join(bySig, `${j.sig}.mp4`))) linkSync(mp4, join(bySig, `${j.sig}.mp4`));
+}
 const tasks = plan.segments.map((s) => {
   const ov = overlays.filter((o) => o.start < s.end && o.end > s.start);
   const sig = createHash('sha1').update(JSON.stringify({ v: 3, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, mode, ov, png, crf, preset })).digest('hex');
   const stem = join(work, `${String(s.index + 1).padStart(3, '0')}-${s.id.replace(/[^\w.-]+/g, '_')}`);
-  const done = existsSync(`${stem}.mp4`) && existsSync(`${stem}.json`) && readJson(`${stem}.json`).sig === sig;
+  let done = existsSync(`${stem}.mp4`) && existsSync(`${stem}.json`) && readJson(`${stem}.json`).sig === sig;
+  if (!done && existsSync(join(bySig, `${sig}.mp4`))) {
+    relink(join(bySig, `${sig}.mp4`), `${stem}.mp4`);
+    if (existsSync(`${stem}.json`)) unlinkSync(`${stem}.json`);
+    writeFileSync(`${stem}.json`, JSON.stringify({ sig, id: s.id, frames: s.frames.length, start: s.start, end: s.end }, null, 2));
+    done = true;
+  }
   // à faire : segment absent ou périmé ; --only id… : ces segments refaits ; --force : tous refaits
   return { s, sig, stem, todo: !done || (only ? only.has(s.id) : !!args.force) };
 });
@@ -118,13 +134,15 @@ if (todo.length) {
             inMatrix: png ? null : 'bt601',
           });
           for (const fr of task.s.frames) {
-            const pose = fr.zoom != null ? { zoom: fr.zoom, focus: fr.focus, dx: fr.dx, dy: fr.dy } : null;
+            const pose = fr.zoom != null || fr.fx ? { zoom: fr.zoom ?? 1, focus: fr.focus ?? null, dx: fr.dx ?? 0, dy: fr.dy ?? 0, fx: fr.fx ?? null } : null;
             await enc.write(await cap.shot(fr.track, fr.video, { png, pose }));
             rendered++;
           }
           await enc.end();
+          for (const x of [`${task.stem}.mp4`, `${task.stem}.json`]) if (existsSync(x)) unlinkSync(x);
           await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${task.stem}.tmp.mp4`, '-c', 'copy', '-movflags', '+faststart', `${task.stem}.mp4`]);
           unlinkSync(`${task.stem}.tmp.mp4`);
+          relink(`${task.stem}.mp4`, join(bySig, `${task.sig}.mp4`));
           writeFileSync(`${task.stem}.json`, JSON.stringify({ sig: task.sig, id: task.s.id, frames: task.s.frames.length, start: task.s.start, end: task.s.end }, null, 2));
           const el = (Date.now() - t0) / 1000;
           console.log(`  ${task.s.id} : ${task.s.frames.length} images — ${rendered}/${totalFrames} en ${el.toFixed(1)} s (${(rendered / el).toFixed(2)} i/s)`);

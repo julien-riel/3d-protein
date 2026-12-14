@@ -47,6 +47,7 @@
  *     bridgeWidth = 1,             // épaisseur des ponts disulfure (et de leur halo) : × (geste du pont, plan rapproché)
  *     bridgeGlow = 1,              // éclat des ponts (0..1) : molécule de contexte atténuée
  *     accent: [p, …],              // résidus (préproinsuline) teintés « cystéine » (soufre) : les deux cystéines d'un pont
+ *     accentScale: k,              // rayon relatif des résidus d'accent (1,45 par défaut ; mode capture : mise en évidence)
  *   }
  *   foldedProinsulin({ firstPrepro, scale = 'real' }) → Vector3[] (avec .beadScale) : chaînes B et A tirées de 1MSO,
  *     à l'échelle réelle (scale 'beads' : agrandies au pas des perles, ancien comportement) ; peptide C et doublets
@@ -293,6 +294,8 @@ export function createPolypeptide(style, {
   const Y = new THREE.Vector3(0, 1, 0);
   const drift = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   let cur = {};
+  // mode capture (src/ui/capture.js) : état courant relu pour une mise en évidence propre à la vidéo
+  group.userData.polypeptide = { update: (st) => update(st), get state() { return cur; } };
 
   function layout(state) {
     const P = state.path ? new Path(state.path) : P0;
@@ -362,7 +365,7 @@ export function createPolypeptide(style, {
     const lens = acc ? lens0.map((c, i) => (acc.has(prepro(i)) ? accentColor : c)) : lens0;
     // second indice, sans la couleur : cystéines d'un pont (accent) plus grosses (jaune soufre confondu avec les
     // chaînes en deutéranopie, revue D5)
-    const accK = (i) => (acc?.has(prepro(i)) ? ACCENT_BEAD : 1);
+    const accK = (i) => (acc?.has(prepro(i)) ? state.accentScale ?? ACCENT_BEAD : 1);
     for (let i = 0; i < n; i++) {
       const m = meshes[shapeOf[i]];
       if (scale[i] <= 0) hideInstance(m, slot[i]);

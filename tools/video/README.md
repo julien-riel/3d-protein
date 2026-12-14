@@ -33,7 +33,7 @@ node tools/video/check.mjs --format tall --lang en
 ## Production (`production.mjs`, `describe.mjs`, `qc.mjs`)
 
 ```sh
-node tools/video/production.mjs [--only insuline-fr,short-ribosome-en] [--skip-render] [--no-repo]
+node tools/video/production.mjs [--only insuline-fr,short-ribosome-en] [--skip-render] [--plan-only] [--no-repo]
 node tools/video/qc.mjs [--only noms]
 ```
 
@@ -49,7 +49,7 @@ node tools/video/qc.mjs [--only noms]
   - Longues : CRF 19, plafond 22 Mb/s, moins de 2 Go.
   - Shorts : CRF 20, plafond 11 Mb/s, moins de 100 Mo et moins de 60 s.
   - Rendu intermédiaire en CRF 16.
-  - `.srt` pour toutes, `.chapters.txt` pour les longues, et `insuline-fr-bed.mp4` (avec nappe) pour comparer.
+  - `.srt` pour toutes, `.chapters.txt` pour les longues, et `insuline-fr-bed.mp4`, `insuline-en-bed.mp4` (avec nappe) : le choix voix seule ou nappe revient à l'auteur.
   - À la fin, `describe.mjs` écrit `video/out/final/<nom>.description.txt` à partir de `video/youtube.md`, avec les chapitres réels, et `<nom>.pinned.txt` pour le commentaire épinglé (« ### Commentaire épinglé » / « ### Pinned comment »). Il vérifie les plafonds de YouTube : 5 000 caractères pour la description, 10 000 pour le commentaire. `{{DEPOT}}` et `{{SITE}}` y sont remplacés par les adresses publiques (`--depot`, `--site`) ; `{{VIDEO_LONGUE}}` reste à remplir (`--video-longue` une fois la longue en ligne).
 - **Carton de fin.** 13 s sur les longues, en colonne à gauche : le reste du cadre est libre pour les éléments de fin de YouTube. Une nappe très discrète (`compose.mjs --tail-bed 13`) évite le silence numérique. Il contient « Fait avec Claude », l'adresse de la version interactive (`--site`, par défaut https://julien-riel.github.io/3d-protein/ ; `--no-site` : simple invitation, sans adresse) et celle du dépôt (`--repo` ; `--no-repo` la masque).
 - **`qc.mjs`** produit `video/out/final/qc.md` et des planches-contact `video/out/final/qc/<nom>-NN.jpg` (une image toutes les 20 s des longues, toutes les 5 s des shorts). Il contrôle :
@@ -102,6 +102,10 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
   - `fz=t,fzd=d` gèle l'image `d` s à l'instant `t` de la piste, au milieu du segment ;
   - `kf=p@v+p@v…` : images clés. La piste passe à l'instant `p` à `v` s du début du segment. Le segment est coupé en morceaux (`b06`, `b06~2`, …), avec des vitesses de raccord moyennées. Sert à faire coïncider une image et un mot ;
   - mot-clé : `kws=n` l'attache à la phrase n, `kwd=s` le retarde, `kw=low` le pose au-dessus des sous-titres, `kw=off` le retire, `kwy=0.5` fixe sa hauteur (part de l'image) ;
+  - `seq=a-b@d+c-e@d+f-g` : plusieurs plans sous une même voix, coupés franc, chacun à vitesse constante ; `@d` fixe la durée (s), le dernier morceau sans durée prend le reste ; `*z` donne au morceau son propre zoom (`509.5-513.5*1.35/1`) ;
+  - effets du mode capture, sans effet sur le site : `notime=1` masque la mention de temps (« Accéléré… », « Temps stylisé… ») ; `iso=chainBOther[@0.85]` estompe les rôles donnés (et les ignore pour `focus`) ; `hl=cys` met en évidence les six cystéines (plus grosses, teintées), à partir de la phrase `hls=n` plus `hld=s` ;
+  - `tags=clé@x/y+…` : petits repères fixes (`video.<clé>`, centre en part de l'image) pendant tout le segment, par exemple `tags=cytoplasmSide@0.2/0.13+nucleusSide@0.2/0.34` ;
+  - un même segment peut apparaître deux fois dans `--shot` (cadrage commun, puis calage propre à la langue) : les options se fusionnent ;
   - le mode capture applique ce cadrage : la barre d'échelle suit le zoom.
 - **Incrustations.**
   - Accroche du short (`hookOnScreen`, sinon `hook`) en grand dès la première image ; sur la vidéo longue, le mot-clé du premier segment apparaît dès 0 s.
@@ -159,7 +163,7 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
   - `thumb` : texte de miniature.
 
   Les textes fixes sont dans `src/i18n/*/video.js`.
-- **Reprise.** Chaque segment a son fichier dans `video/out/segments/<montage>-<format>-<langue>/`. Il n'est refait que si changent : le segment, ses incrustations, sa position, le mode, ou le code de la page (`src/`, `index.html`). L'assemblage se fait ensuite sans réencodage.
+- **Reprise.** Chaque segment a son fichier dans `video/out/segments/<montage>-<format>-<langue>/`. Il n'est refait que si changent : le segment, ses incrustations, sa position, le mode, ou le code de la page (`src/`, `index.html`). Un segment dont seul le rang a changé (plan ajouté avant lui) est repris par son empreinte (`by-sig/`, liens physiques). L'assemblage se fait ensuite sans réencodage.
 - **Images.** JPEG qualité 100 par défaut, `--png` sans perte. Encodage libx264, CRF 16, yuv420p, BT.709.
 
 ## Mixage (`compose.mjs`)

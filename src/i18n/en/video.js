@@ -4,6 +4,9 @@ export default {
     chapterNumber: 'Chapter {n} of {total}',
     epilogue: 'Epilogue',
     epilogueWhere: 'Exocytosis, then back to the gene',
+    // repères de part et d'autre de l'enveloppe nucléaire (short « noyau »)
+    nucleusSide: 'Nucleus ↓',
+    cytoplasmSide: 'Cytoplasm ↑',
     end: {
       title: 'From DNA to insulin',
       madeWith: 'Made with Claude',

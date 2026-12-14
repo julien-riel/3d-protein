@@ -426,10 +426,10 @@
     "chapter": "termination",
     "from": 353,
     "to": 366.4,
-    "text": "Ici, la chaîne est entrée en entier, encore accrochée par son étiquette. Une enzyme de la membrane, la signal peptidase, coupe l'étiquette, parfois même avant la fin de la traduction.",
+    "text": "Ici, la chaîne est entrée en entier, encore accrochée par son étiquette. Une enzyme de la membrane, la signal peptidase, coupe l'étiquette, côté réticulum.",
     "onScreen": "Coupure après Ala24",
-    "note": "« coupe » sur « Signal peptidase | Coupure Ala24 » (361 s). « Ici » marque le cas montré ; la fin de phrase dit que la coupure peut aussi survenir pendant la traduction (§7.1 n° 38).",
-    "estSeconds": 12
+    "note": "« coupe » sur « Signal peptidase | Coupure Ala24 » (361 s). v5 : « parfois même avant la fin de la traduction » retiré : pour la préproinsuline (110 aa, ≈ 30–40 aa dans le tunnel, seuil ≈ 80 aa transloqués), la coupure ne peut guère avoir lieu avant la fin de la synthèse (SCIENCE.md étape 6, point 6, « Non établi pour la préproinsuline »). « côté réticulum » : site actif côté lumière (PMID 34388369).",
+    "estSeconds": 9.6
   },
   {
     "id": "b38",

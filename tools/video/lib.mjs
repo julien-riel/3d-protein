@@ -138,6 +138,10 @@ export function planMontage(m) {
       if (s.zoom != null || s.focus != null || s.dx || s.dy) {
         Object.assign(fr, { zoom: zoomAt(Math.min(1, u / Math.max(1e-6, dur + hold))), focus: s.focus ?? null, dx: s.dx ?? 0, dy: s.dy ?? 0 });
       }
+      // effets propres à la vidéo (capture.js, fx) : mention de temps masquée, voisines estompées, mise en évidence
+      // à partir d'un instant de la vidéo (hl.from)
+      const hl = s.hl && fr.video >= s.hl.from - 1e-6 ? s.hl.what : null;
+      if (s.notime || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
       frames.push(fr);
     }
     segs.push({ index: i, id: s.id ?? `s${i + 1}`, spec: s, start: v, end: v + dur + hold, frames });
@@ -201,7 +205,11 @@ export function loadNarration(file) {
 // mots-outils : une ligne ou un bloc ne finit pas sur eux (« one strand of the / DNA »)
 const WEAK = new Set(('the a an of to and or in on at by for with from as its their this that these is are '
   + 'le la les l un une des du de d et ou à au aux en par pour sur dans son sa ses leur leurs ce cet cette qui que se s n est grâce jusqu').split(' '));
-const weakEnd = (w) => WEAK.has(String(w).toLowerCase().replace(/[’']$/, '').replace(/^.*[’']/, (m) => (m.length > 1 ? '' : m)));
+// mot-outil en fin de ligne : « l’ », « d’une » (élision) ; le possessif anglais (« ribosome’s ») n'en est pas un
+const weakEnd = (w) => {
+  const x = String(w).toLowerCase().replace(/[’']$/, ''), m = x.match(/^(.*)[’'](.*)$/);
+  return WEAK.has(m ? (m[1].length > 2 && m[2] === 's' ? '' : m[2]) : x);
+};
 function twoLines(words, max) {
   const text = words.join(' ');
   if (text.length <= max) return [text];
@@ -209,7 +217,7 @@ function twoLines(words, max) {
   for (let i = 1; i < words.length; i++) {
     const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
     if (a.length > max || b.length > max) continue;
-    const score = Math.max(a.length, b.length) + (weakEnd(words[i - 1]) ? 6 : 0);
+    const score = Math.max(a.length, b.length) + (weakEnd(words[i - 1]) ? 10 : 0);
     if (!best || score < best.score) best = { score, lines: [a, b] };
   }
   return best?.lines ?? null;
@@ -222,7 +230,10 @@ function blocksOf(sentence, max) {
     if (acc.length && /^[:;!?»]+[.,…]*$/.test(w)) acc[acc.length - 1] += `\u00a0${w}`; else acc.push(w);
     return acc;
   }, []);
-  if (twoLines(words, max)) return [twoLines(words, max).join('\n')];
+  const one = twoLines(words, max);
+  // une seule coupure de ligne, sur un mot-outil (« et les / exons ») : deux blocs coupés à une virgule, s'il y en a
+  const weakLine = one?.length === 2 && weakEnd(one[0].split(' ').pop());
+  if (one && !weakLine) return [one.join('\n')];
   // deux blocs : coupure de préférence après une virgule (ou : ; —), sinon au plus près du milieu
   let best = null;
   const total = words.join(' ').length;
@@ -230,10 +241,12 @@ function blocksOf(sentence, max) {
     const a = twoLines(words.slice(0, i), max), b = twoLines(words.slice(i), max);
     if (!a || !b) continue;
     const left = words.slice(0, i).join(' ').length;
-    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0) + (weakEnd(words[i - 1]) ? 0.4 : 0);
-    if (!best || score < best.score) best = { score, blocks: [a.join('\n'), b.join('\n')] };
+    const score = Math.abs(left - (total - left)) / total - (/[,;:—–]$/.test(words[i - 1]) ? 0.35 : 0) + (weakEnd(words[i - 1]) ? 0.6 : 0);
+    if (!best || score < best.score) best = { score, weak: weakEnd(words[i - 1]), blocks: [a.join('\n'), b.join('\n')] };
   }
-  if (best) return best.blocks;
+  if (one) return best && !best.weak && /[,;:—–]$/.test(best.blocks[0].split(/\s/).pop()) ? best.blocks : [one.join('\n')];
+  // deux blocs dont le premier finit sur un mot-outil : trois blocs mieux coupés, s'il y en a
+  if (best && !best.weak) return best.blocks;
   for (let k = 3; k <= words.length; k++) {
     // k blocs : coupures aux mots les plus proches des k − 1 parts égales du texte
     const total = words.join(' ').length, cuts = [0];
@@ -247,8 +260,10 @@ function blocksOf(sentence, max) {
     cuts.push(words.length);
     const blocks = [];
     for (let c = 0; c + 1 < cuts.length; c++) blocks.push(twoLines(words.slice(cuts[c], cuts[c + 1]), max));
-    if (blocks.every(Boolean)) return blocks.map((l) => l.join('\n'));
+    if (blocks.every(Boolean) && (!best || cuts.slice(1, -1).every((c) => !weakEnd(words[c - 1])))) return blocks.map((l) => l.join('\n'));
+    if (best && k >= 3) break;
   }
+  if (best) return best.blocks;
   return [words.join(' ')];
 }
 
@@ -256,14 +271,31 @@ function blocksOf(sentence, max) {
  * Sous-titres : chaque réplique coupée en blocs de deux lignes de `max` caractères au plus (aux fins de phrase,
  * puis en parts égales), temps répartis selon le nombre de caractères.
  */
-/** Typographie des sous-titres (le texte lu ne change pas) : apostrophe ’ et espaces insécables en français ; partout,
- *  nombre soudé à son unité (« 30 nanomètres », « 465 maillons ») et lettre grecque à son nom (« β cell »). */
+// groupes de mots jamais coupés en fin de ligne ou de bloc (nom composé, verbe et particule, site E…)
+const GLUE = {
+  fr: [/\b(ARN) (messagers?|de transfert)\b/gu, /\b(acides?) (aminés?)\b/gu, /\b(réticulum) (endoplasmique)\b/gu,
+    /\b(sites?) ([EPA])\b/gu, /\b(codons?) (stop)\b/gu, /\b(peptides?) (C|signal)\b/gu, /\b(chaînes?) ([AB])\b/gu,
+    /\b(brin) (matrice|codant)\b/gu, /\b(premier|deuxième|second|troisième) (pont|coupe)\b/gu, /\b(tout) (le début)\b/gu, /(^|\s)(à) (l’origine)\b/gu],
+  en: [/\b(amino) (acids?)\b/gu, /\b(messenger|transfer) (RNA)\b/gu, /\b([EPA]) (site)\b/gu, /\b(stop) (codons?)\b/gu,
+    /\b(signal) (peptide)\b/gu, /\b([AB]) (chain)\b/gu, /\b(template|coding) (strand)\b/gu, /\b(endoplasmic) (reticulum)\b/gu,
+    /\b(pair) (up)\b/gu, /\b(loop) (off)\b/gu, /\b(steps) (in)\b/gu, /\b(gets) (edited)\b/gu, /\b(sulfur) (atoms)\b/gu,
+    /\b(it) (will)\b/gu, /\b(first|second|third) (bridge|cut|one)\b/gu, /\b(starts) (out)\b/gu, /\b(breaks) (free)\b/gu, /\b(slips) (through)\b/gu, /\b(the) (help of)\b/gu, /\b(floppy) (loop)\b/gu, /\b(own) (RNA)\b/gu, /\b(won’t) (stay)\b/gu],
+};
+const glue = (x, lang) => (GLUE[lang] ?? []).reduce((s, re) => s.replace(re, (...m) => {
+  const g = m.slice(1, -2).filter((v) => typeof v === 'string');
+  return g.length === 3 ? `${g[0]}${g[1]}\u00a0${g[2]}` : g.join('\u00a0');
+}), x);
+
+/** Typographie des sous-titres (le texte lu ne change pas) : apostrophe ’ ; en français, espaces insécables ; partout,
+ *  nombre soudé à son unité (« 30 nanomètres », « 465 maillons »), lettre grecque à son nom (« β cell ») et groupes de
+ *  mots insécables (GLUE). */
 export function subtitleTypography(text, lang = 'fr') {
   let x = text.replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1\u00a0')   // 1 431
     .replace(/(\d)\s+(?=[\p{L}%])/gu, '$1\u00a0')                 // 30 nanomètres, 110 amino acids
     .replace(/(^|[\s(])(\p{Script=Greek})\s+(?=\p{L})/gu, '$1$2\u00a0'); // β cell
+  x = glue(x.replace(/'/g, '’'), lang);
   if (lang === 'fr') {
-    x = x.replace(/'/g, '’')
+    x = x
       .replace(/\s*([:;?!])(?=\s|$)/g, '\u202f$1')
       .replace(/«\s*/g, '«\u202f').replace(/\s*»/g, '\u202f»')
       .replace(/\bn°\s+/g, 'n°\u00a0');
