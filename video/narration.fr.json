@@ -1,39 +1,44 @@
 [
   {
     "id": "hook-1",
-    "chapter": "finalMaturation",
-    "from": 498.5,
-    "to": 502.5,
+    "chapter": "elongation",
+    "from": 259.8,
+    "to": 264.6,
     "chapterTitle": "Introduction",
-    "text": "Après un repas, votre pancréas sécrète de l'insuline. Mais l'essentiel était fabriqué avant, stocké comme ceci.",
-    "onScreen": "Fabriquée AVANT le repas",
-    "shot": {
-      "zoom": 1.8,
-      "focus": "zinc"
-    },
-    "note": "Ouverture à froid sur l'hexamère d'insuline, à partir de 498,5 s (à 496,5 s, l'hexamère est encore petit et entouré de boucles inexpliquées). Zoom ×1,8 sur les ions zinc (champ shot, lu par tools/video/plan.mjs). La plage de 4 s pour ≈ 6,4 s de voix est lue au ralenti, ou gelée en fin de segment par plan.mjs. Incrustation « Fabriquée AVANT le repas » en très gros (incrustation d'accroche, keyword big), centrée au-dessus de la bande des sous-titres, dès la première image : pas en petite étiquette. « sécrète » plutôt que « libère » : à la génération, « votre pancréas libère » a été entendu « se libère ». Fait : ≈ 80 % du peptide C libéré pendant une hyperglycémie provoquée vient de stocks anciens (SCIENCE.md §0.1, PMID 30230185).",
-    "estSeconds": 6.4
+    "text": "En ce moment même, dans votre corps, de minuscules machines moléculaires fabriquent une hormone qui vous garde en vie.",
+    "pause": 0.35,
+    "note": "Ouverture à froid v2 (revue de contenu, déc. 2026 : l'ancienne ouverture montrait un petit hexamère pendant 8 s, rétention moyenne ≈ 3,5 s). Première image : le ribosome en pleine action, en gros plan (celui de la miniature), les ARNt qui apportent les acides aminés, la chaîne qui monte dans le tunnel ; zoom ×2 posé dans tools/video/production.mjs. Pas de grand texte d'accroche : l'image d'abord. Faits : ribosome ≈ 25–30 nm (SCIENCE.md §5.1) ; la cellule β fabrique de la proinsuline en continu, plus vite quand la glycémie monte (§0.1) ; l'insuline est vitale (§0, faits de l'accroche). La chaîne à l'écran est la préproinsuline : rien à l'écran ne l'appelle insuline ; « une hormone » nomme le produit final.",
+    "estSeconds": 6.5
   },
   {
     "id": "hook-2",
     "chapter": "elongation",
-    "from": 259.8,
-    "to": 265.8,
-    "text": "Fabriquée comment ? Sur des machines d'environ 30 nanomètres, un acide aminé après l'autre.",
-    "say": "Fabriquée comment ? Sur des machines d'environ trente nanomètres, un acide aminé après l'autre.",
-    "onScreen": "≈ 30 nm",
-    "note": "Avant-goût : le ribosome accélère, la chaîne dans le tunnel (étiquette « Tunnel de sortie (60S) » à partir de 262 s).",
-    "estSeconds": 5.2
+    "from": 266.95,
+    "to": 271,
+    "text": "Cette hormone, c'est l'insuline. Et elle s'assemble acide aminé par acide aminé.",
+    "gaps": [0.2],
+    "pause": 0.8,
+    "note": "Deux plans (seq dans production.mjs) : la chaîne qui sort du tunnel, puis la chaîne qui se replie dans le RE (premier pont S–S, ≈ 389–395 s). Les 51 acides aminés de l'insuline sont bien ajoutés un à un, au sein de la chaîne de 110 aa de la préproinsuline ; les coupes viennent plus tard (b29, b43–b48).",
+    "estSeconds": 4.6
   },
   {
     "id": "hook-3",
-    "chapter": "folding",
-    "from": 389,
-    "to": 395,
-    "text": "Puis la chaîne se replie, se verrouille par trois ponts… et se fait découper.",
-    "onScreen": "3 ponts de soufre",
-    "note": "Avant-goût du premier pont disulfure (étiquette « Pont S–S B19–A20 » vers 394 s). Une demi-seconde de silence après « découper », puis coupe franche vers 0 s.",
-    "estSeconds": 5.6
+    "chapter": "betaCell",
+    "from": 21.8,
+    "to": 24.3,
+    "text": "Mais comment la cellule sait-elle exactement quoi fabriquer ?",
+    "pause": 0.7,
+    "note": "La caméra plonge vers le noyau (cellule entière, puis l'enveloppe nucléaire et ses pores). Une question courte, puis un temps plus long pour qu'elle porte.",
+    "estSeconds": 3.2
+  },
+  {
+    "id": "hook-4",
+    "chapter": "betaCell",
+    "from": 24.55,
+    "to": 32.6,
+    "text": "Pour le savoir, plongeons dans une seule cellule, jusqu'à son ADN.",
+    "note": "À travers un pore nucléaire : la chromatine, les nucléosomes, puis la double hélice nue (≈ 29–32,6 s ; étiquette « Gène INS » à la fin). Ensuite le carton de titre, et b01 repart de la cellule entière.",
+    "estSeconds": 4
   },
   {
     "id": "b01",
@@ -41,10 +46,10 @@
     "from": 0,
     "to": 7.5,
     "chapterTitle": "Dans la cellule bêta",
-    "text": "On va suivre toute cette fabrication, du gène jusqu'à ce stock. Point de départ : une cellule β du pancréas.",
-    "say": "On va suivre toute cette fabrication, du gène jusqu'à ce stock. Point de départ : une cellule bêta du pancréas.",
+    "text": "La voici : une cellule β du pancréas. On va suivre toute sa chaîne de fabrication, du gène jusqu'à l'hormone finie.",
+    "say": "La voici : une cellule bêta du pancréas. On va suivre toute sa chaîne de fabrication, du gène jusqu'à l'hormone finie.",
     "onScreen": "Cellule β du pancréas",
-    "note": "Promesse sur la vue d'ensemble de la cellule (noyau, Golgi, granules) ; « ce stock » renvoie à l'hexamère de l'accroche.",
+    "note": "Vue d'ensemble de la cellule (noyau, Golgi, granules). « La voici » répond à « une seule cellule » de l'accroche ; la promesse ne renvoie plus à un stock (l'ancienne ouverture sur l'hexamère est retirée).",
     "estSeconds": 7.6
   },
   {

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Rendu d'une vidéo muette à partir d'un montage JSON (voir tools/video/README.md) :
 //   node tools/video/render.mjs montage.json [--out video/out/x.mp4] [--base http://localhost:5173] [--jobs 3]
-//        [--force] [--only id1,id2] [--png] [--crf 16] [--preset medium] [--allow-software]
+//        [--force] [--only id1,id2] [--png] [--crf 16] [--preset medium] [--allow-software] [--res 1080|1440|2160]
+// --res 2160 : même page CSS à l'échelle 3 (16:9 → 3840 × 2160 ; 9:16 → 2160 × 3840), segments dans leur propre dossier.
 // Chaque segment est rendu dans son propre fichier (reprise : un segment déjà rendu, de même empreinte, n'est pas
 // refait), puis les segments sont mis bout à bout sans réencodage.
 import { createHash } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FFMPEG, FORMATS, openCapture, parseArgs, planMontage, readJson, run, spawnEncoder } from './lib.mjs';
+import { FFMPEG, formatAt, openCapture, parseArgs, planMontage, readJson, run, spawnEncoder } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = parseArgs(process.argv.slice(2));
@@ -19,11 +20,11 @@ if (!file) {
 }
 const montage = readJson(file);
 const format = montage.format ?? 'wide', lang = montage.lang ?? 'fr';
-const F = FORMATS[format];
-if (!F) throw new Error(`format inconnu : ${format}`);
+const res = Number(args.res ?? 1080);
+const F = formatAt(format, res);
 const name = basename(file).replace(/\.json$/, '');
 const out = resolve(args.out ?? join(ROOT, 'video/out', `${name}.mp4`));
-const work = resolve(args.work ?? join(ROOT, 'video/out/segments', `${name}-${format}-${lang}`));
+const work = resolve(args.work ?? join(ROOT, 'video/out/segments', `${name}-${format}-${lang}${res === 1080 ? '' : `-${res}p`}`));
 mkdirSync(work, { recursive: true });
 mkdirSync(dirname(out), { recursive: true });
 const plan = planMontage(montage);
@@ -65,7 +66,7 @@ async function placeTitles() {
   });
   const missing = jobsTodo.filter((j) => !(j.key in cache));
   if (missing.length) {
-    const cap = await openCapture({ base: args.base, format, lang, allowSoftware: !!args['allow-software'] });
+    const cap = await openCapture({ base: args.base, format, lang, allowSoftware: !!args['allow-software'], res });
     try {
       await cap.page.evaluate(([m, list]) => { window.__capture.setMode(m); window.__capture.setOverlays(list); }, [mode, overlays]);
       for (const j of missing) cache[j.key] = await cap.page.evaluate(([i, times]) => window.__capture.placeTitle(i, times), [j.i, j.times]);
@@ -94,7 +95,8 @@ for (const f of readdirSync(work).filter((x) => /^\d{3}-.*\.json$/.test(x))) {
 }
 const tasks = plan.segments.map((s) => {
   const ov = overlays.filter((o) => o.start < s.end && o.end > s.start);
-  const sig = createHash('sha1').update(JSON.stringify({ v: 3, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, mode, ov, png, crf, preset })).digest('hex');
+  // résolution dans l'empreinte hors 1080p seulement (les segments déjà rendus en 1080p restent valides)
+  const sig = createHash('sha1').update(JSON.stringify({ v: 3, src, spec: s.spec, start: s.start, fps: plan.fps, format, lang, mode, ov, png, crf, preset, ...(res === 1080 ? {} : { res }) })).digest('hex');
   const stem = join(work, `${String(s.index + 1).padStart(3, '0')}-${s.id.replace(/[^\w.-]+/g, '_')}`);
   let done = existsSync(`${stem}.mp4`) && existsSync(`${stem}.json`) && readJson(`${stem}.json`).sig === sig;
   if (!done && existsSync(join(bySig, `${sig}.mp4`))) {
@@ -112,7 +114,7 @@ for (const f of readdirSync(work)) if (/^\d{3}-.*\.(mp4|json)$/.test(f) && !keep
 
 const todo = tasks.filter((t) => t.todo);
 const totalFrames = todo.reduce((n, t) => n + t.s.frames.length, 0);
-console.log(`montage ${name} : ${format} ${lang}, ${plan.segments.length} segments, ${plan.duration.toFixed(2)} s de vidéo, ${plan.fps} i/s`);
+console.log(`montage ${name} : ${format} ${lang} ${F.out.join('×')}, ${plan.segments.length} segments, ${plan.duration.toFixed(2)} s de vidéo, ${plan.fps} i/s`);
 console.log(`à rendre : ${todo.length} segment(s), ${totalFrames} images ; déjà faits : ${tasks.length - todo.length}`);
 
 let rendered = 0;
@@ -123,8 +125,8 @@ if (todo.length) {
   let info = null;
   for (let w = 0; w < Math.min(jobs, todo.length); w++) {
     workers.push((async () => {
-      const cap = await openCapture({ base: args.base, format, lang, allowSoftware: !!args['allow-software'] });
-      if (!info) { info = cap.info; console.log(`WebGL : ${info.renderer} ; page ${info.size.width}×${info.size.height} × ${info.size.dpr}`); }
+      const cap = await openCapture({ base: args.base, format, lang, allowSoftware: !!args['allow-software'], res });
+      if (!info) { info = cap.info; console.log(`WebGL : ${info.renderer} ; page ${info.size.width}×${info.size.height} × ${info.size.dpr} (rendu 3D × ${info.size.renderDpr}) → ${F.out.join('×')}`); }
       await cap.page.evaluate(([m, list]) => { window.__capture.setMode(m); window.__capture.setOverlays(list); }, [mode, overlays]);
       try {
         for (let task = queue.shift(); task; task = queue.shift()) {

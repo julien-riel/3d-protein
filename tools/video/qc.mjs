@@ -5,8 +5,8 @@
 //   comparé au début de son bloc .srt, ± 100 ms), images noires et images figées de plus de 2 s hors plans fixes
 //   voulus (gel, carton), planche-contact (une image toutes les 20 s des longues, 5 s des shorts).
 //
-//   node tools/video/qc.mjs [--only noms] [--every 20] [--no-sheet]
-// Rapport : video/out/final/qc.md ; planches : video/out/final/qc/<nom>-*.jpg.
+//   node tools/video/qc.mjs [--only noms] [--every 20] [--no-sheet] [--res 1080|1440|2160]
+// Rapport : video/out/final/qc.md ; planches : video/out/final/qc/<nom>-*.jpg (--res 2160 : video/out/final-2160p/).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -16,7 +16,11 @@ import { readWav } from './voice.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = parseArgs(process.argv.slice(2));
-const FINAL = join(ROOT, 'video/out/final');
+const res = Number(args.res ?? 1080);
+if (![1080, 1440, 2160].includes(res)) { console.error(`--res : 1080, 1440 ou 2160 (${args.res})`); process.exit(2); }
+const FINAL = join(ROOT, `video/out/final${res === 1080 ? '' : `-${res}p`}`);
+// poids maximal (octets) : 2 Go et 100 Mo en 1080p, au prorata des plafonds de débit de production.mjs au-delà
+const MAX = { 1080: { long: 2e9, short: 100e6 }, 1440: { long: 3e9, short: 180e6 }, 2160: { long: 4.5e9, short: 250e6 } }[res];
 const QC = join(FINAL, 'qc');
 mkdirSync(QC, { recursive: true });
 const only = args.only ? new Set(String(args.only).split(',')) : null;
@@ -43,13 +47,13 @@ for (const name of names) {
   const dur = Number(probe.format.duration), size = Number(probe.format.size), mbps = Number(probe.format.bit_rate) / 1e6;
   const fps = v.r_frame_rate.split('/').reduce((p, q) => p / q);
   out.push(`- ${v.width}×${v.height}, ${fps.toFixed(2)} i/s, ${v.codec_name} ; ${a?.codec_name} ${a?.sample_rate} Hz ${a?.channels} canaux ; durée ${dur.toFixed(2)} s ; ${(size / 1e6).toFixed(1)} Mo ; ${mbps.toFixed(1)} Mb/s`);
-  const wantW = short ? 1080 : 1920, wantH = short ? 1920 : 1080;
+  const k = res / 1080, wantW = Math.round((short ? 1080 : 1920) * k), wantH = Math.round((short ? 1920 : 1080) * k);
   if (v.width !== wantW || v.height !== wantH) bad(`taille ${v.width}×${v.height}`);
   if (Math.abs(fps - 30) > 0.01) bad(`cadence ${fps}`);
   if (a?.codec_name !== 'aac' || Number(a?.sample_rate) !== 48000) bad('son : AAC 48 kHz attendu');
   if (short && dur >= 60) bad(`short de ${dur.toFixed(2)} s (≥ 60 s)`);
-  if (short && size >= 100e6) bad(`short de ${(size / 1e6).toFixed(1)} Mo (≥ 100 Mo)`);
-  if (!short && size >= 2e9) bad(`${(size / 1e9).toFixed(2)} Go (≥ 2 Go)`);
+  if (short && size >= MAX.short) bad(`short de ${(size / 1e6).toFixed(1)} Mo (≥ ${MAX.short / 1e6} Mo)`);
+  if (!short && size >= MAX.long) bad(`${(size / 1e9).toFixed(2)} Go (≥ ${MAX.long / 1e9} Go)`);
 
   // 2. niveau et crête vraie
   const eb = measure(['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-']);
@@ -121,7 +125,7 @@ for (const name of names) {
     const cols = short ? 6 : 5, rows = short ? 2 : 3, per = cols * rows;
     const times = [];
     for (let t = Math.min(1, dur / 2); t < dur; t += every) times.push(t);
-    const tw = short ? 270 : 384;
+    const tw = short ? 270 : 384; // planche à la même taille quelle que soit la résolution
     for (let p = 0; p * per < times.length; p++) {
       const chunk = times.slice(p * per, (p + 1) * per);
       const dir = join(QC, `${name}-tmp`);
@@ -130,7 +134,7 @@ for (const name of names) {
       ff(['-v', 'error', '-y', '-framerate', '1', '-i', join(dir, '%02d.png'), '-vf', `tile=${cols}x${rows}:padding=4:color=black`, '-frames:v', '1', join(QC, `${name}-${String(p + 1).padStart(2, '0')}.jpg`)]);
       rmSync(dir, { recursive: true, force: true });
     }
-    out.push(`- planches : video/out/final/qc/${name}-*.jpg (${times.length} images, toutes les ${every} s : ${times.map((t) => t.toFixed(0)).join(', ')} s)`);
+    out.push(`- planches : ${FINAL.slice(ROOT.length + 1)}/qc/${name}-*.jpg (${times.length} images, toutes les ${every} s : ${times.map((t) => t.toFixed(0)).join(', ')} s)`);
   }
   L.push(`## ${name}`, '', ...out, '');
   summary.push(`| ${name} | ${dur.toFixed(1)} s | ${(size / 1e6).toFixed(0)} Mo | ${ok ? 'conforme' : 'à corriger'} |`);
@@ -138,4 +142,4 @@ for (const name of names) {
 }
 L.splice(2, 0, '| vidéo | durée | taille | contrôle |', '|---|---:|---:|---|', ...summary, '');
 writeFileSync(join(FINAL, 'qc.md'), `${L.join('\n')}\n`);
-console.log(`rapport : video/out/final/qc.md`);
+console.log(`rapport : ${FINAL.slice(ROOT.length + 1)}/qc.md`);

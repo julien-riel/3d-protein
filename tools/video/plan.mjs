@@ -4,16 +4,19 @@
 //
 //   node tools/video/plan.mjs --lang fr [--script video/narration.fr.json | --short short-ribosome]
 //        [--format wide|tall] [--name long-fr] [--only ids | --limit n] [--voice video/out/voice/fr/index.json]
-//        [--pause-sentence 0.25] [--pause-segment 0.6] [--pause-chapter 1.2] [--lead 0.4]
+//        [--pause-sentence 0.25] [--pause-question 0.25] [--pause-segment 0.6] [--pause-chapter 1.2] [--lead 0.4]
 //        [--slow 1.7] [--fast 0.6] [--max-speed 1.8] [--ramp 0.3]
 //        [--burn | --no-burn] [--sub-chars 24] [--title-card 1.5] [--end 13] [--tail 0.8] [--hook-zoom 1] [--skip a-b,c-d]
 //        [--shot "hook-1:zoom=2,focus=zinc;b05:hold=44.5"] [--repo https://github.com/… | --no-repo] [--site https://… | --no-site] [--dip outro-1]
 //        [--hook-lift 0] [--hook-max 5] [--hook-sentence 1] [--hook-until 0] [--hook-pause 0.3] [--title-over 1]
+//        [--until 70]   aperçu : seulement les segments qui commencent avant 70 s de vidéo, sans carton de fin
 //
 // Sorties : video/out/plan/<nom>.json (montage), <nom>.narration.json, <nom>.report.md ; video/out/<nom>.chapters.txt.
 //
 // Règles de temps (toutes réglables) :
 //   créneau d'un segment = voix (phrases séparées de 0,25 s) + pause (0,6 s ; 1,2 s au changement de chapitre)
+//   rythme propre au scénario : segment.gaps ([s, …] : blanc après chaque phrase), segment.pause (blanc après le
+//   segment) ; --pause-question : blanc après une phrase qui finit par « ? » (la question porte)
 //   vitesse de la piste = plage / créneau, bornée : créneau > 1,7 × plage → parcours à 1/1,7 puis gel en fin de
 //   segment ; vitesse > 1,8 → plafonnée, le créneau s'allonge d'une respiration musicale (sans voix) ;
 //   d'un segment au suivant (piste continue), la vitesse passe par une rampe de 0,3 s : pas de saut visible.
@@ -41,14 +44,15 @@ const format = args.format ?? (short ? 'tall' : 'wide');
 const name = args.name ?? `${short ?? 'long'}-${lang}`;
 const num = (k, d) => (args[k] != null && args[k] !== true ? Number(args[k]) : d);
 const P = {
-  sentence: num('pause-sentence', 0.25), segment: num('pause-segment', 0.6), chapter: num('pause-chapter', 1.2),
+  sentence: num('pause-sentence', 0.25), question: num('pause-question', num('pause-sentence', 0.25)), segment: num('pause-segment', 0.6), chapter: num('pause-chapter', 1.2),
   lead: num('lead', 0.4), slow: num('slow', 1.7), fast: num('fast', 0.6), maxSpeed: num('max-speed', 1.8), ramp: num('ramp', 0.3),
 };
 const burn = args['no-burn'] ? false : args.burn ? true : !!short;
 const subChars = num('sub-chars', burn ? (format === 'tall' ? 24 : 26) : 42);
 const titleCard = num('title-card', short ? 0 : 1.5);
 // carton de fin : 13 s (les éléments de fin de YouTube occupent les 5 à 20 dernières secondes)
-const endCard = num('end', short ? 0 : 13);
+// (--until s : aperçu du début, sans carton de fin)
+const endCard = num('end', short || args.until ? 0 : 13);
 const hookZoom = num('hook-zoom', 1);
 const fps = num('fps', 30);
 // carton de fin : adresse de la version interactive (--no-site : invitation sans adresse) et du dépôt (--no-repo : masquée)
@@ -92,6 +96,11 @@ for (const s of segs) {
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 
+// blanc après la phrase k d'un segment : segment.gaps[k] s'il est donné, sinon plus long après une question
+const gapAfter = (s, chunks, k) => (Array.isArray(s.gaps) && Number.isFinite(s.gaps[k]) ? s.gaps[k]
+  : /\?[»"”’)\s]*$/u.test(chunks[k]?.say ?? '') ? P.question : P.sentence);
+const gapsBefore = (s, chunks, n) => chunks.slice(0, n).reduce((x, c, k) => x + c.duration + gapAfter(s, chunks, k), 0);
+
 // ——— 1. créneaux et vitesses ———
 const near = (a, b) => Math.abs(a - b) < 0.05;
 const rows = segs.map((s, i) => {
@@ -99,10 +108,11 @@ const rows = segs.map((s, i) => {
   const shot = { ...(s.shot ?? {}), ...(shotArg[s.id] ?? {}) };
   if (hookZoom !== 1 && /^hook/.test(s.id) && shot.zoom == null) shot.zoom = hookZoom;
   const next = segs[i + 1];
-  const voiceDur = v.chunks.reduce((n, c) => n + c.duration, 0) + P.sentence * (v.chunks.length - 1);
+  const voiceDur = gapsBefore(s, v.chunks, v.chunks.length - 1) + v.chunks[v.chunks.length - 1].duration;
   // fin de l'ouverture : courte pause, le carton de titre suit sans silence prolongé (revue des longues, I5)
   const lastHook = /^hook/.test(s.id) && next && !/^hook/.test(next.id) && titleCard > 0;
-  const pause = !next ? 0 : lastHook ? num('hook-pause', 0.3) : next.chapter !== s.chapter ? P.chapter : P.segment;
+  // segment.pause : blanc voulu par le scénario (rythme de l'ouverture), à la place des règles
+  const pause = !next ? 0 : Number.isFinite(s.pause) ? s.pause : lastHook ? num('hook-pause', 0.3) : next.chapter !== s.chapter ? P.chapter : P.segment;
   const lead = i === 0 ? P.lead : 0;
   const D = lead + voiceDur + pause;
   const fixed = Number.isFinite(shot.hold);
@@ -116,6 +126,18 @@ const rows = segs.map((s, i) => {
   else if (D < P.fast * R) status = 'accéléré';
   return { s, v, shot, lead, voiceDur, pause, D, from, to, R, move, freeze, breath, status, cruise: R > 0 ? R / move : 0 };
 });
+// --until s : aperçu, on garde les segments qui commencent avant s (carton de titre compris)
+if (num('until', 0) > 0) {
+  const hooks = rows.filter((r) => /^hook/.test(r.s.id)).length;
+  let acc = 0, n = 0;
+  for (const [i, r] of rows.entries()) {
+    if (titleCard > 0 && hooks && i === hooks) acc += titleCard;
+    if (acc >= num('until', 0)) break;
+    n = i + 1;
+    acc += r.D + r.breath;
+  }
+  rows.splice(Math.max(1, n));
+}
 // vitesses aux raccords : moyenne des deux vitesses de croisière si la piste continue, 0 après un gel ou vers un
 // plan fixe, sinon (coupe) la vitesse propre du segment
 rows.forEach((r, i) => {
@@ -148,6 +170,8 @@ rows.forEach((r, i) => {
   for (const k of ['zoom', 'focus', 'dx', 'dy', 'rot']) if (r.shot[k] != null) seg[k] = r.shot[k];
   // effets de capture (capture.js, fx)
   if (r.shot.notime) seg.notime = true;
+  // noseq=1 : bandeau de séquence masqué (accroche : on montre, on n'explique pas encore)
+  if (r.shot.noseq) seg.noseq = true;
   // nolabels=1 : étiquettes de la scène masquées ; nlu=s : masquées les s premières secondes du segment
   if (r.shot.nolabels) seg.nolabels = true;
   if (r.shot.lin) seg.lin = true;
@@ -155,7 +179,7 @@ rows.forEach((r, i) => {
   if (r.shot.iso) { const [roles, a] = String(r.shot.iso).split('@'); seg.iso = { roles: roles.split('+'), ...(a ? { amount: Number(a) } : {}) }; }
   if (r.shot.hl) {
     const n = Math.max(1, Math.min(r.v.chunks.length, r.shot.hls ?? 1));
-    const at = t + r.lead + r.v.chunks.slice(0, n - 1).reduce((x, c) => x + c.duration + P.sentence, 0) + (r.shot.hld ?? 0);
+    const at = t + r.lead + gapsBefore(r.s, r.v.chunks, n - 1) + (r.shot.hld ?? 0);
     seg.hl = { what: String(r.shot.hl), from: +at.toFixed(3) };
   }
   // repères fixes (clés video.*) pendant tout le segment
@@ -168,7 +192,7 @@ rows.forEach((r, i) => {
     if (prev) prev.end = +end.toFixed(3);
     else overlays.push({ type: 'keyword', small: true, key: `video.${key}`, x, y, start: +t.toFixed(3), end: +end.toFixed(3), fadeIn: i === 0 ? 0 : 0.4, fadeOut: 0.4 });
   }
-  const FX = ['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'nolabels', 'iso', 'hl', 'lin'];
+  const FX = ['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'noseq', 'nolabels', 'iso', 'hl', 'lin'];
   const fz = r.shot.fz, fzd = r.shot.fzd ?? 1;
   // points de calage (kf=50.45@1.71+51@1.96…) : l'instant de piste p est atteint t s après le début du segment ;
   // morceaux à vitesse propre, raccordés par la moyenne des vitesses voisines (pas de saut visible)
@@ -215,9 +239,9 @@ rows.forEach((r, i) => {
   } else montageSegs.push(seg);
   // phrases de la voix
   let v = t + r.lead;
-  r.sentences = r.v.chunks.map((c) => {
+  r.sentences = r.v.chunks.map((c, k) => {
     const it = { id: r.s.id, file: resolve(voiceDir, c.file), start: +v.toFixed(3), end: +(v + c.duration).toFixed(3), text: c.text };
-    v += c.duration + P.sentence;
+    v += c.duration + gapAfter(r.s, r.v.chunks, k);
     narration.push(it);
     return it;
   });
@@ -242,7 +266,7 @@ if (tail > 0) {
   const last = rows[rows.length - 1];
   // même cadrage et mêmes effets que la fin du dernier plan (étiquettes masquées, zoom final) : pas de saut
   const ls = montageSegs[montageSegs.length - 1], endOf = (x) => (Array.isArray(x) ? x[1] : x);
-  const keep = Object.fromEntries(['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'iso', 'hl'].filter((k) => ls?.[k] != null).map((k) => [k, endOf(ls[k])]));
+  const keep = Object.fromEntries(['zoom', 'focus', 'dx', 'dy', 'rot', 'notime', 'noseq', 'iso', 'hl'].filter((k) => ls?.[k] != null).map((k) => [k, endOf(ls[k])]));
   if (ls?.nolabels) keep.nolabels = true;
   montageSegs.push({ id: 'tail', from: last.to, to: last.to, duration: tail, ease: 'linear', ...keep });
   t += tail;
@@ -349,7 +373,7 @@ const f2 = (x) => x.toFixed(2);
 const L = [`# Plan ${name}`, '',
   `Scénario : ${script.replace(`${ROOT}/`, '')}${short ? ` (${short})` : ''} ; voix : ${voiceFile.replace(`${ROOT}/`, '')} ; format ${format}, ${lang} ; sous-titres ${burn ? `incrustés (${subChars} caractères par ligne)` : 'en .srt seul'}.`, '',
   `Durée totale : **${mmss(total)}** (${f2(total)} s), dont voix ${f2(rows.reduce((n, r) => n + r.voiceDur, 0))} s, pauses ${f2(rows.reduce((n, r) => n + r.pause + r.lead, 0))} s, respirations ${f2(rows.reduce((n, r) => n + r.breath, 0))} s${titleCard && coldOpen ? `, carton de titre ${f2(titleCard)} s` : ''}${endCard ? `, carton de fin ${f2(endCard)} s` : ''}.`, '',
-  `Pauses ${P.sentence} / ${P.segment} / ${P.chapter} s ; vitesse bornée à [1/${P.slow} ; ${P.maxSpeed}] ; rampes ${P.ramp} s.`, '',
+  `Pauses ${P.sentence} (question ${P.question}) / ${P.segment} / ${P.chapter} s ; vitesse bornée à [1/${P.slow} ; ${P.maxSpeed}] ; rampes ${P.ramp} s.`, '',
   '| segment | début | voix (s) | plage piste (s) | vitesse | entrée → sortie | état |', '|---|---:|---:|---:|---:|---|---|'];
 for (const r of rows) {
   const st = r.status === 'gel' ? `gel ${f2(r.freeze)} s` : r.status === 'respiration' ? `respiration ${f2(r.breath)} s` : r.status;

@@ -1,39 +1,44 @@
 [
   {
     "id": "hook-1",
-    "chapter": "finalMaturation",
-    "from": 498.5,
-    "to": 502.5,
+    "chapter": "elongation",
+    "from": 259.8,
+    "to": 264.6,
     "chapterTitle": "Introduction",
-    "text": "After a meal, your pancreas releases insulin. Most of it was made earlier, and stored like this.",
-    "onScreen": "Made BEFORE the meal",
-    "shot": {
-      "zoom": 1.8,
-      "focus": "zinc"
-    },
-    "note": "Cold open on the insulin hexamer from 498.5 s (at 496.5 s it is still small, surrounded by unexplained loops). ×1.8 zoom on the zinc ions (shot field, read by tools/video/plan.mjs). The 4 s range for ≈ 6.6 s of voice is slowed, or frozen at the end of the segment by plan.mjs. “Made BEFORE the meal” as a very large overlay (big hook keyword), centered above the subtitle band, from the first frame: not a small label. Fact: ≈ 80% of the C-peptide released during an oral glucose challenge comes from old stores (SCIENCE.md §0.1, PMID 30230185).",
-    "estSeconds": 6.6
+    "text": "Right now, inside your body, tiny molecular machines are building a hormone that keeps you alive.",
+    "pause": 0.35,
+    "note": "Cold open v2 (content review, Dec. 2026: the old opening showed a small hexamer for 8 s, average retention ≈ 3.5 s). First frame: the ribosome in full action, close up (the thumbnail's ribosome), tRNAs delivering amino acids, the chain rising through the tunnel; ×2 zoom set in tools/video/production.mjs. No big hook text: the picture speaks first. Facts: ribosomes ≈ 25–30 nm (SCIENCE.md §5.1); beta cells make proinsulin continuously, faster when glucose rises (§0.1); insulin is vital (§0, hook facts). The chain on screen is preproinsulin: nothing on screen calls it insulin; “a hormone” names the end product.",
+    "estSeconds": 5.6
   },
   {
     "id": "hook-2",
     "chapter": "elongation",
-    "from": 259.8,
-    "to": 265.8,
-    "text": "Made how? On machines about 30 nanometers wide, one amino acid at a time.",
-    "say": "Made how? On machines about thirty nanometers wide, one amino acid at a time.",
-    "onScreen": "≈ 30 nm",
-    "note": "Teaser: the ribosome speeds up, chain in the tunnel (“Exit tunnel (60S)” label from 262 s).",
-    "estSeconds": 5.4
+    "from": 266.95,
+    "to": 271,
+    "text": "It's called insulin. And it's assembled one amino acid at a time.",
+    "gaps": [0.2],
+    "pause": 0.8,
+    "note": "Two shots (seq in production.mjs): the chain coming out of the exit tunnel, then the chain folding in the ER (first S–S bridge, ≈ 389–395 s). Insulin's 51 amino acids are indeed added one by one, as part of the 110-aa preproinsulin chain; the cuts come later (b29, b43–b48).",
+    "estSeconds": 3.7
   },
   {
     "id": "hook-3",
-    "chapter": "folding",
-    "from": 389,
-    "to": 395,
-    "text": "Then the chain folds, locks itself with three bridges… and gets cut apart.",
-    "onScreen": "3 sulfur bridges",
-    "note": "Teaser of the first disulfide bond (“S–S bond B19–A20” around 394 s). Half a second of silence after “cut apart”, then hard cut to 0 s.",
-    "estSeconds": 5
+    "chapter": "betaCell",
+    "from": 21.8,
+    "to": 24.3,
+    "text": "But how does a cell know exactly what to build?",
+    "pause": 0.7,
+    "note": "The camera dives toward the nucleus (whole cell, then the nuclear envelope and its pores). A short question, then a longer beat to let it land.",
+    "estSeconds": 2.7
+  },
+  {
+    "id": "hook-4",
+    "chapter": "betaCell",
+    "from": 24.55,
+    "to": 32.6,
+    "text": "To find out, let's travel inside a single cell, all the way down to its DNA.",
+    "note": "Through a nuclear pore, chromatin, nucleosomes, then the bare double helix (≈ 29–32.6 s; “INS gene” label at the end). Then the title card, and b01 starts again from the whole cell.",
+    "estSeconds": 4.3
   },
   {
     "id": "b01",
@@ -41,11 +46,11 @@
     "from": 0,
     "to": 7.5,
     "chapterTitle": "Inside a beta cell",
-    "text": "We'll follow the whole production line, from a gene to that stockpile. Our starting point: a β cell in the pancreas.",
-    "say": "We'll follow the whole production line, from a gene to that stockpile. Our starting point: a beta cell in the pancreas.",
+    "text": "Here it is: a β cell, in the pancreas. We'll follow its whole production line, from the gene to the finished hormone.",
+    "say": "Here it is: a beta cell, in the pancreas. We'll follow its whole production line, from the gene to the finished hormone.",
     "onScreen": "Pancreatic β cell",
-    "note": "Promise over the whole-cell view (nucleus, Golgi, granules); “that stockpile” points back to the hook's hexamer.",
-    "estSeconds": 8.1
+    "note": "Whole-cell view (nucleus, Golgi, granules). “Here it is” answers the hook's “a single cell”; the promise no longer points back to a stockpile (the old hexamer opening is gone).",
+    "estSeconds": 7.2
   },
   {
     "id": "b02",

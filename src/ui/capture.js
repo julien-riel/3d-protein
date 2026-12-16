@@ -39,10 +39,15 @@ const SAFE = {
 };
 const GAP = 12; // px entre deux éléments empilés
 const BURN_GAP = 24;
-// encadré d'échelle : hauteur réservée (px, note sur deux lignes au plus)
-const SCALE_H = 66;
-// 16:9 : bandeau de séquence remonté au-dessus de la zone des sous-titres de YouTube (bas de l'image, revue M-9)
-const WIDE_SEQ_LIFT = 40;
+// encadré d'échelle : hauteur réservée (px : la note et le trait, ui.css ; texte plus grand en 16:9)
+const SCALE_H = { wide: 72, tall: 66 };
+// bandeau de séquence : posé en bas, juste au-dessus de la bande des sous-titres (en 16:9 sans incrustation, celle des
+// sous-titres de YouTube : bas du bandeau à 80 % de la hauteur ; revue M-9 : sur mobile, des sous-titres activés
+// peuvent monter jusque-là, au risque de couvrir sa dernière rangée). Hauteur réservée (px) pour le plus haut
+// (trois rangées et la ligne des sites E, P, A, ui.css), dans le mode de production du format : 16:9 sans sous-titres
+// incrustés, 9:16 avec (bandeau compact). Le sujet est cadré au-dessus : le bandeau ne couvre pas l'action.
+const SEQ_H = { wide: 142, tall: 96 };
+const PROD_BURN = { wide: false, tall: true };
 
 /**
  * Géométrie de la mise en page (px) pour un format et une taille d'image : bords sûrs, bande des sous-titres, bas
@@ -54,14 +59,19 @@ export function captureGeometry(format, W, H, { burn = false } = {}) {
   const left = Math.round(W * s.side), right = W - left;
   const top = Math.round(H * s.top), bottom = Math.round(H * (1 - s.bottom));
   const subTop = Math.round(bottom - H * s.subtitles);
-  // sous-titres incrustés : bandeau de séquence (compact, ui.css) jamais à moins de 24 px du sous-titre
-  const seqBottom = subTop - (burn ? BURN_GAP : GAP) - (format === 'wide' && !burn ? WIDE_SEQ_LIFT : 0);
-  const scale = { left: Math.round(right - W * s.scale), right, top, bottom: top + SCALE_H };
+  // bas du bandeau de séquence : au-dessus des sous-titres (incrustés : bandeau compact, jamais à moins de 24 px)
+  const seqGap = (b) => (b ? BURN_GAP : GAP);
+  const seqBottom = subTop - seqGap(burn);
+  const scale = { left: Math.round(right - W * s.scale), right, top, bottom: top + (SCALE_H[format] ?? SCALE_H.wide) };
   // haut de la pile des incrustations du haut (mot-clé, titre posé en haut) : sous l'encadré d'échelle en 9:16
   const stackTop = format === 'tall' ? scale.bottom + GAP : top;
-  // zone libre du sujet : tout le cadre sûr au-dessus de la bande des sous-titres (le bandeau de séquence, quand il
-  // est affiché, passe devant la scène ; les étiquettes l'évitent : zone du panneau, overlay.js)
-  const free = { left, right, top, bottom: subTop - GAP };
+  // bande réservée au bandeau de séquence (mode de production du format), qu'il soit affiché ou non : le cadrage ne
+  // dépend que du format (fonction pure de la mise en page, plans calculés une fois)
+  const seqBand = { left, right, bottom: subTop - seqGap(PROD_BURN[format] ?? false) };
+  seqBand.top = seqBand.bottom - (SEQ_H[format] ?? SEQ_H.wide);
+  // zone libre du sujet : le cadre sûr au-dessus du bandeau de séquence (les étiquettes évitent le bandeau affiché :
+  // zone du panneau, overlay.js)
+  const free = { left, right, top, bottom: seqBand.top - GAP };
   const toNdc = (r) => [(r.left / W) * 2 - 1, 1 - (r.bottom / H) * 2, (r.right / W) * 2 - 1, 1 - (r.top / H) * 2];
   const zones = [
     { left: 0, right: W, top: 0, bottom: top },          // haut (marge, ou réserve des shorts)
@@ -71,7 +81,9 @@ export function captureGeometry(format, W, H, { burn = false } = {}) {
     scale,                                               // encadré d'échelle
   ].map(toNdc);
   return {
-    format, W, H, left, right, top, bottom, subTop, subBottom: bottom, seqBottom, scale, stackTop, free, zones,
+    format, W, H, left, right, top, bottom, subTop, subBottom: bottom, seqBottom, seqBand, scale, stackTop, free, zones,
+    // zones de la caméra : celles de l'interface, plus la bande du bandeau (les plans n'y mettent pas d'acteur)
+    cameraZones: [...zones, toNdc(seqBand)],
     framing: {
       x: ((free.left + free.right) / 2 / W) * 2 - 1,
       y: 1 - ((free.top + free.bottom) / 2 / H) * 2,
@@ -315,6 +327,7 @@ export function installCaptureApi({ format, timeline, chapters, engine, style, r
   //   propre) ; hl 'cys' : cystéines des chaînes visibles teintées
   const applyFx = (fx) => {
     document.documentElement.classList.toggle('capture-notime', !!fx?.notime);
+    document.documentElement.classList.toggle('capture-noseq', !!fx?.noseq);
     document.documentElement.classList.toggle('capture-nolabels', !!fx?.nolabels);
     for (const p of isolated) p.userData.capIso = false;
     isolated = [];

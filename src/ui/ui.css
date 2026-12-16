@@ -863,7 +863,8 @@ details.cheats li + li { margin-top: 4px; }
 .capture *, .capture *::before, .capture *::after { transition: none !important; animation: none !important; caret-color: transparent; }
 .capture .topbar, .capture #transport, .capture .art-link, .capture .tooltip, .capture .resume, .capture .notice,
 .capture .fps, .capture .keys-dialog, .capture .sequence-band, .capture .column > :not(.seq) { display: none !important; }
-/* bandeau de séquence : centré, posé au-dessus de la bande des sous-titres */
+/* bandeau de séquence : centré, posé en bas, juste au-dessus de la bande des sous-titres ; le sujet est cadré au-dessus
+   (captureGeometry) */
 .capture .column {
   top: auto; left: var(--cap-side); right: var(--cap-side); width: auto; height: auto !important; max-height: none;
   bottom: var(--cap-seq-bottom); align-items: center; pointer-events: none;
@@ -906,25 +907,35 @@ details.cheats li + li { margin-top: 4px; }
 .vo-end-left .vo-end-title::after { margin-left: 0; }
 .vo-end-left .vo-end-link b { display: block; }
 .vo-end-left .vo-veil { background: linear-gradient(90deg, rgba(2, 13, 26, 0.92), rgba(2, 13, 26, 0.6) 55%, rgba(2, 13, 26, 0.85)); }
-/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone : en 16:9 (page × 1,5), texte des
-   étiquettes ≥ 34 px de haut à 1080p (haut des capitales au bas des jambages) ; ≥ 36 px de corps en 9:16 (page × 2) */
-.capture .ov-label { font-size: 26px; padding: 5px 14px; }
+/* étiquettes 3D, mention de vitesse et bandeau de séquence agrandis pour un téléphone : en 16:9 (page × 1,5), corps des
+   étiquettes de 45 px à 1080p (revue de contenu, déc. 2026 : vidéo 16:9 vue sur un téléphone tenu en portrait, ≈ 6 cm
+   de large) ; ≥ 36 px de corps en 9:16 (page × 2) */
+.capture .ov-label { font-size: 30px; padding: 6px 15px; }
+.capture:not(.capture-tall) .ov-tag { font-size: 28px; } /* chasse fixe, plus large : un cran en dessous */
 .capture-tall .ov-label { font-size: 18px; padding: 4px 11px; }
 .capture .ov-end { font-size: 24px; }
 .capture .ov-base { font-size: 26px; }
-.capture .scalebar { font-size: 21px; }
+.capture .scalebar { font-size: 23px; }
 .capture-tall .scalebar { font-size: 18px; }
 .capture:not(.capture-burn) .column .seq { --colw: 28px; font-size: 26px; }
 .capture:not(.capture-burn) .column .seq .seq-label, .capture:not(.capture-burn) .column .seq .seq-end,
 .capture:not(.capture-burn) .column .seq .seq-site, .capture:not(.capture-burn) .column .seq .seq-mark { font-size: 21px; }
+/* en-têtes de rangée (ARNm, anticodons, chaîne) : dans la hauteur de rangée des bases, sans agrandir le bandeau */
+.capture:not(.capture-burn):not(.capture-tall) .column .seq .seq-label,
+.capture:not(.capture-burn):not(.capture-tall) .column .seq .seq-site { font-size: 24px; }
 .capture:not(.capture-burn) .column .seq .seq-base-large { font-size: 30px; }
 /* textes secondaires ≥ 28 px en 1080p (× 1,5) : en-têtes de bandeau, lieu des cartes de chapitre, mention de temps */
 .capture:not(.capture-burn) .column .seq .seq-split-label { font-size: 20px; overflow: visible; }
-.capture:not(.capture-tall) .vo-chapter-where, .capture:not(.capture-tall) .vo-chapter-num { font-size: 20px; }
-.capture:not(.capture-tall) .scalebar .scalebar-note { font-size: 21px; }
+.capture:not(.capture-tall) .vo-chapter-where, .capture:not(.capture-tall) .vo-chapter-num { font-size: 23px; }
+.capture:not(.capture-tall) .vo-chapter-title { font-size: 38px; }
+.capture:not(.capture-tall) .scalebar .scalebar-note { font-size: 23px; }
+/* mots-clés : 42 px de corps à 1080p */
+.capture:not(.capture-tall) .vo-keyword:not(.vo-keyword-big):not(.vo-keyword-small) { font-size: 28px; }
 .capture .seq-fill { font-size: 14px; }
 /* mention de temps masquée sur un plan (pose.fx.notime : accroche, plans où elle couvrirait le sujet) */
 .capture-notime .scalebar-note { display: none; }
+/* bandeau de séquence masqué sur un plan (pose.fx.noseq : accroche) */
+.capture-noseq .column .seq { visibility: hidden; }
 /* étiquettes 3D masquées sur un plan (pose.fx.nolabels : chute d'un short) */
 .capture-nolabels .ov-label, .capture-nolabels .overlay-lines { display: none; }
 /* sous-titres incrustés en 9:16 : hors de la bande des boutons de YouTube à droite */

@@ -6,6 +6,7 @@
 //        [--srt x.srt] [--burn] [--music musique.mp3] [--music-db -16] [--bed] [--bed-db -26] [--format wide|tall]
 //        [--lang fr|en] [--base http://localhost:5173] [--crf 19 --maxrate 24M --preset medium]
 // --tail-bed S [--tail-bed-db -30] : la même nappe, très bas, sur les S dernières secondes seulement (carton de fin) ;
+// --sfx effets.wav [--sfx-db -14] : effets sonores aux interactions moléculaires (tools/video/sfx.mjs), bien sous la voix ;
 // --bed : nappe synthétisée par ffmpeg (désactivée par défaut) ; --burn : sous-titres incrustés après coup (préférer
 // plan.mjs --burn, qui les fait rendre par la page avec le reste des incrustations)
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -79,6 +80,14 @@ if (args.music || args.bed) {
   } else parts.push('[mus]anull[mix0]');
   mix = '[mix0]';
 } else if (voice) mix = voice;
+if (mix && args.sfx) {
+  // effets (crêtes ≈ −12 dBFS dans le fichier) abaissés de --sfx-db (−14 dB par défaut : moments ≈ 10 dB sous la voix moyenne) : ils passent sous la voix
+  // (crêtes de la voix ≈ −3 à −6 dBFS avant normalisation), puis suivent la normalisation commune
+  inputs.push('-i', resolve(String(args.sfx)));
+  parts.push(`[${inputs.filter((x) => x === '-i').length - 1}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${Number(args['sfx-db'] ?? -14)}dB[sfx]`,
+    `${mix}[sfx]amix=inputs=2:normalize=0:dropout_transition=0[mixs]`);
+  mix = '[mixs]';
+}
 if (voice && Number(args['tail-bed']) > 0) {
   // queue de nappe sous le carton de fin (--tail-bed S) : très discrète, pour ne pas finir en silence numérique ;
   // aussi sur la variante avec nappe (qui, elle, s'éteint en fondu sur ses 4 dernières secondes)

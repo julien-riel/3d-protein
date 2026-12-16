@@ -91,7 +91,10 @@ function start() {
 
   let engine;
   try {
-    engine = new Engine(canvas, capture ? { mobile: false, adaptive: false } : { mobile });
+    // capture : rendu WebGL au pixel ratio de la page (1,5 en 1080p, 3 en 2160p), sans agrandissement par le navigateur
+    // au-delà de 1080p (?res=2160) : liseré d'encre élargi d'autant, même dessin qu'en 1080p
+    const capRes = capture ? Number(new URLSearchParams(location.search).get('res')) || 1080 : 1080;
+    engine = new Engine(canvas, capture ? { mobile: false, adaptive: false, maxDpr: window.devicePixelRatio || 1, outlineScale: capRes / 1080 } : { mobile });
   } catch {
     showFallback();
     return;
@@ -592,13 +595,13 @@ function start() {
     const W = window.innerWidth, H = window.innerHeight;
     engine.setSize(W, H);
     if (capture) {
-      // capture : zone libre = tout le cadre sûr (sujet centré), au-dessus de la bande des sous-titres
+      // capture : zone libre = le cadre sûr au-dessus du bandeau de séquence, lui-même posé sur la bande des sous-titres
       const g = captureGeometry(capture.format, W, H), root = document.documentElement.style;
       root.setProperty('--cap-side', `${g.left}px`);
       root.setProperty('--cap-top', `${g.top}px`);
       root.setProperty('--cap-seq-bottom', `${H - g.seqBottom}px`);
       rig.setFraming(g.framing);
-      rig.setUiZones(g.zones);
+      rig.setUiZones(g.cameraZones);
       labelZones = g.zones;
       engine.invalidate();
       return;
@@ -749,7 +752,7 @@ function start() {
       // ellipses d'un chapitre (secondes) : coupe sous voile plein, dans les deux modes (saut de temps déclaré)
       for (const c of loc.chapter.ellipses ?? []) ell = Math.max(ell, 1 - THREE.MathUtils.smoothstep(Math.abs(loc.seconds - c), 0, ELLIPSIS_HALF));
       engine.veil = Math.max(ell, veilPeakAt(timeline.time) * Math.max(timeline.veilAt(timeline.time), reduced ? Math.max(cutVeil(timeline.time), sub) : sub));
-      engine.grainTime = reduced ? 0 : timeline.time;
+      engine.grainTime = reduced || capture ? 0 : timeline.time; // capture : grain figé (un grain neuf par image est incompressible en vidéo)
       lastSynced = timeline.time;
       needsSync = false;
       engine.invalidate();

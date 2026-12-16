@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Contrôle du mode capture : même instant => même image (PNG sans perte, DOM compris), quel que soit le chemin suivi
 // pour y arriver (ordre mélangé, détours par d'autres chapitres) ; renderer WebGL ; erreurs de la console.
-//   node tools/video/check.mjs [--format wide|tall] [--lang fr|en] [--n 24] [--base http://localhost:5173]
+//   node tools/video/check.mjs [--format wide|tall] [--lang fr|en] [--n 24] [--base http://localhost:5173] [--res 2160]
 import { createHash } from 'node:crypto';
 import { openCapture, parseArgs } from './lib.mjs';
 
 const args = parseArgs(process.argv.slice(2));
-const cap = await openCapture({ base: args.base, format: args.format ?? 'wide', lang: args.lang ?? 'fr' });
+const cap = await openCapture({ base: args.base, format: args.format ?? 'wide', lang: args.lang ?? 'fr', res: args.res ?? 1080 });
 const { info } = cap;
 console.log(`WebGL : ${info.renderer} ; ${info.size.width}×${info.size.height} × ${info.size.dpr} ; piste ${info.duration} s, ` +
   `${info.chapters.length} chapitres, ${info.beats.length} étapes`);

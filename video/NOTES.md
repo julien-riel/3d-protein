@@ -169,3 +169,11 @@ Insérées par moi, à la demande du coordinateur, selon `science-2.md` (r6, r7)
 - **La voix réelle de la v3.** Les durées sont estimées. Seuls hook-1, b05, b06 (deux langues) et s1-1 à s1-3 (anglais) ont été générés, et c'était sur le texte v2. À écouter en priorité : « ARN » (Voxtral), « sécrète » (hook-1), « Ceci sort du noyau » (s3-1), « pré-ARN messager » (b08), « A, U, G » (b18) ; « T R N A », « E R », « pre-messenger RNA » (Kokoro).
 - **L'image sans étiquettes** pour les miniatures : le mode capture les affiche toujours (voir `youtube.md`).
 - **Déclaration de contenu synthétique sur YouTube** et **licence de Voxtral** (CC BY-NC 4.0, d'où « vidéo non monétisée ») : à vérifier au moment de la mise en ligne.
+
+## 11. Ouverture v2 (revue de contenu, déc. 2026)
+
+- **Constat.** Sur la longue anglaise publiée, rétention moyenne ≈ 3,5 s : de 0 à 8 s, un petit hexamère sur fond sombre ; le ribosome de la miniature n'arrivait qu'à 7 s.
+- **Nouvelle ouverture (hook-1 à hook-4, ≈ 19 s).** Le ribosome en gros plan dès la première image (ARNt, chaîne dans le tunnel), la chaîne qui sort du tunnel, le premier pont disulfure, la plongée vers le noyau, la chromatine et la double hélice ; puis le carton de titre et b01 (« La voici : une cellule β… »). Texte proposé par le spécialiste, adapté : « Cette hormone, c'est l'insuline » plutôt qu'un calque.
+- **Exactitude.** Rien à l'écran n'appelle « insuline » la chaîne qui sort du ribosome (préproinsuline ; son peptide signal sort en premier, b29 le dit plus tard). Faits ajoutés à SCIENCE.md §0, point 9 (insuline vitale : PMID 34267380).
+- **Retirés.** L'ancienne accroche « Fabriquée AVANT le repas » et « ce stock » (b01). L'idée de réserve reste dans b02. Les titres de test et la première ligne de description de `youtube.md` reprennent encore l'ancienne accroche : à revoir avant une nouvelle mise en ligne.
+- **Rythme.** `pause` et `gaps` par segment (réplique enchaînée après « …vous garde en vie. », temps de 0,7 s après la question) ; demi-seconde après toute question dans les longues (`--pause-question 0.5`, b17 recalé).

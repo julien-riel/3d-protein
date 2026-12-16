@@ -33,7 +33,8 @@ node tools/video/check.mjs --format tall --lang en
 ## Production (`production.mjs`, `describe.mjs`, `qc.mjs`)
 
 ```sh
-node tools/video/production.mjs [--only insuline-fr,short-ribosome-en] [--skip-render] [--plan-only] [--no-repo]
+node tools/video/production.mjs [--only insuline-fr,short-ribosome-en] [--skip-render] [--plan-only] [--no-repo] [--res 2160]
+                                [--final video/out/autre-dossier] [--until 66]
 node tools/video/qc.mjs [--only noms]
 ```
 
@@ -45,6 +46,9 @@ node tools/video/qc.mjs [--only noms]
   - longues : paires de bases calées sur la voix (`kf`, une liste par langue), lente poussée dans le réticulum (b38, b39) ;
   - shorts : plages de piste recadrées (`from`, `to`) pour que l'action commence dans la première seconde, dérive de caméra dans les plans lents, cadrage sur les deux chaînes pendant les coupes, mots-clés déplacés hors du sujet (`kw`, `kwy`).
 - **Rythme des shorts.** `--pause-segment 0.45`, `--pause-chapter 0.5`, `--lead 0.1`, `--tail 0.3`.
+- **Rythme des longues.** Voix dès 0,15 s (`--lead 0.15`), demi-seconde après une question (`--pause-question 0.5`).
+- **Ouverture des longues (v2).** Le ribosome en gros plan dès la première image (hook-1), la chaîne qui sort du tunnel puis le premier pont (hook-2, plans calés par langue), la plongée vers le noyau (hook-3), la chromatine et la double hélice (hook-4), puis le carton de titre.
+- **Aperçu et dossier de livraison.** `--until 66` : seulement les segments qui commencent avant 66 s, sans carton de fin ni description, sous d'autres noms (`<nom>-66s`) ; `--final dossier` : livraison ailleurs que dans `video/out/final*` (les masters publiés n'y sont pas touchés).
 - **Livraison.**
   - Longues : CRF 19, plafond 22 Mb/s, moins de 2 Go.
   - Shorts : CRF 20, plafond 11 Mb/s, moins de 100 Mo et moins de 60 s.
@@ -84,9 +88,11 @@ node tools/video/qc.mjs [--only noms]
 
 ## Plan (`plan.mjs`)
 
-Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, onScreen?, chapterTitle?, parts?, shot?, …}`. Pour un short, il prend `shorts.json` avec `--short id`, puis les segments et le `hook` de la langue. Les champs facultatifs peuvent manquer. Il lit aussi l'index de voix, et refuse une voix périmée.
+Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, onScreen?, chapterTitle?, parts?, shot?, pause?, gaps?, …}`. Pour un short, il prend `shorts.json` avec `--short id`, puis les segments et le `hook` de la langue. Les champs facultatifs peuvent manquer. Il lit aussi l'index de voix, et refuse une voix périmée.
 
-- **Créneau d'un segment.** Il vaut la voix (phrases séparées de `--pause-sentence 0.25` s) plus une pause : `--pause-segment 0.6` s, ou `--pause-chapter 1.2` s au changement de chapitre. Le premier segment commence après `--lead 0.4` s. Après la dernière phrase de l'ouverture, la pause vaut `--hook-pause 0.3` s.
+- **Créneau d'un segment.** Il vaut la voix (phrases séparées de `--pause-sentence 0.25` s, ou `--pause-question` s après une phrase qui finit par « ? ») plus une pause : `--pause-segment 0.6` s, ou `--pause-chapter 1.2` s au changement de chapitre. Le premier segment commence après `--lead 0.4` s. Après la dernière phrase de l'ouverture, la pause vaut `--hook-pause 0.3` s.
+- **Rythme voulu par le scénario.** `pause` (s) remplace la pause après le segment ; `gaps` (`[s, …]`) donne le blanc après chaque phrase. Sert à varier les respirations (ouverture : réplique enchaînée, temps après une question).
+- **Aperçu.** `--until s` : seulement les segments qui commencent avant `s` secondes de vidéo, sans carton de fin.
 - **Vitesse de la piste** = plage / créneau, avec des bornes :
   - au-delà de `--slow 1.7` × la plage, la piste est parcourue à 1/1,7, puis l'image gèle en fin de segment ;
   - au-delà de `--max-speed 1.8`, la vitesse est plafonnée, et le créneau s'allonge d'une respiration sans voix ;
@@ -145,6 +151,12 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
   - `info()`, `hash(t)`, `overlayOnly(bool)`.
 - **Titres de chapitre.** `render.mjs` les pose là où aucune étiquette 3D n'est dessous pendant leur durée : en bas à gauche, en haut à gauche (en premier si le bandeau est affiché), puis en bas à droite. S'il n'y a de place nulle part, le titre est retiré avec un avertissement.
 - **Taille de la page** : 1280 × 720 × 1,5 (→ 1920 × 1080) ; 540 × 960 × 2 (→ 1080 × 1920).
+- **Résolution (`--res 1440|2160`** de `render.mjs`, `production.mjs`, `qc.mjs`). Même page CSS, donc même mise en page, à une échelle plus grande : 1280 × 720 × 3 → 3840 × 2160 ; 540 × 960 × 4 → 2160 × 3840.
+  - La scène 3D est rendue à cette échelle (`openCapture` refuse un rendu WebGL au mauvais pixel ratio).
+  - Le liseré d'encre est élargi d'autant (`&res=2160` dans l'adresse).
+  - Les segments vont dans `video/out/segments/<montage>-<format>-<langue>-2160p/`, les vidéos muettes dans `video/out/<nom>-2160p-muette.mp4`, la livraison dans `video/out/final-2160p/`.
+  - Livraison en 2160p : CRF 19, plafonné à 50 Mb/s pour les longues et à 30 Mb/s pour les shorts.
+  - Différences connues avec le 1080p : grain plus fin (un grain par pixel de l'image), grands flous de profondeur ≈ 17 % plus petits (rayon plafonné en pixels dans `post.js`).
 
 ## Montage (`render.mjs`)
 
@@ -183,6 +195,18 @@ Le plan lit les segments du scénariste : `{id, chapter, from, to, text, say?, o
   - `--tail-bed S [--tail-bed-db -30]` : nappe très discrète sur les S dernières secondes (carton de fin), en fondu, pour éviter le silence numérique.
   - `--bed` (désactivé par défaut) : nappe calculée par ffmpeg, sans fichier ni droits. C'est un accord tenu grave et très doux (la, mi, la, do, mi), aux battements lents, passé au passe-bas avec un écho diffus. Elle est réglée à `--bed-db -26` et baisse encore sous la voix. Elle dure toute la vidéo (la voix est complétée de silence pour le compresseur) ; avec `--tail-bed`, la queue de nappe s'y ajoute en fondu sur le carton de fin.
 - **`--burn`** (incrustation après coup, par PNG) reste disponible. Mieux vaut `plan.mjs --burn`.
+- **Effets sonores** (`--sfx effets.wav [--sfx-db -14]`) : mixés à niveau fixe avant la normalisation commune (voir `sfx.mjs`).
+
+## Effets sonores (`sfx.mjs`)
+
+```sh
+node tools/video/sfx.mjs video/out/plan/<nom>.json     # → video/out/plan/<nom>.sfx.wav et <nom>.sfx.json
+```
+
+- **Quand.** Aux interactions moléculaires, d'après les horloges pures des chapitres (`src/chapters`) : arrimage d'un ARNt au site A et liaison peptidique (cycles d'élongation), apparition d'un pont disulfure (repliement), coupes de PC1/3 et départs des résidus retirés par la CPE (maturation finale). Les instants de chapitre sont ramenés sur la piste (début des chapitres lu dans `window.__capture.info()`), puis sur la vidéo par le montage : seulement là où la piste avance (ni gel, ni lecture à rebours) ; deux sons à moins de 90 ms : le second est retiré.
+- **Quoi.** Sons calculés en JavaScript, sans fichier ni droits : « toc » grave (ARNt), « tic » cristallin (liaison), deux notes liées (pont), clic de bruit filtré (coupe), petit « pop » (CPE). Bruit à graine fixe : même montage, même fichier.
+- **Niveau.** Crêtes ≈ −12 dBFS dans le fichier, abaissées de 14 dB au mixage (`compose.mjs --sfx-db`) : après normalisation, sonie momentanée des effets ≤ −24 LUFS, contre −14 LUFS en moyenne pour la voix.
+- Non branché dans `production.mjs` : à écouter d'abord (variante `-sfx` de l'aperçu).
 
 ## Miniatures (`thumb.mjs`)
 
@@ -213,4 +237,6 @@ node tools/video/compose.mjs --video video/out/demo-wide-muette.mp4 --narration 
 
 - **Rendu.** ≈ 6 images/s avec une page, 11 à 17 images/s avec 3 pages (`--jobs`) : ≈ 16 à 30 min pour 9 min de vidéo à 30 i/s.
 - **Poids.** Le grain du film change à chaque image : à CRF 16, compter ≈ 60 à 90 Mb/s ; `--crf 20` donne un fichier plus léger.
+- **2160p.** ≈ 4,7 images/s : le GPU est saturé, et plusieurs pages (`--jobs`) n'y gagnent rien. Compter ≈ 1 h pour 9 min de vidéo. Le grain fait monter l'intermédiaire CRF 16 vers ≈ 290 Mb/s.
+- **Rechargement.** Une modification de `src/` pendant un rendu fait recharger la page par Vite, et le rendu s'arrête (« Not attached to an active page ») : ne pas rendre pendant qu'on modifie le site.
 - **Voix.** Voix FR complète (≈ 170 phrases) : ≈ 20 à 35 min, contrôle et reprises compris. Voix EN : ≈ 10 min.

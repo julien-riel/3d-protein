@@ -15,6 +15,19 @@ export const FORMATS = {
   tall: { viewport: { width: 540, height: 960 }, scale: 2, out: [1080, 1920] },
 };
 
+// Résolutions (côté court de l'image) : même page CSS, donc même mise en page, avec une échelle de périphérique plus
+// grande ; le rendu WebGL suit l'échelle (src/core/engine.js). 2160p : 1280 × 720 × 3 → 3840 × 2160 ; 540 × 960 × 4.
+export const RESOLUTIONS = [1080, 1440, 2160];
+/** Format à la résolution demandée (1080 : le format tel quel). */
+export function formatAt(format, res = 1080) {
+  const F = FORMATS[format];
+  if (!F) throw new Error(`format inconnu : ${format}`);
+  res = Number(res);
+  if (!RESOLUTIONS.includes(res)) throw new Error(`résolution inconnue : ${res} (${RESOLUTIONS.join(', ')})`);
+  const k = res / 1080;
+  return { viewport: F.viewport, scale: F.scale * k, out: F.out.map((x) => Math.round(x * k)), res };
+}
+
 /** Arguments --clé valeur / --drapeau de la ligne de commande. */
 export function parseArgs(argv) {
   const out = { _: [] };
@@ -34,9 +47,8 @@ export function readJson(file) { return JSON.parse(readFileSync(file, 'utf8')); 
  * Ouvre la page en mode capture dans Chrome sans interface, accéléré par le GPU (Metal sous macOS).
  * Refuse un rendu logiciel (SwiftShader) sauf allowSoftware.
  */
-export async function openCapture({ base = 'http://localhost:5173', format = 'wide', lang = 'fr', allowSoftware = false } = {}) {
-  const F = FORMATS[format];
-  if (!F) throw new Error(`format inconnu : ${format}`);
+export async function openCapture({ base = 'http://localhost:5173', format = 'wide', lang = 'fr', allowSoftware = false, res = 1080 } = {}) {
+  const F = formatAt(format, res);
   const browser = await chromium.launch({
     channel: process.env.CHROME_CHANNEL ?? 'chrome', headless: true,
     args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--disable-background-timer-throttling',
@@ -48,7 +60,8 @@ export async function openCapture({ base = 'http://localhost:5173', format = 'wi
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  const url = `${base.replace(/\/$/, '')}/?capture=1&format=${format}&lang=${lang}`;
+  // res : seulement au-delà de 1080p (liseré d'encre à la même échelle ; adresse inchangée en 1080p)
+  const url = `${base.replace(/\/$/, '')}/?capture=1&format=${format}&lang=${lang}${F.res === 1080 ? '' : `&res=${F.res}`}`;
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__capture, null, { timeout: 60000 });
   await page.evaluate(() => window.__capture.ready);
@@ -56,6 +69,11 @@ export async function openCapture({ base = 'http://localhost:5173', format = 'wi
   if (/swiftshader|llvmpipe|software/i.test(info.renderer) && !allowSoftware) {
     await browser.close();
     throw new Error(`rendu logiciel (${info.renderer}) : GPU indisponible`);
+  }
+  // la scène 3D doit être rendue à l'échelle de la page (sinon : image WebGL agrandie par le navigateur, floue)
+  if (Math.abs(info.size.renderDpr - F.scale) > 1e-6) {
+    await browser.close();
+    throw new Error(`rendu WebGL au pixel ratio ${info.size.renderDpr} au lieu de ${F.scale} (plafond de src/core/engine.js ?)`);
   }
   // session CDP propre (captures rapides) : ses réglages d'émulation sont à elle, on lui redonne taille et échelle
   const cdp = await context.newCDPSession(page);
@@ -149,7 +167,7 @@ export function planMontage(m) {
       const hl = s.hl && fr.video >= s.hl.from - 1e-6 ? s.hl.what : null;
       // nolabels : true, ou durée (s) depuis le début du segment
       const nl = s.nolabels === true || (typeof s.nolabels === 'number' && u < s.nolabels);
-      if (s.notime || nl || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(nl ? { nolabels: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
+      if (s.notime || s.noseq || nl || s.iso || hl) fr.fx = { ...(s.notime ? { notime: true } : {}), ...(s.noseq ? { noseq: true } : {}), ...(nl ? { nolabels: true } : {}), ...(s.iso ? { iso: s.iso } : {}), ...(hl ? { hl } : {}) };
       frames.push(fr);
     }
     segs.push({ index: i, id: s.id ?? `s${i + 1}`, spec: s, start: v, end: v + dur + hold, frames });

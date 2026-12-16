@@ -22,9 +22,10 @@ const CALIB_BUDGET = 14;
 export class Engine {
   /**
    * @param {HTMLCanvasElement} canvas
-   * @param {object} [o]  maxDpr (≤ 2), mobile (démarre au ratio 1,5), adaptive (qualité adaptative)
+   * @param {object} [o]  maxDpr (≤ 2 ; ≤ 4 si adaptive est faux), mobile (démarre au ratio 1,5), adaptive (qualité adaptative),
+   *   outlineScale (largeur du liseré d'encre, × 1 par défaut)
    */
-  constructor(canvas, { maxDpr = 2, mobile = false, adaptive = true } = {}) {
+  constructor(canvas, { maxDpr = 2, mobile = false, adaptive = true, outlineScale = 1 } = {}) {
     this.canvas = canvas;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     renderer.toneMapping = POST_09.toneMapping;
@@ -40,14 +41,17 @@ export class Engine {
     this.camera.position.set(0, 0, 14);
     this.ambience = style._createAmbience(this.scene);
     this.post = new PostPipeline(renderer);
+    // largeur du liseré d'encre (pixels de l'image) : × outlineScale (capture 2160p : × 2, même dessin qu'en 1080p)
+    this.post.gradeMat.uniforms.uOutlineWidth.value *= outlineScale;
 
     this.focusPoint = new THREE.Vector3();
     this.focusRange = null; // demi-profondeur de la zone nette (null : réglage de post.js)
     this.veil = 0;
     this.grainTime = 0;
 
-    this.maxDpr = Math.min(2, maxDpr);
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr, mobile ? 1.5 : 2);
+    // site : pixel ratio plafonné à 2 ; capture vidéo (sans qualité adaptative) : jusqu'à 4 (2160p = page × 3)
+    this.maxDpr = Math.min(adaptive ? 2 : 4, maxDpr);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr, mobile ? 1.5 : 4);
     this.adaptive = adaptive;
     this.tier = 0;
     this.cssSize = new THREE.Vector2(1, 1);
